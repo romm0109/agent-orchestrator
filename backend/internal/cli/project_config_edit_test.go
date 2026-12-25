@@ -11,6 +11,22 @@ import (
 )
 
 func TestConfigEditRetriesOnAFreshReadWhenAnotherEditWon(t *testing.T) {
+	t.Run("routine add", func(t *testing.T) {
+		routines, _ := configAfterALostRace(t, "orchestrator", "routine", "add", "demo", "--name", "Morning brief", "--schedule", "0 9 * * *", "Summarize")["routines"].([]any)
+		if len(routines) != 1 {
+			t.Fatalf("routines = %+v", routines)
+		}
+	})
+	t.Run("set-config", func(t *testing.T) {
+		if rules := configAfterALostRace(t, "orchestrator", "set-config", "demo", "--agent-rules", "Be brief.")["agentRules"]; rules != "Be brief." {
+			t.Fatalf("agentRules = %v", rules)
+		}
+	})
+}
+
+// configAfterALostRace runs an edit while another one pauses the project after its first read.
+func configAfterALostRace(t *testing.T, args ...string) map[string]any {
+	t.Helper()
 	cfg := setConfigEnv(t)
 	var (
 		mu       sync.Mutex
@@ -54,18 +70,18 @@ func TestConfigEditRetriesOnAFreshReadWhenAnotherEditWon(t *testing.T) {
 	writeRunFileFor(t, cfg, srv)
 
 	if _, errOut, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }},
-		"orchestrator", "routine", "add", "demo", "--name", "Morning brief", "--schedule", "0 9 * * *", "Summarize"); err != nil {
-		t.Fatalf("routine add failed: %v\nstderr=%s", err, errOut)
+		args...); err != nil {
+		t.Fatalf("edit failed: %v\nstderr=%s", err, errOut)
 	}
 	mu.Lock()
 	defer mu.Unlock()
 	if strings.Join(puts, ",") != "r1,r2" {
 		t.Fatalf("PUT base revisions = %q, want a stale write then a retry on the fresh read", puts)
 	}
-	routines, _ := stored["routines"].([]any)
-	if stored["paused"] != true || len(routines) != 1 {
-		t.Fatalf("stored config = %+v, want the pause kept and the routine added", stored)
+	if stored["paused"] != true {
+		t.Fatalf("stored config = %+v, want the pause kept", stored)
 	}
+	return stored
 }
 
 func TestRoutinePauseFindsTheRoutineAndCallsThePauseRoute(t *testing.T) {
