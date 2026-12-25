@@ -10926,7 +10926,7 @@ export interface components {
         };
         ConversationTurnSettingsPayload: {
             /** @enum {string} */
-            approvalMode?: "default" | "accept-edits" | "auto" | "bypass-permissions";
+            approvalMode?: "default" | "accept-edits" | "auto" | "bypass-permissions" | "ask";
             /** @enum {string} */
             autoCompactWindow?: "200k" | "500k" | "1m" | "off";
             fastMode?: boolean;

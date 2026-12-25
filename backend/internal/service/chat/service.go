@@ -3797,6 +3797,9 @@ func (s *Service) SetTurnSettings(
 // ErrReviewerPermissionsFixed rejects changes to unattended reviewer approval policy.
 var ErrReviewerPermissionsFixed = errors.New("reviewer approval permissions are fixed")
 
+// ErrAskModeNotCurrent rejects picking ask mode, which a session only starts in.
+var ErrAskModeNotCurrent = errors.New("ask mode can be kept but not chosen")
+
 // ErrOrchestratorPermissionsFixed rejects changes to a V2 orchestrator's approval mode.
 var ErrOrchestratorPermissionsFixed = errors.New("orchestrator approval permissions are fixed")
 
@@ -3997,6 +4000,9 @@ func (s *Service) setTurnSettingsLocked(ctx context.Context, controller *Control
 	previous := controller.Settings()
 	if settings.ApprovalMode == "" {
 		settings.ApprovalMode = previous.ApprovalMode
+	}
+	if settings.ApprovalMode == domain.PermissionModeAsk && previous.ApprovalMode != domain.PermissionModeAsk {
+		return domain.ConversationSettings{}, ErrAskModeNotCurrent
 	}
 	if owner.Kind == domain.ConversationOwnerReview && settings.ApprovalMode != previous.ApprovalMode {
 		return domain.ConversationSettings{}, ErrReviewerPermissionsFixed
