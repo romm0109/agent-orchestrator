@@ -95,8 +95,9 @@ type claudeLaunchAuthenticator interface {
 func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func()) ports.ChatDriver {
 	aliases := newClaudeAliasCatalog()
 	return &checkpointDriver{plugin: plugin, ChatDriver: acpdriver.New(acpdriver.Config{
-		Harness:     domain.HarnessClaudeCode,
-		HideCommand: hiddenCommands,
+		Harness:          domain.HarnessClaudeCode,
+		HideCommand:      hiddenCommands,
+		LocateTranscript: claudeTranscriptLocator(plugin),
 		// A live rejection is the ground truth that outranks any cached
 		// verdict, so drop the cache the moment one arrives. This is also the
 		// only auth correction that works for credential sources AO cannot
@@ -221,6 +222,43 @@ func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func()) ports.Cha
 		},
 		ReadOnly: claudeReadOnlySession,
 	}, log)}
+}
+
+type claudeTranscriptProbe interface {
+	NativeConversationExists(context.Context, ports.SessionRef, string, map[string]string) (bool, error)
+}
+
+func claudeTranscriptLocator(plugin claudePlugin) func(context.Context, map[string]string, string) ports.ChatTranscriptLocation {
+	return func(ctx context.Context, env map[string]string, id string) ports.ChatTranscriptLocation {
+		probe, ok := plugin.(claudeTranscriptProbe)
+		if !ok {
+			return ports.ChatTranscriptUnknown
+		}
+		found, err := probe.NativeConversationExists(ctx, ports.SessionRef{}, id, env)
+		if err != nil {
+			return ports.ChatTranscriptUnknown
+		}
+		if found {
+			return ports.ChatTranscriptVisible
+		}
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return ports.ChatTranscriptUnknown
+		}
+		for _, dir := range []string{os.Getenv("CLAUDE_CONFIG_DIR"), filepath.Join(home, ".claude")} {
+			if strings.TrimSpace(dir) == "" {
+				continue
+			}
+			found, err := probe.NativeConversationExists(ctx, ports.SessionRef{}, id, map[string]string{"CLAUDE_CONFIG_DIR": dir})
+			if err != nil {
+				return ports.ChatTranscriptUnknown
+			}
+			if found {
+				return ports.ChatTranscriptOtherFolder
+			}
+		}
+		return ports.ChatTranscriptAbsent
+	}
 }
 
 func sharesClaudeHost(cfg acpdriver.LaunchConfig, env map[string]string) bool {
