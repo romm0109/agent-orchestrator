@@ -225,6 +225,12 @@ func ErrorCode(err error) string {
 		return "resume_failed"
 	case errors.Is(err, context.DeadlineExceeded):
 		return "timeout"
+	case errors.Is(err, ports.ErrAgentModelConfigurationMissing):
+		return "configuration_missing"
+	case errors.Is(err, ports.ErrAgentModelConfigurationInvalid):
+		return "configuration_invalid"
+	case errors.Is(err, ports.ErrAgentModelConfigurationEmpty):
+		return "configuration_empty"
 	}
 	if _, code := telemetrymeta.ErrorKindAndCode(err); code != "" && isAPICode(code) {
 		return strings.ToLower(code)

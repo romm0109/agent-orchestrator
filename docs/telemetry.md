@@ -1083,6 +1083,10 @@ covers it), a cancelled request or a cancelled sign-in sends nothing.
   `ao.agents.check_failed` it is
   `install_check_timeout`, `install_check_failed`, `auth_check_timeout`,
   `auth_check_failed`, `auth_check_inconclusive` or `native_login_rejected`.
+  `ao.models.failed` for an agent whose list AO reads from its config files can
+  also be `configuration_missing` (no config file and no model to list),
+  `configuration_invalid` (it does not parse) or `configuration_empty` (it names
+  no model).
 - `method` is the sign-in method ID AO offers (for example `browser`,
   `device_code`, `api_key`), or `other`. `outcome` is `failed` or `timed_out`.
   `account` is true for a sign-in into a separate agent account folder.
