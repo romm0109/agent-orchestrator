@@ -1,29 +1,15 @@
 # .github/workflows/build-artifacts.yml
 name: Desktop build artifacts
 
-# Dispatchable unsigned desktop build for an external release conductor.
-# Builds the Electron app for every supported desktop target at a pinned ref with a
-# caller-supplied version, plus the headless host packages that
-# scripts/install.sh installs (linux-arm64-host.yml for Linux arm64,
-# host-packages.yml for macOS arm64/x64 and Linux x64), uploads each as a
-# short-lived run
-# artifact, and emits a digests.json artifact (a flat JSON object mapping
-# each artifact filename to its sha256 hex string) that the conductor reads
-# to verify hashes before signing. Creates no release, references no secrets.
-# Each desktop updater artifact also gets a packaging receipt (receipt-*
-# artifacts, merged into packaging-receipts) recording the version and
-# architecture read back out of the artifact itself; see
-# frontend/scripts/packaging-receipt.mjs. Receipts are required only for
-# release candidates (X.Y.Z-rc.N); other versions keep building without them.
-# macOS output is intentionally UNSIGNED: forge.config.ts only activates
-# osxSign/osxNotarize when the Apple env vars are present, and this workflow
-# never sets them (no macos-signing-setup). The conductor signs downstream.
+# Fork-only test build: one unsigned Windows x64 installer of a pinned commit.
+# Not an official or published build: no secrets, no release, no Sentry, no
+# source maps, no release telemetry key.
 
 on:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Git ref or SHA to build"
+        description: "Full commit SHA to build"
         type: string
         required: true
       version:
@@ -35,547 +21,130 @@ permissions:
   contents: read
 
 env:
-  VITE_WORKOS_CLIENT_ID: ${{ vars.VITE_WORKOS_CLIENT_ID }}
-  # Teams: unset (the default) gives it to nightly builds only; the repository
-  # variable set to "on" gives it to stable builds too, "off" to none. Any other
-  # value stops the build (frontend/src/shared/teams-flag.ts).
-  VITE_AO_TEAMS: ${{ vars.VITE_AO_TEAMS }}
+  EXPECTED_SHA: f387abe3d7efdd1c2123e237db1bec3e9dc930b9
+  UPDATE_REPO: OrchestratorInc/agent-orchestrator
+  BUILD_VERSION: ${{ inputs.version }}
 
 jobs:
-  # Release candidates must carry a packaging receipt for every updater
-  # artifact; for any other version a receipt failure never fails the run.
-  receipt-policy:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      required: ${{ steps.policy.outputs.required }}
-    steps:
-      - id: policy
-        shell: bash
-        env:
-          BUILD_VERSION: ${{ inputs.version }}
-        run: |
-          version="${BUILD_VERSION%%+*}"
-          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]]; then required=true; else required=false; fi
-          echo "required=$required" >> "$GITHUB_OUTPUT"
-          echo "packaging receipts required: $required ($version)" >> "$GITHUB_STEP_SUMMARY"
-
-  # The matrix is resolved from the requested source ref: the Windows ARM64
-  # target only exists on refs that can build it. Older stable refs are still
-  # rebuilt for repair releases (see the receipt tool checkout below), and
-  # their prepare-agent-browser.mjs has no win32-arm64 target, which would fail
-  # the build job and with it the digests handoff.
-  build-matrix:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      include: ${{ steps.resolve.outputs.include }}
-      win32-arm64: ${{ steps.resolve.outputs.win32-arm64 }}
-      sha: ${{ steps.sha.outputs.sha }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: ${{ inputs.ref }}
-          sparse-checkout: frontend/scripts
-      - id: sha
-        shell: bash
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - id: resolve
-        shell: bash
-        run: |
-          # Linux native modules link glibc dynamically (#4616); the Linux job runs on
-          # ubuntu-24.04 and builds inside a pinned ubuntu:22.04 container so
-          # the bundle keeps the Ubuntu 22.04 / glibc 2.34 compatibility floor.
-          include='[
-            {"os":"macos-latest","platform":"darwin-arm64","artifact":"mac-arm64"},
-            {"os":"macos-15-intel","platform":"darwin-x64","artifact":"mac-x64"},
-            {"os":"windows-latest","platform":"win32-x64","artifact":"win"},
-            {"os":"ubuntu-24.04","platform":"linux-x64","artifact":"linux"}
-          ]'
-          win32_arm64=false
-          if [ -f frontend/scripts/prepare-agent-browser.mjs ] &&
-             grep -q 'win32-arm64' frontend/scripts/prepare-agent-browser.mjs; then
-            win32_arm64=true
-            include="$(jq -c '. + [{"os":"windows-11-arm","platform":"win32-arm64","artifact":"win-arm64"}]' <<<"$include")"
-          fi
-          echo "win32-arm64=$win32_arm64" >> "$GITHUB_OUTPUT"
-          echo "include=$(jq -c . <<<"$include")" >> "$GITHUB_OUTPUT"
-
   build:
-    needs: [receipt-policy, build-matrix]
-    strategy:
-      fail-fast: false
-      matrix:
-        # `artifact` is the pinned upload-artifact name the downstream release
-        # conductor consumes; the contained filenames keep the existing stable
-        # alias names so the cask/updater/landing stay compatible. Do not
-        # rename either without updating the conductor. The targets themselves
-        # live in build-matrix above.
-        include: ${{ fromJSON(needs.build-matrix.outputs.include) }}
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     timeout-minutes: 75
     defaults:
       run:
+        shell: bash
         working-directory: frontend
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ needs.build-matrix.outputs.sha }}
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Verify source commit
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          echo "source commit: $sha"
+          [ "$sha" = "$EXPECTED_SHA" ] || { echo "::error::checked out $sha, expected $EXPECTED_SHA"; exit 1; }
+          [[ "$BUILD_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-gitlabfix\.[0-9]+$ ]] || { echo "::error::unexpected version $BUILD_VERSION"; exit 1; }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            frontend/package-lock.json
-            packages/product-ui/package-lock.json
-      # The daemon is compiled by build-daemon.mjs during premake, so the Go
-      # toolchain must be present and pinned on every runner.
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
+          cache: false
       - run: npm ci
       - name: Install product UI dependencies
         run: npm ci
         working-directory: packages/product-ui
-      - name: Verify WorkOS build configuration
-        shell: bash
-        run: |
-          if [ -z "$VITE_WORKOS_CLIENT_ID" ]; then
-            echo "::error::Repository variable VITE_WORKOS_CLIENT_ID is required for desktop artifacts." >&2
-            exit 1
-          fi
-      # Stamp the conductor-supplied version into package.json for this build,
-      # dropping any +build metadata.
       - name: Stamp version
-        shell: bash
-        env:
-          BUILD_VERSION: ${{ inputs.version }}
         run: |
-          node -e "const v=process.env.BUILD_VERSION.split('+')[0]; const fs=require('fs'); const p=require('./package.json'); p.version=v; fs.writeFileSync('./package.json', JSON.stringify(p,null,'\t')+'\n');"
-      # Older refs predate release telemetry and still produce artifacts.
-      - name: Configure release telemetry
-        id: release-telemetry
-        if: hashFiles('frontend/scripts/verify-release-telemetry.mjs') != ''
-        shell: bash
-        env:
-          RELEASE_POSTHOG_KEY: ${{ vars.AO_RELEASE_POSTHOG_KEY }}
-        run: |
-          version=$(node -p "require('./package.json').version.trim()")
-          # Keep in sync with publishedVersion in backend/internal/daemon/daemon.go.
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-nightly\.[0-9]{12}|-rc\.[0-9]+)?$ ]]; then
-            exit 0
-          fi
-          if [ -z "${RELEASE_POSTHOG_KEY//[[:space:]]/}" ]; then
-            echo "::error::AO_RELEASE_POSTHOG_KEY is required for release artifacts." >&2
-            exit 1
-          fi
-          {
-            echo "AO_RELEASE_POSTHOG_KEY=$RELEASE_POSTHOG_KEY"
-            echo "VITE_AO_POSTHOG_KEY=$RELEASE_POSTHOG_KEY"
-            echo "VITE_AO_OFFICIAL_BUILD=true"
-          } >> "$GITHUB_ENV"
-          echo "enabled=true" >> "$GITHUB_OUTPUT"
-      # Build Linux native modules and the daemon inside a pinned
-      # ubuntu:22.04 container on ubuntu-24.04 so every shipped ELF keeps the
-      # glibc 2.34 / Ubuntu 22.04 libstdc++ floor after GitHub retires
-      # its 22.04 runners. clang++-15 is required inside 22.04 because
-      # Electron 44's V8 headers reject 22.04's GCC 11 and need
-      # __builtin_source_location; C builds keep GCC.
-      - name: Build Ubuntu 22.04 baseline container
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          set -euo pipefail
-          docker build \
-            --build-arg UID="$(id -u)" \
-            --build-arg GID="$(id -g)" \
-            --build-arg HOME="$HOME" \
-            -t ao-ubuntu-2204-desktop - <<'EOF'
-          FROM ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f
-          ARG UID
-          ARG GID
-          ARG HOME
-          ENV DEBIAN_FRONTEND=noninteractive
-          RUN apt-get update && apt-get install -y --no-install-recommends \
-            build-essential bison bzip2 ca-certificates clang-15 dpkg-dev fakeroot file git pkg-config python3 rpm xz-utils \
-            && rm -rf /var/lib/apt/lists/*
-          RUN groupadd -g "${GID}" -o builder && useradd -u "${UID}" -g "${GID}" -o -M -d "${HOME}" builder
-          EOF
+          node -e "const fs=require('fs'); const p=require('./package.json'); p.version=process.env.BUILD_VERSION; fs.writeFileSync('./package.json', JSON.stringify(p,null,'\t')+'\n');"
+      # VITE_WORKOS_CLIENT_ID stays unset, never empty, so the source's own
+      # default applies. AO_PUBLISHED_BUILD stays unset on purpose.
       - name: Build (unsigned, no publish)
-        if: matrix.platform != 'linux-x64'
-        shell: bash
         env:
-          # Bake the update feed's owner/repo from the repo this build runs in.
-          # Without this, forge.config.ts falls back to DEFAULT_RELEASE_REPO,
-          # which went stale across the AgentWrapper -> Untrivial-ai transfer and
-          # left every published build pointing its updater at the old owner,
-          # alive only through GitHub's rename redirect (#3523).
-          AO_RELEASE_REPO: ${{ github.repository }}
-          # Marks a published build: Electron main may initialize Sentry, and
-          # Vite emits hidden source maps with Sentry debug IDs (vite.sentry.ts).
-          # The maps are left out of the package and uploaded below.
-          AO_PUBLISHED_BUILD: "1"
-          PLATFORM: ${{ matrix.platform }}
-        run: |
-          if [[ "$PLATFORM" == darwin-* ]]; then
-            # macOS artifact collection only uploads the unsigned .zip; the release
-            # conductor signs/staples the .app downstream and builds the DMG via
-            # scripts/build-mac-dmg.mjs for stable releases only. Skipping MakerDMG
-            # here avoids building a discarded DMG and its hdiutil detach race.
-            npm run make -- --targets @electron-forge/maker-zip
-          else
-            npm run make
-          fi
-      - name: Build Linux (unsigned, no publish)
-        if: matrix.platform == 'linux-x64'
-        shell: bash
-        env:
-          AO_RELEASE_REPO: ${{ github.repository }}
-          AO_PUBLISHED_BUILD: "1"
+          AO_RELEASE_REPO: ${{ env.UPDATE_REPO }}
+        run: npm run make
+      - name: Collect installer and compute digest
+        id: collect
         run: |
           set -euo pipefail
-          node_root="$(dirname "$(dirname "$(command -v node)")")"
-          go_root="$(go env GOROOT)"
-          case "$node_root" in /|/usr|/usr/local) echo "::error::unexpected node_root $node_root" >&2; exit 1 ;; esac
-          case "$go_root" in /|/usr|/usr/local) echo "::error::unexpected go_root $go_root" >&2; exit 1 ;; esac
-          go_path="$(go env GOPATH)"
-          go_cache="$(go env GOCACHE)"
-          mkdir -p "$go_path" "$go_cache"
-          mounts=(
-            -v "$HOME:$HOME"
-            -v "$node_root:$node_root:ro"
-            -v "$go_root:$go_root:ro"
-          )
-          for extra in "$GITHUB_WORKSPACE" "$go_path" "$go_cache" "${RUNNER_TEMP:-}"; do
-            [ -n "$extra" ] || continue
-            case "$extra" in "$HOME"/*|"$HOME") ;; *) mounts+=(-v "$extra:$extra") ;; esac
-          done
-          docker run --rm --user "$(id -u):$(id -g)" \
-            "${mounts[@]}" \
-            -w "$GITHUB_WORKSPACE/frontend" \
-            -e HOME="$HOME" \
-            -e PATH="$node_root/bin:$go_root/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
-            -e GOPATH="$go_path" \
-            -e GOCACHE="$go_cache" \
-            -e CXX=clang++-15 \
-            -e CI \
-            -e GITHUB_REPOSITORY \
-            -e GIT_CONFIG_COUNT=1 \
-            -e GIT_CONFIG_KEY_0=safe.directory \
-            -e GIT_CONFIG_VALUE_0="*" \
-            -e AO_RELEASE_REPO \
-            -e AO_PUBLISHED_BUILD \
-            -e AO_RELEASE_POSTHOG_KEY \
-            -e VITE_WORKOS_CLIENT_ID \
-            -e VITE_AO_TEAMS \
-            -e VITE_AO_POSTHOG_KEY \
-            -e VITE_AO_OFFICIAL_BUILD \
-            ao-ubuntu-2204-desktop \
-            bash -euo pipefail -c 'command -v clang++-15 && npm run make'
-      - name: Verify baked release telemetry
-        if: steps.release-telemetry.outputs.enabled == 'true'
-        run: node scripts/verify-release-telemetry.mjs
-      - name: Verify baked update feed repo
-        # app-update.yml is what electron-updater reads at runtime to build the
-        # feed URL; forge's prePackage hook writes it to the working dir and
-        # ships it via extraResource. If the baked owner/repo ever diverges from
-        # the repo publishing the release (org rename, fork misconfig), fail the
-        # build here instead of stranding installed clients on a redirect
-        # GitHub may some day stop honoring (#3523).
-        shell: bash
-        run: |
-          set -euo pipefail
-          owner="$(sed -n 's/^owner:[[:space:]]*//p' app-update.yml)"
-          repo="$(sed -n 's/^repo:[[:space:]]*//p' app-update.yml)"
-          echo "baked feed: $owner/$repo (expected $GITHUB_REPOSITORY)"
-          if [ "$owner/$repo" != "$GITHUB_REPOSITORY" ]; then
-            echo "::error::app-update.yml bakes $owner/$repo but this build publishes from $GITHUB_REPOSITORY" >&2
-            exit 1
-          fi
-      - name: Collect artifact and compute digest
-        shell: bash
-        env:
-          PLATFORM: ${{ matrix.platform }}
-        run: |
           mkdir -p dist-artifact
-          case "$PLATFORM" in
-            darwin-*)
-              # maker-zip output: out/make/zip/darwin/<arch>/<name>-<version>.zip
-              src="$(find out/make/zip/darwin -name '*.zip' | head -n1)"
-              name="agent-orchestrator-$PLATFORM.zip"
-              ;;
-            win32-*)
-              # NSIS (electron-builder) output: out/make/<productName> Setup <version>[-arm64].exe
-              src="$(find out/make -maxdepth 1 -name '*Setup*.exe' | head -n1)"
-              name="agent-orchestrator-$PLATFORM.exe"
-              ;;
-            linux-x64)
-              # AppImage (electron-builder) output: out/make/<productName>-<version>.AppImage
-              src="$(find out/make -maxdepth 1 -name '*.AppImage' | head -n1)"
-              name="agent-orchestrator-linux-x64.AppImage"
-              ;;
-            *)
-              echo "unknown platform: $PLATFORM" >&2
-              exit 1
-              ;;
-          esac
-          if [ -z "$src" ]; then echo "no build output found for $PLATFORM" >&2; exit 1; fi
+          src="out/make/Agent Orchestrator Setup $BUILD_VERSION.exe"
+          if [ ! -f "$src" ]; then echo "::error::missing $src"; ls -la out/make; exit 1; fi
+          name=agent-orchestrator-win32-x64.exe
           cp "$src" "dist-artifact/$name"
           hash="$(openssl dgst -sha256 "dist-artifact/$name" | awk '{print $NF}')"
-          # Pinned digest contract: a flat filename -> sha256 hex map, merged
-          # into one digests.json by the digests job below.
-          jq -n --arg f "$name" --arg h "$hash" \
-            '{($f): $h}' > "dist-artifact/$PLATFORM.digest.json"
-          echo "$PLATFORM: $name sha256=$hash" >> "$GITHUB_STEP_SUMMARY"
-      # From this workflow's own commit: inputs.ref may predate the checker.
-      - name: Check out ABI checker
-        if: matrix.platform == 'linux-x64'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: ${{ github.workflow_sha }}
-          path: abi-tools
-          sparse-checkout: frontend/scripts/check-linux-abi.mjs
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Verify Linux ELF ABI ceiling
-        if: matrix.platform == 'linux-x64'
-        shell: bash
-        run: |
-          set -euo pipefail
-          work=abi-extract
-          rm -rf "$work" && mkdir -p "$work"
-          trap 'rm -rf "$work"' EXIT
-          chmod +x dist-artifact/agent-orchestrator-linux-x64.AppImage
-          (cd "$work" && ../dist-artifact/agent-orchestrator-linux-x64.AppImage --appimage-extract > /dev/null)
-          node ../abi-tools/frontend/scripts/check-linux-abi.mjs "$work/squashfs-root"
-      # The receipt tool comes from this workflow's own pinned commit, never from
-      # inputs.ref: a release candidate built from an older stable source ref
-      # predates the tool and must still get receipts.
-      # Every receipt-only step is strict for release candidates and can never
-      # fail the platform job (and with it the artifact upload) otherwise.
-      - name: Check out packaging receipt tool
-        continue-on-error: ${{ needs.receipt-policy.outputs.required != 'true' }}
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: ${{ github.workflow_sha }}
-          path: receipt-tools
-          sparse-checkout: frontend/scripts/packaging-receipt.mjs
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      # Extract the exact file uploaded below and read its packaged version and
-      # executable architecture back out of it.
-      - name: Packaging receipt
-        id: receipt
-        continue-on-error: ${{ needs.receipt-policy.outputs.required != 'true' }}
-        shell: bash
-        env:
-          PLATFORM: ${{ matrix.platform }}
-          BUILD_VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          case "$PLATFORM" in
-            darwin-*) ext=zip ;;
-            win32-*) ext=exe ;;
-            linux-x64) ext=AppImage ;;
-          esac
-          artifact="dist-artifact/agent-orchestrator-$PLATFORM.$ext"
-          work=receipt-extract
-          rm -rf "$work" && mkdir -p "$work" dist-receipt
-          case "$PLATFORM" in
-            darwin-*)
-              ditto -x -k "$artifact" "$work"
-              root="$work"
-              ;;
-            win32-*)
-              # electron-builder's NSIS installer embeds the app as app-64.7z
-              # for x64 and app-arm64.7z for ARM64.
-              7z x -y "-o$work/installer" "$artifact" > /dev/null
-              case "$PLATFORM" in
-                win32-arm64) innerName=app-arm64.7z ;;
-                *) innerName=app-64.7z ;;
-              esac
-              inner="$(find "$work/installer" -name "$innerName" | head -n1)"
-              if [ -z "$inner" ]; then echo "no $innerName inside the NSIS installer" >&2; exit 1; fi
-              7z x -y "-o$work/app" "$inner" > /dev/null
-              root="$work/app"
-              ;;
-            linux-x64)
-              chmod +x "$artifact"
-              (cd "$work" && "../$artifact" --appimage-extract > /dev/null)
-              root="$work/squashfs-root"
-              ;;
-          esac
-          node ../receipt-tools/frontend/scripts/packaging-receipt.mjs build \
-            --platform "$PLATFORM" --artifact "$artifact" --extracted "$root" \
-            --version "$BUILD_VERSION" --source-sha "$(git rev-parse HEAD)" \
-            --digest-fragment "dist-artifact/$PLATFORM.digest.json" \
-            --out "dist-receipt/receipt-$PLATFORM.json"
-          rm -rf "$work"
-      - name: Upload packaging receipt
-        if: steps.receipt.outcome == 'success'
-        continue-on-error: ${{ needs.receipt-policy.outputs.required != 'true' }}
+          jq -n --arg f "$name" --arg h "$hash" '{($f): $h}' > dist-artifact/win32-x64.digest.json
+          echo "RUNNER_SHA256 $hash $name"
+          echo "win32-x64: $name sha256=$hash" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: receipt-${{ matrix.platform }}
-          path: frontend/dist-receipt/receipt-${{ matrix.platform }}.json
+          name: win
+          path: frontend/dist-artifact/agent-orchestrator-win32-x64.exe
           retention-days: 1
           if-no-files-found: error
-      # The deb maker in forge.config.ts also runs on linux; capture its output
-      # as a separate `linux-deb` artifact. It lives in its own dist-deb dir so
-      # the `linux` artifact's agent-orchestrator-linux-x64.* glob below cannot
-      # pick it up. Its digest is merged into the linux-x64 digest fragment so
-      # the digests job still reads one fragment per platform.
-      - name: Collect Linux .deb and compute digest
-        if: matrix.platform == 'linux-x64'
-        shell: bash
-        run: |
-          mkdir -p dist-deb
-          # maker-deb output: out/make/deb/x64/<name>_<version>_amd64.deb
-          src="$(find out/make -name '*.deb' | head -n1)"
-          if [ -z "$src" ]; then echo "no .deb output found" >&2; exit 1; fi
-          name="agent-orchestrator-linux-x64.deb"
-          cp "$src" "dist-deb/$name"
-          hash="$(openssl dgst -sha256 "dist-deb/$name" | awk '{print $NF}')"
-          jq --arg f "$name" --arg h "$hash" '. + {($f): $h}' \
-            dist-artifact/linux-x64.digest.json > dist-artifact/linux-x64.digest.json.tmp
-          mv dist-artifact/linux-x64.digest.json.tmp dist-artifact/linux-x64.digest.json
-          echo "linux-x64: $name sha256=$hash" >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload Linux .deb artifact
-        if: matrix.platform == 'linux-x64'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: linux-deb
-          path: frontend/dist-deb/agent-orchestrator-linux-x64.deb
-          retention-days: 1
-          if-no-files-found: error
-      # Same story for the rpm maker (Fedora/RHEL/openSUSE, issue #3405). It
-      # already runs here (the Ubuntu 22.04 build container ships rpmbuild), its output was just
-      # never collected. Own dir for the same reason as the deb: keep it out of
-      # the `linux` artifact's agent-orchestrator-linux-x64.* glob.
-      - name: Collect Linux .rpm and compute digest
-        if: matrix.platform == 'linux-x64'
-        shell: bash
-        run: |
-          mkdir -p dist-rpm
-          # maker-rpm output: out/make/rpm/x64/<name>-<version>-<revision>.x86_64.rpm
-          src="$(find out/make -name '*.rpm' | head -n1)"
-          if [ -z "$src" ]; then echo "no .rpm output found" >&2; exit 1; fi
-          name="agent-orchestrator-linux-x64.rpm"
-          cp "$src" "dist-rpm/$name"
-          hash="$(openssl dgst -sha256 "dist-rpm/$name" | awk '{print $NF}')"
-          jq --arg f "$name" --arg h "$hash" '. + {($f): $h}' \
-            dist-artifact/linux-x64.digest.json > dist-artifact/linux-x64.digest.json.tmp
-          mv dist-artifact/linux-x64.digest.json.tmp dist-artifact/linux-x64.digest.json
-          echo "linux-x64: $name sha256=$hash" >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload Linux .rpm artifact
-        if: matrix.platform == 'linux-x64'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: linux-rpm
-          path: frontend/dist-rpm/agent-orchestrator-linux-x64.rpm
-          retention-days: 1
-          if-no-files-found: error
-      - name: Upload artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: ${{ matrix.artifact }}
-          path: frontend/dist-artifact/agent-orchestrator-${{ matrix.platform }}.*
-          retention-days: 1
-          if-no-files-found: error
-      # The conductor uploads these to the ao-electron Sentry project with
-      # `sentry-cli sourcemaps upload`; debug IDs match them to the shipped
-      # bundles. This workflow holds no Sentry token. .vite/build holds main and
-      # the three preloads (preload, annotate-preload, privacy-guide-preload);
-      # the renderer assets include the diff-parser worker.
-      - name: Upload Sentry source maps
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: sentry-sourcemaps-${{ matrix.platform }}
-          path: |
-            frontend/.vite/build/*.js
-            frontend/.vite/build/*.js.map
-            frontend/.vite/renderer/main_window/assets/*.js
-            frontend/.vite/renderer/main_window/assets/*.js.map
-          if-no-files-found: error
-          retention-days: 1
       - name: Upload digest
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: digest-${{ matrix.platform }}
-          path: frontend/dist-artifact/${{ matrix.platform }}.digest.json
+          name: digest-win32-x64
+          path: frontend/dist-artifact/win32-x64.digest.json
           retention-days: 1
           if-no-files-found: error
-
-  # Not in the matrix: Linux arm64 has no desktop app, only the headless host package.
-  host-linux-arm64:
-    uses: ./.github/workflows/linux-arm64-host.yml
-    with:
-      ref: ${{ inputs.ref }}
-      version: ${{ inputs.version }}
-
-  # Headless host packages for macOS (unsigned, like the app) and Linux x64.
-  host-packages:
-    uses: ./.github/workflows/host-packages.yml
-    with:
-      ref: ${{ inputs.ref }}
-      version: ${{ inputs.version }}
-
-  # Merge the per-platform digest fragments into one digests.json artifact so
-  # a downstream consumer reads every expected hash from a single file.
-  digests:
-    needs: [build, host-linux-arm64, host-packages]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          pattern: digest-*
-          merge-multiple: true
-      - name: Merge digests
-        shell: bash
+      - name: Verify installer version resource
+        shell: pwsh
         run: |
-          jq -s 'add' ./*.digest.json > digests.json
-          { echo '### Artifact digests'; echo '```json'; cat digests.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: digests
-          path: digests.json
-          retention-days: 1
-          if-no-files-found: error
-
-  # One artifact holding every packaging receipt. A release candidate needs one
-  # per target the requested ref builds (five on current refs); any other
-  # version uploads whatever receipts exist without failing.
-  receipts:
-    needs: [receipt-policy, build, build-matrix]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    continue-on-error: ${{ needs.receipt-policy.outputs.required != 'true' }}
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          pattern: receipt-*
-          path: receipts
-          merge-multiple: true
-      - name: Check receipts
-        shell: bash
-        env:
-          WIN32_ARM64: ${{ needs.build-matrix.outputs.win32-arm64 }}
+          $info = (Get-Item dist-artifact/agent-orchestrator-win32-x64.exe).VersionInfo
+          $info | Format-List ProductName, ProductVersion, FileVersion
+          if ("$($info.ProductVersion)".Trim() -ne $env:BUILD_VERSION) { throw "installer ProductVersion is '$($info.ProductVersion)'" }
+      # Everything below is read back out of the installer itself.
+      - name: Extract installer
         run: |
           set -euo pipefail
-          platforms="darwin-arm64 darwin-x64 win32-x64 linux-x64"
-          if [ "$WIN32_ARM64" = "true" ]; then platforms="$platforms win32-arm64"; fi
-          for platform in $platforms; do
-            file="receipts/receipt-$platform.json"
-            if [ ! -f "$file" ]; then echo "::error::missing packaging receipt for $platform"; exit 1; fi
-            jq -e '.schema == "ao.desktop.packaging-receipt" and .schema_version == 1 and .stage == "build-output"' "$file" > /dev/null
+          7z x -y -ox/installer dist-artifact/agent-orchestrator-win32-x64.exe > /dev/null
+          inner="$(find x/installer -name app-64.7z | head -n1)"
+          [ -n "$inner" ] || { echo "::error::no app-64.7z inside the installer"; exit 1; }
+          7z x -y -ox/app "$inner" > /dev/null
+          ls x/app/resources
+      - name: Verify packaged app version and architecture
+        run: |
+          node scripts/packaging-receipt.mjs build \
+            --platform win32-x64 --artifact dist-artifact/agent-orchestrator-win32-x64.exe --extracted x/app \
+            --version "$BUILD_VERSION" --source-sha "$(git rev-parse HEAD)" \
+            --digest-fragment dist-artifact/win32-x64.digest.json --out x/receipt.json
+          cat x/receipt.json
+      - name: Verify bundled daemon
+        run: |
+          set -euo pipefail
+          out="$(x/app/resources/daemon/ao.exe --version)"
+          echo "$out"
+          [[ "$out" == *"$BUILD_VERSION"* && "$out" == *"commit ${EXPECTED_SHA:0:12}"* ]] || { echo "::error::unexpected daemon version"; exit 1; }
+      - name: Verify bundled ACP runtime
+        run: |
+          set -euo pipefail
+          rt=x/app/resources/acp-runtime
+          adapter="$rt/node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js"
+          for f in "$rt/node/node.exe" "$rt/claude-host.mjs" "$adapter"; do
+            [ -s "$f" ] || { echo "::error::missing $f"; exit 1; }
           done
-          { echo '### Packaging receipts'; echo '```json'; jq -s . receipts/receipt-*.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: ${{ !cancelled() }}
-        with:
-          name: packaging-receipts
-          path: receipts/receipt-*.json
-          retention-days: 1
-          if-no-files-found: ${{ needs.receipt-policy.outputs.required == 'true' && 'error' || 'warn' }}
+          echo "node $("$rt/node/node.exe" --version), $(find "$rt" -type f | wc -l) files (source: $(find resources/acp-runtime -type f | wc -l))"
+          "$rt/node/node.exe" --check "$rt/claude-host.mjs"
+          init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}'
+          reply="$( (echo "$init"; sleep 15) | timeout 60 "$rt/node/node.exe" "$adapter" 2>&1 | head -c 2000 || true)"
+          echo "$reply"
+          if grep -q '"protocolVersion"' <<<"$reply"; then echo "ACP adapter answered initialize"; else echo "::warning::ACP adapter did not answer initialize"; fi
+      - name: Verify update feed, client ID and unofficial build
+        run: |
+          set -euo pipefail
+          cat x/app/resources/app-update.yml
+          owner="$(sed -n 's/^owner:[[:space:]]*//p' x/app/resources/app-update.yml | tr -d '\r')"
+          repo="$(sed -n 's/^repo:[[:space:]]*//p' x/app/resources/app-update.yml | tr -d '\r')"
+          [ "$owner/$repo" = "$UPDATE_REPO" ] || { echo "::error::app-update.yml bakes $owner/$repo"; exit 1; }
+          id="$(sed -n 's/^const DEFAULT_WORKOS_CLIENT_ID = "\(.*\)";.*/\1/p' src/renderer/lib/cloud-session.ts | tr -d '\r')"
+          [ -n "$id" ] || { echo "::error::no default client ID in source"; exit 1; }
+          grep -rqF "$id" .vite/renderer/main_window/assets || { echo "::error::renderer lacks the default client ID"; exit 1; }
+          grep -qF "$id" .vite/build/main.js || { echo "::error::main lacks the default client ID"; exit 1; }
+          [ -z "${AO_PUBLISHED_BUILD:-}${AO_RELEASE_POSTHOG_KEY:-}${VITE_AO_OFFICIAL_BUILD:-}" ] || { echo "::error::official build variables are set"; exit 1; }
+          [ -z "$(find .vite -name '*.map')" ] || { echo "::error::source maps were emitted"; exit 1; }
+          echo "feed $owner/$repo, default client ID baked, no source maps, not an official build"
