@@ -510,14 +510,14 @@ func TestListRetiresAPassOnlyOverrideReviewerAfterItsPassEnds(t *testing.T) {
 	if _, err := eng.List(ctx, worker.ID); err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	codex, ok, err := store.GetReviewBySessionAndHarness(ctx, worker.ID, domain.ReviewerCodex)
+	codex, ok, err := store.GetReviewBySessionAndReviewer(ctx, worker.ID, domain.ReviewerKey{Harness: domain.ReviewerCodex})
 	if err != nil || !ok {
 		t.Fatalf("codex review row: ok=%v err=%v", ok, err)
 	}
 	if !codex.IsArchived || codex.ReviewerActivityState != domain.ActivityExited {
 		t.Fatalf("codex row = archived=%v state=%q, want retired", codex.IsArchived, codex.ReviewerActivityState)
 	}
-	claude, _, err := store.GetReviewBySessionAndHarness(ctx, worker.ID, domain.ReviewerClaudeCode)
+	claude, _, err := store.GetReviewBySessionAndReviewer(ctx, worker.ID, domain.ReviewerKey{Harness: domain.ReviewerClaudeCode})
 	if err != nil {
 		t.Fatalf("claude review row: %v", err)
 	}
@@ -534,7 +534,7 @@ func TestListRetiresAPassOnlyOverrideReviewerAfterItsPassEnds(t *testing.T) {
 	if !res.Created || res.ReviewerSurface.Harness != domain.ReviewerCodex || res.ReviewerSurface.ReviewID != codex.ID {
 		t.Fatalf("result = %+v, want a revived codex reviewer surface", res)
 	}
-	revived, _, err := store.GetReviewBySessionAndHarness(ctx, worker.ID, domain.ReviewerCodex)
+	revived, _, err := store.GetReviewBySessionAndReviewer(ctx, worker.ID, domain.ReviewerKey{Harness: domain.ReviewerCodex})
 	if err != nil {
 		t.Fatalf("revived codex review row: %v", err)
 	}

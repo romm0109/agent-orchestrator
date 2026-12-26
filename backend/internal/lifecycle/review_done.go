@@ -442,7 +442,11 @@ func formatReviewDoneNotice(run domain.ReviewRun) string {
 	var msg strings.Builder
 	fmt.Fprintf(&msg, "AO review done: %s\nPR: %s\nReviewed commit: %s\nRun: %s", reviewDoneVerdict(run), domain.SanitizeControlChars(run.PRURL), domain.SanitizeControlChars(run.TargetSHA), run.ID)
 	if run.Harness != "" {
-		fmt.Fprintf(&msg, "\nReviewer: %s", run.Harness)
+		if run.ReviewerName != "" {
+			fmt.Fprintf(&msg, "\nReviewer: %s on %s", domain.SanitizeControlChars(run.ReviewerName), run.Harness)
+		} else {
+			fmt.Fprintf(&msg, "\nReviewer: %s", run.Harness)
+		}
 		if run.ReviewerModel != "" {
 			fmt.Fprintf(&msg, " (model %s)", domain.SanitizeControlChars(run.ReviewerModel))
 		}

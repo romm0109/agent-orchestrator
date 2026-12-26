@@ -104,6 +104,10 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
 - Review routes: `/sessions/{sessionId}/reviews` with its trigger, submit, cancel,
   kill, restore, rerequest, switch and comment-resolve actions, and the reviewer
   conversation under `/reviews/{reviewId}/conversation`.
+- Custom reviewers over the API only, no screens yet: `/reviewers` and
+  `/projects/{id}/reviewers`. They run on demand with
+  `ao review trigger --reviewer`, beside the built-in reviewer or each other.
+  Automatic mode and extra capabilities are refused for now.
 - Interactive reviewer adapters: Aider, Agy, Amp, Auggie, Autohand,
   Claude Code, Cline, Codex, GitHub Copilot, Crush, Cursor, Devin, Droid,
   Grok, Kilo Code, Kimchi, Kiro, Kimi, Muse, OpenCode 1 and 2, and Pi.

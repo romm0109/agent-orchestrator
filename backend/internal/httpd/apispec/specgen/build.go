@@ -404,21 +404,30 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	// observe/ownership
 	"OwnershipOwner": "ReportingOwner",
 	// domain
-	"DomainProjectID":                 "ProjectID",
-	"DomainSessionID":                 "SessionID",
-	"DomainIssueID":                   "IssueID",
-	"DomainSession":                   "Session",
-	"DomainSessionProvisionStep":      "SessionProvisionStep",
-	"DomainSessionBranchState":        "SessionBranchState",
-	"DomainSessionStaleBinary":        "SessionStaleBinary",
-	"DomainSessionWait":               "SessionWait",
-	"DomainProjectConfig":             "ProjectConfig",
-	"DomainTrackerIntakeConfig":       "TrackerIntakeConfig",
-	"ControllersTriggerReviewRequest": "TriggerReviewRequest",
-	"DomainContainerReapConfig":       "ContainerReapConfig",
-	"DomainAttributionConfig":         "AttributionConfig",
-	"DomainAgentConfig":               "AgentConfig",
-	"DomainRoleOverride":              "RoleOverride",
+	"DomainProjectID":                         "ProjectID",
+	"DomainSessionID":                         "SessionID",
+	"DomainIssueID":                           "IssueID",
+	"DomainSession":                           "Session",
+	"DomainSessionProvisionStep":              "SessionProvisionStep",
+	"DomainSessionBranchState":                "SessionBranchState",
+	"DomainSessionStaleBinary":                "SessionStaleBinary",
+	"DomainSessionWait":                       "SessionWait",
+	"DomainProjectConfig":                     "ProjectConfig",
+	"DomainTrackerIntakeConfig":               "TrackerIntakeConfig",
+	"ControllersTriggerReviewRequest":         "TriggerReviewRequest",
+	"ControllersReviewerSettings":             "ReviewerSettings",
+	"ControllersCreateReviewerRequest":        "CreateReviewerRequest",
+	"ControllersReviewerProfileResponse":      "ReviewerProfile",
+	"ControllersListReviewersResponse":        "ListReviewersResponse",
+	"ControllersBuiltInReviewerResponse":      "BuiltInReviewer",
+	"ControllersProjectReviewerResponse":      "ProjectReviewer",
+	"ControllersListProjectReviewersResponse": "ListProjectReviewersResponse",
+	"ControllersSetProjectReviewerRequest":    "SetProjectReviewerRequest",
+	"DomainReviewerCapabilities":              "ReviewerCapabilities",
+	"DomainContainerReapConfig":               "ContainerReapConfig",
+	"DomainAttributionConfig":                 "AttributionConfig",
+	"DomainAgentConfig":                       "AgentConfig",
+	"DomainRoleOverride":                      "RoleOverride",
 	// httpd/controllers (wire envelopes)
 	"ControllersListProjectsResponse":                     "ListProjectsResponse",
 	"ControllersProjectResponse":                          "ProjectResponse",
@@ -1155,6 +1164,7 @@ func operations() []operation {
 	ops = append(ops, automationOperations()...)
 	ops = append(ops, prOperations()...)
 	ops = append(ops, reviewOperations()...)
+	ops = append(ops, reviewerOperations()...)
 	ops = append(ops, notificationOperations()...)
 	ops = append(ops, reportOperations()...)
 	ops = append(ops, followUpOperations()...)
@@ -1411,6 +1421,62 @@ func reportOperations() []operation {
 			{http.StatusInternalServerError, envelope.APIError{}},
 			{http.StatusNotImplemented, envelope.APIError{}},
 		},
+	}}
+}
+
+func reviewerOperations() []operation {
+	errs := []respUnit{
+		{http.StatusBadRequest, envelope.APIError{}},
+		{http.StatusNotFound, envelope.APIError{}},
+		{http.StatusConflict, envelope.APIError{}},
+		{http.StatusInternalServerError, envelope.APIError{}},
+		{http.StatusNotImplemented, envelope.APIError{}},
+	}
+	return []operation{{
+		method: http.MethodGet, path: "/api/v1/reviewers", id: "listReviewers", tag: "reviews",
+		summary: "List every custom reviewer",
+		resps: []respUnit{
+			{http.StatusOK, controllers.ListReviewersResponse{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}, {
+		method: http.MethodPost, path: "/api/v1/reviewers", id: "createReviewer", tag: "reviews",
+		summary: "Create a global or project custom reviewer",
+		reqBody: controllers.CreateReviewerRequest{},
+		resps:   append([]respUnit{{http.StatusCreated, controllers.ReviewerProfileResponse{}}}, errs...),
+	}, {
+		method: http.MethodPut, path: "/api/v1/reviewers/{reviewerId}", id: "updateReviewer", tag: "reviews",
+		summary:    "Replace a custom reviewer's settings; a running review keeps the old ones",
+		pathParams: []any{controllers.ReviewerIDParam{}},
+		reqBody:    controllers.ReviewerSettings{},
+		resps:      append([]respUnit{{http.StatusOK, controllers.ReviewerProfileResponse{}}}, errs...),
+	}, {
+		method: http.MethodDelete, path: "/api/v1/reviewers/{reviewerId}", id: "deleteReviewer", tag: "reviews",
+		summary:    "Delete a custom reviewer and keep its past reviews",
+		pathParams: []any{controllers.ReviewerIDParam{}},
+		resps: []respUnit{
+			{http.StatusNoContent, nil},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}, {
+		method: http.MethodGet, path: "/api/v1/projects/{id}/reviewers", id: "listProjectReviewers", tag: "projects",
+		summary:    "List a project's built-in reviewer and the custom reviewers it owns or can turn on",
+		pathParams: []any{controllers.ProjectIDParam{}},
+		resps: []respUnit{
+			{http.StatusOK, controllers.ListProjectReviewersResponse{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}, {
+		method: http.MethodPut, path: "/api/v1/projects/{id}/reviewers/{reviewerId}", id: "setProjectReviewer", tag: "projects",
+		summary:    "Turn a custom reviewer on or off in a project and set when it runs",
+		pathParams: []any{controllers.ProjectIDParam{}, controllers.ReviewerIDParam{}},
+		reqBody:    controllers.SetProjectReviewerRequest{},
+		resps:      append([]respUnit{{http.StatusOK, controllers.ProjectReviewerResponse{}}}, errs...),
 	}}
 }
 

@@ -8992,6 +8992,110 @@ paths:
       summary: Replace one repo's own setup
       tags:
       - projects
+  /api/v1/projects/{id}/reviewers:
+    get:
+      operationId: listProjectReviewers
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListProjectReviewersResponse'
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List a project's built-in reviewer and the custom reviewers it owns
+        or can turn on
+      tags:
+      - projects
+  /api/v1/projects/{id}/reviewers/{reviewerId}:
+    put:
+      operationId: setProjectReviewer
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      - description: Custom reviewer id.
+        in: path
+        name: reviewerId
+        required: true
+        schema:
+          description: Custom reviewer id.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetProjectReviewerRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectReviewer'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Turn a custom reviewer on or off in a project and set when it runs
+      tags:
+      - projects
   /api/v1/projects/{id}/routines:
     get:
       operationId: listProjectRoutines
@@ -10565,6 +10669,171 @@ paths:
       summary: Persist a worker report for later orchestrator delivery
       tags:
       - reports
+  /api/v1/reviewers:
+    get:
+      operationId: listReviewers
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListReviewersResponse'
+          description: OK
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List every custom reviewer
+      tags:
+      - reviews
+    post:
+      operationId: createReviewer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReviewerRequest'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProfile'
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Create a global or project custom reviewer
+      tags:
+      - reviews
+  /api/v1/reviewers/{reviewerId}:
+    delete:
+      operationId: deleteReviewer
+      parameters:
+      - description: Custom reviewer id.
+        in: path
+        name: reviewerId
+        required: true
+        schema:
+          description: Custom reviewer id.
+          type: string
+      responses:
+        "204":
+          description: No Content
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Delete a custom reviewer and keep its past reviews
+      tags:
+      - reviews
+    put:
+      operationId: updateReviewer
+      parameters:
+      - description: Custom reviewer id.
+        in: path
+        name: reviewerId
+        required: true
+        schema:
+          description: Custom reviewer id.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewerSettings'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProfile'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Replace a custom reviewer's settings; a running review keeps the old
+        ones
+      tags:
+      - reviews
   /api/v1/reviews/{reviewId}/conversation:
     get:
       operationId: getReviewerConversation
@@ -10965,13 +11234,13 @@ paths:
     post:
       operationId: setReviewActivity
       parameters:
-      - description: Reviewer session identifier, currently the per-harness review
+      - description: Reviewer session identifier, currently the per-reviewer review
           row id.
         in: path
         name: reviewSessionID
         required: true
         schema:
-          description: Reviewer session identifier, currently the per-harness review
+          description: Reviewer session identifier, currently the per-reviewer review
             row id.
           type: string
       requestBody:
@@ -27165,6 +27434,23 @@ components:
       - transport
       - target
       type: object
+    BuiltInReviewer:
+      properties:
+        effort:
+          type: string
+        harness:
+          type: string
+        mode:
+          enum:
+          - on_demand
+          - automatic
+          type: string
+        model:
+          type: string
+      required:
+      - harness
+      - mode
+      type: object
     CancelReviewResponse:
       properties:
         reviewerHandleId:
@@ -32427,6 +32713,62 @@ components:
       required:
       - id
       type: object
+    CreateReviewerRequest:
+      properties:
+        capabilities:
+          $ref: '#/components/schemas/ReviewerCapabilities'
+          description: 'What the reviewer may do beyond reading code. Not available
+            yet: anything turned on returns 409 REVIEWER_CAPABILITY_UNAVAILABLE.'
+        effort:
+          description: Omit for the model's default effort.
+          type: string
+        harness:
+          enum:
+          - claude-code
+          - codex
+          - copilot
+          - cursor
+          - kilocode
+          - opencode
+          - opencode-v2
+          - kiro
+          - pi
+          - agy
+          - devin
+          - droid
+          - kimi
+          - kimchi
+          - muse
+          - amp
+          - aider
+          - grok
+          - crush
+          - auggie
+          - cline
+          - autohand
+          type: string
+        instructions:
+          description: What this reviewer checks. Added to the project's reviewer
+            rules; it cannot loosen the reviewer's restrictions.
+          type: string
+        model:
+          description: Omit for the agent's default model.
+          type: string
+        name:
+          description: Display name, unique among the project's own reviewers or among
+            global ones.
+          type: string
+        projectId:
+          description: Owning project. Omit for a global reviewer any project can
+            turn on.
+          type: string
+        timeLimitMinutes:
+          description: Longest one review may run, 1 to 1440 minutes. Omit for 60.
+          type: integer
+      required:
+      - name
+      - harness
+      type: object
     DegradedProject:
       properties:
         id:
@@ -33023,6 +33365,8 @@ components:
         harness:
           type: string
         mode:
+          type: string
+        profileId:
           type: string
         reviewId:
           type: string
@@ -34362,6 +34706,18 @@ components:
       - truncated
       - summary
       type: object
+    ListProjectReviewersResponse:
+      properties:
+        builtIn:
+          $ref: '#/components/schemas/BuiltInReviewer'
+        reviewers:
+          items:
+            $ref: '#/components/schemas/ProjectReviewer'
+          type: array
+      required:
+      - builtIn
+      - reviewers
+      type: object
     ListProjectsResponse:
       properties:
         projects:
@@ -34393,6 +34749,15 @@ components:
       required:
       - reports
       - recordsDeliveredTurn
+      type: object
+    ListReviewersResponse:
+      properties:
+        reviewers:
+          items:
+            $ref: '#/components/schemas/ReviewerProfile'
+          type: array
+      required:
+      - reviewers
       type: object
     ListReviewsResponse:
       properties:
@@ -35639,6 +36004,10 @@ components:
       type: object
     PRReviewState:
       properties:
+        customRuns:
+          items:
+            $ref: '#/components/schemas/ReviewRun'
+          type: array
         latestRun:
           $ref: '#/components/schemas/ReviewRun'
         prNumber:
@@ -36123,6 +36492,24 @@ components:
           $ref: '#/components/schemas/Project'
       required:
       - project
+      type: object
+    ProjectReviewer:
+      properties:
+        enabled:
+          description: Whether the project uses this reviewer. A project's own reviewers
+            are always on.
+          type: boolean
+        mode:
+          enum:
+          - on_demand
+          - automatic
+          type: string
+        reviewer:
+          $ref: '#/components/schemas/ReviewerProfile'
+      required:
+      - reviewer
+      - enabled
+      - mode
       type: object
     ProjectSummary:
       properties:
@@ -37433,7 +37820,11 @@ components:
           - string
         prUrl:
           type: string
+        profileId:
+          type: string
         reviewId:
+          type: string
+        reviewerName:
           type: string
         sessionId:
           type: string
@@ -37455,6 +37846,8 @@ components:
           type: string
         targetSha:
           type: string
+        timeLimitMinutes:
+          type: integer
         triggerSource:
           enum:
           - manual
@@ -37509,6 +37902,137 @@ components:
       - review
       - reviews
       - reviewerHandleId
+      type: object
+    ReviewerCapabilities:
+      properties:
+        commands:
+          items:
+            type: string
+          type: array
+        liveTesting:
+          type: boolean
+        mcp:
+          type: boolean
+        web:
+          type: boolean
+      type: object
+    ReviewerProfile:
+      properties:
+        capabilities:
+          $ref: '#/components/schemas/ReviewerCapabilities'
+          description: 'What the reviewer may do beyond reading code. Not available
+            yet: anything turned on returns 409 REVIEWER_CAPABILITY_UNAVAILABLE.'
+        createdAt:
+          format: date-time
+          type: string
+        effort:
+          description: Omit for the model's default effort.
+          type: string
+        harness:
+          enum:
+          - claude-code
+          - codex
+          - copilot
+          - cursor
+          - kilocode
+          - opencode
+          - opencode-v2
+          - kiro
+          - pi
+          - agy
+          - devin
+          - droid
+          - kimi
+          - kimchi
+          - muse
+          - amp
+          - aider
+          - grok
+          - crush
+          - auggie
+          - cline
+          - autohand
+          type: string
+        id:
+          type: string
+        instructions:
+          description: What this reviewer checks. Added to the project's reviewer
+            rules; it cannot loosen the reviewer's restrictions.
+          type: string
+        model:
+          description: Omit for the agent's default model.
+          type: string
+        name:
+          description: Display name, unique among the project's own reviewers or among
+            global ones.
+          type: string
+        projectId:
+          description: Owning project; empty for a global reviewer.
+          type: string
+        timeLimitMinutes:
+          description: Longest one review may run, 1 to 1440 minutes. Omit for 60.
+          type: integer
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+      - id
+      - name
+      - harness
+      - createdAt
+      - updatedAt
+      type: object
+    ReviewerSettings:
+      properties:
+        capabilities:
+          $ref: '#/components/schemas/ReviewerCapabilities'
+          description: 'What the reviewer may do beyond reading code. Not available
+            yet: anything turned on returns 409 REVIEWER_CAPABILITY_UNAVAILABLE.'
+        effort:
+          description: Omit for the model's default effort.
+          type: string
+        harness:
+          enum:
+          - claude-code
+          - codex
+          - copilot
+          - cursor
+          - kilocode
+          - opencode
+          - opencode-v2
+          - kiro
+          - pi
+          - agy
+          - devin
+          - droid
+          - kimi
+          - kimchi
+          - muse
+          - amp
+          - aider
+          - grok
+          - crush
+          - auggie
+          - cline
+          - autohand
+          type: string
+        instructions:
+          description: What this reviewer checks. Added to the project's reviewer
+            rules; it cannot loosen the reviewer's restrictions.
+          type: string
+        model:
+          description: Omit for the agent's default model.
+          type: string
+        name:
+          description: Display name, unique among the project's own reviewers or among
+            global ones.
+          type: string
+        timeLimitMinutes:
+          description: Longest one review may run, 1 to 1440 minutes. Omit for 60.
+          type: integer
+      required:
+      - name
+      - harness
       type: object
     RoleOverride:
       properties:
@@ -39689,6 +40213,20 @@ components:
       required:
       - permissions
       type: object
+    SetProjectReviewerRequest:
+      properties:
+        enabled:
+          type: boolean
+        mode:
+          description: When the reviewer runs. automatic is not available for custom
+            reviewers yet and returns 409 REVIEWER_AUTOMATIC_UNAVAILABLE.
+          enum:
+          - on_demand
+          - automatic
+          type: string
+      required:
+      - enabled
+      type: object
     SetReviewActivityRequest:
       properties:
         agentSessionId:
@@ -41577,6 +42115,11 @@ components:
             reuses an active pass from the same reviewer; an agent's rerun returns
             409 REVIEW_ALREADY_RUNNING instead.
           type: boolean
+        reviewer:
+          description: Custom reviewer to run, by id or name. It must be turned on
+            in the session's project, and brings its own agent settings, so it cannot
+            be combined with harness or agentConfig. Omit for the built-in reviewer.
+          type: string
         source:
           description: 'Who requested the pass: manual (a person, the default) or
             agent (an AO session through the CLI).'

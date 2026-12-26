@@ -639,7 +639,7 @@ SELECT
             AND NOT EXISTS (
                 SELECT 1 FROM review_run newer
                 WHERE newer.pr_url = old_request.pr_url
-                  AND newer.harness = old_request.harness
+                  AND newer.harness = old_request.harness AND newer.profile_id = old_request.profile_id
                   AND newer.verdict IN ('approved', 'changes_requested')
                   AND (newer.created_at > old_request.created_at
                        OR (newer.created_at = old_request.created_at AND newer.id > old_request.id))
@@ -904,7 +904,7 @@ SELECT
             AND NOT EXISTS (
                 SELECT 1 FROM review_run newer
                 WHERE newer.pr_url = old_request.pr_url
-                  AND newer.harness = old_request.harness
+                  AND newer.harness = old_request.harness AND newer.profile_id = old_request.profile_id
                   AND newer.verdict IN ('approved', 'changes_requested')
                   AND (newer.created_at > old_request.created_at
                        OR (newer.created_at = old_request.created_at AND newer.id > old_request.id))

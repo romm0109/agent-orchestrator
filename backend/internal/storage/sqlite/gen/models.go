@@ -782,6 +782,12 @@ type Project struct {
 	IdentityRevision int64
 }
 
+type ProjectReviewer struct {
+	ProjectID domain.ProjectID
+	ProfileID string
+	Mode      domain.ReviewerMode
+}
+
 type Report struct {
 	ID                     string
 	SessionID              string
@@ -846,6 +852,7 @@ type Review struct {
 	ControllerError        string
 	IsArchived             bool
 	WorkspaceCheckoutRunID string
+	ProfileID              string
 }
 
 type ReviewRun struct {
@@ -878,6 +885,23 @@ type ReviewRun struct {
 	CancelRequestedAt       sql.NullTime
 	EndedAt                 sql.NullTime
 	RequesterSessionID      domain.SessionID
+	ProfileID               string
+	ReviewerName            string
+	TimeLimitMinutes        int64
+}
+
+type ReviewerProfile struct {
+	ID               string
+	ProjectID        *domain.ProjectID
+	Name             string
+	Instructions     string
+	Harness          domain.ReviewerHarness
+	Model            string
+	Effort           string
+	Capabilities     string
+	TimeLimitMinutes int64
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 type Session struct {

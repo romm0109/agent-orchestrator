@@ -59,7 +59,9 @@ ao review ls [worker-session-id] [flags]
 `--json` prints `{reviewerHandleId, reviews[]}`. Each review has `prUrl`,
 `prNumber`, `status` and `latestRun` (`status`, `verdict` (`approved` or
 `changes_requested`, or empty while the run is still going or when it
-failed, was cancelled or was superseded), `body`, `failureReason`).
+failed, was cancelled or was superseded), `body`, `failureReason`). `status`
+and `latestRun` describe the built-in reviewer. `customRuns[]` holds the newest
+pass of each custom reviewer on the same commit, with its `reviewerName`.
 
 **Example:**
 
@@ -152,6 +154,7 @@ ao review trigger [worker-session-id] [flags]
 | `--agent string` | Reviewer agent for this pass only (alias `--harness`); the temporary reviewer retires when its pass ends | Session reviewer, then project reviewer, then the project's default worker agent |
 | `--model string` | Reviewer model for this pass only | As above |
 | `--effort string` | Reviewer reasoning effort for this pass only | As above |
+| `--reviewer string` | Custom reviewer to run, by name or id. It must be turned on in the project and brings its own agent settings, so it cannot be combined with `--agent`, `--model` or `--effort` | The built-in reviewer |
 | `--rerun` | Review a head that already has a review again, or add a reviewer with a different agent alongside one that is still running | - |
 | `--no-inject` | Leave the session's review auto-inject setting unchanged | Auto-inject is turned on |
 
@@ -163,7 +166,8 @@ A head that is already being reviewed, or already has a review, is not reviewed
 again: the command exits 1 with `REVIEW_ALREADY_RUNNING` or
 `REVIEW_HEAD_ALREADY_REVIEWED` and says what to do. Push new commits, or pass
 `--rerun`. The trigger re-reads the PR from the provider first; if you
-just pushed and it still says already reviewed, wait a few seconds and retry. The same reviewer agent never runs twice on one head at the same time.
+just pushed and it still says already reviewed, wait a few seconds and retry. The same reviewer never runs twice on one head at the same time.
+Each custom reviewer is a separate reviewer, even when two use the same agent: another reviewer's review or running pass does not stop it.
 
 By default the command turns on the worker session's review auto-inject. The
 reviewer posts an inline GitHub comment for each change it requires, and AO
@@ -179,6 +183,11 @@ ao review trigger
 ```bash
 # Orchestrator: review a worker's PR with a specific reviewer
 ao review trigger mer-3 --agent codex --model gpt-5.5
+```
+
+```bash
+# Run a custom reviewer next to the built-in one
+ao review trigger --reviewer "Security"
 ```
 
 ```bash
