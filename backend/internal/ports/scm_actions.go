@@ -104,6 +104,29 @@ type SCMReviewRequester interface {
 	RequestReview(ctx context.Context, request SCMReviewRequest) error
 }
 
+// SCMReviewComment is one comment on a line of a pull request's diff.
+type SCMReviewComment struct {
+	Path string
+	Line int
+	Side string
+	Body string
+}
+
+// SCMReviewPostRequest posts one comment-only review on CommitSHA.
+type SCMReviewPostRequest struct {
+	PR        SCMPRRef
+	CommitSHA string
+	Body      string
+	Comments  []SCMReviewComment
+}
+
+// SCMReviewPoster posts pull-request reviews through an SCM provider and
+// returns the review id. A refused review, such as one with a comment outside
+// the diff, returns ErrSCMRejected.
+type SCMReviewPoster interface {
+	PostReview(ctx context.Context, request SCMReviewPostRequest) (string, error)
+}
+
 // SCMReviewResolveRequest asks the provider to resolve one review thread.
 type SCMReviewResolveRequest struct {
 	PR       SCMPRRef

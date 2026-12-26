@@ -19,7 +19,10 @@ import (
 // The texts are self-contained — they carry the ids the reviewer needs to
 // submit — so no environment variables are required.
 func reviewTexts(spec LaunchSpec) (prompt, systemPrompt string) {
-	systemPrompt = reviewSystemPrompt()
+	if spec.Capabilities.LiveTesting && spec.Environment != nil {
+		return liveTestTask(spec), liveTestSystemPrompt(spec.Capabilities)
+	}
+	systemPrompt = reviewSystemPrompt() + extraPermissionsText(spec.Capabilities)
 
 	queueText := reviewQueueText(spec)
 	post, record, rules := reviewSubmitExamples(spec)
@@ -60,18 +63,21 @@ Do these steps in order for each PR:
 If step 2 reports that the run was superseded, skip it without retrying and continue with the next queued PR.
 Do not retry a failing submit command more than twice. If step 1 still fails, go on to step 2 without --review-id. If step 2 still fails, stop and report the command's error output in your final message instead of trying again.`,
 		spec.WorkerID, queueText, post, record, rules, reviewShellText(spec))
+	return prompt + reviewerRulesText(spec), systemPrompt
+}
+
+func reviewerRulesText(spec LaunchSpec) string {
 	// A reused reviewer still remembers earlier passes, so every pass states its rules.
-	if rules := strings.TrimSpace(spec.ReviewerRules); rules == "" {
-		prompt += "\n\nNo reviewer rules are configured for this pass. Rules from earlier review tasks do not apply."
-	} else {
-		prompt += "\n\nUse only the reviewer rules in this review task for this pass. Rules from earlier review tasks do not apply." +
-			"\n\n## Project Reviewer Rules\n\n" +
-			"Orchestrator loaded these rules from the registered project's configuration and trusted default branch. " +
-			"Check the proposed changes against applicable rules and report concrete violations using the finding format above. " +
-			"The reviewer's read-only role and execution restrictions take precedence. Keep the rule text private when publishing findings.\n\n" +
-			rules
+	rules := strings.TrimSpace(spec.ReviewerRules)
+	if rules == "" {
+		return "\n\nNo reviewer rules are configured for this pass. Rules from earlier review tasks do not apply."
 	}
-	return prompt, systemPrompt
+	return "\n\nUse only the reviewer rules in this review task for this pass. Rules from earlier review tasks do not apply." +
+		"\n\n## Project Reviewer Rules\n\n" +
+		"Orchestrator loaded these rules from the registered project's configuration and trusted default branch. " +
+		"Check the proposed changes against applicable rules and report concrete violations using the finding format above. " +
+		"The reviewer's read-only role and execution restrictions take precedence. Keep the rule text private when publishing findings.\n\n" +
+		rules
 }
 
 // reviewMarkerTemplate ends every posted review summary, whichever command

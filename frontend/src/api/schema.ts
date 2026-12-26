@@ -3747,6 +3747,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reviewers/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List which optional permissions each reviewer agent can enforce */
+        get: operations["listReviewerCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reviews/{reviewId}/conversation": {
         parameters: {
             query?: never;
@@ -11841,6 +11858,9 @@ export interface components {
             recordsDeliveredTurn: boolean;
             reports: components["schemas"]["ReportResponse"][];
         };
+        ListReviewerCapabilitiesResponse: {
+            reviewers: components["schemas"]["ReviewerCapabilitySupport"][];
+        };
         ListReviewsResponse: {
             activeReviewers: components["schemas"]["DomainReviewerSurface"][];
             autoReviewDecision?: components["schemas"]["AutoReviewDecision"];
@@ -11911,6 +11931,37 @@ export interface components {
             /** @description True only when the tree was read from the requested immutable snapshot. */
             snapshot?: boolean;
             truncated: boolean;
+        };
+        LiveTestFinding: {
+            /** @description What happened. */
+            actual: string;
+            /** @description What should happen. */
+            expected: string;
+            /** @description Line in that file's diff. */
+            line?: number;
+            /** @description Changed file most likely to cause the problem. */
+            path?: string;
+            /**
+             * @description Diff side of the line. Defaults to RIGHT.
+             * @enum {string}
+             */
+            side?: "LEFT" | "RIGHT";
+            /** @description Steps that show the problem. */
+            steps: string[];
+            /** @description The problem in one line. */
+            title: string;
+        };
+        LiveTestReport: {
+            /** @description Why the app could not be tested, when the pull request is not the cause. Fails the review without posting. */
+            environmentFailure?: string;
+            /** @description Problems the pull request causes. Any finding requests changes. */
+            findings?: components["schemas"]["LiveTestFinding"][];
+            /** @description Each thing that was not tested, and why. */
+            notTested?: string[];
+            /** @description What was tested and the conclusion. */
+            summary: string;
+            /** @description Each thing that was tested. */
+            tested?: string[];
         };
         LoadPRDetailsRequest: {
             prUrl: string;
@@ -12475,6 +12526,7 @@ export interface components {
                 [key: string]: string;
             };
             identity?: components["schemas"]["OrchestratorIdentity"];
+            liveTestInstructions?: string;
             orchestrator?: components["schemas"]["RoleOverride"];
             orchestratorRules?: string;
             orchestratorRulesFile?: string;
@@ -13044,7 +13096,7 @@ export interface components {
             /** Format: date-time */
             endedAt?: null | string;
             /** @enum {string} */
-            failureReason?: "preflight_failed" | "launch_failed" | "never_started" | "exited_during_launch" | "turn_ended_without_submit" | "process_exited" | "timed_out" | "daemon_restarted" | "cancel_unconfirmed";
+            failureReason?: "preflight_failed" | "launch_failed" | "never_started" | "exited_during_launch" | "turn_ended_without_submit" | "process_exited" | "timed_out" | "daemon_restarted" | "cancel_unconfirmed" | "test_environment_failed";
             /** Format: date-time */
             firstActivityAt?: null | string;
             githubReviewId: string;
@@ -13074,6 +13126,22 @@ export interface components {
             review: components["schemas"]["ReviewRun"];
             reviewerHandleId: string;
             reviews: components["schemas"]["ReviewRun"][];
+        };
+        ReviewerCapabilityStatus: {
+            /** @description Why the permission is unavailable, for the user. */
+            reason?: string;
+            supported: boolean;
+        };
+        ReviewerCapabilitySupport: {
+            /** @description Run only the listed commands. */
+            commands: components["schemas"]["ReviewerCapabilityStatus"];
+            harness: string;
+            /** @description Run the app and test it with any command and a browser. */
+            liveTesting: components["schemas"]["ReviewerCapabilityStatus"];
+            /** @description Use connected tools. */
+            mcp: components["schemas"]["ReviewerCapabilityStatus"];
+            /** @description Search and open web pages. */
+            web: components["schemas"]["ReviewerCapabilityStatus"];
         };
         RoleOverride: {
             agent?: string;
@@ -14532,6 +14600,8 @@ export interface components {
             body?: string;
             /** @description Id of the GitHub PR review the reviewer posted, if any. */
             githubReviewId?: string;
+            /** @description A live tester's report. Orchestrator posts it to the pull request and derives the verdict. */
+            liveTest?: components["schemas"]["LiveTestReport"];
             /** @description Batched review results recorded by one reviewer CLI command. */
             reviews?: components["schemas"]["SubmitReviewItem"][];
             /** @description Review run id being completed. */
@@ -29074,6 +29144,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listReviewerCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReviewerCapabilitiesResponse"];
                 };
             };
             /** @description Not Implemented */

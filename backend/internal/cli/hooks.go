@@ -914,10 +914,11 @@ const reviewerPermissionDenyMessage = "Orchestrator headless reviewer: no human 
 
 // reviewerPermissionDecision answers a Claude Code reviewer's PermissionRequest:
 // allow the exact submit shapes (claudecode.ReviewerSubmitCommandAllowed, which
-// checks the captured session against AO_REVIEW_WORKER_SESSION_ID), deny
-// everything else so the session degrades into a denial the model can route
+// checks the captured session against AO_REVIEW_WORKER_SESSION_ID) and what the
+// reviewer's own optional permissions cover, deny everything else so the
+// session degrades into a denial the model can route
 // around instead of an unanswered prompt.
-func reviewerPermissionDecision(payload []byte, workerSessionID string) claudePermissionHookOutput {
+func reviewerPermissionDecision(payload []byte, workerSessionID string, capabilities domain.ReviewerCapabilities) claudePermissionHookOutput {
 	var p struct {
 		ToolName  string `json:"tool_name"`
 		ToolInput struct {
@@ -929,7 +930,7 @@ func reviewerPermissionDecision(payload []byte, workerSessionID string) claudePe
 	out.HookSpecificOutput.HookEventName = "PermissionRequest"
 	out.HookSpecificOutput.Decision.Behavior = "deny"
 	out.HookSpecificOutput.Decision.Message = reviewerPermissionDenyMessage
-	if p.ToolName != "Bash" || !claudecode.ReviewerSubmitCommandAllowed(p.ToolInput.Command, workerSessionID) {
+	if !claudecode.ReviewerToolAllowed(capabilities, p.ToolName, p.ToolInput.Command, workerSessionID) {
 		return out
 	}
 	out.HookSpecificOutput.Decision.Behavior = "allow"
@@ -1329,7 +1330,8 @@ func (c *commandContext) runReviewHook(ctx context.Context, agent, event, review
 	}
 	if domain.AgentHarness(agent) == domain.HarnessClaudeCode && event == "permission-request" {
 		// Answered here, so the reviewer never parks in blocked (#4810).
-		out := reviewerPermissionDecision(payload, strings.TrimSpace(os.Getenv("AO_REVIEW_WORKER_SESSION_ID")))
+		out := reviewerPermissionDecision(payload, strings.TrimSpace(os.Getenv("AO_REVIEW_WORKER_SESSION_ID")),
+			domain.DecodeReviewerCapabilities(os.Getenv(domain.EnvReviewerCapabilities)))
 		if err := json.NewEncoder(c.deps.Out).Encode(out); err != nil {
 			c.reportHookFailure(agent, event, reviewSessionID, fmt.Errorf("write permission response: %w", err))
 		}

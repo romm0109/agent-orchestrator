@@ -489,8 +489,8 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 	mgr.SetBranchStateRecorder(sessionSvc)
 	// Triggering a review spawns a reviewer over the worker's worktree, resolved
 	// from the reviewer registry (distinct from the worker agent set). The
-	// reviewer posts its review to the PR itself, so the service needs no SCM
-	// writer.
+	// reviewer posts its review to the PR itself, except a live tester: it has
+	// no login, so the service posts for it.
 	if reviewers == nil {
 		if reviewers, err = reviewer.NewResolver(); err != nil {
 			return nil, nil, nil, errors.Errorf("reviewer resolver: %w", err)
@@ -507,6 +507,7 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 		RuleFiles:  gitWS,
 		Launcher: reviewcore.NewLauncher(reviewers, runtime, cfg.DataDir,
 			reviewcore.WithRunFilePath(cfg.RunFilePath),
+			reviewcore.WithComposeReaper(dockerreap.New().ReapComposeProject),
 			reviewcore.WithAgentAuth(reviewerAgentAuth{readiness: agentReadiness}),
 			reviewcore.WithReviewerChat(reviewerChat)),
 
@@ -526,6 +527,7 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 	if scmProvider != nil {
 		reviewOpts = append(reviewOpts,
 			reviewsvc.WithReviewRequester(scmProvider),
+			reviewsvc.WithReviewPoster(scmProvider),
 			reviewsvc.WithReviewResolver(scmProvider),
 		)
 	}

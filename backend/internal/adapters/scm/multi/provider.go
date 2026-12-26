@@ -225,6 +225,23 @@ func (m *Provider) RequestReview(ctx context.Context, request ports.SCMReviewReq
 	return requester.RequestReview(ctx, request)
 }
 
+// PostReview delegates to the sub-provider matching request.PR.Repo.Provider
+// when that provider supports posting reviews.
+func (m *Provider) PostReview(ctx context.Context, request ports.SCMReviewPostRequest) (string, error) {
+	if m == nil {
+		return "", errors.Errorf("%w: review provider is unavailable", ports.ErrSCMUnsupported)
+	}
+	p, err := m.resolve(request.PR.Repo.Provider)
+	if err != nil {
+		return "", err
+	}
+	poster, ok := p.(ports.SCMReviewPoster)
+	if !ok {
+		return "", errors.Errorf("%w: posting reviews for provider %q", ports.ErrSCMUnsupported, request.PR.Repo.Provider)
+	}
+	return poster.PostReview(ctx, request)
+}
+
 // ResolveReviewThread delegates to the sub-provider matching request.PR.Repo.Provider
 // when that provider supports review-thread resolve mutations.
 func (m *Provider) ResolveReviewThread(ctx context.Context, request ports.SCMReviewResolveRequest) error {

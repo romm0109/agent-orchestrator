@@ -10565,6 +10565,25 @@ paths:
       summary: Persist a worker report for later orchestrator delivery
       tags:
       - reports
+  /api/v1/reviewers/capabilities:
+    get:
+      operationId: listReviewerCapabilities
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListReviewerCapabilitiesResponse'
+          description: OK
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List which optional permissions each reviewer agent can enforce
+      tags:
+      - reviews
   /api/v1/reviews/{reviewId}/conversation:
     get:
       operationId: getReviewerConversation
@@ -34394,6 +34413,15 @@ components:
       - reports
       - recordsDeliveredTurn
       type: object
+    ListReviewerCapabilitiesResponse:
+      properties:
+        reviewers:
+          items:
+            $ref: '#/components/schemas/ReviewerCapabilitySupport'
+          type: array
+      required:
+      - reviewers
+      type: object
     ListReviewsResponse:
       properties:
         activeReviewers:
@@ -34605,6 +34633,67 @@ components:
       - path
       - entries
       - truncated
+      type: object
+    LiveTestFinding:
+      properties:
+        actual:
+          description: What happened.
+          type: string
+        expected:
+          description: What should happen.
+          type: string
+        line:
+          description: Line in that file's diff.
+          type: integer
+        path:
+          description: Changed file most likely to cause the problem.
+          type: string
+        side:
+          description: Diff side of the line. Defaults to RIGHT.
+          enum:
+          - LEFT
+          - RIGHT
+          type: string
+        steps:
+          description: Steps that show the problem.
+          items:
+            type: string
+          type: array
+        title:
+          description: The problem in one line.
+          type: string
+      required:
+      - title
+      - steps
+      - expected
+      - actual
+      type: object
+    LiveTestReport:
+      properties:
+        environmentFailure:
+          description: Why the app could not be tested, when the pull request is not
+            the cause. Fails the review without posting.
+          type: string
+        findings:
+          description: Problems the pull request causes. Any finding requests changes.
+          items:
+            $ref: '#/components/schemas/LiveTestFinding'
+          type: array
+        notTested:
+          description: Each thing that was not tested, and why.
+          items:
+            type: string
+          type: array
+        summary:
+          description: What was tested and the conclusion.
+          type: string
+        tested:
+          description: Each thing that was tested.
+          items:
+            type: string
+          type: array
+      required:
+      - summary
       type: object
     LoadPRDetailsRequest:
       properties:
@@ -36006,6 +36095,8 @@ components:
           type: object
         identity:
           $ref: '#/components/schemas/OrchestratorIdentity'
+        liveTestInstructions:
+          type: string
         orchestrator:
           $ref: '#/components/schemas/RoleOverride'
         orchestratorRules:
@@ -37414,6 +37505,7 @@ components:
           - timed_out
           - daemon_restarted
           - cancel_unconfirmed
+          - test_environment_failed
           type: string
         firstActivityAt:
           format: date-time
@@ -37509,6 +37601,39 @@ components:
       - review
       - reviews
       - reviewerHandleId
+      type: object
+    ReviewerCapabilityStatus:
+      properties:
+        reason:
+          description: Why the permission is unavailable, for the user.
+          type: string
+        supported:
+          type: boolean
+      required:
+      - supported
+      type: object
+    ReviewerCapabilitySupport:
+      properties:
+        commands:
+          $ref: '#/components/schemas/ReviewerCapabilityStatus'
+          description: Run only the listed commands.
+        harness:
+          type: string
+        liveTesting:
+          $ref: '#/components/schemas/ReviewerCapabilityStatus'
+          description: Run the app and test it with any command and a browser.
+        mcp:
+          $ref: '#/components/schemas/ReviewerCapabilityStatus'
+          description: Use connected tools.
+        web:
+          $ref: '#/components/schemas/ReviewerCapabilityStatus'
+          description: Search and open web pages.
+      required:
+      - harness
+      - commands
+      - liveTesting
+      - web
+      - mcp
       type: object
     RoleOverride:
       properties:
@@ -41218,6 +41343,10 @@ components:
         githubReviewId:
           description: Id of the GitHub PR review the reviewer posted, if any.
           type: string
+        liveTest:
+          $ref: '#/components/schemas/LiveTestReport'
+          description: A live tester's report. Orchestrator posts it to the pull request
+            and derives the verdict.
         reviews:
           description: Batched review results recorded by one reviewer CLI command.
           items:

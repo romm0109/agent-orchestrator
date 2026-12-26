@@ -135,6 +135,38 @@ func (r *Reaper) ReapSessionContainers(ctx context.Context, id domain.SessionID)
 	return removed, errors.Join(errs...)
 }
 
+const composeProjectLabel = "com.docker.compose.project"
+
+// ReapComposeProject removes the containers, networks and volumes of one
+// Compose project. The caller must own the project name: nothing is spared.
+func (r *Reaper) ReapComposeProject(ctx context.Context, project string) error {
+	if strings.TrimSpace(project) == "" {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, reapTimeout)
+	defer cancel()
+	var errs []error
+	for _, step := range []struct{ list, remove []string }{
+		{[]string{"ps", "-aq"}, []string{"rm", "-f", "-v"}},
+		{[]string{"network", "ls", "-q"}, []string{"network", "rm"}},
+		{[]string{"volume", "ls", "-q"}, []string{"volume", "rm", "-f"}},
+	} {
+		out, err := r.run.Output(ctx, "docker", append(step.list, "--filter", "label="+composeProjectLabel+"="+project)...)
+		if err != nil {
+			if isDockerUnavailable(err) {
+				return nil
+			}
+			return errors.Errorf("dockerreap: list Compose project %s: %w", project, err)
+		}
+		if ids := strings.Fields(string(out)); len(ids) > 0 {
+			if _, err := r.run.Output(ctx, "docker", append(step.remove, ids...)...); err != nil {
+				errs = append(errs, errors.Errorf("dockerreap: remove Compose project %s: %w", project, err))
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
 // isDockerUnavailable reports whether err indicates the docker CLI itself is
 // not installed/runnable, as opposed to a real command failure against a
 // present daemon. Most AO installs run without Docker at all; that must
@@ -152,5 +184,6 @@ func isDockerUnavailable(err error) bool {
 	}
 	msg := strings.ToLower(err.Error())
 	return strings.Contains(msg, "executable file not found") ||
-		strings.Contains(msg, "cannot connect to the docker daemon")
+		strings.Contains(msg, "cannot connect to the docker daemon") ||
+		strings.Contains(msg, "failed to connect to the docker api")
 }

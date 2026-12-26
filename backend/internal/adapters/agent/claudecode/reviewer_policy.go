@@ -3,8 +3,10 @@ package claudecode
 import (
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
@@ -91,6 +93,57 @@ var ReviewerDisallowedTools = []string{
 	// No human answers a headless reviewer. A Chat client that renders forms
 	// would otherwise turn this tool into a question that waits forever.
 	"AskUserQuestion",
+}
+
+// ReviewerTools returns the tool lists for a reviewer with capabilities. A
+// listed command is an exact rule, so any longer or chained form still prompts
+// and is denied. File edits open up only for live testing, inside checkout.
+func ReviewerTools(capabilities domain.ReviewerCapabilities, checkout string) (allowed, disallowed []string) {
+	allowed = slices.Clone(ReviewerAllowedTools)
+	for _, command := range capabilities.Commands {
+		allowed = append(allowed, "Bash("+command+")")
+	}
+	if capabilities.Web {
+		allowed = append(allowed, reviewerWebTools...)
+	}
+	if capabilities.LiveTesting {
+		pattern := claudeAbsolutePattern(filepath.Clean(checkout)) + "/**"
+		allowed = append(allowed, "Bash", "Edit("+pattern+")", "Write("+pattern+")")
+	}
+	for _, tool := range ReviewerDisallowedTools {
+		switch tool {
+		case "mcp__*":
+			if capabilities.MCP {
+				continue
+			}
+		case "Edit", "Write":
+			if capabilities.LiveTesting {
+				continue
+			}
+		}
+		disallowed = append(disallowed, tool)
+	}
+	if !capabilities.IsZero() && !capabilities.Web {
+		disallowed = append(disallowed, reviewerWebTools...)
+	}
+	return allowed, disallowed
+}
+
+var reviewerWebTools = []string{"WebFetch", "WebSearch"}
+
+// ReviewerToolAllowed answers a permission prompt the tool lists left open.
+// Claude Code also prompts for an allowed command it cannot analyze.
+func ReviewerToolAllowed(capabilities domain.ReviewerCapabilities, tool, command, workerSessionID string) bool {
+	switch {
+	case tool == "Bash":
+		return capabilities.LiveTesting || slices.Contains(capabilities.Commands, command) || ReviewerSubmitCommandAllowed(command, workerSessionID)
+	case slices.Contains(reviewerWebTools, tool):
+		return capabilities.Web
+	case strings.HasPrefix(tool, "mcp__"):
+		return capabilities.MCP
+	default:
+		return false
+	}
 }
 
 // reviewerSubmitJSONLiteral is a single-quoted shell literal. An embedded single

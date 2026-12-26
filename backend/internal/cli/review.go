@@ -118,6 +118,7 @@ type submitReviewRequest struct {
 	Body           string             `json:"body,omitempty"`
 	GithubReviewID string             `json:"githubReviewId,omitempty"`
 	Reviews        []submitReviewItem `json:"reviews,omitempty"`
+	LiveTest       json.RawMessage    `json:"liveTest,omitempty"`
 }
 
 type reviewSubmitOptions struct {
@@ -128,6 +129,8 @@ type reviewSubmitOptions struct {
 	bodyJSON string
 	reviewID string
 	reviews  string
+
+	reportJSON string
 }
 
 type reviewSessionOptions struct {
@@ -346,6 +349,7 @@ func newReviewSubmitCommand(ctx *commandContext) *cobra.Command {
 	cmd.Flags().StringVar(&opts.body, "body", "", "Review body: a path to a Markdown file, or - to read from stdin (so nothing is written into the worktree)")
 	cmd.Flags().StringVar(&opts.bodyJSON, "body-json", "", "Review body as one JSON string (a path, or - to read from stdin), so a shell-restricted reviewer can escape any character")
 	cmd.Flags().StringVar(&opts.reviewID, "review-id", "", "Id of the GitHub PR review just posted (the .id from the gh api POST that created the review)")
+	cmd.Flags().StringVar(&opts.reportJSON, "report-json", "", "A live tester's report as JSON (a path, or - to read from stdin); Orchestrator posts it to the PR")
 	cmd.Flags().StringVar(&opts.reviews, "reviews", "", "JSON review results array or object: a path, or - to read from stdin")
 	return markJSON(cmd)
 }
@@ -381,6 +385,9 @@ func (c *commandContext) submitReview(cmd *cobra.Command, args []string, opts re
 	runID := strings.TrimSpace(opts.runID)
 	if runID == "" {
 		return usageError{errors.New("usage: --run is required")}
+	}
+	if strings.TrimSpace(opts.reportJSON) != "" {
+		return c.submitLiveTest(cmd, session, runID, opts)
 	}
 	verdict := strings.TrimSpace(opts.verdict)
 	if verdict == "" {
@@ -435,9 +442,46 @@ func (c *commandContext) submitReview(cmd *cobra.Command, args []string, opts re
 	return c.printResult(cmd.OutOrStdout(), res, fmt.Sprintf("recorded %s review for %s", res.Review.Verdict, session))
 }
 
+func (c *commandContext) submitLiveTest(cmd *cobra.Command, session, runID string, opts reviewSubmitOptions) error {
+	if strings.TrimSpace(opts.verdict) != "" || strings.TrimSpace(opts.body) != "" || strings.TrimSpace(opts.bodyJSON) != "" || strings.TrimSpace(opts.reviewID) != "" {
+		return usageError{errors.New("usage: --report-json cannot be combined with --verdict, --body, --body-json, or --review-id")}
+	}
+	var raw []byte
+	var err error
+	if path := strings.TrimSpace(opts.reportJSON); path == "-" {
+		raw, err = io.ReadAll(cmd.InOrStdin())
+	} else {
+		raw, err = os.ReadFile(path)
+	}
+	if err != nil {
+		return usageError{fmt.Errorf("read live test report: %w", err)}
+	}
+	if !json.Valid(raw) {
+		return usageError{errors.New("read live test report: --report-json expects one valid JSON object")}
+	}
+	var res reviewRunResponse
+	path := "sessions/" + url.PathEscape(session) + "/reviews/submit"
+	if err := c.postReviewJSON(cmd.Context(), path, submitReviewRequest{RunID: runID, LiveTest: raw}, &res); err != nil {
+		return err
+	}
+	if strings.TrimSpace(res.Review.ID) == "" {
+		return fmt.Errorf("daemon returned empty review result for %s", session)
+	}
+	message := fmt.Sprintf("recorded %s review for %s", res.Review.Verdict, session)
+	switch {
+	case res.Review.Status == "failed":
+		message = "recorded that the app could not be tested; nothing was posted"
+	case res.Review.GithubReviewID == "":
+		message += ", but posting it to the PR failed; do not submit it again"
+	default:
+		message += " and posted it to the PR"
+	}
+	return c.printResult(cmd.OutOrStdout(), res, message)
+}
+
 func (c *commandContext) submitReviewBatch(cmd *cobra.Command, session string, opts reviewSubmitOptions) error {
-	if strings.TrimSpace(opts.runID) != "" || strings.TrimSpace(opts.verdict) != "" || strings.TrimSpace(opts.body) != "" || strings.TrimSpace(opts.bodyJSON) != "" || strings.TrimSpace(opts.reviewID) != "" {
-		return usageError{errors.New("usage: --reviews cannot be combined with --run, --verdict, --body, --body-json, or --review-id")}
+	if strings.TrimSpace(opts.runID) != "" || strings.TrimSpace(opts.verdict) != "" || strings.TrimSpace(opts.body) != "" || strings.TrimSpace(opts.bodyJSON) != "" || strings.TrimSpace(opts.reviewID) != "" || strings.TrimSpace(opts.reportJSON) != "" {
+		return usageError{errors.New("usage: --reviews cannot be combined with --run, --verdict, --body, --body-json, --report-json, or --review-id")}
 	}
 	reviews, err := readReviewItems(cmd, strings.TrimSpace(opts.reviews))
 	if err != nil {

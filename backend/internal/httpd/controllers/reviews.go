@@ -111,6 +111,29 @@ type SubmitReviewInput struct {
 	Body           string             `json:"body,omitempty" description:"Review body recorded by AO. Required for changes_requested."`
 	GithubReviewID string             `json:"githubReviewId,omitempty" description:"Id of the GitHub PR review the reviewer posted, if any."`
 	Reviews        []SubmitReviewItem `json:"reviews,omitempty" description:"Batched review results recorded by one reviewer CLI command."`
+	// LiveTest replaces verdict, body and githubReviewId for a live tester.
+	LiveTest *domain.LiveTestReport `json:"liveTest,omitempty" description:"A live tester's report. Orchestrator posts it to the pull request and derives the verdict."`
+}
+
+// ReviewerCapabilityStatus says whether an agent can enforce one optional
+// reviewer permission.
+type ReviewerCapabilityStatus struct {
+	Supported bool   `json:"supported"`
+	Reason    string `json:"reason,omitempty" description:"Why the permission is unavailable, for the user."`
+}
+
+// ReviewerCapabilitySupport is one agent's answer for each optional permission.
+type ReviewerCapabilitySupport struct {
+	Harness     domain.ReviewerHarness   `json:"harness"`
+	Commands    ReviewerCapabilityStatus `json:"commands" description:"Run only the listed commands."`
+	LiveTesting ReviewerCapabilityStatus `json:"liveTesting" description:"Run the app and test it with any command and a browser."`
+	Web         ReviewerCapabilityStatus `json:"web" description:"Search and open web pages."`
+	MCP         ReviewerCapabilityStatus `json:"mcp" description:"Use connected tools."`
+}
+
+// ListReviewerCapabilitiesResponse is the body of GET /api/v1/reviewers/capabilities.
+type ListReviewerCapabilitiesResponse struct {
+	Reviewers []ReviewerCapabilitySupport `json:"reviewers"`
 }
 
 // AutoReviewInspector reads the latest diagnostic auto-review decision for a session.
@@ -127,6 +150,7 @@ type ReviewsController struct {
 // Register mounts the review routes on the supplied router.
 func (c *ReviewsController) Register(r chi.Router) {
 	r.Post("/reviews/{reviewSessionID}/activity", c.activity)
+	r.Get("/reviewers/capabilities", c.capabilities)
 	r.Get("/sessions/{sessionId}/reviews", c.list)
 	r.Post("/sessions/{sessionId}/reviews/trigger", c.trigger)
 	r.Post("/sessions/{sessionId}/reviews/rerequest", c.rerequest)
@@ -183,6 +207,24 @@ func (c *ReviewsController) activity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	envelope.WriteJSON(w, http.StatusOK, SetReviewActivityResponse{OK: true, ReviewSessionID: reviewSessionID})
+}
+
+func (c *ReviewsController) capabilities(w http.ResponseWriter, r *http.Request) {
+	if c.Svc == nil {
+		apispec.NotImplemented(w, r, "GET", "/api/v1/reviewers/capabilities")
+		return
+	}
+	response := ListReviewerCapabilitiesResponse{Reviewers: []ReviewerCapabilitySupport{}}
+	for _, reviewer := range c.Svc.ReviewerCapabilities() {
+		response.Reviewers = append(response.Reviewers, ReviewerCapabilitySupport{
+			Harness:     reviewer.Harness,
+			Commands:    ReviewerCapabilityStatus(reviewer.Support.Commands),
+			LiveTesting: ReviewerCapabilityStatus(reviewer.Support.LiveTesting),
+			Web:         ReviewerCapabilityStatus(reviewer.Support.Web),
+			MCP:         ReviewerCapabilityStatus(reviewer.Support.MCP),
+		})
+	}
+	envelope.WriteJSON(w, http.StatusOK, response)
 }
 
 func (c *ReviewsController) list(w http.ResponseWriter, r *http.Request) {
@@ -449,6 +491,7 @@ func (c *ReviewsController) submit(w http.ResponseWriter, r *http.Request) {
 			Verdict:        domain.ReviewVerdict(in.Verdict),
 			Body:           in.Body,
 			GithubReviewID: in.GithubReviewID,
+			LiveTest:       in.LiveTest,
 		})
 	}
 	runs, err := c.Svc.SubmitMany(r.Context(), sessionID(r), reviews)

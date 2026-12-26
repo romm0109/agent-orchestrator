@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -1420,4 +1422,82 @@ func TestTriggerRequestedNamedPRSkipsTheBranchLookup(t *testing.T) {
 	if strings.Join(order, ",") != "refresh "+url+",trigger "+url || refresher.finds != 0 {
 		t.Fatalf("order = %v finds = %d, want the named PR attached and reviewed without a branch lookup", order, refresher.finds)
 	}
+}
+
+type fakeReviewPoster struct {
+	requests []ports.SCMReviewPostRequest
+	err      error
+}
+
+func (f *fakeReviewPoster) PostReview(_ context.Context, request ports.SCMReviewPostRequest) (string, error) {
+	f.requests = append(f.requests, request)
+	return "987", f.err
+}
+
+func TestSubmitLiveTestPostsOnceForTheTester(t *testing.T) {
+	const prURL = "https://github.com/o/r/pull/1"
+	report := domain.LiveTestReport{
+		Summary: "Tested the counter.", Tested: []string{"Add one"}, NotTested: []string{},
+		Findings: []domain.LiveTestFinding{{Title: "Adds two", Steps: []string{"Press Add one"}, Expected: "1", Actual: "2", Path: "app.js", Line: 3}},
+	}
+	setup := func(t *testing.T) (*Service, *fakeStore, *fakeReviewPoster) {
+		dataDir := t.TempDir()
+		root := filepath.Join(dataDir, "reviewer-runtime", "live", "r1")
+		if err := os.MkdirAll(root, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "environment.json"), []byte(`{"runId":"run-1","liveTesting":true}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		st := &fakeStore{
+			ok:  true,
+			run: domain.ReviewRun{ID: "run-1", SessionID: "mer-1", PRURL: prURL, TargetSHA: "sha1", Status: domain.ReviewRunRunning},
+			prs: []domain.PullRequest{{URL: prURL, Number: 1, Provider: "github", Host: "github.com", Repo: "o/r", HeadSHA: "sha1"}},
+		}
+		poster := &fakeReviewPoster{}
+		engine := reviewcore.New(reviewcore.Deps{Launcher: reviewcore.NewLauncher(nil, nil, dataDir)})
+		return New(engine, st, WithReviewPoster(poster)), st, poster
+	}
+	submit := func(svc *Service, report *domain.LiveTestReport) error {
+		_, err := svc.SubmitMany(context.Background(), "mer-1", []SubmittedReview{{RunID: "run-1", Verdict: domain.VerdictApproved, LiveTest: report}})
+		return err
+	}
+
+	t.Run("a repeated submit posts nothing more", func(t *testing.T) {
+		svc, st, poster := setup(t)
+		for range 2 {
+			if err := submit(svc, &report); err != nil {
+				t.Fatalf("submit: %v", err)
+			}
+		}
+		if len(poster.requests) != 1 || poster.requests[0].CommitSHA != "sha1" || len(poster.requests[0].Comments) != 1 {
+			t.Fatalf("posted %+v, want one review of sha1 with one comment", poster.requests)
+		}
+		if st.run.Status != domain.ReviewRunCompleted || st.run.Verdict != domain.VerdictChangesRequested || st.run.GithubReviewID != "987" {
+			t.Fatalf("run = %+v, want changes_requested with the posted review", st.run)
+		}
+	})
+	t.Run("a verdict without a report is refused", func(t *testing.T) {
+		svc, st, _ := setup(t)
+		if err := submit(svc, nil); !errors.Is(err, ErrInvalid) || st.run.Status != domain.ReviewRunRunning {
+			t.Fatalf("err = %v, run = %+v; want ErrInvalid and a running review", err, st.run)
+		}
+	})
+	t.Run("a refused review goes back to the tester", func(t *testing.T) {
+		svc, st, poster := setup(t)
+		poster.err = ports.ErrSCMRejected
+		if err := submit(svc, &report); !errors.Is(err, ErrInvalid) || st.run.Status != domain.ReviewRunRunning {
+			t.Fatalf("err = %v, run = %+v; want ErrInvalid and a running review", err, st.run)
+		}
+	})
+	t.Run("an app that cannot start fails the review", func(t *testing.T) {
+		svc, st, poster := setup(t)
+		failure := domain.LiveTestReport{Summary: "No database.", NotTested: []string{"Everything"}, EnvironmentFailure: "The database is down."}
+		if err := submit(svc, &failure); err != nil {
+			t.Fatalf("submit: %v", err)
+		}
+		if st.run.Status != domain.ReviewRunFailed || len(poster.requests) != 0 {
+			t.Fatalf("run = %+v, posted %+v; want a failed review and nothing posted", st.run, poster.requests)
+		}
+	})
 }

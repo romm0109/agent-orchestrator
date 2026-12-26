@@ -323,6 +323,9 @@ type TriggerOptions struct {
 	// the worker's branch just before this trigger and found none, so a
 	// no-PR error may say so.
 	BranchPRLookupFoundNone bool
+	// Capabilities are the reviewer's optional permissions. They come from a
+	// saved reviewer the user approved, never from the trigger request.
+	Capabilities domain.ReviewerCapabilities
 }
 
 // TriggerWithOptions starts reviews for every PR on the worker session that needs review.
@@ -481,6 +484,9 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 				ErrInvalid, version, kiroagent.MinimumEffortVersion)
 		}
 	}
+	if err := e.checkCapabilities(harness, opts.Capabilities); err != nil {
+		return TriggerResult{}, err
+	}
 	reviewRows, err := e.store.ListReviewsBySession(ctx, workerID)
 	if err != nil {
 		return TriggerResult{}, err
@@ -495,6 +501,13 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 	}
 	if selectedMode == "" {
 		selectedMode = e.launcher.InterfaceMode(harness)
+	}
+	if !opts.Capabilities.IsZero() {
+		// Only the terminal launch applies a reviewer's own permissions.
+		if mode == domain.ReviewerInterfaceChat {
+			return TriggerResult{}, errors.Errorf("%w: a reviewer with extra permissions runs in a terminal, not Chat", ErrInvalid)
+		}
+		selectedMode = domain.ReviewerInterfaceTUI
 	}
 	if selectedMode == domain.ReviewerInterfaceChat && e.launcher.InterfaceMode(harness) != domain.ReviewerInterfaceChat {
 		if mode != "" {
@@ -595,6 +608,23 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 		due = append(due, reviewState)
 	}
 	previousReview := reviewRow
+	// Permissions are fixed when a reviewer starts, so one that has any never
+	// takes another task, and a running one is never replaced.
+	replacePermissions := !opts.Capabilities.IsZero() || !e.launchedCapabilities(ctx, reviewRow).IsZero()
+	if len(due) > 0 && replacePermissions {
+		if hadRunningReviewer {
+			if source == domain.ReviewTriggerAuto {
+				return TriggerResult{SkipReason: "reviewer_busy", Reviews: reviews, Runs: runs}, nil
+			}
+			return TriggerResult{}, errors.Errorf("%w: %s is still reviewing; wait for its result, or cancel it with `ao review cancel`", ErrReviewAlreadyRunning, harness)
+		}
+		if opts.Capabilities.NeedsCheckout() && len(due) > 1 {
+			return TriggerResult{}, errors.Errorf("%w: a reviewer that runs project code reviews one pull request at a time; choose one with --pr", ErrInvalid)
+		}
+		if opts.Capabilities.LiveTesting && strings.Contains(due[0].PRURL, "/-/merge_requests/") {
+			return TriggerResult{}, errors.Errorf("%w: Orchestrator can post a live tester's review on GitHub only", ErrInvalid)
+		}
+	}
 
 	var checkout string
 	var replaceWorkspaceSurface bool
@@ -634,7 +664,7 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 	}
 	staleLaunchPolicy := hasReview && selectedMode != domain.ReviewerInterfaceChat && reviewRow.ReviewerHandleID != "" &&
 		!e.launcherPolicyCurrent(ctx, harness, reviewRow.ReviewerHandleID, reviewRow.ReviewerLaunchID)
-	replaceSurface := hasConfigOverride || replaceWorkspaceSurface || staleLaunchPolicy
+	replaceSurface := hasConfigOverride || replaceWorkspaceSurface || staleLaunchPolicy || replacePermissions
 	now := e.clock()
 	reviewRow, err = e.upsertReview(ctx, worker, harness, reviewRow.ReviewerHandleID, reviewRow.AgentSessionID, reviewRow.ReviewerLaunchID, "", domain.ActivityActive, now)
 	if err != nil {
@@ -773,6 +803,7 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 	previousLaunchID := reviewRow.ReviewerLaunchID
 	deferInitialMessage := modeChanging && previousHandleID != ""
 	handleID := ""
+	var environment *Environment
 	spawned := false
 	previousStopped := false
 	probePreviousAlive := func() (bool, error) {
@@ -890,6 +921,14 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 		launchSpec.ProjectEnv = projectEnv
 		launchSpec.InterfaceMode = selectedMode
 		launchSpec.DeferInitialMessage = deferInitialMessage
+		launchSpec.Capabilities = opts.Capabilities
+		if opts.Capabilities.NeedsCheckout() {
+			environment, err = e.prepareEnvironment(ctx, worker.ProjectID, launchSpec, pullRequestsByURL(trackedPRs)[launchRun.PRURL])
+			if err != nil {
+				return TriggerResult{}, rollbackReplacement(errors.Errorf("prepare the reviewer's checkout: %w", err))
+			}
+			launchSpec.Environment = environment
+		}
 		if staleLaunchPolicy && !modeChanging && reviewerHandleName(previousHandleID) == reviewerHandleID(workerID) {
 			launchSpec.ReplaceTerminalHandleID = previousHandleID
 		}
@@ -989,6 +1028,8 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 		if deferInitialMessage {
 			launchSpec := reviewLaunchSpec(worker, harness, config, reviewerRules, launchRun, queue, 0, persistedAgentSessionID, reviewRow.ReviewerLaunchID)
 			launchSpec.InterfaceMode = selectedMode
+			launchSpec.Capabilities = opts.Capabilities
+			launchSpec.Environment = environment
 			if err := e.launcher.Notify(ctx, handleID, launchSpec); err != nil {
 				return TriggerResult{}, rollbackReplacement(errors.Errorf("notify replacement reviewer: %w", err))
 			}

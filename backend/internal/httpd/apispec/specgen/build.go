@@ -910,7 +910,13 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersKillReviewResponse":    "KillReviewResponse",
 	"ControllersRestoreReviewResponse": "RestoreReviewResponse",
 	"ControllersSubmitReviewItem":      "SubmitReviewItem",
-	"ControllersSubmitReviewInput":     "SubmitReviewInput",
+
+	"ControllersListReviewerCapabilitiesResponse": "ListReviewerCapabilitiesResponse",
+	"ControllersReviewerCapabilitySupport":        "ReviewerCapabilitySupport",
+	"ControllersReviewerCapabilityStatus":         "ReviewerCapabilityStatus",
+	"DomainLiveTestReport":                        "LiveTestReport",
+	"DomainLiveTestFinding":                       "LiveTestFinding",
+	"ControllersSubmitReviewInput":                "SubmitReviewInput",
 	// domain review entities
 	"DomainReviewRun":                  "ReviewRun",
 	"ReviewPRReviewState":              "PRReviewState",
@@ -4686,6 +4692,14 @@ func reviewOperations() []operation {
 				{http.StatusBadRequest, envelope.APIError{}},
 				{http.StatusUnprocessableEntity, envelope.APIError{}},
 				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodGet, path: "/api/v1/reviewers/capabilities", id: "listReviewerCapabilities", tag: "reviews",
+			summary: "List which optional permissions each reviewer agent can enforce",
+			resps: []respUnit{
+				{http.StatusOK, controllers.ListReviewerCapabilitiesResponse{}},
 				{http.StatusNotImplemented, envelope.APIError{}},
 			},
 		},

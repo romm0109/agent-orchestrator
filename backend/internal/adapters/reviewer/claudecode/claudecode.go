@@ -51,6 +51,14 @@ var _ ports.Reviewer = (*Reviewer)(nil)
 var _ ports.ReviewerCanceller = (*Reviewer)(nil)
 var _ ports.ReviewerRestorer = (*Reviewer)(nil)
 var _ ports.ReviewerChatProfile = (*Reviewer)(nil)
+var _ ports.ReviewerCapabilityProvider = (*Reviewer)(nil)
+
+// ReviewCapabilitySupport reports that Claude Code's tool rules and permission
+// hook enforce every optional permission.
+func (r *Reviewer) ReviewCapabilitySupport() ports.ReviewerCapabilitySupport {
+	supported := ports.ReviewerCapabilityStatus{Supported: true}
+	return ports.ReviewerCapabilitySupport{Commands: supported, LiveTesting: supported, Web: supported, MCP: supported}
+}
 
 // ReviewChatHarness runs review passes in Claude Code's typed Chat. The review
 // conversation is read-only, so the Chat launches with the same tool lists and
@@ -66,6 +74,7 @@ func (r *Reviewer) ReviewCommand(ctx context.Context, inv ports.ReviewInvocation
 	if err != nil {
 		return ports.ReviewCommandSpec{}, err
 	}
+	allowedTools, disallowedTools := workeragent.ReviewerTools(inv.Capabilities, inv.WorkspacePath)
 	argv, err := r.agent.GetLaunchCommand(ctx, ports.LaunchConfig{
 		Config: inv.Config,
 		// Pin the same reviewer-native id we persist. Hooks can later replace
@@ -79,8 +88,8 @@ func (r *Reviewer) ReviewCommand(ctx context.Context, inv ports.ReviewInvocation
 		SystemPromptFile: inv.SystemPromptFile,
 		// AO's default mode adds no flag; pinDefaultMode then pins Claude's.
 		Permissions:     ports.PermissionModeDefault,
-		AllowedTools:    workeragent.ReviewerAllowedTools,
-		DisallowedTools: workeragent.ReviewerDisallowedTools,
+		AllowedTools:    allowedTools,
+		DisallowedTools: disallowedTools,
 	})
 	if err != nil {
 		return ports.ReviewCommandSpec{}, err

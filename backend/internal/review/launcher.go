@@ -112,6 +112,10 @@ type LaunchSpec struct {
 	ReviewIndex            int
 	InterfaceMode          domain.ReviewerInterfaceMode
 
+	Capabilities domain.ReviewerCapabilities
+	// Environment is set when Capabilities let the reviewer run project code.
+	Environment *Environment
+
 	ReplaceTerminalHandleID string
 	// DeferInitialMessage starts the reviewer without dispatching its review
 	// prompt. The engine uses this while replacing a live reviewer so the old
@@ -188,7 +192,9 @@ type agentLauncher struct {
 	executable func() (string, error)
 	chat       ReviewerChatController
 	forceStop  forceStopHooks
-	stops      forceStopState
+	// reapCompose removes the containers a live tester started.
+	reapCompose func(ctx context.Context, project string) error
+	stops       forceStopState
 	// pending holds review tasks still waiting for their reviewer to become
 	// ready after the launch returned.
 	pending pendingDeliveries
@@ -256,6 +262,11 @@ func WithRunFilePath(path string) LauncherOption {
 	return func(l *agentLauncher) {
 		l.runFile = path
 	}
+}
+
+// WithComposeReaper removes a live tester's Compose project when it ends.
+func WithComposeReaper(reap func(ctx context.Context, project string) error) LauncherOption {
+	return func(l *agentLauncher) { l.reapCompose = reap }
 }
 
 // NewLauncher builds the production reviewer launcher.
@@ -366,7 +377,7 @@ func reviewerHandleID(workerID domain.SessionID) string {
 
 func (l *agentLauncher) invocation(spec LaunchSpec) ports.ReviewInvocation {
 	prompt, systemPrompt := reviewTexts(spec)
-	return ports.ReviewInvocation{
+	inv := ports.ReviewInvocation{
 		ReviewerID:      reviewerHandleID(spec.WorkerID),
 		RunID:           spec.RunID,
 		WorkerSessionID: spec.WorkerID,
@@ -382,7 +393,13 @@ func (l *agentLauncher) invocation(spec LaunchSpec) ports.ReviewInvocation {
 		RunFilePath:     l.runFile,
 		Prompt:          prompt,
 		SystemPrompt:    systemPrompt,
+		Capabilities:    spec.Capabilities,
 	}
+	if spec.Environment != nil {
+		inv.WorkspacePath = spec.Environment.checkout()
+		inv.ShellEnv = spec.Environment.shellEnv()
+	}
+	return inv
 }
 
 // endpointEnv resolves the custom endpoint a reviewer of spec's harness runs
@@ -630,7 +647,7 @@ func (l *agentLauncher) launchReviewerTerminalWithMode(ctx context.Context, spec
 	l.pending.dropReviewer(handleID)
 	workingDirectory := cmd.WorkingDirectory
 	if workingDirectory == "" {
-		workingDirectory = spec.WorkspacePath
+		workingDirectory = inv.WorkspacePath
 	}
 	env := l.runtimeEnv(ctx, spec, cmd.Argv, cmd.Env, inv.EndpointEnv)
 	argv := cmd.Argv
@@ -662,17 +679,20 @@ func (l *agentLauncher) launchReviewerTerminalWithMode(ctx context.Context, spec
 	if err != nil {
 		return LaunchResult{}, errors.Errorf("reviewer runtime: %w", agentlaunch.RedactError(err, spec.ProjectEnv))
 	}
+	version := ""
 	if vp, ok := reviewer.(ports.ReviewerPolicyVersion); ok {
-		if version := strings.TrimSpace(vp.ReviewPolicyVersion()); version != "" {
-			if err := l.recordLaunchPolicy(ctx, handle.ID, strings.TrimSpace(spec.LaunchID), version); err != nil {
-				cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
-				defer cancel()
-				policyErr := errors.Errorf("record reviewer launch policy: %w", err)
-				if cleanupErr := l.Destroy(cleanupCtx, handle.ID); cleanupErr != nil {
-					return LaunchResult{HandleID: handle.ID}, errors.Join(policyErr, errors.Errorf("destroy unstamped reviewer: %w", cleanupErr))
-				}
-				return LaunchResult{}, policyErr
+		version = strings.TrimSpace(vp.ReviewPolicyVersion())
+	}
+	if version != "" || !spec.Capabilities.IsZero() {
+		stamp := launchPolicyStamp{LaunchID: strings.TrimSpace(spec.LaunchID), PolicyVersion: version, Capabilities: spec.Capabilities}
+		if err := l.recordLaunchPolicy(ctx, handle.ID, stamp); err != nil {
+			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+			defer cancel()
+			policyErr := errors.Errorf("record reviewer launch policy: %w", err)
+			if cleanupErr := l.Destroy(cleanupCtx, handle.ID); cleanupErr != nil {
+				return LaunchResult{HandleID: handle.ID}, errors.Join(policyErr, errors.Errorf("destroy unstamped reviewer: %w", cleanupErr))
 			}
+			return LaunchResult{}, policyErr
 		}
 	}
 	if spec.DeferInitialMessage {
@@ -1175,6 +1195,10 @@ func (l *agentLauncher) runtimeEnv(ctx context.Context, spec LaunchSpec, argv []
 	env["AO_REVIEW_SESSION_ID"] = spec.ReviewSessionID
 	env["AO_REVIEW_WORKER_SESSION_ID"] = string(spec.WorkerID)
 	env["AO_REVIEW_HARNESS"] = string(spec.Harness)
+	delete(env, domain.EnvReviewerCapabilities)
+	if !spec.Capabilities.IsZero() {
+		env[domain.EnvReviewerCapabilities] = spec.Capabilities.Encode()
+	}
 	if strings.TrimSpace(spec.LaunchID) != "" {
 		env[sessionmanager.EnvRuntimeLaunchID] = spec.LaunchID
 	}
@@ -1221,6 +1245,15 @@ func (l *agentLauncher) runtimeEnv(ctx context.Context, spec LaunchSpec, argv []
 		env[EnvAOCommandWarning] = fmt.Sprintf("PATH pin failed: %v; Orchestrator shim fallback failed: %v", err, shimErr)
 	}
 	sessionmanager.AugmentRuntimePATHForLaunchBinary(ctx, env, argv, exec.LookPath, pinnedDir)
+	if spec.Environment != nil {
+		for key, value := range spec.Environment.shellEnv() {
+			env[key] = value
+		}
+		if dir := spec.Environment.browserDir; dir != "" {
+			first, rest, _ := strings.Cut(env["PATH"], string(os.PathListSeparator))
+			env["PATH"] = prependPathDir(first, prependPathDir(dir, rest))
+		}
+	}
 	if pinnedDir != "" {
 		loginEnv, err := agentlaunch.LoginShellEnv(env["PATH"], os.Getenv, env, l.dataDir)
 		if err != nil {
@@ -1369,6 +1402,8 @@ func (l *agentLauncher) Reusable(harness domain.ReviewerHarness) bool {
 type launchPolicyStamp struct {
 	LaunchID      string `json:"launchId"`
 	PolicyVersion string `json:"policyVersion"`
+
+	Capabilities domain.ReviewerCapabilities `json:"capabilities,omitzero"`
 }
 
 func (l *agentLauncher) PolicyCurrent(ctx context.Context, harness domain.ReviewerHarness, handleID, launchID string) bool {
@@ -1401,19 +1436,19 @@ func (l *agentLauncher) launchPolicyPath(handleID string) string {
 	return filepath.Join(l.dataDir, "reviewer-runtime", "launch-policies", url.QueryEscape(handleID)+".json")
 }
 
-func (l *agentLauncher) recordLaunchPolicy(ctx context.Context, handleID, launchID, version string) error {
+func (l *agentLauncher) recordLaunchPolicy(ctx context.Context, handleID string, stamp launchPolicyStamp) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	handleID = strings.TrimSpace(handleID)
-	if handleID == "" || launchID == "" {
+	if handleID == "" || stamp.LaunchID == "" {
 		return errors.New("missing reviewer handle or launch ID")
 	}
 	path := l.launchPolicyPath(handleID)
 	if path == "" {
 		return errors.New("missing reviewer data directory")
 	}
-	raw, err := json.Marshal(launchPolicyStamp{LaunchID: launchID, PolicyVersion: version})
+	raw, err := json.Marshal(stamp)
 	if err != nil {
 		return err
 	}
