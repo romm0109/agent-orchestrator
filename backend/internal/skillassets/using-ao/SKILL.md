@@ -27,6 +27,7 @@ trigger: "Using the `ao` CLI, setting up Orchestrator for a user, importing exis
 | `token` | Make and revoke tokens that hold an agent outside the app to a grant | Only when the user asks for a token for another agent or bot | [commands/access.md](commands/access.md) |
 | `orchestrator` | List orchestrator sessions | Viewing which sessions are orchestrators | [commands/orchestrator.md](commands/orchestrator.md) |
 | `review` | Start, list, cancel, or submit Orchestrator's native reviewer for a worker's PR (default: this session) | Reviewing implementation PRs owned by workers. For someone else's PR, use a worker that claims it with automatic fixing off | [commands/review.md](commands/review.md) |
+| `reviewer` | Create, edit, list and turn on custom reviewers with their own instructions, agent and permissions | The user asks to create or change a reviewer | [commands/reviewer.md](commands/reviewer.md) |
 | `send` | Send a message to a running agent session | Messaging a live agent; use `--steer` to correct it mid-turn | [commands/send.md](commands/send.md) |
 | `report` | Persist a meaningful worker report | Completion, blockers, waits and outputs (V2: done, blocked, waiting; V1 also checkpoints) | [commands/report.md](commands/report.md) |
 | `follow-up` | Be woken later, when a worker reports or when a PR changes (V2 orchestrators) | Checking back on a worker at a set time, or watching a PR for replies, commits, CI or merge | [commands/follow-up.md](commands/follow-up.md) |

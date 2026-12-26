@@ -386,6 +386,7 @@ var shippedMigrations = map[int64]string{
 	20261225053208824: "20261225053208824_artifact_versions_by_artifact_id.sql",
 	20261226205910342: "20261226205910342_worker_queue.sql",
 	20261226205945781: "20261226205945781_reviewer_profiles.sql",
+	20261226221500417: "20261226221500417_reviewer_proposals.sql",
 }
 
 // burnedVersion reports version numbers that must never be (re)used: they

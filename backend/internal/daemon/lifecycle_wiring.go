@@ -547,6 +547,17 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 	return sessionSvc, reviewSvc, mgr, nil
 }
 
+func reviewerCapabilitySupport(reviews reviewsvc.Manager) func(domain.ReviewerHarness) ports.ReviewerCapabilitySupport {
+	return func(harness domain.ReviewerHarness) ports.ReviewerCapabilitySupport {
+		for _, reviewer := range reviews.ReviewerCapabilities() {
+			if reviewer.Harness == harness {
+				return reviewer.Support
+			}
+		}
+		return ports.ReviewerCapabilitySupport{}
+	}
+}
+
 // runtimeMessageSender is the narrow part of the concrete runtime needed by
 // ao send. conpty.Runtime implements this via SendMessage.
 type runtimeMessageSender interface {

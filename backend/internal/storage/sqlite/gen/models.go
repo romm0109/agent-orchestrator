@@ -904,6 +904,17 @@ type ReviewerProfile struct {
 	UpdatedAt        time.Time
 }
 
+type ReviewerProposal struct {
+	ID         string
+	SessionID  domain.SessionID
+	ProjectID  domain.ProjectID
+	Change     string
+	State      domain.ReviewerProposalState
+	ReviewerID string
+	CreatedAt  time.Time
+	AnsweredAt sql.NullTime
+}
+
 type Session struct {
 	ID                               domain.SessionID
 	ProjectID                        *domain.ProjectID

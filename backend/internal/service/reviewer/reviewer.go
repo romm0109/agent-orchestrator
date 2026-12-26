@@ -13,6 +13,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
 const (
@@ -31,6 +32,11 @@ type Store interface {
 	SetProjectReviewer(ctx context.Context, id domain.ProjectID, profileID string, mode domain.ReviewerMode) error
 	DeleteProjectReviewer(ctx context.Context, id domain.ProjectID, profileID string) error
 	GetProject(ctx context.Context, id string) (domain.ProjectRecord, bool, error)
+	GetSession(ctx context.Context, id domain.SessionID) (domain.SessionRecord, bool, error)
+	InsertReviewerProposal(ctx context.Context, p domain.ReviewerProposal) error
+	GetReviewerProposal(ctx context.Context, id string) (domain.ReviewerProposal, bool, error)
+	ListPendingReviewerProposals(ctx context.Context) ([]domain.ReviewerProposal, error)
+	AnswerReviewerProposal(ctx context.Context, id string, from, to domain.ReviewerProposalState, reviewerID string, at time.Time) (bool, error)
 }
 
 // Settings are the parts of a custom reviewer a person edits.
@@ -61,13 +67,27 @@ type BuiltIn struct {
 
 // Service manages custom reviewers.
 type Service struct {
-	store Store
-	clock func() time.Time
+	store   Store
+	clock   func() time.Time
+	support func(domain.ReviewerHarness) ports.ReviewerCapabilitySupport
+}
+
+// Option configures a Service.
+type Option func(*Service)
+
+// WithCapabilitySupport tells the service which optional permissions each agent
+// can enforce. Without it no reviewer can be given one.
+func WithCapabilitySupport(support func(domain.ReviewerHarness) ports.ReviewerCapabilitySupport) Option {
+	return func(s *Service) { s.support = support }
 }
 
 // New returns a Service backed by store.
-func New(store Store) *Service {
-	return &Service{store: store, clock: func() time.Time { return time.Now().UTC() }}
+func New(store Store, opts ...Option) *Service {
+	s := &Service{store: store, clock: func() time.Time { return time.Now().UTC() }}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // List returns every custom reviewer, global and per project.
@@ -75,19 +95,43 @@ func (s *Service) List(ctx context.Context) ([]domain.ReviewerProfile, error) {
 	return s.store.ListReviewerProfiles(ctx)
 }
 
-// Create saves a new custom reviewer. An empty projectID makes it global.
-func (s *Service) Create(ctx context.Context, projectID domain.ProjectID, settings Settings) (domain.ReviewerProfile, error) {
+// Create saves a new custom reviewer. An empty projectID makes it global; mode
+// says when a project's own reviewer runs and is on demand when empty.
+func (s *Service) Create(ctx context.Context, projectID domain.ProjectID, mode domain.ReviewerMode, settings Settings) (domain.ReviewerProfile, error) {
+	profile, mode, err := s.draft(ctx, projectID, mode, settings)
+	if err != nil {
+		return domain.ReviewerProfile{}, err
+	}
+	return s.insert(ctx, profile, mode)
+}
+
+func (s *Service) draft(ctx context.Context, projectID domain.ProjectID, mode domain.ReviewerMode, settings Settings) (domain.ReviewerProfile, domain.ReviewerMode, error) {
 	if projectID != "" {
 		if _, err := s.project(ctx, projectID); err != nil {
-			return domain.ReviewerProfile{}, err
+			return domain.ReviewerProfile{}, "", err
 		}
+	} else if mode != "" {
+		return domain.ReviewerProfile{}, "", apierr.Invalid("REVIEWER_MODE_INVALID", "A global reviewer runs when each project says so; leave out mode", nil)
+	}
+	mode, err := reviewerMode(mode)
+	if err != nil {
+		return domain.ReviewerProfile{}, "", err
 	}
 	profile := domain.ReviewerProfile{ID: uuid.NewString(), ProjectID: projectID, CreatedAt: s.clock()}
 	if err := s.apply(&profile, settings); err != nil {
-		return domain.ReviewerProfile{}, err
+		return domain.ReviewerProfile{}, "", err
 	}
+	return profile, mode, nil
+}
+
+func (s *Service) insert(ctx context.Context, profile domain.ReviewerProfile, mode domain.ReviewerMode) (domain.ReviewerProfile, error) {
 	if err := s.store.InsertReviewerProfile(ctx, profile); err != nil {
 		return domain.ReviewerProfile{}, nameError(err, profile.Name)
+	}
+	if profile.ProjectID != "" && mode != domain.ReviewerModeOnDemand {
+		if err := s.store.SetProjectReviewer(ctx, profile.ProjectID, profile.ID, mode); err != nil {
+			return domain.ReviewerProfile{}, err
+		}
 	}
 	return profile, nil
 }
@@ -170,19 +214,25 @@ func (s *Service) SetForProject(ctx context.Context, projectID domain.ProjectID,
 		}
 		return projectReviewer(profile, nil), nil
 	}
-	switch mode {
-	case "":
-		mode = domain.ReviewerModeOnDemand
-	case domain.ReviewerModeOnDemand:
-	case domain.ReviewerModeAutomatic:
-		return ProjectReviewer{}, apierr.Conflict("REVIEWER_AUTOMATIC_UNAVAILABLE", "Custom reviewers can only run on demand for now", nil)
-	default:
-		return ProjectReviewer{}, apierr.Invalid("REVIEWER_MODE_INVALID", "mode must be on_demand or automatic", nil)
+	mode, err = reviewerMode(mode)
+	if err != nil {
+		return ProjectReviewer{}, err
 	}
 	if err := s.store.SetProjectReviewer(ctx, projectID, id, mode); err != nil {
 		return ProjectReviewer{}, err
 	}
 	return projectReviewer(profile, map[string]domain.ReviewerMode{id: mode}), nil
+}
+
+func reviewerMode(mode domain.ReviewerMode) (domain.ReviewerMode, error) {
+	switch mode {
+	case "", domain.ReviewerModeOnDemand:
+		return domain.ReviewerModeOnDemand, nil
+	case domain.ReviewerModeAutomatic:
+		return "", apierr.Conflict("REVIEWER_AUTOMATIC_UNAVAILABLE", "Custom reviewers can only run on demand for now", nil)
+	default:
+		return "", apierr.Invalid("REVIEWER_MODE_INVALID", "mode must be on_demand or automatic", nil)
+	}
 }
 
 // Resolve finds a reviewer the project uses by id or name. The project's own
@@ -227,8 +277,8 @@ func (s *Service) apply(profile *domain.ReviewerProfile, settings Settings) erro
 	if err := settings.Capabilities.Validate(); err != nil {
 		return apierr.Invalid("REVIEWER_CAPABILITY_INVALID", err.Error(), nil)
 	}
-	if !settings.Capabilities.IsZero() {
-		return apierr.Conflict("REVIEWER_CAPABILITY_UNAVAILABLE", "Custom reviewers can only read code for now", nil)
+	if err := s.checkSupport(settings.Harness, settings.Capabilities); err != nil {
+		return err
 	}
 	limit := settings.TimeLimitMinutes
 	if limit == 0 {
@@ -244,6 +294,31 @@ func (s *Service) apply(profile *domain.ReviewerProfile, settings Settings) erro
 	profile.Capabilities = settings.Capabilities
 	profile.TimeLimitMinutes = limit
 	profile.UpdatedAt = s.clock()
+	return nil
+}
+
+func (s *Service) checkSupport(harness domain.ReviewerHarness, wanted domain.ReviewerCapabilities) error {
+	if wanted.IsZero() {
+		return nil
+	}
+	var support ports.ReviewerCapabilitySupport
+	if s.support != nil {
+		support = s.support(harness)
+	}
+	for _, check := range []struct {
+		name   string
+		wanted bool
+		status ports.ReviewerCapabilityStatus
+	}{
+		{"Listed commands", len(wanted.Commands) > 0, support.Commands},
+		{"Live testing", wanted.LiveTesting, support.LiveTesting},
+		{"Web", wanted.Web, support.Web},
+		{"Connected tools (MCP)", wanted.MCP, support.MCP},
+	} {
+		if check.wanted && !check.status.Supported {
+			return apierr.Conflict("REVIEWER_CAPABILITY_UNAVAILABLE", strings.TrimSpace(fmt.Sprintf("%s can't be turned on for %s. %s", check.name, harness, check.status.Reason)), nil)
+		}
+	}
 	return nil
 }
 

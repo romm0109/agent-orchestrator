@@ -9063,12 +9063,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProjectReviewer'
           description: OK
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProposalEnvelope'
+          description: Accepted
         "400":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -10709,12 +10721,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/ReviewerProfile'
           description: Created
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProposalEnvelope'
+          description: Accepted
         "400":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -10754,14 +10778,32 @@ paths:
           description: Custom reviewer id.
           type: string
       responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProposalEnvelope'
+          description: Accepted
         "204":
           description: No Content
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
         "404":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
         "500":
           content:
             application/json:
@@ -10800,12 +10842,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/ReviewerProfile'
           description: OK
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProposalEnvelope'
+          description: Accepted
         "400":
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
         "404":
           content:
             application/json:
@@ -10851,6 +10905,178 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
       summary: List which optional permissions each reviewer agent can enforce
+      tags:
+      - reviews
+  /api/v1/reviewers/proposals:
+    get:
+      operationId: listReviewerProposals
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListReviewerProposalsResponse'
+          description: OK
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List the reviewer changes agents asked for that wait for the user
+      tags:
+      - reviews
+  /api/v1/reviewers/proposals/{proposalId}:
+    get:
+      operationId: getReviewerProposal
+      parameters:
+      - in: path
+        name: proposalId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProposalEnvelope'
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Get a proposed reviewer change and its state
+      tags:
+      - reviews
+  /api/v1/reviewers/proposals/{proposalId}/approve:
+    post:
+      operationId: approveReviewerProposal
+      parameters:
+      - in: path
+        name: proposalId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProposalEnvelope'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Make a proposed reviewer change; refused for agents
+      tags:
+      - reviews
+  /api/v1/reviewers/proposals/{proposalId}/decline:
+    post:
+      operationId: declineReviewerProposal
+      parameters:
+      - in: path
+        name: proposalId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProposalEnvelope'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Decline a proposed reviewer change; refused for agents
       tags:
       - reviews
   /api/v1/reviews/{reviewId}/conversation:
@@ -32740,8 +32966,9 @@ components:
       properties:
         capabilities:
           $ref: '#/components/schemas/ReviewerCapabilities'
-          description: 'What the reviewer may do beyond reading code. Not available
-            yet: anything turned on returns 409 REVIEWER_CAPABILITY_UNAVAILABLE.'
+          description: What the reviewer may do beyond reading code. One its agent
+            can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE; GET /reviewers/capabilities
+            lists them.
         effort:
           description: Omit for the model's default effort.
           type: string
@@ -32773,6 +33000,13 @@ components:
         instructions:
           description: What this reviewer checks. Added to the project's reviewer
             rules; it cannot loosen the reviewer's restrictions.
+          type: string
+        mode:
+          description: When a project's own reviewer runs. Omit for on demand, and
+            for a global reviewer.
+          enum:
+          - on_demand
+          - automatic
           type: string
         model:
           description: Omit for the agent's default model.
@@ -34781,6 +35015,15 @@ components:
           type: array
       required:
       - reviewers
+      type: object
+    ListReviewerProposalsResponse:
+      properties:
+        proposals:
+          items:
+            $ref: '#/components/schemas/ReviewerProposal'
+          type: array
+      required:
+      - proposals
       type: object
     ListReviewersResponse:
       properties:
@@ -38051,8 +38294,9 @@ components:
       properties:
         capabilities:
           $ref: '#/components/schemas/ReviewerCapabilities'
-          description: 'What the reviewer may do beyond reading code. Not available
-            yet: anything turned on returns 409 REVIEWER_CAPABILITY_UNAVAILABLE.'
+          description: What the reviewer may do beyond reading code. One its agent
+            can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE; GET /reviewers/capabilities
+            lists them.
         createdAt:
           format: date-time
           type: string
@@ -38113,12 +38357,74 @@ components:
       - createdAt
       - updatedAt
       type: object
+    ReviewerProposal:
+      properties:
+        action:
+          enum:
+          - create
+          - update
+          - delete
+          - project
+          type: string
+        after:
+          $ref: '#/components/schemas/ReviewerProfile'
+          description: The reviewer to save, for create and update.
+        before:
+          $ref: '#/components/schemas/ReviewerProfile'
+          description: The reviewer when the agent asked; absent for create.
+        createdAt:
+          format: date-time
+          type: string
+        enabled:
+          description: 'For a project change: whether the project will use the reviewer.'
+          type: boolean
+        id:
+          type: string
+        mode:
+          enum:
+          - on_demand
+          - automatic
+          type: string
+        projectId:
+          description: The asking session's project.
+          type: string
+        reviewerId:
+          description: The reviewer an approved change applied to.
+          type: string
+        sessionId:
+          description: The session whose agent asked.
+          type: string
+        state:
+          enum:
+          - pending
+          - approved
+          - declined
+          type: string
+        targetProjectId:
+          description: The project a create or project change applies to.
+          type: string
+      required:
+      - id
+      - sessionId
+      - projectId
+      - action
+      - state
+      - createdAt
+      type: object
+    ReviewerProposalEnvelope:
+      properties:
+        proposal:
+          $ref: '#/components/schemas/ReviewerProposal'
+      required:
+      - proposal
+      type: object
     ReviewerSettings:
       properties:
         capabilities:
           $ref: '#/components/schemas/ReviewerCapabilities'
-          description: 'What the reviewer may do beyond reading code. Not available
-            yet: anything turned on returns 409 REVIEWER_CAPABILITY_UNAVAILABLE.'
+          description: What the reviewer may do beyond reading code. One its agent
+            can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE; GET /reviewers/capabilities
+            lists them.
         effort:
           description: Omit for the model's default effort.
           type: string

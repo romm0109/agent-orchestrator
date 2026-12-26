@@ -3834,6 +3834,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reviewers/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the reviewer changes agents asked for that wait for the user */
+        get: operations["listReviewerProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviewers/proposals/{proposalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a proposed reviewer change and its state */
+        get: operations["getReviewerProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviewers/proposals/{proposalId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a proposed reviewer change; refused for agents */
+        post: operations["approveReviewerProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviewers/proposals/{proposalId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline a proposed reviewer change; refused for agents */
+        post: operations["declineReviewerProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reviews/{reviewId}/conversation": {
         parameters: {
             query?: never;
@@ -11205,7 +11273,7 @@ export interface components {
             id: string;
         };
         CreateReviewerRequest: {
-            /** @description What the reviewer may do beyond reading code. Not available yet: anything turned on returns 409 REVIEWER_CAPABILITY_UNAVAILABLE. */
+            /** @description What the reviewer may do beyond reading code. One its agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE; GET /reviewers/capabilities lists them. */
             capabilities?: components["schemas"]["ReviewerCapabilities"];
             /** @description Omit for the model's default effort. */
             effort?: string;
@@ -11213,6 +11281,11 @@ export interface components {
             harness: "claude-code" | "codex" | "copilot" | "cursor" | "kilocode" | "opencode" | "opencode-v2" | "kiro" | "pi" | "agy" | "devin" | "droid" | "kimi" | "kimchi" | "muse" | "amp" | "aider" | "grok" | "crush" | "auggie" | "cline" | "autohand";
             /** @description What this reviewer checks. Added to the project's reviewer rules; it cannot loosen the reviewer's restrictions. */
             instructions?: string;
+            /**
+             * @description When a project's own reviewer runs. Omit for on demand, and for a global reviewer.
+             * @enum {string}
+             */
+            mode?: "on_demand" | "automatic";
             /** @description Omit for the agent's default model. */
             model?: string;
             /** @description Display name, unique among the project's own reviewers or among global ones. */
@@ -11962,6 +12035,9 @@ export interface components {
         };
         ListReviewerCapabilitiesResponse: {
             reviewers: components["schemas"]["ReviewerCapabilitySupport"][];
+        };
+        ListReviewerProposalsResponse: {
+            proposals: components["schemas"]["ReviewerProposal"][];
         };
         ListReviewersResponse: {
             reviewers: components["schemas"]["ReviewerProfile"][];
@@ -13267,7 +13343,7 @@ export interface components {
             web: components["schemas"]["ReviewerCapabilityStatus"];
         };
         ReviewerProfile: {
-            /** @description What the reviewer may do beyond reading code. Not available yet: anything turned on returns 409 REVIEWER_CAPABILITY_UNAVAILABLE. */
+            /** @description What the reviewer may do beyond reading code. One its agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE; GET /reviewers/capabilities lists them. */
             capabilities?: components["schemas"]["ReviewerCapabilities"];
             /** Format: date-time */
             createdAt: string;
@@ -13289,8 +13365,36 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        ReviewerProposal: {
+            /** @enum {string} */
+            action: "create" | "update" | "delete" | "project";
+            /** @description The reviewer to save, for create and update. */
+            after?: components["schemas"]["ReviewerProfile"];
+            /** @description The reviewer when the agent asked; absent for create. */
+            before?: components["schemas"]["ReviewerProfile"];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description For a project change: whether the project will use the reviewer. */
+            enabled?: boolean;
+            id: string;
+            /** @enum {string} */
+            mode?: "on_demand" | "automatic";
+            /** @description The asking session's project. */
+            projectId: string;
+            /** @description The reviewer an approved change applied to. */
+            reviewerId?: string;
+            /** @description The session whose agent asked. */
+            sessionId: string;
+            /** @enum {string} */
+            state: "pending" | "approved" | "declined";
+            /** @description The project a create or project change applies to. */
+            targetProjectId?: string;
+        };
+        ReviewerProposalEnvelope: {
+            proposal: components["schemas"]["ReviewerProposal"];
+        };
         ReviewerSettings: {
-            /** @description What the reviewer may do beyond reading code. Not available yet: anything turned on returns 409 REVIEWER_CAPABILITY_UNAVAILABLE. */
+            /** @description What the reviewer may do beyond reading code. One its agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE; GET /reviewers/capabilities lists them. */
             capabilities?: components["schemas"]["ReviewerCapabilities"];
             /** @description Omit for the model's default effort. */
             effort?: string;
@@ -27364,8 +27468,26 @@ export interface operations {
                     "application/json": components["schemas"]["ProjectReviewer"];
                 };
             };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerProposalEnvelope"];
+                };
+            };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29525,8 +29647,26 @@ export interface operations {
                     "application/json": components["schemas"]["ReviewerProfile"];
                 };
             };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerProposalEnvelope"];
+                };
+            };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29597,8 +29737,26 @@ export interface operations {
                     "application/json": components["schemas"]["ReviewerProfile"];
                 };
             };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerProposalEnvelope"];
+                };
+            };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29656,6 +29814,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerProposalEnvelope"];
+                };
+            };
             /** @description No Content */
             204: {
                 headers: {
@@ -29663,8 +29830,26 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29708,6 +29893,245 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListReviewerCapabilitiesResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listReviewerProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReviewerProposalsResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getReviewerProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerProposalEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    approveReviewerProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerProposalEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    declineReviewerProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerProposalEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
                 };
             };
             /** @description Not Implemented */

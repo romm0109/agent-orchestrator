@@ -241,6 +241,14 @@ var legacyActorlessUserCLICommands = map[string]struct{}{
 	"ao review post-github":                     {},
 	"ao review submit":                          {},
 	"ao review trigger":                         {},
+	"ao reviewer":                               {},
+	"ao reviewer add":                           {},
+	"ao reviewer ls":                            {},
+	"ao reviewer off":                           {},
+	"ao reviewer on":                            {},
+	"ao reviewer rm":                            {},
+	"ao reviewer set":                           {},
+	"ao reviewer show":                          {},
 	// ao search is a person searching their own history, or an agent searching
 	// its own past sessions through --json. It is not daemon-internal work.
 	"ao search":               {},
