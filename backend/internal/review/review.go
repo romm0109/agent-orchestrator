@@ -256,6 +256,9 @@ type TriggerResult struct {
 	Runs             []domain.ReviewRun
 	CreatedRuns      []domain.ReviewRun
 	ReviewerSurface  domain.ReviewerSurface
+	// Queued means the review waits in its round instead of starting now.
+	Queued bool
+	Rounds []domain.ReviewRound
 	// SkipReason describes an automatic trigger that found no eligible work.
 	SkipReason string
 }
@@ -273,6 +276,8 @@ type SessionReviews struct {
 	// selected reviewer first, so clients can open each of several reviewers
 	// working on the same worker at once.
 	ActiveReviewers []domain.ReviewerSurface
+	Rounds          []domain.ReviewRound
+	HeldFeedback    []domain.HeldFeedback
 }
 
 // CancelResult is the review state after a reviewer pane cancellation.

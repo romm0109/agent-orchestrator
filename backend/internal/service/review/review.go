@@ -75,6 +75,9 @@ type Manager interface {
 	ResolveReviewComment(ctx context.Context, workerID domain.SessionID, prURL, commentURL string) error
 	TriggerAuto(ctx context.Context, workerID domain.SessionID, harness domain.ReviewerHarness) (reviewcore.TriggerResult, error)
 	Cancel(ctx context.Context, workerID domain.SessionID) (reviewcore.CancelResult, error)
+	SkipReviewer(ctx context.Context, workerID domain.SessionID, reviewer, prURL string) error
+	RetryReviewers(ctx context.Context, workerID domain.SessionID, reviewer, prURL string) error
+	ReleaseFeedback(ctx context.Context, workerID domain.SessionID) error
 	TerminateReviewer(ctx context.Context, workerID domain.SessionID, body string) error
 	ArchiveReviewer(ctx context.Context, workerID domain.SessionID) error
 	TeardownReviewerTerminal(ctx context.Context, workerID domain.SessionID) error

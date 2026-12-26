@@ -115,6 +115,16 @@ func (f *fakeReviewService) ApplyReviewActivitySignal(_ context.Context, reviewS
 	return f.activityErr
 }
 
+func (f *fakeReviewService) SkipReviewer(context.Context, domain.SessionID, string, string) error {
+	return nil
+}
+
+func (f *fakeReviewService) RetryReviewers(context.Context, domain.SessionID, string, string) error {
+	return nil
+}
+
+func (f *fakeReviewService) ReleaseFeedback(context.Context, domain.SessionID) error { return nil }
+
 func (f *fakeReviewService) Cancel(context.Context, domain.SessionID) (reviewcore.CancelResult, error) {
 	if f.cancelErr != nil {
 		return reviewcore.CancelResult{}, f.cancelErr

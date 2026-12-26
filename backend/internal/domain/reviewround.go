@@ -1,0 +1,139 @@
+package domain
+
+import "time"
+
+// ReviewRoundStatus says whether a round still holds its worker's feedback.
+type ReviewRoundStatus string
+
+// Review round statuses.
+const (
+	ReviewRoundOpen  ReviewRoundStatus = "open"
+	ReviewRoundEnded ReviewRoundStatus = "ended"
+)
+
+// ReviewRound is the set of reviews on one PR that must finish before its
+// worker gets feedback.
+type ReviewRound struct {
+	ID        string    `json:"id"`
+	SessionID SessionID `json:"-"`
+	ProjectID ProjectID `json:"-"`
+	PRURL     string    `json:"prUrl"`
+	// TargetSHA is the newest commit the automatic reviewers have joined for.
+	TargetSHA string            `json:"targetSha"`
+	Status    ReviewRoundStatus `json:"status" enum:"open,ended"`
+	StartedAt time.Time         `json:"startedAt"`
+	EndedAt   *time.Time        `json:"endedAt,omitempty"`
+	// DeliveredAt is when the worker got the round's feedback, or when the
+	// round ended with nothing to send.
+	DeliveredAt *time.Time      `json:"deliveredAt,omitempty"`
+	Reviewers   []RoundReviewer `json:"reviewers"`
+}
+
+// RoundReviewerStatus is where one reviewer of a round stands.
+type RoundReviewerStatus string
+
+// Round reviewer statuses. waiting and running hold the round open.
+const (
+	RoundReviewerWaiting          RoundReviewerStatus = "waiting"
+	RoundReviewerRunning          RoundReviewerStatus = "running"
+	RoundReviewerApproved         RoundReviewerStatus = "approved"
+	RoundReviewerChangesRequested RoundReviewerStatus = "changes_requested"
+	RoundReviewerFailed           RoundReviewerStatus = "failed"
+	RoundReviewerSkipped          RoundReviewerStatus = "skipped"
+	RoundReviewerCancelled        RoundReviewerStatus = "cancelled"
+)
+
+// Pending reports whether the reviewer still holds its round open.
+func (s RoundReviewerStatus) Pending() bool {
+	return s == RoundReviewerWaiting || s == RoundReviewerRunning
+}
+
+// Missing reports whether the reviewer ended without giving a review.
+func (s RoundReviewerStatus) Missing() bool {
+	return s == RoundReviewerFailed || s == RoundReviewerSkipped || s == RoundReviewerCancelled
+}
+
+// RoundReviewer is one reviewer's place in a round, waiting or not.
+type RoundReviewer struct {
+	ID        string    `json:"id"`
+	RoundID   string    `json:"-"`
+	SessionID SessionID `json:"-"`
+	ProjectID ProjectID `json:"-"`
+	PRURL     string    `json:"-"`
+	// ProfileID names the custom reviewer; empty means the built-in reviewer.
+	ProfileID string `json:"profileId,omitempty"`
+	// Name is the custom reviewer's name, empty for the built-in reviewer.
+	Name          string              `json:"name,omitempty"`
+	Harness       ReviewerHarness     `json:"harness,omitempty"`
+	TriggerSource ReviewTriggerSource `json:"triggerSource" enum:"manual,agent,auto"`
+	Status        RoundReviewerStatus `json:"status" enum:"waiting,running,approved,changes_requested,failed,skipped,cancelled"`
+	// Reason is why the latest attempt failed.
+	Reason ReviewFailureReason `json:"reason,omitempty" enum:"preflight_failed,launch_failed,never_started,exited_during_launch,turn_ended_without_submit,process_exited,timed_out,daemon_restarted,cancel_unconfirmed,rate_limited"`
+	// Detail explains Reason in one line a person can act on.
+	Detail string `json:"detail,omitempty"`
+	// TargetSHA is the commit under review, or the one it will review.
+	TargetSHA string `json:"targetSha"`
+	RunID     string `json:"runId,omitempty"`
+	// Retries counts the automatic retries used, at most one.
+	Retries int `json:"retries,omitempty"`
+	// RetryAt is when a rate-limited reviewer may start again.
+	RetryAt *time.Time `json:"retryAt,omitempty"`
+	// QueuePosition is the place in the project's line, from 1, while waiting.
+	QueuePosition int        `json:"queuePosition,omitempty"`
+	QueuedAt      time.Time  `json:"queuedAt"`
+	StartedAt     *time.Time `json:"startedAt,omitempty"`
+	EndedAt       *time.Time `json:"endedAt,omitempty"`
+
+	Request RoundReviewRequest `json:"-"`
+}
+
+// MaxRoundReviewerRetries is how often a failed review is retried in a round.
+const MaxRoundReviewerRetries = 1
+
+// RoundReviewRequest is what a waiting review needs to start later.
+type RoundReviewRequest struct {
+	Harness            ReviewerHarness       `json:"harness,omitempty"`
+	Config             AgentConfig           `json:"config,omitzero"`
+	InterfaceMode      ReviewerInterfaceMode `json:"interfaceMode,omitempty"`
+	RequesterSessionID SessionID             `json:"requesterSessionId,omitempty"`
+}
+
+// CombinedReviewState is one PR's verdict across every reviewer of its newest
+// commit. It is Orchestrator's own state, never a provider approval.
+type CombinedReviewState string
+
+// Combined review states.
+const (
+	CombinedReviewReviewing        CombinedReviewState = "reviewing"
+	CombinedReviewChangesRequested CombinedReviewState = "changes_requested"
+	CombinedReviewIncomplete       CombinedReviewState = "incomplete"
+	CombinedReviewApproved         CombinedReviewState = "approved"
+	CombinedReviewNotReviewed      CombinedReviewState = "not_reviewed"
+)
+
+// CombinedReview is the combined verdict with the numbers behind it.
+type CombinedReview struct {
+	State CombinedReviewState `json:"state" enum:"reviewing,changes_requested,incomplete,approved,not_reviewed"`
+	Done  int                 `json:"done"`
+	Total int                 `json:"total"`
+	// Missing names the reviewers that failed, were skipped or were cancelled.
+	Missing []string `json:"missing,omitempty"`
+}
+
+// HeldFeedbackKind is the kind of feedback a round holds back.
+type HeldFeedbackKind string
+
+// Held feedback kinds, in the order they are sent.
+const (
+	HeldFeedbackMergeConflict HeldFeedbackKind = "merge_conflict"
+	HeldFeedbackCIFailure     HeldFeedbackKind = "ci_failure"
+	HeldFeedbackReview        HeldFeedbackKind = "review_finding"
+	HeldFeedbackComment       HeldFeedbackKind = "comment"
+)
+
+// HeldFeedback is one item waiting for the worker's rounds to end.
+type HeldFeedback struct {
+	PRURL string           `json:"prUrl"`
+	Kind  HeldFeedbackKind `json:"kind" enum:"merge_conflict,ci_failure,review_finding,comment"`
+	Text  string           `json:"text"`
+}

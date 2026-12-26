@@ -36,6 +36,8 @@ type PRReviewState struct {
 	// CustomRuns is each custom reviewer's newest pass on this head. Status,
 	// LatestRun and PreviousRun describe the built-in reviewer alone.
 	CustomRuns []domain.ReviewRun `json:"customRuns,omitempty"`
+	// Combined is the verdict across every reviewer of this head.
+	Combined domain.CombinedReview `json:"combined"`
 }
 
 // planEveryReviewer is the read model: the built-in reviewer's plan with each
