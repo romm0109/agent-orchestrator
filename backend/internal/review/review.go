@@ -639,7 +639,7 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 		// already reviewing one. Reconciliation above has proved the reviewer
 		// terminal is still alive, so do not append work to its active batch. A
 		// later sweep can start the remaining PR after the current run terminates.
-		if hadRunningReviewer && !(opts.PlanOnly && opts.Rerun) {
+		if hadRunningReviewer && (!opts.PlanOnly || !opts.Rerun) {
 			// A person's rerun reuses the pass already running for this reviewer;
 			// an agent asked for new work and must hear that none started.
 			if opts.Rerun && source == domain.ReviewTriggerAgent {

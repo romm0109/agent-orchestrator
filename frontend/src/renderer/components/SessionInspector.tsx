@@ -159,6 +159,7 @@ import type { MessageKey } from "../i18n";
 import { usesPreviewWorkspaceData as usePreviewData } from "../lib/preview-mode";
 import {
 	openReviewStatesFor,
+	combinedFromStatus,
 	reviewIsRunning,
 	reviewPhase,
 	reviewPhaseRun,
@@ -3564,7 +3565,7 @@ function cloudReviewsToLocal(
 			targetSha: review.targetSha,
 			title: review.title,
 			status: review.status,
-			combined: { state: "not_reviewed", done: 0, total: 0 },
+			combined: combinedFromStatus(review.status),
 			latestRun: convert(review.latestRun),
 			previousRun: convert(review.previousRun),
 		})),

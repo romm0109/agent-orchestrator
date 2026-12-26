@@ -144,6 +144,20 @@ export function reviewSessionRunAction(reviewStates: PRReviewState[], isTriggeri
 	return appI18n.t("inspector.review.run");
 }
 
+/** The combined verdict of a pull request that only one reviewer looks at. */
+export function combinedFromStatus(status: PRReviewState["status"]): PRReviewState["combined"] {
+	switch (status) {
+		case "running":
+			return { state: "reviewing", done: 0, total: 1 };
+		case "changes_requested":
+			return { state: "changes_requested", done: 1, total: 1 };
+		case "up_to_date":
+			return { state: "approved", done: 1, total: 1 };
+		default:
+			return { state: "not_reviewed", done: 0, total: 0 };
+	}
+}
+
 // Preview-only pins so the reviews section can be seen mid-run and with a verdict
 // left behind by an earlier commit — neither follows from a PR's review decision.
 const MOCK_RUNNING_PR = 322;
@@ -209,7 +223,7 @@ function mockReviewsResponse(session: WorkspaceSession): ReviewsResponse {
 			// Reviewed, then a new commit landed: the verdict is about code that
 			// has since changed, so the panel demotes it to "Previous".
 			return {
-				combined: { state: "not_reviewed", done: 0, total: 0 },
+				combined: combinedFromStatus("needs_review"),
 				previousRun: run({
 					status: "completed",
 					verdict: "changes_requested",
@@ -224,19 +238,20 @@ function mockReviewsResponse(session: WorkspaceSession): ReviewsResponse {
 				title: mockReviewTitle(pr.number),
 			};
 		}
+		const status =
+			pr.review === "approved"
+				? "up_to_date"
+				: pr.review === "changes_requested"
+					? "changes_requested"
+					: pr.state === "draft"
+						? "ineligible"
+						: "needs_review";
 		return {
-			combined: { state: pr.review === "approved" ? "approved" : pr.review === "changes_requested" ? "changes_requested" : "not_reviewed", done: latestRun ? 1 : 0, total: latestRun ? 1 : 0 },
+			combined: combinedFromStatus(status),
 			latestRun,
 			prNumber: pr.number,
 			prUrl: pr.url,
-			status:
-				pr.review === "approved"
-					? "up_to_date"
-					: pr.review === "changes_requested"
-						? "changes_requested"
-						: pr.state === "draft"
-							? "ineligible"
-							: "needs_review",
+			status,
 			targetSha,
 			title: mockReviewTitle(pr.number),
 		};

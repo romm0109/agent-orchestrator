@@ -58,6 +58,7 @@ const pr = (number: number, state: PullRequestFacts["state"] = "open"): PullRequ
 });
 
 const reviewState = (number: number, status: PRReviewState["status"]): PRReviewState => ({
+	combined: { state: "not_reviewed", done: 0, total: 0 },
 	prNumber: number,
 	prUrl: `https://github.com/o/r/pull/${number}`,
 	status,

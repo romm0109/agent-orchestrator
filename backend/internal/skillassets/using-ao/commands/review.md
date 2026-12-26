@@ -33,6 +33,17 @@ ao review <subcommand> [args] [flags]
 
 The review loop can be inspected, submitted, cancelled, or triggered again.
 
+Reviews of a PR run in rounds. A round opens when the first review is asked for
+and ends when every reviewer in it has approved, requested changes, failed or
+been skipped. While a worker has an open round, its merge conflicts, CI
+failures, reviewer findings and PR comments are held; when its last round ends,
+it gets them in one message, or nothing when nothing is left to fix. `ao send`
+always goes through at once. A review that fails is tried once more, and the
+user gets one notification naming the reviews that are still missing.
+
+A project can limit how many reviews run at once (`ao project set-config <id>
+--max-reviewers <n>`). A review without a place waits in line, oldest first.
+
 Automatic review pauses while a PR is a draft. After Orchestrator observes that it is
 ready, its head becomes eligible on a later sweep once the worker meets the idle
 gate. Explicit review triggers can still review drafts.
@@ -62,6 +73,11 @@ ao review ls [worker-session-id] [flags]
 failed, was cancelled or was superseded), `body`, `failureReason`). `status`
 and `latestRun` describe the built-in reviewer. `customRuns[]` holds the newest
 pass of each custom reviewer on the same commit, with its `reviewerName`.
+`combined` is the verdict across every reviewer of that commit: `state`
+(`reviewing`, `changes_requested`, `incomplete`, `approved`, `not_reviewed`),
+`done`, `total` and `missing`. `rounds[]` lists each PR's newest round with the
+`status` of each of its reviewers and their `queuePosition` while they wait, and
+`heldFeedback[]` is what the worker gets when the round ends.
 
 **Example:**
 
@@ -136,6 +152,85 @@ ao review cancel mer-3
 
 ---
 
+### ao review skip
+
+Stop waiting for one reviewer in the worker's open review round. The other
+reviewers carry on. Run it when the user asks for it.
+
+**Syntax:**
+```
+ao review skip [worker-session-id] --reviewer <name> [flags]
+```
+
+**Flags:**
+
+| Flag | Meaning | Default / Required |
+|---|---|---|
+| `--reviewer string` | A custom reviewer's name or id, or `default` for the built-in one | Required |
+| `--pr string` | Skip it only on this PR URL | Every open round of the worker |
+| `--session string` | Worker session id (or pass it positionally) | The calling Orchestrator-managed session |
+| `--json` | Output the reviews as JSON, as `ao review ls` does | - |
+
+**Example:**
+
+```bash
+ao review skip mer-3 --reviewer performance
+```
+
+---
+
+### ao review retry
+
+Ask again for reviews that are missing from the newest commit because they
+failed, were skipped or were cancelled. This opens a new round.
+
+**Syntax:**
+```
+ao review retry [worker-session-id] [flags]
+```
+
+**Flags:**
+
+| Flag | Meaning | Default / Required |
+|---|---|---|
+| `--reviewer string` | A custom reviewer's name or id, or `default` for the built-in one | Every missing one |
+| `--pr string` | Retry only on this PR URL | Every open PR of the worker |
+| `--session string` | Worker session id (or pass it positionally) | The calling Orchestrator-managed session |
+| `--json` | Output the reviews as JSON, as `ao review ls` does | - |
+
+**Example:**
+
+```bash
+ao review retry mer-3 --reviewer performance
+```
+
+---
+
+### ao review release
+
+End the worker's open review rounds now and send it the feedback they hold.
+Reviewers that have not finished count as skipped.
+
+**Syntax:**
+```
+ao review release [worker-session-id] [flags]
+```
+
+**Flags:**
+
+| Flag | Meaning | Default / Required |
+|---|---|---|
+| `--session string` | Worker session id (or pass it positionally) | The calling Orchestrator-managed session |
+| `--json` | Output the reviews as JSON, as `ao review ls` does | - |
+
+**Example:**
+
+```bash
+ao review release mer-3
+```
+
+---
+
 ### ao review trigger
 
 Start Orchestrator's reviewer on a worker's open PR heads (default: the calling session).
@@ -168,11 +263,12 @@ again: the command exits 1 with `REVIEW_ALREADY_RUNNING` or
 `REVIEW_HEAD_ALREADY_REVIEWED` and says what to do. Push new commits, or pass
 `--rerun`. The trigger re-reads the PR from the provider first; if you
 just pushed and it still says already reviewed, wait a few seconds and retry. The same reviewer never runs twice on one head at the same time.
+When the project's reviewer limit is reached, the review is queued and the command says so.
 Each custom reviewer is a separate reviewer, even when two use the same agent: another reviewer's review or running pass does not stop it.
 
 By default the command turns on the worker session's review auto-inject. The
 reviewer posts an inline GitHub comment for each change it requires, and AO
-forwards those comments to the worker like any other review comments. For reviews requested by a worker or orchestrator, Orchestrator sends the final verdict to the requesting session when review feedback delivery is enabled. Trigger failures appear in the command result. Human-triggered and scheduled reviews are available in the UI and through `ao review ls`. For a posted GitHub review, the notice waits up to three minutes for Orchestrator to observe the review. It includes the review link and observed inline-comment count, or says the count is unknown if the wait expires. Inline findings go to the worker that owns the PR.
+sends those comments to the worker with the rest of the round's feedback. For reviews requested by a worker or orchestrator, Orchestrator sends the final verdict to the requesting session when review feedback delivery is enabled. Trigger failures appear in the command result. Human-triggered and scheduled reviews are available in the UI and through `ao review ls`. For a posted GitHub review, the notice waits up to three minutes for Orchestrator to observe the review. It includes the review link and observed inline-comment count, or says the count is unknown if the wait expires. Inline findings go to the worker that owns the PR.
 
 **Examples:**
 

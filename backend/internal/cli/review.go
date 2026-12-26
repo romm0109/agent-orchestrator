@@ -64,11 +64,46 @@ type reviewState struct {
 	PreviousRun *reviewRun `json:"previousRun,omitempty"`
 	// CustomRuns is each custom reviewer's newest pass on this head.
 	CustomRuns []reviewRun `json:"customRuns,omitempty"`
+	// Combined is the verdict across every reviewer of this head.
+	Combined combinedReview `json:"combined"`
+}
+
+type combinedReview struct {
+	State   string   `json:"state"`
+	Done    int      `json:"done"`
+	Total   int      `json:"total"`
+	Missing []string `json:"missing,omitempty"`
+}
+
+// reviewRound mirrors domain.ReviewRound.
+type reviewRound struct {
+	PRURL     string          `json:"prUrl"`
+	Status    string          `json:"status"`
+	Reviewers []roundReviewer `json:"reviewers"`
+}
+
+type roundReviewer struct {
+	ProfileID     string     `json:"profileId,omitempty"`
+	Name          string     `json:"name,omitempty"`
+	Harness       string     `json:"harness,omitempty"`
+	Status        string     `json:"status"`
+	Reason        string     `json:"reason,omitempty"`
+	Detail        string     `json:"detail,omitempty"`
+	RetryAt       *time.Time `json:"retryAt,omitempty"`
+	QueuePosition int        `json:"queuePosition,omitempty"`
+}
+
+type heldFeedback struct {
+	PRURL string `json:"prUrl"`
+	Kind  string `json:"kind"`
+	Text  string `json:"text"`
 }
 
 type listReviewsResponse struct {
-	ReviewerHandleID string        `json:"reviewerHandleId"`
-	Reviews          []reviewState `json:"reviews"`
+	ReviewerHandleID string         `json:"reviewerHandleId"`
+	Reviews          []reviewState  `json:"reviews"`
+	Rounds           []reviewRound  `json:"rounds"`
+	HeldFeedback     []heldFeedback `json:"heldFeedback"`
 }
 
 // triggerReviewResponse mirrors controllers.TriggerReviewResponse: Created
@@ -76,6 +111,7 @@ type listReviewsResponse struct {
 // commit it covers.
 type triggerReviewResponse struct {
 	Created           bool          `json:"created"`
+	Queued            bool          `json:"queued"`
 	AutoInjectEnabled bool          `json:"autoInjectEnabled"`
 	Runs              []reviewRun   `json:"runs"`
 	Reviews           []reviewState `json:"reviews"`
@@ -92,6 +128,12 @@ type triggerReviewRequest struct {
 	RejectReviewedHead bool               `json:"rejectReviewedHead,omitempty"`
 	Rerun              bool               `json:"rerun,omitempty"`
 	EnableAutoInject   bool               `json:"enableAutoInject,omitempty"`
+}
+
+// reviewRoundRequest mirrors controllers.SkipReviewRequest and RetryReviewRequest.
+type reviewRoundRequest struct {
+	Reviewer string `json:"reviewer,omitempty"`
+	PRURL    string `json:"prUrl,omitempty"`
 }
 
 // reviewAgentConfig mirrors the model/effort subset of domain.AgentConfig a
@@ -142,6 +184,13 @@ type reviewSessionOptions struct {
 	session string
 }
 
+type reviewRoundOptions struct {
+	session  string
+	reviewer string
+	prURL    string
+	json     bool
+}
+
 type reviewTriggerOptions struct {
 	session  string
 	prURL    string
@@ -184,6 +233,9 @@ func newReviewCommand(ctx *commandContext) *cobra.Command {
 	cmd.AddCommand(newReviewPostGitHubCommand(ctx))
 	cmd.AddCommand(newReviewCancelCommand(ctx))
 	cmd.AddCommand(newReviewTriggerCommand(ctx))
+	cmd.AddCommand(newReviewSkipCommand(ctx))
+	cmd.AddCommand(newReviewRetryCommand(ctx))
+	cmd.AddCommand(newReviewReleaseCommand(ctx))
 	return cmd
 }
 
@@ -589,6 +641,138 @@ func newReviewCancelCommand(ctx *commandContext) *cobra.Command {
 	return markJSON(cmd)
 }
 
+func newReviewSkipCommand(ctx *commandContext) *cobra.Command {
+	var opts reviewRoundOptions
+	cmd := &cobra.Command{
+		Use:   "skip [worker-session-id]",
+		Short: "Stop waiting for one reviewer in a worker's review round",
+		Long: `Drop one reviewer's waiting or running review from the worker's open review
+round. The other reviewers carry on, and the pull request shows as "review
+incomplete" unless another reviewer asked for changes.`,
+		Args: atMostOneArg,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if strings.TrimSpace(opts.reviewer) == "" {
+				return usageError{errors.New("usage: --reviewer is required")}
+			}
+			return ctx.changeReviewRound(cmd, args, opts, "skip", "skipped "+opts.reviewer+" for ")
+		},
+	}
+	cmd.Flags().StringVar(&opts.reviewer, "reviewer", "", "Reviewer to skip: a custom reviewer's name or id, or default for the built-in one (required)")
+	cmd.Flags().StringVar(&opts.prURL, "pr", "", "Skip it only on this pull request URL (default: every open round of the worker)")
+	bindReviewRound(ctx, cmd, &opts)
+	return cmd
+}
+
+func newReviewRetryCommand(ctx *commandContext) *cobra.Command {
+	var opts reviewRoundOptions
+	cmd := &cobra.Command{
+		Use:   "retry [worker-session-id]",
+		Short: "Ask again for reviews that failed, were skipped or were cancelled",
+		Args:  atMostOneArg,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return ctx.changeReviewRound(cmd, args, opts, "retry", "asked again for the missing reviews of ")
+		},
+	}
+	cmd.Flags().StringVar(&opts.reviewer, "reviewer", "", "Reviewer to retry: a custom reviewer's name or id, or default for the built-in one (default: every missing one)")
+	cmd.Flags().StringVar(&opts.prURL, "pr", "", "Retry only on this pull request URL")
+	bindReviewRound(ctx, cmd, &opts)
+	return cmd
+}
+
+func newReviewReleaseCommand(ctx *commandContext) *cobra.Command {
+	var opts reviewRoundOptions
+	cmd := &cobra.Command{
+		Use:   "release [worker-session-id]",
+		Short: "End a worker's review round now and send the feedback it holds",
+		Long: `End the worker's open review rounds without waiting for the remaining
+reviewers, who count as skipped, and send the worker everything held so far.`,
+		Args: atMostOneArg,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return ctx.changeReviewRound(cmd, args, opts, "release", "released the held feedback for ")
+		},
+	}
+	bindReviewRound(ctx, cmd, &opts)
+	return cmd
+}
+
+func bindReviewRound(ctx *commandContext, cmd *cobra.Command, opts *reviewRoundOptions) {
+	cmd.Flags().StringVar(&opts.session, "session", "", "Worker session id (or pass it as the positional argument)")
+	ctx.bindJSON(cmd, &opts.json)
+}
+
+func (c *commandContext) changeReviewRound(cmd *cobra.Command, args []string, opts reviewRoundOptions, action, done string) error {
+	if strings.TrimSpace(os.Getenv(envReviewSessionID)) != "" {
+		return usageError{errors.New("ao review " + action + " cannot run inside a reviewer")}
+	}
+	session := reviewTargetSession(args, opts.session)
+	if session == "" {
+		return usageError{errors.New("usage: worker session id is required (positional or --session) outside an Orchestrator-managed session")}
+	}
+	var body any = struct{}{}
+	if action != "release" {
+		body = reviewRoundRequest{Reviewer: strings.TrimSpace(opts.reviewer), PRURL: strings.TrimSpace(opts.prURL)}
+	}
+	var res listReviewsResponse
+	if err := c.postJSON(cmd.Context(), "sessions/"+url.PathEscape(session)+"/reviews/"+action, body, &res); err != nil {
+		return err
+	}
+	if opts.json {
+		return writeJSON(cmd.OutOrStdout(), res)
+	}
+	if _, err := fmt.Fprintln(cmd.OutOrStdout(), done+session); err != nil {
+		return err
+	}
+	return writeReviewRounds(cmd.OutOrStdout(), res)
+}
+
+// writeReviewRounds prints the combined verdict, who each open round waits for
+// and what it holds back.
+func writeReviewRounds(out io.Writer, res listReviewsResponse) error {
+	numbers := map[string]int{}
+	for _, review := range res.Reviews {
+		numbers[review.PRURL] = review.PRNumber
+		combined := review.Combined
+		if combined.State == "" || combined.State == "not_reviewed" {
+			continue
+		}
+		line := fmt.Sprintf("#%d: combined verdict: %s, %d of %d done", review.PRNumber, combined.State, combined.Done, combined.Total)
+		if len(combined.Missing) > 0 {
+			line += ", missing " + domain.SanitizeControlChars(strings.Join(combined.Missing, ", "))
+		}
+		if _, err := fmt.Fprintln(out, line); err != nil {
+			return err
+		}
+	}
+	for _, round := range res.Rounds {
+		for _, reviewer := range round.Reviewers {
+			line := fmt.Sprintf("#%d: %s %s", numbers[round.PRURL], reviewerLabel(reviewRun{Harness: reviewer.Harness, ReviewerName: reviewer.Name}), reviewer.Status)
+			switch reviewer.Status {
+			case "waiting":
+				if reviewer.QueuePosition > 0 {
+					line += fmt.Sprintf(", number %d in line", reviewer.QueuePosition)
+				}
+				if reviewer.RetryAt != nil {
+					line += ", tries again at " + reviewer.RetryAt.Local().Format("15:04")
+				}
+			case "failed", "cancelled":
+				if reviewer.Detail != "" {
+					line += ": " + domain.SanitizeControlChars(reviewer.Detail)
+				}
+			default:
+				continue
+			}
+			if _, err := fmt.Fprintln(out, line); err != nil {
+				return err
+			}
+		}
+	}
+	if len(res.HeldFeedback) > 0 {
+		_, err := fmt.Fprintf(out, "%d feedback item(s) held until the review round ends; `ao review release` sends them now\n", len(res.HeldFeedback))
+		return err
+	}
+	return nil
+}
+
 func newReviewTriggerCommand(ctx *commandContext) *cobra.Command {
 	var opts reviewTriggerOptions
 	cmd := &cobra.Command{
@@ -680,6 +864,10 @@ func (c *commandContext) triggerReview(cmd *cobra.Command, args []string, opts r
 	out := cmd.OutOrStdout()
 	if opts.json {
 		return writeJSON(out, res)
+	}
+	if res.Queued && !res.Created {
+		_, err := fmt.Fprintf(out, "queued a review for %s; it starts when a reviewer place is free, and `ao review ls` shows its place in line\n", session)
+		return err
 	}
 	if !res.Created {
 		// Only reachable from an older daemon that ignores the same-commit
@@ -796,6 +984,9 @@ func writeReviewList(cmd *cobra.Command, session string, res listReviewsResponse
 				return err
 			}
 		}
+	}
+	if err := writeReviewRounds(out, res); err != nil {
+		return err
 	}
 	// Surface underlying failure details for failed review passes that ended without submitting.
 	for _, review := range res.Reviews {
