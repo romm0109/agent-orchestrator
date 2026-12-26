@@ -338,33 +338,11 @@ type TriggerOptions struct {
 // one session cannot change what any other session in the project runs. The
 // harness-change path below already handles the swap by respawning the pane.
 func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionID, opts TriggerOptions) (TriggerResult, error) {
-	result, err := e.triggerReviewer(ctx, workerID, opts)
-	if err != nil || opts.Source == domain.ReviewTriggerAuto {
-		return result, err
-	}
-	runs, err := e.store.ListReviewRunsBySession(ctx, workerID)
-	if err != nil {
-		slog.Default().WarnContext(ctx, "list every reviewer after a trigger", "session", workerID, "err", err)
-		return result, nil
-	}
-	if opts.Profile == nil {
-		result.Reviews = withCustomRuns(result.Reviews, runs)
-		return result, nil
-	}
-	prs, err := e.prs.ListPRsBySession(ctx, workerID)
-	if err != nil {
-		slog.Default().WarnContext(ctx, "list pull requests after a trigger", "session", workerID, "err", err)
-		return result, nil
-	}
-	result.Reviews = planEveryReviewer(prs, runs)
-	return result, nil
-}
-
-func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, opts TriggerOptions) (TriggerResult, error) {
-	override, overrideConfig, source, mode := opts.Harness, opts.Config, opts.Source, opts.InterfaceMode
+	override, source, mode := opts.Harness, opts.Source, opts.InterfaceMode
 	if source == "" {
 		source = domain.ReviewTriggerManual
 	}
+	opts.Source = source
 	if (opts.Rerun || opts.RejectReviewedHead) && source == domain.ReviewTriggerAuto {
 		return TriggerResult{}, errors.Errorf("%w: automatic review cannot request a rerun or same-commit rejection", ErrInvalid)
 	}
@@ -399,6 +377,30 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 	unlock := e.lockWorker(workerID)
 	defer unlock()
 
+	result, err := e.triggerReviewer(ctx, workerID, opts)
+	if err != nil || source == domain.ReviewTriggerAuto {
+		return result, err
+	}
+	runs, err := e.store.ListReviewRunsBySession(ctx, workerID)
+	if err != nil {
+		slog.Default().WarnContext(ctx, "list every reviewer after a trigger", "session", workerID, "err", err)
+		return result, nil
+	}
+	if opts.Profile == nil {
+		result.Reviews = withCustomRuns(result.Reviews, runs)
+		return result, nil
+	}
+	prs, err := e.prs.ListPRsBySession(ctx, workerID)
+	if err != nil {
+		slog.Default().WarnContext(ctx, "list pull requests after a trigger", "session", workerID, "err", err)
+		return result, nil
+	}
+	result.Reviews = planEveryReviewer(prs, runs)
+	return result, nil
+}
+
+func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, opts TriggerOptions) (TriggerResult, error) {
+	override, overrideConfig, source, mode := opts.Harness, opts.Config, opts.Source, opts.InterfaceMode
 	worker, ok, err := e.sessions.GetSession(ctx, workerID)
 	if err != nil {
 		return TriggerResult{}, err
