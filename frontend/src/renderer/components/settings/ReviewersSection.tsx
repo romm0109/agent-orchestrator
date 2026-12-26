@@ -17,7 +17,7 @@ export function ReviewersSection({ titleHidden }: { titleHidden?: boolean }) {
 	const [editing, setEditing] = useState<Reviewer | "new" | null>(null);
 	const reviewers = query.data ?? [];
 	return (
-		<>
+		<div className="flex flex-col gap-(--size-settings-section-gap)">
 			<PendingReviewerRequests />
 			<SettingsSection
 				title={t("settings.reviewers")}
@@ -57,6 +57,6 @@ export function ReviewersSection({ titleHidden }: { titleHidden?: boolean }) {
 			</SettingsSection>
 			<p className="px-(--settings-row-inset) text-control leading-4 text-settings-muted">{t("reviewers.globalNote")}</p>
 			{editing ? <ReviewerDialog reviewer={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} /> : null}
-		</>
+		</div>
 	);
 }

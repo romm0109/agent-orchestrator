@@ -437,6 +437,14 @@ The limit covers calls to the daemon. It does not confine a process that runs as
 | `ao review retry [worker-session-id]` | Ask again for reviews that failed, were skipped or were cancelled. `--reviewer` picks one. |
 | `ao review release [worker-session-id]` | End the open review rounds now and send the worker the feedback they hold. |
 | `ao review submit [worker-session-id]` | Submit a reviewer verdict and results. |
+| `ao reviewer ls` | List the project's reviewers and the global ones it can use. |
+| `ao reviewer show <name-or-id>` | Show a custom reviewer's settings and instructions. |
+| `ao reviewer add <name>` | Create a custom reviewer with `--agent` and `--instructions`. It runs on demand in one project unless you pass `--automatic` or `--global`. `--command`, `--live-testing`, `--web` and `--mcp` add permissions. |
+| `ao reviewer set <name-or-id>` | Change a custom reviewer. Settings you leave out stay as they are. |
+| `ao reviewer on <name-or-id>` / `off` | Use a global reviewer in the project, or change when a reviewer runs there with `--automatic`. |
+| `ao reviewer rm <name-or-id>` | Delete a custom reviewer. Its past reviews stay. |
+
+When an agent runs `ao reviewer`, a reviewer that is global, automatic, or has extra permissions waits for your answer in the app. Everything else is saved at once.
 
 Use each subcommand's help for required review-run IDs, verdict values, and file/stdin inputs.
 

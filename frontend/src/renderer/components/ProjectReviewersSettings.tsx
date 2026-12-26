@@ -54,7 +54,7 @@ async function changeConfig(projectId: string, change: (config: ProjectConfig) =
 export function ProjectReviewersSettings({ projectId, onSaveState }: { projectId: string; onSaveState?: (state: ProjectSettingsSaveState) => void }) {
 	const project = useQuery({ queryKey: ["project", projectId], queryFn: () => readProject(projectId) });
 	return (
-		<>
+		<div className="flex flex-1 flex-col gap-(--size-settings-section-gap)">
 			<PendingReviewerRequests projectId={projectId} />
 			<ProjectReviewerLists projectId={projectId} config={project.data?.config} />
 			{project.data ? (
@@ -62,7 +62,7 @@ export function ProjectReviewersSettings({ projectId, onSaveState }: { projectId
 			) : project.error ? (
 				<p role="alert" className="px-(--settings-row-inset) text-sm text-error">{project.error.message}</p>
 			) : null}
-		</>
+		</div>
 	);
 }
 

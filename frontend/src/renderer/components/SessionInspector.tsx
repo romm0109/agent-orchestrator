@@ -4084,6 +4084,7 @@ function ReviewPanel({
 						activeHarness={activeReviewerHarness}
 						failed={Boolean(reviewFailure)}
 						hasOpenPR={hasOpenPR}
+						hasVerdict={openReviewStates.some((review) => (review.combined?.state ?? "not_reviewed") !== "not_reviewed")}
 						isCancelling={isCancelling}
 						lastCompleted={lastCompletedRun}
 						notice={notice ?? null}
@@ -4124,6 +4125,7 @@ function ReviewStatusLine({
 	activeHarness,
 	failed,
 	hasOpenPR,
+	hasVerdict,
 	isCancelling,
 	lastCompleted,
 	notice,
@@ -4135,6 +4137,7 @@ function ReviewStatusLine({
 	activeHarness: string;
 	failed: boolean;
 	hasOpenPR: boolean;
+	hasVerdict: boolean;
 	isCancelling: boolean;
 	/** The newest completed pass, which says when the PR was last reviewed. */
 	lastCompleted?: ReviewRunFacts;
@@ -4175,6 +4178,7 @@ function ReviewStatusLine({
 	if (notice) return <p className={cn(lineClass, "text-muted-foreground")} role="status">{notice}</p>;
 	if (failed) return <p className={cn(lineClass, "text-error")} role="status">{t("inspector.review.lastFailed")}</p>;
 	const lastReviewed = lastCompleted;
+	if (!lastReviewed && hasVerdict) return null;
 	if (!lastReviewed) return <p className={cn(lineClass, "text-muted-foreground")}>{t("inspector.review.notReviewedYet")}</p>;
 	return (
 		<p className={cn(lineClass, "text-muted-foreground")}>

@@ -48,12 +48,24 @@ ao review cancel <worker-session-id>
 
 Reviewer runs are separate from worker sessions. Their verdict and body are recorded against the worker.
 
+### Custom reviewers
+
+A custom reviewer has its own name, instructions, agent, model and time limit. Several can review the same pull request side by side.
+
+- Create one under **Reviewers** in project settings, or under **Settings > Reviewers** for a global one. A global reviewer starts turned off in every project.
+- Choose when it runs: **On demand**, or **Automatic** each time a worker finishes. Automatic reviewers follow the worker's **Auto-review** switch.
+- Or ask the orchestrator: "Create an on-demand security reviewer using Codex". It is saved at once, unless it is global, automatic or has extra permissions. Then a card asks you first, in the chat and on the Reviewers page.
+- Every reviewer can read the code and post its review. It never gets permission to edit, commit, push or merge. You can also allow listed commands, live testing, web, and MCP tools, which can change outside systems. A permission is unavailable when the chosen agent can't enforce it.
+- For live testing, describe on the project's **Reviewers** page how to install, start and sign in to the app. Use test accounts, never production.
+
+Start one from **Run reviewer** in the worker's **Reviews** tab, which also shows each reviewer's progress and result, and one combined verdict.
+
 ### Review rounds
 
 All reviews of a pull request that are waiting or running together form a round. While a worker has an open round, Orchestrator holds back its merge conflicts, CI failures, reviewer findings and comments from people. When the last reviewer is done, the worker gets everything that still applies in one message. If nothing is left to fix, the worker is not restarted. Your own messages always go through at once.
 
-- A review that crashes, never starts, stops without a result or runs out of time is tried once more. One that hits its agent's usage limit is tried again after 10 minutes. If it still fails, the round goes on without it and you get one notification that names it. `ao review retry` asks for it again.
-- To limit how many reviews run at once in a project, use `ao project set-config <project-id> --max-reviewers <number>`. The others wait in line, oldest first, also after a restart.
+- A review that crashes, never starts, stops without a result or runs out of time is tried once more. One that hits its agent's usage limit is tried again after 10 minutes. If it still fails, the round goes on without it and you get one notification that names it. **Retry** on the notification, or `ao review retry`, asks for it again.
+- To limit how many reviews run at once in a project, set **Reviewers at once** on the project's **Reviewers** page, or use `ao project set-config <project-id> --max-reviewers <number>`. The others wait in line, oldest first, also after a restart.
 - `ao review ls` shows who the round waits for. `ao review skip --reviewer <name>` stops waiting for one reviewer, and `ao review release` sends the held feedback now. You can also ask the orchestrator to do either.
 
 ### Reviews requested by agents

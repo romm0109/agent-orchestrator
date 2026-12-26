@@ -185,7 +185,7 @@ export function ReviewerDialog({ reviewer, projectId, onClose }: {
 						</div>
 						{trustWarning ? <p className="text-caption leading-4 text-warning">{trustWarning}</p> : null}
 						<fieldset className="flex min-w-0 flex-col gap-1.5">
-							<legend className="text-sm leading-none font-medium">{t("reviewers.dialog.permissions")}</legend>
+							<legend className="mb-1.5 text-sm leading-none font-medium">{t("reviewers.dialog.permissions")}</legend>
 							<p className="text-caption leading-4 text-settings-muted">{t("reviewers.dialog.permissionsHint")}</p>
 							<div className="settings-grouped-rows flex flex-col divide-y divide-border">
 								{permissions.map((permission) => {
