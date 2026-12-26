@@ -168,7 +168,7 @@ type ReviewsController struct {
 }
 
 // Register mounts the review routes on the supplied router.
-func (c *ReviewsController) Register(r chi.Router) {
+func (c *ReviewsController) Register(r chi.Router) { //nolint:dupl // route tables share one shape by design; each line is a distinct route
 	r.Post("/reviews/{reviewSessionID}/activity", c.activity)
 	r.Get("/reviewers/capabilities", c.capabilities)
 	r.Get("/sessions/{sessionId}/reviews", c.list)
