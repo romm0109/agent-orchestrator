@@ -215,13 +215,14 @@ func (c *ReviewsController) capabilities(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	response := ListReviewerCapabilitiesResponse{Reviewers: []ReviewerCapabilitySupport{}}
-	for _, reviewer := range c.Svc.ReviewerCapabilities() {
+	for _, harness := range domain.AllReviewerHarnesses {
+		support := c.Svc.CapabilitySupport(harness)
 		response.Reviewers = append(response.Reviewers, ReviewerCapabilitySupport{
-			Harness:     reviewer.Harness,
-			Commands:    ReviewerCapabilityStatus(reviewer.Support.Commands),
-			LiveTesting: ReviewerCapabilityStatus(reviewer.Support.LiveTesting),
-			Web:         ReviewerCapabilityStatus(reviewer.Support.Web),
-			MCP:         ReviewerCapabilityStatus(reviewer.Support.MCP),
+			Harness:     harness,
+			Commands:    ReviewerCapabilityStatus(support.Commands),
+			LiveTesting: ReviewerCapabilityStatus(support.LiveTesting),
+			Web:         ReviewerCapabilityStatus(support.Web),
+			MCP:         ReviewerCapabilityStatus(support.MCP),
 		})
 	}
 	envelope.WriteJSON(w, http.StatusOK, response)
@@ -274,6 +275,7 @@ func (c *ReviewsController) trigger(w http.ResponseWriter, r *http.Request) {
 	res, err := c.Svc.TriggerRequested(r.Context(), sessionID(r), reviewsvc.TriggerRequest{
 		Harness:            in.Harness,
 		Config:             in.AgentConfig,
+		Reviewer:           in.Reviewer,
 		RequesterSessionID: in.RequesterSessionID,
 		Source:             domain.ReviewTriggerSource(strings.TrimSpace(in.Source)),
 		InterfaceMode:      in.InterfaceMode,

@@ -147,7 +147,9 @@ func (f *fakeReviewService) RestoreReviewer(context.Context, domain.SessionID) e
 	return nil
 }
 
-func (f *fakeReviewService) ReviewerCapabilities() []reviewsvc.ReviewerCapabilities { return nil }
+func (f *fakeReviewService) CapabilitySupport(domain.ReviewerHarness) ports.ReviewerCapabilitySupport {
+	return ports.ReviewerCapabilitySupport{}
+}
 
 func (f *fakeReviewService) SwitchReviewer(_ context.Context, _ domain.SessionID, harness domain.ReviewerHarness, _ domain.AgentConfig) (reviewcore.SessionReviews, error) {
 	f.switchedHarness = harness

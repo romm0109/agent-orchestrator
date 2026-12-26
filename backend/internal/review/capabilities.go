@@ -58,23 +58,8 @@ func (e *Engine) checkCapabilities(harness domain.ReviewerHarness, capabilities 
 	if err := capabilities.Validate(); err != nil {
 		return errors.Errorf("%w: reviewer permissions: %w", ErrInvalid, err)
 	}
-	if capabilities.IsZero() {
-		return nil
-	}
-	support := e.CapabilitySupport(harness)
-	for _, check := range []struct {
-		name   string
-		wanted bool
-		status ports.ReviewerCapabilityStatus
-	}{
-		{"listed commands", len(capabilities.Commands) > 0, support.Commands},
-		{"live testing", capabilities.LiveTesting, support.LiveTesting},
-		{"web", capabilities.Web, support.Web},
-		{"MCP", capabilities.MCP, support.MCP},
-	} {
-		if check.wanted && !check.status.Supported {
-			return errors.Errorf("%w: %s is unavailable for %s: %s", ErrInvalid, check.name, harness, check.status.Reason)
-		}
+	if err := e.CapabilitySupport(harness).Check(capabilities); err != nil {
+		return errors.Errorf("%w: %s: %w", ErrInvalid, harness, err)
 	}
 	return nil
 }

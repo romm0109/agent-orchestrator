@@ -384,6 +384,7 @@ var shippedMigrations = map[int64]string{
 	20261224171214639: "20261224171214639_follow_up_turns.sql",
 	20261224200401603: "20261224200401603_transition_message_sender_name.sql",
 	20261225053208824: "20261225053208824_artifact_versions_by_artifact_id.sql",
+	20261226205945781: "20261226205945781_reviewer_profiles.sql",
 }
 
 // burnedVersion reports version numbers that must never be (re)used: they
@@ -636,7 +637,7 @@ INSERT INTO projects (
 	}); err != nil {
 		t.Fatalf("upsert review on repaired schema: %v", err)
 	}
-	review, ok, err := store.GetReviewBySessionAndHarness(ctx, created.ID, domain.ReviewerCodex)
+	review, ok, err := store.GetReviewBySessionAndReviewer(ctx, created.ID, domain.ReviewerKey{Harness: domain.ReviewerCodex})
 	if err != nil {
 		t.Fatalf("get review on repaired schema: %v", err)
 	}

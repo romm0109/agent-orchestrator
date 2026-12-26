@@ -196,7 +196,7 @@ func (s lifecycleEngine) run(t *testing.T, id string) domain.ReviewRun {
 
 func (s lifecycleEngine) review(t *testing.T) domain.Review {
 	t.Helper()
-	review, ok, err := s.store.GetReviewBySessionAndHarness(context.Background(), s.worker.ID, domain.ReviewerClaudeCode)
+	review, ok, err := s.store.GetReviewBySessionAndReviewer(context.Background(), s.worker.ID, domain.ReviewerKey{Harness: domain.ReviewerClaudeCode})
 	if err != nil || !ok {
 		t.Fatalf("get review: ok=%v err=%v", ok, err)
 	}
@@ -274,7 +274,7 @@ func TestReaperBootPassKeepsReadoptableReviewersAndReapsTheRest(t *testing.T) {
 	t.Run("launch interrupted by the restart", func(t *testing.T) {
 		launcher := &fakeLauncher{handle: "review-mer-1", alive: true, killOnDestroy: true}
 		s := newLifecycleEngine(t, launcher)
-		review, err := s.upsertReview(context.Background(), s.worker, domain.ReviewerClaudeCode, "review-mer-1", "", "launch-1", "", domain.ActivityActive, *s.now)
+		review, err := s.upsertReview(context.Background(), s.worker, domain.ReviewerKey{Harness: domain.ReviewerClaudeCode}, "review-mer-1", "", "launch-1", "", domain.ActivityActive, *s.now)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -437,7 +437,7 @@ func TestBootPassLeavesARunATriggerRacedInAlone(t *testing.T) {
 func TestBootPassDoesNotBlockBehindAHungTrigger(t *testing.T) {
 	launcher := &fakeLauncher{handle: "review-mer-1", alive: true}
 	s := newLifecycleEngine(t, launcher)
-	review, err := s.upsertReview(context.Background(), s.worker, domain.ReviewerClaudeCode, "review-mer-1", "", "launch-1", "", domain.ActivityActive, *s.now)
+	review, err := s.upsertReview(context.Background(), s.worker, domain.ReviewerKey{Harness: domain.ReviewerClaudeCode}, "review-mer-1", "", "launch-1", "", domain.ActivityActive, *s.now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -505,7 +505,7 @@ func TestBootPassKeepsAReviewerServingThisDaemonsRun(t *testing.T) {
 	launcher := &fakeLauncher{handle: "review-mer-1", alive: true}
 	s := newLifecycleEngine(t, launcher)
 	ctx := context.Background()
-	review, err := s.upsertReview(ctx, s.worker, domain.ReviewerClaudeCode, "review-mer-1", "", "launch-1", "", domain.ActivityActive, *s.now)
+	review, err := s.upsertReview(ctx, s.worker, domain.ReviewerKey{Harness: domain.ReviewerClaudeCode}, "review-mer-1", "", "launch-1", "", domain.ActivityActive, *s.now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -517,7 +517,7 @@ func TestBootPassKeepsAReviewerServingThisDaemonsRun(t *testing.T) {
 	s.restartBeforeBoot(t, after, RunLifecycleConfig{})
 	s.advance(time.Second)
 	// This daemon replaces the reviewer (launch-2) for another PR.
-	if _, err := s.upsertReview(ctx, s.worker, domain.ReviewerClaudeCode, "review-mer-1", "", "launch-2", "", domain.ActivityActive, *s.now); err != nil {
+	if _, err := s.upsertReview(ctx, s.worker, domain.ReviewerKey{Harness: domain.ReviewerClaudeCode}, "review-mer-1", "", "launch-2", "", domain.ActivityActive, *s.now); err != nil {
 		t.Fatal(err)
 	}
 	current := domain.ReviewRun{ID: "run-current", ReviewID: review.ID, SessionID: s.worker.ID, Harness: review.Harness, PRURL: "https://github.com/o/r/pull/2", TargetSHA: "sha2", Status: domain.ReviewRunRunning, CreatedAt: *s.now}
@@ -581,4 +581,87 @@ func TestUnconfirmedCancelKillIsRetriedUntilConfirmed(t *testing.T) {
 	if s.review(t).ReviewerHandleID != "" || len(s.pendingStops()) != 0 {
 		t.Fatalf("confirmed retry did not release the reviewer: handle=%q stops=%+v", s.review(t).ReviewerHandleID, s.pendingStops())
 	}
+}
+
+func TestReviewersOnOneAgentReviewOneCommitSideBySide(t *testing.T) {
+	ctx := context.Background()
+	launcher := &fakeLauncher{killOnDestroy: true}
+	launcher.onSpawn = func(spec LaunchSpec) {
+		launcher.handle = reviewerHandleID(spec)
+		launcher.launchID = ""
+	}
+	s := newLifecycleEngine(t, launcher)
+	security := domain.ReviewerProfile{ID: "p-security", Name: "Security", Instructions: "Look for leaks.", Harness: domain.ReviewerClaudeCode, TimeLimitMinutes: 90}
+	simplicity := domain.ReviewerProfile{ID: "p-simplicity", Name: "Simplicity", Instructions: "Look for dead code.", Harness: domain.ReviewerClaudeCode, TimeLimitMinutes: 60}
+
+	builtIn := s.trigger(t)
+	start := func(p *domain.ReviewerProfile) (TriggerResult, error) {
+		return s.TriggerWithOptions(ctx, s.worker.ID, TriggerOptions{Profile: p, Harness: p.Harness, Source: domain.ReviewTriggerManual, RejectReviewedHead: true})
+	}
+	runs := []domain.ReviewRun{builtIn}
+	for _, p := range []*domain.ReviewerProfile{&security, &simplicity} {
+		res, err := start(p)
+		if err != nil || len(res.CreatedRuns) != 1 {
+			t.Fatalf("start %s: %+v, %v", p.Name, res.CreatedRuns, err)
+		}
+		run := s.run(t, res.CreatedRuns[0].ID)
+		if run.Status != domain.ReviewRunRunning || run.ProfileID != p.ID || run.ReviewerName != p.Name || run.TimeLimitMinutes != p.TimeLimitMinutes || run.TargetSHA != builtIn.TargetSHA {
+			t.Fatalf("%s run = %+v", p.Name, run)
+		}
+		if launcher.gotSpec.ProfileInstructions != p.Instructions {
+			t.Fatalf("%s instructions = %q", p.Name, launcher.gotSpec.ProfileInstructions)
+		}
+		runs = append(runs, run)
+	}
+	if launcher.destroyed {
+		t.Fatalf("starting a reviewer stopped %s", launcher.destroyedHandle)
+	}
+	reviews, err := s.store.ListReviewsBySession(ctx, s.worker.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handles := map[string]bool{}
+	for _, review := range reviews {
+		handles[review.ReviewerHandleID] = true
+	}
+	if len(reviews) != 3 || len(handles) != 3 {
+		t.Fatalf("reviewer rows = %+v, want three with their own handles", reviews)
+	}
+	for _, p := range []*domain.ReviewerProfile{&security, &simplicity} {
+		if _, err := start(p); !errors.Is(err, ErrReviewAlreadyRunning) {
+			t.Fatalf("second %s start = %v, want already running", p.Name, err)
+		}
+	}
+
+	verdicts := []domain.ReviewVerdict{domain.VerdictApproved, domain.VerdictChangesRequested, domain.VerdictApproved}
+	for i, run := range runs[:2] {
+		if ok, err := s.store.TransitionReviewRun(ctx, run.ID, []domain.ReviewRunStatus{domain.ReviewRunRunning}, domain.ReviewRunCompleted, domain.ReviewRunPatch{Verdict: verdicts[i], Body: &run.ID}); err != nil || !ok {
+			t.Fatalf("complete %s: %v, %v", run.ID, ok, err)
+		}
+	}
+	wantRun(t, s.run(t, runs[2].ID), domain.ReviewRunRunning, "")
+	listed, err := s.List(ctx, s.worker.ID)
+	if err != nil || len(listed.Reviews) != 1 {
+		t.Fatalf("list = %+v, %v", listed, err)
+	}
+	state := listed.Reviews[0]
+	if state.LatestRun == nil || state.LatestRun.ID != builtIn.ID || state.LatestRun.Verdict != domain.VerdictApproved || len(state.CustomRuns) != 2 {
+		t.Fatalf("state = %+v", state)
+	}
+	for _, run := range state.CustomRuns {
+		switch run.ProfileID {
+		case security.ID:
+			if run.Status != domain.ReviewRunCompleted || run.Verdict != domain.VerdictChangesRequested || run.Body != runs[1].ID {
+				t.Fatalf("security run = %+v", run)
+			}
+		case simplicity.ID:
+			wantRun(t, run, domain.ReviewRunRunning, "")
+		default:
+			t.Fatalf("unexpected run %+v", run)
+		}
+	}
+
+	launcher.alive = true
+	s.wait(t, 61*time.Minute)
+	wantRun(t, s.run(t, runs[2].ID), domain.ReviewRunFailed, domain.ReviewFailureTimedOut)
 }

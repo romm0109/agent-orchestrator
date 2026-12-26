@@ -150,10 +150,11 @@ func (c *Coordinator) evaluatePolicy(ctx context.Context, id domain.SessionID) (
 	if err != nil {
 		return policyEvaluation{}, err
 	}
+	runs = reviewcore.BuiltInRuns(runs)
 	nonRun := nonRunPolicyFingerprint(session, harness, config, prs)
 	fp := policyFingerprint(nonRun, runs)
 	harnessRuns := make([]domain.ReviewRun, 0, len(runs))
-	hasRunning := reviewcore.HasRunningRun(runs, harness)
+	hasRunning := reviewcore.HasRunningRun(runs, domain.ReviewerKey{Harness: harness})
 	for _, run := range runs {
 		if run.Harness == harness || run.Harness == "" {
 			harnessRuns = append(harnessRuns, run)
@@ -361,7 +362,7 @@ func triggerResultReason(prs []domain.PullRequest, result reviewcore.TriggerResu
 			return "review_running"
 		}
 	}
-	if reviewcore.HasRunningRun(result.Runs, harness) {
+	if reviewcore.HasRunningRun(result.Runs, domain.ReviewerKey{Harness: harness}) {
 		return "review_running"
 	}
 	runs := make([]domain.ReviewRun, 0, len(result.Runs))

@@ -85,7 +85,7 @@ type Manager interface {
 	Submit(ctx context.Context, workerID domain.SessionID, runID string, verdict domain.ReviewVerdict, body, githubReviewID string) (domain.ReviewRun, error)
 	SubmitMany(ctx context.Context, workerID domain.SessionID, reviews []SubmittedReview) ([]domain.ReviewRun, error)
 	List(ctx context.Context, workerID domain.SessionID) (reviewcore.SessionReviews, error)
-	ReviewerCapabilities() []ReviewerCapabilities
+	CapabilitySupport(harness domain.ReviewerHarness) ports.ReviewerCapabilitySupport
 }
 
 // Service is the API-facing review service. It delegates to the core engine.
@@ -103,6 +103,7 @@ type Service struct {
 	prRefresher        PRRefresher
 	reviewRefresher    ThreadRefresher
 	doneNotifier       DoneNotifier
+	customReviewers    CustomReviewers
 	// engineTrigger indirects the engine's source-tagged trigger so the
 	// instrumented path can be exercised without standing up a full engine and
 	// its eighteen-method store. Defaulted in New; only tests replace it.
@@ -205,6 +206,16 @@ type DoneNotifier interface {
 // the notifier's own sweep.
 func WithReviewDoneNotifier(n DoneNotifier) Option {
 	return func(s *Service) { s.doneNotifier = n }
+}
+
+// CustomReviewers finds the custom reviewers a project uses.
+type CustomReviewers interface {
+	Resolve(ctx context.Context, projectID domain.ProjectID, ref string) (domain.ReviewerProfile, bool, error)
+}
+
+// WithCustomReviewers lets a requested pass run under a custom reviewer.
+func WithCustomReviewers(r CustomReviewers) Option {
+	return func(s *Service) { s.customReviewers = r }
 }
 
 // WithClock overrides the service clock for tests.
@@ -492,6 +503,9 @@ func (s *Service) ResolveReviewComment(ctx context.Context, workerID domain.Sess
 type TriggerRequest struct {
 	Harness domain.ReviewerHarness
 	Config  domain.AgentConfig
+	// Reviewer names a custom reviewer by id or name; empty means the built-in
+	// one. It brings its own agent settings.
+	Reviewer string
 	// Source is manual (a person) or agent (an AO session through the CLI).
 	// Automatic passes come only from the daemon through TriggerAuto.
 	RequesterSessionID domain.SessionID
@@ -529,6 +543,13 @@ func (s *Service) TriggerRequested(ctx context.Context, workerID domain.SessionI
 	if req.Rerun && req.RejectReviewedHead {
 		return TriggerOutcome{}, errors.Errorf("%w: rerun cannot be combined with rejecting an already-reviewed head", ErrInvalid)
 	}
+	profile, err := s.customReviewer(ctx, workerID, req)
+	if err != nil {
+		return TriggerOutcome{}, err
+	}
+	if profile != nil {
+		req.Harness, req.Config = profile.Harness, profile.AgentConfig
+	}
 	branchLookupFoundNone, err := s.refreshPRs(ctx, workerID, strings.TrimSpace(req.PRURL))
 	if err != nil {
 		return TriggerOutcome{}, err
@@ -536,6 +557,7 @@ func (s *Service) TriggerRequested(ctx context.Context, workerID domain.SessionI
 	result, err := s.triggerWithOptions(ctx, workerID, reviewcore.TriggerOptions{
 		Harness:                 req.Harness,
 		Config:                  req.Config,
+		Profile:                 profile,
 		Source:                  source,
 		RequesterSessionID:      req.RequesterSessionID,
 		InterfaceMode:           req.InterfaceMode,
@@ -570,6 +592,34 @@ func (s *Service) TriggerRequested(ctx context.Context, workerID domain.SessionI
 	}
 	outcome.AutoInjectEnabled = updated
 	return outcome, nil
+}
+
+func (s *Service) customReviewer(ctx context.Context, workerID domain.SessionID, req TriggerRequest) (*domain.ReviewerProfile, error) {
+	ref := strings.TrimSpace(req.Reviewer)
+	if ref == "" {
+		return nil, nil
+	}
+	if req.Harness != "" || !req.Config.IsZero() {
+		return nil, errors.Errorf("%w: a custom reviewer uses its own agent settings; leave out the agent, model and effort", ErrInvalid)
+	}
+	if s.customReviewers == nil {
+		return nil, errors.Errorf("%w: reviewer %q", ErrNotFound, ref)
+	}
+	session, ok, err := s.store.GetSession(ctx, workerID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, errors.Errorf("%w: worker session %q", ErrNotFound, workerID)
+	}
+	profile, ok, err := s.customReviewers.Resolve(ctx, session.ProjectID, ref)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, errors.Errorf("%w: reviewer %q is not turned on in this project", ErrNotFound, ref)
+	}
+	return &profile, nil
 }
 
 // refreshPRs fetches the worker's PRs fresh from the provider before a

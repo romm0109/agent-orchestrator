@@ -34,6 +34,8 @@ type reviewRun struct {
 	SessionID      string     `json:"sessionId"`
 	BatchID        string     `json:"batchId"`
 	Harness        string     `json:"harness"`
+	ProfileID      string     `json:"profileId,omitempty"`
+	ReviewerName   string     `json:"reviewerName,omitempty"`
 	PRURL          string     `json:"prUrl"`
 	TargetSHA      string     `json:"targetSha"`
 	Status         string     `json:"status"`
@@ -60,6 +62,8 @@ type reviewState struct {
 	Status      string     `json:"status"`
 	LatestRun   *reviewRun `json:"latestRun,omitempty"`
 	PreviousRun *reviewRun `json:"previousRun,omitempty"`
+	// CustomRuns is each custom reviewer's newest pass on this head.
+	CustomRuns []reviewRun `json:"customRuns,omitempty"`
 }
 
 type listReviewsResponse struct {
@@ -81,6 +85,7 @@ type triggerReviewResponse struct {
 type triggerReviewRequest struct {
 	Harness            string             `json:"harness,omitempty"`
 	AgentConfig        *reviewAgentConfig `json:"agentConfig,omitempty"`
+	Reviewer           string             `json:"reviewer,omitempty"`
 	PRURL              string             `json:"prUrl,omitempty"`
 	RequesterSessionID string             `json:"requesterSessionId,omitempty"`
 	Source             string             `json:"source,omitempty"`
@@ -143,6 +148,7 @@ type reviewTriggerOptions struct {
 	harness  string
 	model    string
 	effort   string
+	reviewer string
 	rerun    bool
 	noInject bool
 	json     bool
@@ -602,6 +608,10 @@ agent and model; --agent, --model, and --effort override it for this pass only.
 A pass-only --agent override reviewer retires from the session's pane once its
 pass ends.
 
+--reviewer runs a custom reviewer that is turned on in the project, by name or
+id. It brings its own agent, model, effort and instructions, runs next to any
+other reviewer, and its result never counts as theirs.
+
 A head that is already being reviewed, or already has a review, is not reviewed
 again: the command fails and says why. Pass --rerun to review the same commit
 again, or to add a different --agent alongside one that is still running.
@@ -627,6 +637,7 @@ GitHub approval and does not authorize merging.`,
 	f.StringVar(&opts.harness, "harness", "", "Reviewer agent / --agent for this pass only (e.g. claude-code, codex)")
 	f.StringVar(&opts.model, "model", "", "Reviewer model for this pass only")
 	f.StringVar(&opts.effort, "effort", "", "Reviewer reasoning effort for this pass only")
+	f.StringVar(&opts.reviewer, "reviewer", "", "Custom reviewer to run, by name or id, instead of the built-in one")
 	f.BoolVar(&opts.rerun, "rerun", false, "Review heads that already have a review again, or add another reviewer alongside a running one")
 	f.BoolVar(&opts.noInject, "no-inject", false, "Leave the session's review auto-inject setting unchanged")
 	ctx.bindJSON(cmd, &opts.json)
@@ -643,6 +654,7 @@ func (c *commandContext) triggerReview(cmd *cobra.Command, args []string, opts r
 	}
 	req := triggerReviewRequest{
 		Harness:            strings.TrimSpace(opts.harness),
+		Reviewer:           strings.TrimSpace(opts.reviewer),
 		PRURL:              strings.TrimSpace(opts.prURL),
 		RejectReviewedHead: !opts.rerun,
 		Rerun:              opts.rerun,
@@ -656,6 +668,9 @@ func (c *commandContext) triggerReview(cmd *cobra.Command, args []string, opts r
 	if requester := strings.TrimSpace(os.Getenv("AO_SESSION_ID")); requester != "" {
 		req.RequesterSessionID = requester
 		req.Source = "agent"
+	}
+	if req.Reviewer != "" && (req.Harness != "" || req.AgentConfig != nil) {
+		return usageError{errors.New("usage: --reviewer uses that reviewer's own agent settings; leave out --agent, --model and --effort")}
 	}
 	path := "sessions/" + url.PathEscape(session) + "/reviews/trigger"
 	var res triggerReviewResponse
@@ -675,8 +690,8 @@ func (c *commandContext) triggerReview(cmd *cobra.Command, args []string, opts r
 	if _, err := fmt.Fprintf(out, "started a new review for %s\n", session); err != nil {
 		return err
 	}
-	for _, run := range startedRuns(res) {
-		if _, err := fmt.Fprintf(out, "  %s reviewing %s at %s (run %s)\n", run.Harness, run.PRURL, shortReviewSHA(run.TargetSHA), run.ID); err != nil {
+	for _, run := range startedRuns(res, req.Reviewer) {
+		if _, err := fmt.Fprintf(out, "  %s reviewing %s at %s (run %s)\n", reviewerLabel(run), run.PRURL, shortReviewSHA(run.TargetSHA), run.ID); err != nil {
 			return err
 		}
 	}
@@ -703,14 +718,29 @@ func reviewRunActive(status string) bool {
 }
 
 // startedRuns returns the active passes on the PR heads the trigger covered.
-func startedRuns(res triggerReviewResponse) []reviewRun {
+func startedRuns(res triggerReviewResponse, reviewer string) []reviewRun {
 	var out []reviewRun
 	for _, review := range res.Reviews {
+		if reviewer != "" {
+			for _, run := range review.CustomRuns {
+				if (run.ProfileID == reviewer || strings.EqualFold(run.ReviewerName, reviewer)) && reviewRunActive(run.Status) {
+					out = append(out, run)
+				}
+			}
+			continue
+		}
 		if review.LatestRun != nil && reviewRunActive(review.LatestRun.Status) {
 			out = append(out, *review.LatestRun)
 		}
 	}
 	return out
+}
+
+func reviewerLabel(run reviewRun) string {
+	if run.ReviewerName == "" {
+		return run.Harness
+	}
+	return domain.SanitizeControlChars(run.ReviewerName) + " (" + run.Harness + ")"
 }
 
 func shortReviewSHA(sha string) string {
@@ -754,6 +784,18 @@ func writeReviewList(cmd *cobra.Command, session string, res listReviewsResponse
 	}
 	if err := tw.Flush(); err != nil {
 		return err
+	}
+	for _, review := range res.Reviews {
+		for i := range review.CustomRuns {
+			run := &review.CustomRuns[i]
+			line := fmt.Sprintf("#%d: %s: %s", review.PRNumber, reviewerLabel(*run), reviewRunLabel(run))
+			if run.Verdict != "" {
+				line += ", " + run.Verdict
+			}
+			if _, err := fmt.Fprintln(out, line); err != nil {
+				return err
+			}
+		}
 	}
 	// Surface underlying failure details for failed review passes that ended without submitting.
 	for _, review := range res.Reviews {

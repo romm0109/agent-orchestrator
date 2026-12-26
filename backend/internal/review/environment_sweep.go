@@ -134,5 +134,5 @@ func (e *Engine) stopEndedReviewer(ctx context.Context, review domain.Review) er
 	if _, err := e.store.UpdateReviewAgentSessionID(ctx, review.ID, ""); err != nil {
 		return err
 	}
-	return e.store.ClearReviewerHandleByHarness(ctx, review.SessionID, review.Harness)
+	return e.store.ClearReviewerHandleByReviewer(ctx, review.SessionID, review.Key())
 }

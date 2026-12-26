@@ -510,14 +510,14 @@ func TestListRetiresAPassOnlyOverrideReviewerAfterItsPassEnds(t *testing.T) {
 	if _, err := eng.List(ctx, worker.ID); err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	codex, ok, err := store.GetReviewBySessionAndHarness(ctx, worker.ID, domain.ReviewerCodex)
+	codex, ok, err := store.GetReviewBySessionAndReviewer(ctx, worker.ID, domain.ReviewerKey{Harness: domain.ReviewerCodex})
 	if err != nil || !ok {
 		t.Fatalf("codex review row: ok=%v err=%v", ok, err)
 	}
 	if !codex.IsArchived || codex.ReviewerActivityState != domain.ActivityExited {
 		t.Fatalf("codex row = archived=%v state=%q, want retired", codex.IsArchived, codex.ReviewerActivityState)
 	}
-	claude, _, err := store.GetReviewBySessionAndHarness(ctx, worker.ID, domain.ReviewerClaudeCode)
+	claude, _, err := store.GetReviewBySessionAndReviewer(ctx, worker.ID, domain.ReviewerKey{Harness: domain.ReviewerClaudeCode})
 	if err != nil {
 		t.Fatalf("claude review row: %v", err)
 	}
@@ -534,7 +534,7 @@ func TestListRetiresAPassOnlyOverrideReviewerAfterItsPassEnds(t *testing.T) {
 	if !res.Created || res.ReviewerSurface.Harness != domain.ReviewerCodex || res.ReviewerSurface.ReviewID != codex.ID {
 		t.Fatalf("result = %+v, want a revived codex reviewer surface", res)
 	}
-	revived, _, err := store.GetReviewBySessionAndHarness(ctx, worker.ID, domain.ReviewerCodex)
+	revived, _, err := store.GetReviewBySessionAndReviewer(ctx, worker.ID, domain.ReviewerKey{Harness: domain.ReviewerCodex})
 	if err != nil {
 		t.Fatalf("revived codex review row: %v", err)
 	}
@@ -744,7 +744,8 @@ func TestTriggerRefusesPermissionsTheAgentCannotEnforce(t *testing.T) {
 	eng := newEngineForTest(store, fakeSessions{rec: liveWorker(), ok: true}, prAt("sha1"), fakeProjects{}, launcher)
 
 	_, err := eng.TriggerWithOptions(context.Background(), "mer-1", TriggerOptions{
-		Source: domain.ReviewTriggerManual, Capabilities: domain.ReviewerCapabilities{LiveTesting: true},
+		Source: domain.ReviewTriggerManual, Harness: domain.ReviewerClaudeCode,
+		Profile: &domain.ReviewerProfile{ID: "tester", Name: "Tester", Harness: domain.ReviewerClaudeCode, Capabilities: domain.ReviewerCapabilities{LiveTesting: true}},
 	})
 	if !errors.Is(err, ErrInvalid) {
 		t.Fatalf("err = %v, want ErrInvalid", err)

@@ -15,15 +15,17 @@ import (
 // instead of surfacing a raw storage error after a reviewer may have launched.
 var ErrDuplicateReviewRun = errors.New("domain: review run already exists for session and target sha")
 
-// Review is the per-worker, per-reviewer-harness code-review record. A repeat
-// trigger for the same harness reuses this row; the per-pass facts live on
+// Review is the per-worker, per-reviewer code-review record. A repeat trigger
+// for the same reviewer reuses this row; the per-pass facts live on
 // ReviewRun.
 type Review struct {
 	ID        string          `json:"id"`
 	SessionID SessionID       `json:"sessionId"`
 	ProjectID ProjectID       `json:"projectId"`
 	Harness   ReviewerHarness `json:"harness"`
-	PRURL     string          `json:"prUrl"`
+	// ProfileID names the custom reviewer; empty means the built-in reviewer.
+	ProfileID string `json:"profileId,omitempty"`
+	PRURL     string `json:"prUrl"`
 	// ReviewerHandleID is the runtime handle of the live reviewer pane, reused
 	// across passes and exposed so the UI can attach its terminal.
 	ReviewerHandleID string `json:"reviewerHandleId"`
@@ -64,6 +66,7 @@ type ReviewerSurface struct {
 	Mode            ReviewerInterfaceMode `json:"mode"`
 	ReviewID        string                `json:"reviewId"`
 	Harness         ReviewerHarness       `json:"harness"`
+	ProfileID       string                `json:"profileId,omitempty"`
 	HandleID        string                `json:"handleId,omitempty"`
 	ControllerError string                `json:"controllerError,omitempty"`
 }
@@ -78,6 +81,13 @@ type ReviewRun struct {
 	// legacy/single-run delivery.
 	BatchID string          `json:"batchId"`
 	Harness ReviewerHarness `json:"harness"`
+	// ProfileID names the custom reviewer; empty means the built-in reviewer.
+	ProfileID string `json:"profileId,omitempty"`
+	// ReviewerName is the custom reviewer's name when the pass started, so
+	// history survives a rename or delete.
+	ReviewerName string `json:"reviewerName,omitempty"`
+	// TimeLimitMinutes is the limit the pass started with; 0 means the default.
+	TimeLimitMinutes int `json:"timeLimitMinutes,omitempty"`
 	// RequesterSessionID is the agent to notify when this pass ends.
 	RequesterSessionID SessionID `json:"-"`
 	// TriggerSource records whether this pass was requested by a user, by an
@@ -210,7 +220,7 @@ const (
 )
 
 // ActiveReviewRunStatuses lists the states that hold a review lock for their
-// PR head and reviewer harness.
+// PR head and reviewer.
 var ActiveReviewRunStatuses = []ReviewRunStatus{ReviewRunQueued, ReviewRunLaunching, ReviewRunRunning, ReviewRunCancelling}
 
 // IsActive reports whether the run still has an owner working towards a final
@@ -325,6 +335,7 @@ const (
 type CurrentHeadReviewRun struct {
 	SessionID SessionID
 	Harness   ReviewerHarness
+	ProfileID string
 	PRURL     string
 	Status    ReviewRunStatus
 	Verdict   ReviewVerdict
@@ -336,7 +347,7 @@ type CurrentHeadReviewRun struct {
 	// FailedAutoRuns counts every failed auto review pass on this PR head.
 	FailedAutoRuns int
 	// AutoRetryBlocked reports a cancelled pass or a verdict on this PR head for
-	// this harness, either of which stops auto review from retrying the head.
+	// this reviewer, either of which stops auto review from retrying the head.
 	AutoRetryBlocked bool
 }
 
