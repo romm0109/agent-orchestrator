@@ -1079,6 +1079,9 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	// go together, and Chat feedback parks in the queue for the user's message.
 	lcStack.LCM.SetBatchWindow(2 * time.Second)
 	lcStack.LCM.SetChatQueue(chatSvc)
+	lcStack.LCM.SetInputAdmission(sessMgr.AdmitAutomaticInput)
+	sessMgr.SetWorkerFeedbackFlush(lcStack.LCM.FlushFeedback)
+	chatSvc.SetWorkerLimit(sessMgr.AdmitAutomaticInput, sessMgr.StartWaitingWorker)
 	chatSvc.SetDraftClearedHook(lcStack.LCM.KickFeedback)
 	// Lifecycle reactions deliberately do not hold Session Manager's input
 	// lease: they reach the agent through sessMgr.Send, which leases its own
@@ -2029,6 +2032,15 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 			case <-ctx.Done():
 				return
 			}
+			sessMgr.RunWorkerQueue(ctx)
+		}()
+		go func() {
+			defer sentryobs.RecoverBackground()
+			select {
+			case <-done:
+			case <-ctx.Done():
+				return
+			}
 			if err := sessMgr.RefreshOrchestratorPromptsAfterStart(ctx); err != nil && ctx.Err() == nil {
 				log.Warn("refresh orchestrator prompts after start", "err", err)
 			}
@@ -2370,7 +2382,7 @@ func (d reportSemanticDelivery) Submit(ctx context.Context, id domain.SessionID,
 			return delivered, nil
 		}
 	}
-	if errors.Is(err, sessionmanager.ErrComposerBusy) {
+	if errors.Is(err, sessionmanager.ErrComposerBusy) || errors.Is(err, sessionmanager.ErrWorkerLimit) {
 		return "", errors.Errorf("%w: %w", reportsvc.ErrOrchestratorBusy, err)
 	}
 	if errors.Is(err, sessionmanager.ErrPromptSubmissionUnobserved) || (err != nil && strings.Contains(err.Error(), "prompt submission was not observed")) {

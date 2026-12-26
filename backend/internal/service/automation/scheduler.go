@@ -367,6 +367,9 @@ func (s *Service) completeAndAdoptActive(ctx context.Context, store schedulerSto
 				problems = append(problems, err)
 			}
 		}
+		if !session.IsTerminated && session.ProvisionState.IsProvisioning() {
+			continue // still starting, or waiting for a worker place
+		}
 		if !session.IsTerminated && (session.Kind == domain.KindWorker || run.Manual) && session.Activity.State == domain.ActivityIdle {
 			definition, found, err := s.store.GetAutomation(ctx, run.AutomationID)
 			if err != nil {

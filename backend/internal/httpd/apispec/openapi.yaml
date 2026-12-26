@@ -30851,6 +30851,10 @@ components:
           description: Web address that opens this session in the Orchestrator app
             on a computer or phone, or offers to install it.
           type: string
+        workerQueue:
+          $ref: '#/components/schemas/WorkerQueueStatus'
+          description: 'Set while the project''s worker limit makes this worker wait:
+            for its start, or for automatic messages to an idle worker.'
         workspaceCleanup:
           enum:
           - pending
@@ -36006,6 +36010,8 @@ components:
           type: object
         identity:
           $ref: '#/components/schemas/OrchestratorIdentity'
+        maxWorkers:
+          type: integer
         orchestrator:
           $ref: '#/components/schemas/RoleOverride'
         orchestratorRules:
@@ -38022,6 +38028,10 @@ components:
         updatedAt:
           format: date-time
           type: string
+        workerQueue:
+          $ref: '#/components/schemas/WorkerQueueStatus'
+          description: 'Set while the project''s worker limit makes this worker wait:
+            for its start, or for automatic messages to an idle worker.'
         workspaceCleanup:
           enum:
           - pending
@@ -42504,6 +42514,25 @@ components:
           $ref: '#/components/schemas/WirelessPairing'
       required:
       - pairing
+      type: object
+    WorkerQueueStatus:
+      properties:
+        kind:
+          description: 'start: the worker has not launched yet. message: an idle worker
+            has automatic messages waiting.'
+          enum:
+          - start
+          - message
+          type: string
+        position:
+          type: integer
+        since:
+          format: date-time
+          type: string
+      required:
+      - kind
+      - position
+      - since
       type: object
     WorkspaceBranchResponse:
       properties:

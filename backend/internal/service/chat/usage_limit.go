@@ -26,6 +26,8 @@ const usageLimitAutoResumeBackoff = 30 * time.Second
 // How often a turn waiting on a future deadline reads its account for an early reset.
 const usageLimitEarlyCheckEvery = 5 * time.Minute
 
+const usageLimitWorkerPlaceRetry = 5 * time.Second
+
 const refusedRequestsBudget = 4 * continuationTextBudget
 
 // Bound provider processes and wakes without making one session block another.
@@ -639,6 +641,10 @@ func (s *Service) resumeUsageLimitedTurn(ctx context.Context, store usageLimitSt
 			err = domain.ErrConversationAutoResumeNotDue
 		}
 	}
+	waiting := false
+	if err == nil && s.admitInput != nil && !s.admitInput(ctx, source.HandledBySessionID, false) {
+		waiting, err = true, domain.ErrConversationAutoResumeNotDue
+	}
 	if err == nil {
 		// Hibernation recovery already permits a 60-second native wake.
 		attemptCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
@@ -670,6 +676,10 @@ func (s *Service) resumeUsageLimitedTurn(ctx context.Context, store usageLimitSt
 			if source.UsageLimit != nil && source.UsageLimit.ResetsAt != nil && source.UsageLimit.ResetsAt.Before(retryAt) {
 				retryAt = *source.UsageLimit.ResetsAt
 			}
+		}
+		if waiting {
+			// Looks again soon, while the place the worker is given is still held.
+			retryAt = s.now().Add(usageLimitWorkerPlaceRetry)
 		}
 		s.autoResumeRetryAt[candidate.ID] = retryAt
 	}

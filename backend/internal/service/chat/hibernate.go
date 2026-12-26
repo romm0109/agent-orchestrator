@@ -84,6 +84,13 @@ func (s *Service) SetOtherWriterCheck(check func(context.Context, domain.Session
 	s.otherWriter = check
 }
 
+// SetWorkerLimit connects the project worker limit: admit is asked before an
+// automatic turn, and startWaiting launches a waiting worker a person wrote to.
+func (s *Service) SetWorkerLimit(admit func(ctx context.Context, id domain.SessionID, release bool) bool, startWaiting func(domain.SessionID)) {
+	s.admitInput = admit
+	s.startWaiting = startWaiting
+}
+
 // SetResumeAgentCallback connects a Chat session whose agent exited to Session
 // Manager's resume-agent path, so a provider switch has a source to hand over from.
 func (s *Service) SetResumeAgentCallback(resume func(context.Context, domain.SessionID) error) {

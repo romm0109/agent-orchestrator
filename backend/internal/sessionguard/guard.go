@@ -83,6 +83,10 @@ const (
 	// User-initiated Deliver refuses so the caller can retry; it is retryable
 	// because the composer clears as soon as the operator submits or discards.
 	SuppressedComposerBusy
+	// SuppressedWorkerLimit means an AO-initiated write would start an idle
+	// worker while its project has no free worker place. The admission hook
+	// queued the session; the write is asked for again when a place frees.
+	SuppressedWorkerLimit
 )
 
 // String names the outcome for logs.
@@ -106,6 +110,8 @@ func (o Outcome) String() string {
 		return "suppressed_startup_pending"
 	case SuppressedComposerBusy:
 		return "suppressed_composer_busy"
+	case SuppressedWorkerLimit:
+		return "suppressed_worker_limit"
 	default:
 		return "suppressed_unknown"
 	}
@@ -126,6 +132,9 @@ type Guard struct {
 
 	startupGateMu           sync.RWMutex
 	startupSignalGatesInput func(domain.AgentHarness) bool
+
+	admitMu sync.RWMutex
+	admit   func(ctx context.Context, id domain.SessionID, release bool) bool
 
 	encoderMu              sync.RWMutex
 	terminalMessageEncoder func(domain.SessionRecord, string) (string, error)
@@ -188,6 +197,33 @@ func (g *Guard) SetStartupSignalGate(pred func(domain.AgentHarness) bool) {
 	g.startupGateMu.Lock()
 	g.startupSignalGatesInput = pred
 	g.startupGateMu.Unlock()
+}
+
+// SetInputAdmission supplies the worker-limit check for AO-initiated writes.
+// Nil admits everything.
+func (g *Guard) SetInputAdmission(admit func(ctx context.Context, id domain.SessionID, release bool) bool) {
+	g.admitMu.Lock()
+	g.admit = admit
+	g.admitMu.Unlock()
+}
+
+// AdmitInput asks the worker limit whether an AO-initiated write may start
+// session id now. release also starts its parked Chat messages once it may.
+func (g *Guard) AdmitInput(ctx context.Context, id domain.SessionID, release bool) bool {
+	g.admitMu.RLock()
+	admit := g.admit
+	g.admitMu.RUnlock()
+	return admit == nil || admit(ctx, id, release)
+}
+
+// admitting adds the worker limit to an AO-initiated write's refusal policy.
+func (g *Guard) admitting(ctx context.Context, refuse func(domain.SessionRecord) (Outcome, bool)) func(domain.SessionRecord) (Outcome, bool) {
+	return func(rec domain.SessionRecord) (Outcome, bool) {
+		if outcome, deny := refuse(rec); deny {
+			return outcome, true
+		}
+		return SuppressedWorkerLimit, !g.AdmitInput(ctx, rec.ID, false)
+	}
 }
 
 // SetTerminalMessageEncoder supplies native terminal framing at the final write boundary.
@@ -335,7 +371,7 @@ func (g *Guard) Nudge(ctx context.Context, id domain.SessionID, msg string) (Out
 	if ports.ParkedFromContext(ctx) {
 		return g.send(ctx, id, msg, g.refuseParkedNudge)
 	}
-	return g.send(ctx, id, msg, g.refuseNudge)
+	return g.send(ctx, id, msg, g.admitting(ctx, g.refuseNudge))
 }
 
 // refuseParkedNudge lets a parked write reach a Chat session that is waiting
@@ -369,7 +405,7 @@ func (g *Guard) refuseParkedNudge(rec domain.SessionRecord) (Outcome, bool) {
 // takes an urgent write while waiting_input. This mirrors
 // CoordinationUnderMutation's waiting_input gating.
 func (g *Guard) NudgeUrgent(ctx context.Context, id domain.SessionID, msg string, acceptsWaitingInput func(domain.AgentHarness) bool) (Outcome, error) {
-	return g.send(ctx, id, msg, func(rec domain.SessionRecord) (Outcome, bool) {
+	return g.send(ctx, id, msg, g.admitting(ctx, func(rec domain.SessionRecord) (Outcome, bool) {
 		if g.tuiAwaitingStartupInput(rec) {
 			return SuppressedStartupPending, true
 		}
@@ -381,7 +417,7 @@ func (g *Guard) NudgeUrgent(ctx context.Context, id domain.SessionID, msg string
 		default:
 			return SuppressedUnknown, false
 		}
-	})
+	}))
 }
 
 // NudgeCoordination writes an AO-initiated coordination message under the full

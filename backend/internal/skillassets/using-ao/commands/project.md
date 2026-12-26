@@ -242,6 +242,7 @@ ao project set-config <id> [flags]
 | `--reviewer stringArray` | Reviewer harness for worker PRs; only the first one given runs | - |
 | `--paused true\|false` | Orchestrator V2: hold every wake of the project's orchestrator except the user's messages; `false` sends one message with everything held. Takes effect at once, without a restart | `false` |
 | `--worker-agent string` | Harness override for worker sessions | - |
+| `--max-workers <n>\|unlimited` | How many of the project's workers may start or work at once. More wait their turn, oldest first, and start on their own. Idle workers, the orchestrator and reviewers are not counted. Lowering it stops nothing | `unlimited` |
 
 Use `--config-json` for fields without a dedicated flag, including
 `trackerIntake.provider`, `autoReview`, `containerReap.disabled`,
