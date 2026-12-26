@@ -14,20 +14,9 @@ func WithReviewPoster(poster ports.SCMReviewPoster) Option {
 	return func(s *Service) { s.poster = poster }
 }
 
-// ReviewerCapabilities is what one reviewer agent can enforce.
-type ReviewerCapabilities struct {
-	Harness domain.ReviewerHarness
-	Support ports.ReviewerCapabilitySupport
-}
-
-// ReviewerCapabilities reports, for every reviewer agent, which optional
-// permissions it can enforce and why the others are unavailable.
-func (s *Service) ReviewerCapabilities() []ReviewerCapabilities {
-	out := make([]ReviewerCapabilities, 0, len(domain.AllReviewerHarnesses))
-	for _, harness := range domain.AllReviewerHarnesses {
-		out = append(out, ReviewerCapabilities{Harness: harness, Support: s.engine.CapabilitySupport(harness)})
-	}
-	return out
+// CapabilitySupport reports which optional permissions harness can enforce.
+func (s *Service) CapabilitySupport(harness domain.ReviewerHarness) ports.ReviewerCapabilitySupport {
+	return s.engine.CapabilitySupport(harness)
 }
 
 func (s *Service) isLiveTestRun(runID string) (bool, error) {

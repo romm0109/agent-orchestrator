@@ -58,7 +58,7 @@ type ReviewerSettings struct {
 	Harness          domain.ReviewerHarness      `json:"harness" enum:"claude-code,codex,copilot,cursor,kilocode,opencode,opencode-v2,kiro,pi,agy,devin,droid,kimi,kimchi,muse,amp,aider,grok,crush,auggie,cline,autohand"`
 	Model            string                      `json:"model,omitempty" description:"Omit for the agent's default model."`
 	Effort           string                      `json:"effort,omitempty" description:"Omit for the model's default effort."`
-	Capabilities     domain.ReviewerCapabilities `json:"capabilities,omitempty" description:"What the reviewer may do beyond reading code. One its agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE; GET /reviewers/capabilities lists them."`
+	Capabilities     domain.ReviewerCapabilities `json:"capabilities,omitempty" description:"What the reviewer may do beyond reading code. A permission the agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE with the reason; GET /reviewers/capabilities lists them."`
 	TimeLimitMinutes int                         `json:"timeLimitMinutes,omitempty" description:"Longest one review may run, 1 to 1440 minutes. Omit for 60."`
 }
 

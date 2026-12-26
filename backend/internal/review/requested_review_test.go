@@ -744,7 +744,8 @@ func TestTriggerRefusesPermissionsTheAgentCannotEnforce(t *testing.T) {
 	eng := newEngineForTest(store, fakeSessions{rec: liveWorker(), ok: true}, prAt("sha1"), fakeProjects{}, launcher)
 
 	_, err := eng.TriggerWithOptions(context.Background(), "mer-1", TriggerOptions{
-		Source: domain.ReviewTriggerManual, Capabilities: domain.ReviewerCapabilities{LiveTesting: true},
+		Source: domain.ReviewTriggerManual, Harness: domain.ReviewerClaudeCode,
+		Profile: &domain.ReviewerProfile{ID: "tester", Name: "Tester", Harness: domain.ReviewerClaudeCode, Capabilities: domain.ReviewerCapabilities{LiveTesting: true}},
 	})
 	if !errors.Is(err, ErrInvalid) {
 		t.Fatalf("err = %v, want ErrInvalid", err)

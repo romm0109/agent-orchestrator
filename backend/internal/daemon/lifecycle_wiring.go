@@ -525,7 +525,7 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 	reviewOpts := []reviewsvc.Option{
 		reviewsvc.WithTelemetry(telemetry),
 		reviewsvc.WithNotificationSink(notifications),
-		reviewsvc.WithCustomReviewers(reviewersvc.New(store)),
+		reviewsvc.WithCustomReviewers(reviewersvc.New(store, reviewEngine.CapabilitySupport)),
 		reviewsvc.WithCodexAccountOperationGate(codexOperationGate),
 	}
 	if lcm != nil {
@@ -545,17 +545,6 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 	reviewSvc := reviewsvc.New(reviewEngine, store, reviewOpts...)
 	mgr.SetReviewerTerminator(reviewSvc)
 	return sessionSvc, reviewSvc, mgr, nil
-}
-
-func reviewerCapabilitySupport(reviews reviewsvc.Manager) func(domain.ReviewerHarness) ports.ReviewerCapabilitySupport {
-	return func(harness domain.ReviewerHarness) ports.ReviewerCapabilitySupport {
-		for _, reviewer := range reviews.ReviewerCapabilities() {
-			if reviewer.Harness == harness {
-				return reviewer.Support
-			}
-		}
-		return ports.ReviewerCapabilitySupport{}
-	}
 }
 
 // runtimeMessageSender is the narrow part of the concrete runtime needed by

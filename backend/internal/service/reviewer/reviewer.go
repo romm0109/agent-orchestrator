@@ -68,26 +68,14 @@ type BuiltIn struct {
 // Service manages custom reviewers.
 type Service struct {
 	store   Store
-	clock   func() time.Time
 	support func(domain.ReviewerHarness) ports.ReviewerCapabilitySupport
+	clock   func() time.Time
 }
 
-// Option configures a Service.
-type Option func(*Service)
-
-// WithCapabilitySupport tells the service which optional permissions each agent
-// can enforce. Without it no reviewer can be given one.
-func WithCapabilitySupport(support func(domain.ReviewerHarness) ports.ReviewerCapabilitySupport) Option {
-	return func(s *Service) { s.support = support }
-}
-
-// New returns a Service backed by store.
-func New(store Store, opts ...Option) *Service {
-	s := &Service{store: store, clock: func() time.Time { return time.Now().UTC() }}
-	for _, opt := range opts {
-		opt(s)
-	}
-	return s
+// New returns a Service backed by store. support reports which permissions an
+// agent can enforce.
+func New(store Store, support func(domain.ReviewerHarness) ports.ReviewerCapabilitySupport) *Service {
+	return &Service{store: store, support: support, clock: func() time.Time { return time.Now().UTC() }}
 }
 
 // List returns every custom reviewer, global and per project.
@@ -277,8 +265,8 @@ func (s *Service) apply(profile *domain.ReviewerProfile, settings Settings) erro
 	if err := settings.Capabilities.Validate(); err != nil {
 		return apierr.Invalid("REVIEWER_CAPABILITY_INVALID", err.Error(), nil)
 	}
-	if err := s.checkSupport(settings.Harness, settings.Capabilities); err != nil {
-		return err
+	if err := s.support(settings.Harness).Check(settings.Capabilities); err != nil {
+		return apierr.Conflict("REVIEWER_CAPABILITY_UNAVAILABLE", fmt.Sprintf("%s can't be given these permissions: %s", settings.Harness, err), nil)
 	}
 	limit := settings.TimeLimitMinutes
 	if limit == 0 {
@@ -294,31 +282,6 @@ func (s *Service) apply(profile *domain.ReviewerProfile, settings Settings) erro
 	profile.Capabilities = settings.Capabilities
 	profile.TimeLimitMinutes = limit
 	profile.UpdatedAt = s.clock()
-	return nil
-}
-
-func (s *Service) checkSupport(harness domain.ReviewerHarness, wanted domain.ReviewerCapabilities) error {
-	if wanted.IsZero() {
-		return nil
-	}
-	var support ports.ReviewerCapabilitySupport
-	if s.support != nil {
-		support = s.support(harness)
-	}
-	for _, check := range []struct {
-		name   string
-		wanted bool
-		status ports.ReviewerCapabilityStatus
-	}{
-		{"Listed commands", len(wanted.Commands) > 0, support.Commands},
-		{"Live testing", wanted.LiveTesting, support.LiveTesting},
-		{"Web", wanted.Web, support.Web},
-		{"Connected tools (MCP)", wanted.MCP, support.MCP},
-	} {
-		if check.wanted && !check.status.Supported {
-			return apierr.Conflict("REVIEWER_CAPABILITY_UNAVAILABLE", strings.TrimSpace(fmt.Sprintf("%s can't be turned on for %s. %s", check.name, harness, check.status.Reason)), nil)
-		}
-	}
 	return nil
 }
 

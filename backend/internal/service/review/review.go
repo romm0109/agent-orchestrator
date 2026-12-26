@@ -88,7 +88,7 @@ type Manager interface {
 	Submit(ctx context.Context, workerID domain.SessionID, runID string, verdict domain.ReviewVerdict, body, githubReviewID string) (domain.ReviewRun, error)
 	SubmitMany(ctx context.Context, workerID domain.SessionID, reviews []SubmittedReview) ([]domain.ReviewRun, error)
 	List(ctx context.Context, workerID domain.SessionID) (reviewcore.SessionReviews, error)
-	ReviewerCapabilities() []ReviewerCapabilities
+	CapabilitySupport(harness domain.ReviewerHarness) ports.ReviewerCapabilitySupport
 }
 
 // Service is the API-facing review service. It delegates to the core engine.

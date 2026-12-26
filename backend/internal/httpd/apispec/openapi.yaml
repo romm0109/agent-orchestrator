@@ -33130,9 +33130,9 @@ components:
       properties:
         capabilities:
           $ref: '#/components/schemas/ReviewerCapabilities'
-          description: What the reviewer may do beyond reading code. One its agent
-            can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE; GET /reviewers/capabilities
-            lists them.
+          description: What the reviewer may do beyond reading code. A permission
+            the agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE with
+            the reason; GET /reviewers/capabilities lists them.
         effort:
           description: Omit for the model's default effort.
           type: string
@@ -38540,9 +38540,9 @@ components:
       properties:
         capabilities:
           $ref: '#/components/schemas/ReviewerCapabilities'
-          description: What the reviewer may do beyond reading code. One its agent
-            can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE; GET /reviewers/capabilities
-            lists them.
+          description: What the reviewer may do beyond reading code. A permission
+            the agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE with
+            the reason; GET /reviewers/capabilities lists them.
         createdAt:
           format: date-time
           type: string
@@ -38668,9 +38668,9 @@ components:
       properties:
         capabilities:
           $ref: '#/components/schemas/ReviewerCapabilities'
-          description: What the reviewer may do beyond reading code. One its agent
-            can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE; GET /reviewers/capabilities
-            lists them.
+          description: What the reviewer may do beyond reading code. A permission
+            the agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE with
+            the reason; GET /reviewers/capabilities lists them.
         effort:
           description: Omit for the model's default effort.
           type: string

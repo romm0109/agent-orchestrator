@@ -11331,7 +11331,7 @@ export interface components {
             id: string;
         };
         CreateReviewerRequest: {
-            /** @description What the reviewer may do beyond reading code. One its agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE; GET /reviewers/capabilities lists them. */
+            /** @description What the reviewer may do beyond reading code. A permission the agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE with the reason; GET /reviewers/capabilities lists them. */
             capabilities?: components["schemas"]["ReviewerCapabilities"];
             /** @description Omit for the model's default effort. */
             effort?: string;
@@ -13431,7 +13431,7 @@ export interface components {
             web: components["schemas"]["ReviewerCapabilityStatus"];
         };
         ReviewerProfile: {
-            /** @description What the reviewer may do beyond reading code. One its agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE; GET /reviewers/capabilities lists them. */
+            /** @description What the reviewer may do beyond reading code. A permission the agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE with the reason; GET /reviewers/capabilities lists them. */
             capabilities?: components["schemas"]["ReviewerCapabilities"];
             /** Format: date-time */
             createdAt: string;
@@ -13482,7 +13482,7 @@ export interface components {
             proposal: components["schemas"]["ReviewerProposal"];
         };
         ReviewerSettings: {
-            /** @description What the reviewer may do beyond reading code. One its agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE; GET /reviewers/capabilities lists them. */
+            /** @description What the reviewer may do beyond reading code. A permission the agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE with the reason; GET /reviewers/capabilities lists them. */
             capabilities?: components["schemas"]["ReviewerCapabilities"];
             /** @description Omit for the model's default effort. */
             effort?: string;

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 )
 
 // Reviewer is the contract a code-review adapter satisfies. It is deliberately
@@ -132,6 +133,27 @@ type ReviewerCapabilitySupport struct {
 	LiveTesting ReviewerCapabilityStatus
 	Web         ReviewerCapabilityStatus
 	MCP         ReviewerCapabilityStatus
+}
+
+// Check returns why each wanted permission the agent can't enforce is
+// unavailable.
+func (s ReviewerCapabilitySupport) Check(wanted domain.ReviewerCapabilities) error {
+	var errs []error
+	for _, check := range []struct {
+		name   string
+		wanted bool
+		status ReviewerCapabilityStatus
+	}{
+		{"listed commands", len(wanted.Commands) > 0, s.Commands},
+		{"live testing", wanted.LiveTesting, s.LiveTesting},
+		{"web", wanted.Web, s.Web},
+		{"connected tools", wanted.MCP, s.MCP},
+	} {
+		if check.wanted && !check.status.Supported {
+			errs = append(errs, errors.Errorf("%s unavailable: %s", check.name, check.status.Reason))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // ReviewerCapabilityProvider is implemented by reviewer adapters confirmed to
