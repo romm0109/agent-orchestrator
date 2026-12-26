@@ -74,7 +74,7 @@ func serveUsageLimitProvider(harness string) error {
 		}
 		switch request.Method {
 		case "initialize":
-			result := any(map[string]any{"protocolVersion": 1, "agentCapabilities": map[string]any{"sessionCapabilities": map[string]any{"resume": map[string]any{}}}, "authMethods": []any{}})
+			result := any(map[string]any{"protocolVersion": 1, "agentCapabilities": map[string]any{"loadSession": true, "sessionCapabilities": map[string]any{"resume": map[string]any{}}}, "authMethods": []any{}})
 			if harness == "codex" {
 				result = map[string]any{"userAgent": "ao/quota-fixture", "codexHome": os.Getenv("CODEX_HOME")}
 			}
@@ -108,6 +108,11 @@ func serveUsageLimitProvider(harness string) error {
 			}
 			for _, content := range request.Params.Input {
 				text += content.Text
+			}
+			if _, name, held := strings.Cut(text, workerHoldTrigger+" "); held {
+				if err := holdFixtureTurn(strings.Fields(name)[0]); err != nil {
+					return err
+				}
 			}
 			triggered := strings.Contains(text, usageLimitTrigger)
 			refused := false

@@ -109,6 +109,8 @@ type sessionDTO struct {
 	// example a model the agent's account cannot use. The session then reads
 	// idle although its request was never answered.
 	LastTurnError string `json:"lastTurnError,omitempty"`
+	// WorkerQueue is set while the project's worker limit holds the session.
+	WorkerQueue *workerQueueDTO `json:"workerQueue,omitempty"`
 }
 
 type sessionArtifactDTO struct {
@@ -267,9 +269,10 @@ type sessionListEntry struct {
 	CreatedAt      time.Time       `json:"createdAt"`
 	UpdatedAt      time.Time       `json:"updatedAt"`
 	// ProvisionState is "failed" when the session never started.
-	ProvisionState string `json:"provisionState,omitempty"`
-	ProvisionError string `json:"provisionError,omitempty"`
-	LastTurnError  string `json:"lastTurnError,omitempty"`
+	ProvisionState string          `json:"provisionState,omitempty"`
+	ProvisionError string          `json:"provisionError,omitempty"`
+	LastTurnError  string          `json:"lastTurnError,omitempty"`
+	WorkerQueue    *workerQueueDTO `json:"workerQueue,omitempty"`
 }
 
 type sessionListPR struct {
@@ -1221,7 +1224,7 @@ func (c *commandContext) resumeSessionAgent(ctx context.Context, cmd *cobra.Comm
 	// for it so a second failure reaches the caller, then report the session as
 	// it is after the start, not as the retry request left it.
 	if res.Session.ProvisionState == "provisioning" {
-		if _, err := c.awaitSpawnStart(ctx, spawnedSession{ID: res.SessionID, ProvisionState: res.Session.ProvisionState}); err != nil {
+		if _, err := c.awaitSpawnStart(ctx, spawnedSession{ID: res.SessionID, ProvisionState: res.Session.ProvisionState}, false); err != nil {
 			return err
 		}
 		settled, err := c.fetchScopedSession(ctx, id, "")
@@ -1468,6 +1471,7 @@ func sessionListEntries(sessions []sessionDTO, summaries map[string][]sessionPRS
 			ProvisionState: sess.ProvisionState,
 			ProvisionError: sess.ProvisionError,
 			LastTurnError:  sess.LastTurnError,
+			WorkerQueue:    sess.WorkerQueue,
 		})
 	}
 	return entries
@@ -1625,6 +1629,9 @@ func sessionActivityLabel(sess sessionDTO) string {
 	if sess.ProvisionState == "failed" {
 		return "start failed"
 	}
+	if sess.WorkerQueue != nil && !sess.IsTerminated && sess.Activity.State == "idle" {
+		return fmt.Sprintf("waiting (%d)", sess.WorkerQueue.Position)
+	}
 	// Only where it would otherwise read idle: an exited, working or unknown
 	// ("-") agent keeps its label, and `session get` still shows the error.
 	if sess.LastTurnError != "" && sess.Activity.State == "idle" {
@@ -1687,6 +1694,14 @@ func writeSessionDetails(cmd *cobra.Command, sess sessionDTO, report *sessionRep
 			startFailure = "unknown error"
 		}
 	}
+	waiting := ""
+	if queue := sess.WorkerQueue; queue != nil {
+		what := "to start"
+		if queue.Kind == "message" {
+			what = "to receive automatic messages"
+		}
+		waiting = fmt.Sprintf("for a worker place %s, number %d in line", what, queue.Position)
+	}
 	fields := [][2]string{
 		{"id", sess.ID},
 		{"project", sess.ProjectID},
@@ -1694,6 +1709,7 @@ func writeSessionDetails(cmd *cobra.Command, sess sessionDTO, report *sessionRep
 		{"role", sessionRole(sess)},
 		{"status", sess.Status},
 		{"activity", sess.Activity.State},
+		{"waiting", waiting},
 		{"start failed", startFailure},
 		{"last turn failed", readableTurnError(sess.LastTurnError)},
 		{"harness", sess.Harness},

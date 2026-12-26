@@ -163,6 +163,7 @@ type projectConfig struct {
 	DoneReports   string                `json:"doneReports,omitempty"`
 	SilentWorkers string                `json:"silentWorkers,omitempty"`
 	Paused        bool                  `json:"paused,omitempty"`
+	MaxWorkers    int                   `json:"maxWorkers,omitempty"`
 	Routines      []routineConfig       `json:"routines,omitempty"`
 	Digest        *digestConfig         `json:"digest,omitempty"`
 	Retention     *retentionConfig      `json:"retention,omitempty"`
@@ -242,6 +243,7 @@ type projectSetConfigOptions struct {
 	silentWorkers         string
 	paused                string
 	digest                string
+	maxWorkers            string
 	configJSON            string
 	clear                 bool
 	json                  bool
@@ -485,6 +487,7 @@ func newConfigSetCommand(ctx *commandContext, noun, short, long string) *cobra.C
 	f.StringVar(&opts.silentWorkers, "silent-workers", "", "Orchestrator V2: when a worker stops mid-task without reporting: log (default), wake or off")
 	f.StringVar(&opts.doneReports, "done-reports", "", "Orchestrator V2: whether a worker's done report wakes the orchestrator: wake (default) or log")
 	f.StringVar(&opts.paused, "paused", "", "Orchestrator V2: true holds every wake except your own messages until set to false")
+	f.StringVar(&opts.maxWorkers, "max-workers", "", "How many workers may start or work at once; more wait their turn (a number, or unlimited, the default). The orchestrator and reviewers are not counted")
 	f.StringVar(&opts.digest, "digest", "", "Orchestrator V2: on shows the user a \"While you were away\" summary in the chat; off (default) keeps nothing for it")
 	f.StringVar(&opts.configJSON, "config-json", "", "Full config as a JSON object (overrides field flags)")
 	f.BoolVar(&opts.clear, "clear", false, "Clear all config")
@@ -498,7 +501,7 @@ var projectConfigFlags = []string{
 	"worker-agent", "orchestrator-agent", "agent-rules", "agent-rules-file",
 	"orchestrator-rules", "orchestrator-rules-file", "reviewer-rules", "reviewer-rules-file", "live-test-instructions", "env", "symlink", "post-create",
 	"pre-remove", "tracker-intake", "tracker-repo", "tracker-assignee", "tracker-label", "reviewer",
-	"done-reports", "silent-workers", "paused", "digest",
+	"done-reports", "silent-workers", "paused", "digest", "max-workers",
 }
 
 // buildProjectConfig turns the set-config flags into the typed config sent to
@@ -559,6 +562,17 @@ func buildProjectConfig(opts projectSetConfigOptions, changed func(name string) 
 			return projectConfig{}, usageError{fmt.Errorf("--paused must be true or false, not %q", opts.paused)}
 		}
 		cfg.Paused = paused
+	}
+	if changed("max-workers") {
+		value := strings.ToLower(strings.TrimSpace(opts.maxWorkers))
+		cfg.MaxWorkers = 0
+		if value != "unlimited" {
+			limit, err := strconv.Atoi(value)
+			if err != nil || limit < 1 {
+				return projectConfig{}, usageError{fmt.Errorf("--max-workers must be a number from 1, or unlimited, not %q", opts.maxWorkers)}
+			}
+			cfg.MaxWorkers = limit
+		}
 	}
 	if changed("digest") {
 		var on bool

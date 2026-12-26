@@ -1351,6 +1351,16 @@ type UsageTierRepair struct {
 	UsageSourceID int64
 }
 
+type WorkerQueue struct {
+	ID         int64
+	SessionID  string
+	ProjectID  string
+	Kind       string
+	Payload    string
+	Failed     int64
+	EnqueuedAt time.Time
+}
+
 type WorkerTurn struct {
 	SessionID     string
 	TurnStartedAt sql.NullTime

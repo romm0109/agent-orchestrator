@@ -137,6 +137,9 @@ type ProjectConfig struct {
 
 	// Paused holds every wake of a V2 orchestrator except the user's own messages.
 	Paused bool `json:"paused,omitempty"`
+	// MaxWorkers is how many of the project's workers may start or work at once;
+	// 0 is no limit. The orchestrator and reviewers are not counted.
+	MaxWorkers int `json:"maxWorkers,omitempty"`
 
 	// Routines wake a V2 orchestrator on a schedule.
 	Routines []OrchestratorRoutine `json:"routines,omitempty"`
@@ -324,6 +327,9 @@ func (c ProjectConfig) IsZero() bool {
 // Validate rejects values outside the typed vocabulary so a bad config is
 // refused when it is set (CLI/API) rather than surfacing at spawn.
 func (c ProjectConfig) Validate() error {
+	if c.MaxWorkers < 0 {
+		return errors.Errorf("maxWorkers: %d is negative; use 0 for no limit", c.MaxWorkers)
+	}
 	if c.CanonicalRepoURL != "" {
 		if err := c.ValidateCanonicalRepository(c.CanonicalRepoURL); err != nil {
 			return err

@@ -84,6 +84,27 @@ The daemon starts with Chat hibernation disabled; the desktop synchronizes its D
 
 ---
 
+### Worker limit
+
+`maxWorkers` in a project's config caps how many of its workers start or work at
+once; 0 is unlimited. A worker counts while it is starting or its activity is
+`active`. Idle workers, the orchestrator, reviewers and standalone workers do not
+count, and lowering the limit stops nothing.
+
+What does not fit waits in `worker_queue`, one row per session, oldest first:
+
+- `start`: a new worker. Its session row exists and stays `provisioning`; the row
+  keeps the spawn request, and launching runs `Spawn` again into that session.
+- `message`: automatic input for an idle worker (PR feedback, messages from other
+  sessions and automations, usage-limit retries). A person's message never waits,
+  and one sent to a waiting worker starts it.
+
+Session Manager's `RunWorkerQueue` gives out free places after the startup
+reconcile. Workers a quit stopped mid-task keep their places until they are
+resumed, so they go before anything waiting; one stopped over 24 hours ago does
+not. Forks, sessions moved from another machine and subagents continue existing
+work and are never held.
+
 ### Session background work
 
 Background task reads cover the Chat registry, with unsupported providers reported
@@ -820,6 +841,7 @@ tables that carry the model above:
 | `conversations`, `conversation_turns`, `conversation_messages`, `conversation_activities` | Durable Chat history. A worker conversation belongs to its session, an orchestrator narrative to its project |
 | `pr`, `pr_checks`, `pr_comment`, `pr_reviews`, `pr_review_threads` | SCM facts, keyed by PR URL |
 | `notifications` | Durable user notifications |
+| `worker_queue` | Worker starts and automatic messages a project's worker limit holds |
 | `change_log` | CDC feed: `seq`, `project_id`, `session_id`, `event_type`, `payload`, `created_at`. Event types are in `backend/internal/cdc/event.go` |
 
 ### CDC pipeline

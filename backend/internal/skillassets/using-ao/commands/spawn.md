@@ -44,6 +44,13 @@ ao spawn [flags]
 
 `--agent` is an alias for `--harness`.
 
+When the project's worker limit (`ao project set-config --max-workers`) is
+reached, the new worker waits and starts on its own: the command returns at once
+and prints its number in line (`workerQueue` with `--json`). Do not spawn it
+again. `ao session wait <id>` waits through the queue. With `--claim-pr` the
+command itself waits until the worker has started. A message the user sends a
+waiting worker starts it at once; forks and subagents never wait.
+
 It prints `spawned session <id> "<name>" (<status>)`; with `--json`,
 `{session: {id, status, displayName, url?, provisionState?}, ...}`, where
 fields marked `?` are left out when empty. If the command exits with an error,

@@ -155,6 +155,18 @@ func (m *Manager) KickFeedback(id domain.SessionID) {
 	}
 }
 
+// FlushFeedback sends what id is owed now: its worker got a place.
+func (m *Manager) FlushFeedback(ctx context.Context, id domain.SessionID) error {
+	return m.flushFeedback(ctx, id)
+}
+
+// SetInputAdmission wires the worker limit into every automatic nudge.
+func (m *Manager) SetInputAdmission(admit func(ctx context.Context, id domain.SessionID, release bool) bool) {
+	if m.guard != nil {
+		m.guard.SetInputAdmission(admit)
+	}
+}
+
 // flushFeedback sends what id's batch still owes. Items that went out leave the
 // batch; the rest wait for the next flush.
 func (m *Manager) flushFeedback(ctx context.Context, id domain.SessionID) error {
@@ -305,6 +317,10 @@ func (m *Manager) flushChat(ctx context.Context, rec domain.SessionRecord, prs [
 		m.retryLater(id)
 	}
 	if !release || hold {
+		return nil
+	}
+	if !m.guard.AdmitInput(ctx, id, true) {
+		m.forget(id, nil, nil, true, conflict) // a free worker place flushes this again
 		return nil
 	}
 	if err := chat.ReleaseQueued(ctx, id); err != nil {

@@ -10597,6 +10597,8 @@ export interface components {
             updatedAt: string;
             /** @description Web address that opens this session in the Orchestrator app on a computer or phone, or offers to install it. */
             url?: string;
+            /** @description Set while the project's worker limit makes this worker wait: for its start, or for automatic messages to an idle worker. */
+            workerQueue?: components["schemas"]["WorkerQueueStatus"];
             /** @enum {string} */
             workspaceCleanup?: "pending" | "removed" | "preserved_dirty" | "failed" | "not_applicable";
             workspaceCleanupReportOnly?: boolean;
@@ -12631,6 +12633,7 @@ export interface components {
             };
             identity?: components["schemas"]["OrchestratorIdentity"];
             liveTestInstructions?: string;
+            maxWorkers?: number;
             orchestrator?: components["schemas"]["RoleOverride"];
             orchestratorRules?: string;
             orchestratorRulesFile?: string;
@@ -13485,6 +13488,8 @@ export interface components {
             terminateOnPrMerge: boolean;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Set while the project's worker limit makes this worker wait: for its start, or for automatic messages to an idle worker. */
+            workerQueue?: components["schemas"]["WorkerQueueStatus"];
             /** @enum {string} */
             workspaceCleanup?: "pending" | "removed" | "preserved_dirty" | "failed" | "not_applicable";
             workspaceCleanupReportOnly?: boolean;
@@ -15282,6 +15287,16 @@ export interface components {
         };
         WirelessPairingResponse: {
             pairing: components["schemas"]["WirelessPairing"];
+        };
+        WorkerQueueStatus: {
+            /**
+             * @description start: the worker has not launched yet. message: an idle worker has automatic messages waiting.
+             * @enum {string}
+             */
+            kind: "start" | "message";
+            position: number;
+            /** Format: date-time */
+            since: string;
         };
         WorkspaceBranchResponse: {
             checkedOut: boolean;

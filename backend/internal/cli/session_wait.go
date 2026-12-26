@@ -46,6 +46,8 @@ func settledState(session sessionDTO) string {
 		return "terminated"
 	case session.ProvisionState != "" && session.ProvisionState != "ready":
 		return ""
+	case session.WorkerQueue != nil && session.Activity.State == "idle":
+		return ""
 	case session.StatusReadiness == "unavailable":
 		return "unverified"
 	case session.StatusReadiness != "" && session.StatusReadiness != "ready":

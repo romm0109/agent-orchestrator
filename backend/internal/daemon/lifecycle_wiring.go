@@ -323,6 +323,11 @@ type sessionLifecycle interface {
 	// ResumeAfterQuit. It runs once at startup, before agents are marked exited.
 	NoteInterruptedWork(ctx context.Context) error
 	ObserveChatVersionSwitch(id domain.SessionID, version, result string)
+	// The project worker limit: who may start now, and the saved queue of the rest.
+	AdmitAutomaticInput(ctx context.Context, id domain.SessionID, release bool) bool
+	StartWaitingWorker(id domain.SessionID)
+	SetWorkerFeedbackFlush(flush func(context.Context, domain.SessionID) error)
+	RunWorkerQueue(ctx context.Context)
 	MarkHarnessUpdated(ctx context.Context, harness domain.AgentHarness, version string, at time.Time) error
 	CountStaleBinarySessions(ctx context.Context) (map[domain.AgentHarness]int64, error)
 	RestoreAll(ctx context.Context) error
@@ -872,6 +877,7 @@ var _ sessionmanager.ChatSettler = chatLauncher{}
 var _ sessionmanager.ChatSendHolder = chatLauncher{}
 var _ interface {
 	RunBackgroundTask(context.Context, domain.AgentHarness, ports.ChatStartConfig, string, ...ports.ChatContent) (string, error)
+	ReleaseQueued(context.Context, domain.SessionID) error
 	ArmChatHandoff(context.Context, domain.SessionID, domain.SessionInterfaceTransitionPolicy) error
 	PrepareChatHandoff(context.Context, domain.SessionID, domain.SessionInterfaceTransitionPolicy) error
 	AbortChatHandoff(domain.SessionID)
@@ -879,6 +885,10 @@ var _ interface {
 
 func (c chatLauncher) SupportsChat(harness domain.AgentHarness) bool {
 	return c.svc.SupportsChat(harness)
+}
+
+func (c chatLauncher) ReleaseQueued(ctx context.Context, id domain.SessionID) error {
+	return c.svc.ReleaseQueued(ctx, id)
 }
 
 func (c chatLauncher) PermissionModes(ctx context.Context, harness domain.AgentHarness) ([]ports.PermissionMode, error) {
