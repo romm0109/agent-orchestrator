@@ -6626,6 +6626,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{sessionId}/reviews/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End a worker's open review rounds now and send it the feedback so far */
+        post: operations["releaseReviewFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{sessionId}/reviews/rerequest": {
         parameters: {
             query?: never;
@@ -6654,6 +6671,40 @@ export interface paths {
         put?: never;
         /** Restore a worker's reviewer terminal session */
         post: operations["restoreReviewSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{sessionId}/reviews/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run reviewers that failed, were skipped or were cancelled again, in a new round */
+        post: operations["retryReviewers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{sessionId}/reviews/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Continue a worker's open review rounds without one reviewer */
+        post: operations["skipReviewer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9732,6 +9783,13 @@ export interface components {
             /** Format: date-time */
             nearestExpiresAt?: null | string;
         };
+        CombinedReview: {
+            done: number;
+            missing?: string[];
+            /** @enum {string} */
+            state: "reviewing" | "changes_requested" | "incomplete" | "approved" | "not_reviewed";
+            total: number;
+        };
         CommitTransferRequest: {
             destination: components["schemas"]["SessionTransferDestination"];
             transferId: string;
@@ -11756,6 +11814,12 @@ export interface components {
             /** @enum {string} */
             permissions?: "default" | "accept-edits" | "auto" | "bypass-permissions";
         };
+        HeldFeedback: {
+            /** @enum {string} */
+            kind: "merge_conflict" | "ci_failure" | "review_finding" | "comment";
+            prUrl: string;
+            text: string;
+        };
         HostMoveResponse: {
             move: components["schemas"]["HostMoveStatus"];
         };
@@ -12045,12 +12109,14 @@ export interface components {
         ListReviewsResponse: {
             activeReviewers: components["schemas"]["DomainReviewerSurface"][];
             autoReviewDecision?: components["schemas"]["AutoReviewDecision"];
+            heldFeedback: components["schemas"]["HeldFeedback"][];
             /** @enum {string} */
             reviewerActivityState?: "active" | "idle" | "waiting_input" | "blocked" | "exited";
             reviewerHandleId: string;
             reviewerHarness?: string;
             reviewerSurface?: components["schemas"]["DomainReviewerSurface"];
             reviews: components["schemas"]["PRReviewState"][];
+            rounds: components["schemas"]["ReviewRound"][];
             runs: components["schemas"]["ReviewRun"][];
         };
         ListRoutinesResponse: {
@@ -12559,6 +12625,7 @@ export interface components {
             url: string;
         };
         PRReviewState: {
+            combined: components["schemas"]["CombinedReview"];
             customRuns?: components["schemas"]["ReviewRun"][];
             latestRun?: components["schemas"]["ReviewRun"];
             prNumber: number;
@@ -12709,6 +12776,7 @@ export interface components {
             };
             identity?: components["schemas"]["OrchestratorIdentity"];
             liveTestInstructions?: string;
+            maxReviewers?: number;
             maxWorkers?: number;
             orchestrator?: components["schemas"]["RoleOverride"];
             orchestratorRules?: string;
@@ -13265,11 +13333,31 @@ export interface components {
             session: components["schemas"]["ControllersSessionView"];
             sessionId: string;
         };
+        RetryReviewRequest: {
+            /** @description Retry only on this PR. */
+            prUrl?: string;
+            /** @description Custom reviewer id or name, or default for the built-in reviewer. Omit to retry every reviewer missing from the latest rounds. */
+            reviewer?: string;
+        };
         RetryTurnResponse: {
             providerTurnId?: string;
             /** @enum {string} */
             state?: "queued" | "running" | "completed" | "recovered" | "interrupted" | "failed";
             turnId?: string;
+        };
+        ReviewRound: {
+            /** Format: date-time */
+            deliveredAt?: null | string;
+            /** Format: date-time */
+            endedAt?: null | string;
+            id: string;
+            prUrl: string;
+            reviewers: components["schemas"]["RoundReviewer"][];
+            /** Format: date-time */
+            startedAt: string;
+            /** @enum {string} */
+            status: "open" | "ended";
+            targetSha: string;
         };
         ReviewRun: {
             autoInjectReview: boolean;
@@ -13286,7 +13374,7 @@ export interface components {
             /** Format: date-time */
             endedAt?: null | string;
             /** @enum {string} */
-            failureReason?: "preflight_failed" | "launch_failed" | "never_started" | "exited_during_launch" | "turn_ended_without_submit" | "process_exited" | "timed_out" | "daemon_restarted" | "cancel_unconfirmed" | "test_environment_failed";
+            failureReason?: "preflight_failed" | "launch_failed" | "never_started" | "exited_during_launch" | "turn_ended_without_submit" | "process_exited" | "timed_out" | "daemon_restarted" | "cancel_unconfirmed" | "test_environment_failed" | "rate_limited";
             /** Format: date-time */
             firstActivityAt?: null | string;
             githubReviewId: string;
@@ -13438,6 +13526,31 @@ export interface components {
             killed?: boolean;
             ok: boolean;
             sessionId: string;
+        };
+        RoundReviewer: {
+            detail?: string;
+            /** Format: date-time */
+            endedAt?: null | string;
+            harness?: string;
+            id: string;
+            name?: string;
+            profileId?: string;
+            queuePosition?: number;
+            /** Format: date-time */
+            queuedAt: string;
+            /** @enum {string} */
+            reason?: "preflight_failed" | "launch_failed" | "never_started" | "exited_during_launch" | "turn_ended_without_submit" | "process_exited" | "timed_out" | "daemon_restarted" | "cancel_unconfirmed" | "test_environment_failed" | "rate_limited";
+            retries?: number;
+            /** Format: date-time */
+            retryAt?: null | string;
+            runId?: string;
+            /** Format: date-time */
+            startedAt?: null | string;
+            /** @enum {string} */
+            status: "waiting" | "running" | "approved" | "changes_requested" | "failed" | "skipped" | "cancelled";
+            targetSha: string;
+            /** @enum {string} */
+            triggerSource: "manual" | "agent" | "auto";
         };
         RoutineResponse: {
             /**
@@ -14253,7 +14366,7 @@ export interface components {
         SetProjectReviewerRequest: {
             enabled: boolean;
             /**
-             * @description When the reviewer runs. automatic is not available for custom reviewers yet and returns 409 REVIEWER_AUTOMATIC_UNAVAILABLE.
+             * @description When the reviewer runs. automatic joins every review round once a worker has been idle for a minute, while the worker session has automatic review on.
              * @enum {string}
              */
             mode?: "on_demand" | "automatic";
@@ -14627,6 +14740,12 @@ export interface components {
             startedAt?: null | string;
             state: string;
             text: string;
+        };
+        SkipReviewRequest: {
+            /** @description Skip the reviewer only on this PR. Omit for every open round of the worker. */
+            prUrl?: string;
+            /** @description Custom reviewer id or name, or default for the built-in reviewer. */
+            reviewer: string;
         };
         SpawnOrchestratorRequest: {
             /** @enum {string} */
@@ -15037,9 +15156,12 @@ export interface components {
             autoInjectEnabled: boolean;
             /** @description True when a new review pass was started; false when an existing run for the same commit was reused. */
             created: boolean;
+            /** @description True when the review waits for a place under the project's reviewer limit, or for this reviewer to finish another review. */
+            queued: boolean;
             reviewerHandleId: string;
             reviewerSurface?: components["schemas"]["DomainReviewerSurface"];
             reviews: components["schemas"]["PRReviewState"][];
+            rounds: components["schemas"]["ReviewRound"][];
             runs: components["schemas"]["ReviewRun"][];
         };
         UnavailableChatAgent: {
@@ -41906,6 +42028,56 @@ export interface operations {
             };
         };
     };
+    releaseReviewFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReviewsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     requestRereview: {
         parameters: {
             query?: never;
@@ -41988,6 +42160,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RestoreReviewResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    retryReviewers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RetryReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReviewsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    skipReviewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkipReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReviewsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
                 };
             };
             /** @description Not Found */

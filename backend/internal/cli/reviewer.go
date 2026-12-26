@@ -95,9 +95,8 @@ type reviewerFlags struct {
 
 func newReviewerCommand(ctx *commandContext) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "reviewer",
-		Aliases: []string{"reviewers"},
-		Short:   "Create and manage custom reviewers",
+		Use:   "reviewer",
+		Short: "Create and manage custom reviewers",
 		Long: `Create, edit and list custom reviewers: named reviewers with their own
 instructions, agent and model. Run one on a worker's PR with
 "ao review trigger <session> --reviewer <name>".

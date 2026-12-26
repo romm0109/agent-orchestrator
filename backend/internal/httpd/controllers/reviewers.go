@@ -140,7 +140,7 @@ type ListProjectReviewersResponse struct {
 // SetProjectReviewerRequest turns a reviewer on or off in a project.
 type SetProjectReviewerRequest struct {
 	Enabled bool                `json:"enabled"`
-	Mode    domain.ReviewerMode `json:"mode,omitempty" enum:"on_demand,automatic" description:"When the reviewer runs. automatic is not available for custom reviewers yet and returns 409 REVIEWER_AUTOMATIC_UNAVAILABLE."`
+	Mode    domain.ReviewerMode `json:"mode,omitempty" enum:"on_demand,automatic" description:"When the reviewer runs. automatic joins every review round once a worker has been idle for a minute, while the worker session has automatic review on."`
 }
 
 func (c *ReviewersController) list(w http.ResponseWriter, r *http.Request) {

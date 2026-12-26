@@ -93,6 +93,9 @@ type ProjectConfig struct {
 	// new session at spawn time. Users can still override the per-session toggle
 	// after spawn.
 	AutoReview bool `json:"autoReview,omitempty"`
+	// MaxReviewers is how many reviews may run at once in this project; more
+	// wait their turn. Zero means no limit.
+	MaxReviewers int `json:"maxReviewers,omitempty"`
 
 	// TerminateOnPRMerge controls whether new worker sessions spawned for this project
 	// have PR-merge auto-termination enabled by default. Nil falls back to the
@@ -393,6 +396,9 @@ func (c ProjectConfig) Validate() error {
 	}
 	if err := validateRepoRelative(c.ReviewerRulesFile); err != nil {
 		return errors.Errorf("reviewerRulesFile %q: %w", c.ReviewerRulesFile, err)
+	}
+	if c.MaxReviewers < 0 {
+		return errors.Errorf("maxReviewers: %d is negative; use 0 for no limit", c.MaxReviewers)
 	}
 	for i, rv := range c.Reviewers {
 		if !rv.Harness.IsKnown() {

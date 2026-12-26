@@ -21052,6 +21052,45 @@ paths:
       summary: Archive a worker's reviewer and hide its surface while retaining history
       tags:
       - reviews
+  /api/v1/sessions/{sessionId}/reviews/release:
+    post:
+      operationId: releaseReviewFeedback
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListReviewsResponse'
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Unprocessable Entity
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: End a worker's open review rounds now and send it the feedback so far
+      tags:
+      - reviews
   /api/v1/sessions/{sessionId}/reviews/rerequest:
     post:
       operationId: requestRereview
@@ -21140,6 +21179,108 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
       summary: Restore a worker's reviewer terminal session
+      tags:
+      - reviews
+  /api/v1/sessions/{sessionId}/reviews/retry:
+    post:
+      operationId: retryReviewers
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetryReviewRequest'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListReviewsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Unprocessable Entity
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Run reviewers that failed, were skipped or were cancelled again, in
+        a new round
+      tags:
+      - reviews
+  /api/v1/sessions/{sessionId}/reviews/skip:
+    post:
+      operationId: skipReviewer
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SkipReviewRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListReviewsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Unprocessable Entity
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Continue a worker's open review rounds without one reviewer
       tags:
       - reviews
   /api/v1/sessions/{sessionId}/reviews/submit:
@@ -29183,6 +29324,29 @@ components:
       required:
       - availableCount
       type: object
+    CombinedReview:
+      properties:
+        done:
+          type: integer
+        missing:
+          items:
+            type: string
+          type: array
+        state:
+          enum:
+          - reviewing
+          - changes_requested
+          - incomplete
+          - approved
+          - not_reviewed
+          type: string
+        total:
+          type: integer
+      required:
+      - state
+      - done
+      - total
+      type: object
     CommitTransferRequest:
       properties:
         destination:
@@ -34257,6 +34421,24 @@ components:
           - bypass-permissions
           type: string
       type: object
+    HeldFeedback:
+      properties:
+        kind:
+          enum:
+          - merge_conflict
+          - ci_failure
+          - review_finding
+          - comment
+          type: string
+        prUrl:
+          type: string
+        text:
+          type: string
+      required:
+      - prUrl
+      - kind
+      - text
+      type: object
     HostMoveResponse:
       properties:
         move:
@@ -35042,6 +35224,10 @@ components:
           type: array
         autoReviewDecision:
           $ref: '#/components/schemas/AutoReviewDecision'
+        heldFeedback:
+          items:
+            $ref: '#/components/schemas/HeldFeedback'
+          type: array
         reviewerActivityState:
           enum:
           - active
@@ -35060,6 +35246,10 @@ components:
           items:
             $ref: '#/components/schemas/PRReviewState'
           type: array
+        rounds:
+          items:
+            $ref: '#/components/schemas/ReviewRound'
+          type: array
         runs:
           items:
             $ref: '#/components/schemas/ReviewRun'
@@ -35069,6 +35259,8 @@ components:
       - reviews
       - runs
       - activeReviewers
+      - rounds
+      - heldFeedback
       type: object
     ListRoutinesResponse:
       properties:
@@ -36340,6 +36532,8 @@ components:
       type: object
     PRReviewState:
       properties:
+        combined:
+          $ref: '#/components/schemas/CombinedReview'
         customRuns:
           items:
             $ref: '#/components/schemas/ReviewRun'
@@ -36370,6 +36564,7 @@ components:
       - title
       - targetSha
       - status
+      - combined
       type: object
     PRStackHead:
       properties:
@@ -36713,6 +36908,8 @@ components:
           $ref: '#/components/schemas/OrchestratorIdentity'
         liveTestInstructions:
           type: string
+        maxReviewers:
+          type: integer
         maxWorkers:
           type: integer
         orchestrator:
@@ -38083,6 +38280,16 @@ components:
       - resumeMode
       - session
       type: object
+    RetryReviewRequest:
+      properties:
+        prUrl:
+          description: Retry only on this PR.
+          type: string
+        reviewer:
+          description: Custom reviewer id or name, or default for the built-in reviewer.
+            Omit to retry every reviewer missing from the latest rounds.
+          type: string
+      type: object
     RetryTurnResponse:
       properties:
         providerTurnId:
@@ -38098,6 +38305,44 @@ components:
           type: string
         turnId:
           type: string
+      type: object
+    ReviewRound:
+      properties:
+        deliveredAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        endedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        id:
+          type: string
+        prUrl:
+          type: string
+        reviewers:
+          items:
+            $ref: '#/components/schemas/RoundReviewer'
+          type: array
+        startedAt:
+          format: date-time
+          type: string
+        status:
+          enum:
+          - open
+          - ended
+          type: string
+        targetSha:
+          type: string
+      required:
+      - id
+      - prUrl
+      - targetSha
+      - status
+      - startedAt
+      - reviewers
       type: object
     ReviewRun:
       properties:
@@ -38142,6 +38387,7 @@ components:
           - daemon_restarted
           - cancel_unconfirmed
           - test_environment_failed
+          - rate_limited
           type: string
         firstActivityAt:
           format: date-time
@@ -38541,6 +38787,81 @@ components:
       required:
       - ok
       - sessionId
+      type: object
+    RoundReviewer:
+      properties:
+        detail:
+          type: string
+        endedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        harness:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+        profileId:
+          type: string
+        queuePosition:
+          type: integer
+        queuedAt:
+          format: date-time
+          type: string
+        reason:
+          enum:
+          - preflight_failed
+          - launch_failed
+          - never_started
+          - exited_during_launch
+          - turn_ended_without_submit
+          - process_exited
+          - timed_out
+          - daemon_restarted
+          - cancel_unconfirmed
+          - test_environment_failed
+          - rate_limited
+          type: string
+        retries:
+          type: integer
+        retryAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        runId:
+          type: string
+        startedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        status:
+          enum:
+          - waiting
+          - running
+          - approved
+          - changes_requested
+          - failed
+          - skipped
+          - cancelled
+          type: string
+        targetSha:
+          type: string
+        triggerSource:
+          enum:
+          - manual
+          - agent
+          - auto
+          type: string
+      required:
+      - id
+      - triggerSource
+      - status
+      - targetSha
+      - queuedAt
       type: object
     RoutineResponse:
       properties:
@@ -40659,8 +40980,9 @@ components:
         enabled:
           type: boolean
         mode:
-          description: When the reviewer runs. automatic is not available for custom
-            reviewers yet and returns 409 REVIEWER_AUTOMATIC_UNAVAILABLE.
+          description: When the reviewer runs. automatic joins every review round
+            once a worker has been idle for a minute, while the worker session has
+            automatic review on.
           enum:
           - on_demand
           - automatic
@@ -41565,6 +41887,18 @@ components:
       - text
       - state
       - createdAt
+      type: object
+    SkipReviewRequest:
+      properties:
+        prUrl:
+          description: Skip the reviewer only on this PR. Omit for every open round
+            of the worker.
+          type: string
+        reviewer:
+          description: Custom reviewer id or name, or default for the built-in reviewer.
+          type: string
+      required:
+      - reviewer
       type: object
     SpawnOrchestratorRequest:
       properties:
@@ -42583,6 +42917,10 @@ components:
           description: True when a new review pass was started; false when an existing
             run for the same commit was reused.
           type: boolean
+        queued:
+          description: True when the review waits for a place under the project's
+            reviewer limit, or for this reviewer to finish another review.
+          type: boolean
         reviewerHandleId:
           type: string
         reviewerSurface:
@@ -42590,6 +42928,10 @@ components:
         reviews:
           items:
             $ref: '#/components/schemas/PRReviewState'
+          type: array
+        rounds:
+          items:
+            $ref: '#/components/schemas/ReviewRound'
           type: array
         runs:
           items:
@@ -42601,6 +42943,8 @@ components:
       - runs
       - created
       - autoInjectEnabled
+      - queued
+      - rounds
       type: object
     UnavailableChatAgent:
       properties:

@@ -126,7 +126,7 @@ type ReviewRun struct {
 	WorkerNoticeError       string     `json:"workerNoticeError,omitempty"`
 	WorkerNoticeAttemptedAt *time.Time `json:"workerNoticeAttemptedAt,omitempty"`
 	// FailureReason is set only on failed runs.
-	FailureReason ReviewFailureReason `json:"failureReason,omitempty" enum:"preflight_failed,launch_failed,never_started,exited_during_launch,turn_ended_without_submit,process_exited,timed_out,daemon_restarted,cancel_unconfirmed,test_environment_failed"`
+	FailureReason ReviewFailureReason `json:"failureReason,omitempty" enum:"preflight_failed,launch_failed,never_started,exited_during_launch,turn_ended_without_submit,process_exited,timed_out,daemon_restarted,cancel_unconfirmed,test_environment_failed,rate_limited"`
 	// CancelledBy is set only on cancelled runs.
 	CancelledBy ReviewCancelledBy `json:"cancelledBy,omitempty" enum:"user,worker_lifecycle"`
 	// LaunchID is the reviewer launch serving this run; only activity carrying
@@ -279,6 +279,7 @@ const (
 	// ReviewFailureTestEnvironmentFailed means a live tester could not test the
 	// app for a reason the pull request did not cause. The run's Body says why.
 	ReviewFailureTestEnvironmentFailed ReviewFailureReason = "test_environment_failed"
+	ReviewFailureRateLimited           ReviewFailureReason = "rate_limited"
 )
 
 // AutoRetryable reports whether auto review may retry a head after a run
