@@ -4,9 +4,10 @@ import (
 	"testing"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors/errorstest"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
 func TestErrorOriginStack(t *testing.T) {
-	_, _, err := applyReviewerPolicy([]string{"opencode"}, "")
+	_, _, err := applyReviewerPolicy([]string{"opencode"}, ports.ReviewInvocation{})
 	errorstest.RequireOriginStack(t, err, "adapters/reviewer/opencodev2")
 }

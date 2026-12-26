@@ -1764,7 +1764,7 @@ func reviewQueue(runs []domain.ReviewRun, prs []domain.PullRequest) []ports.Revi
 			TargetSHA: run.TargetSHA,
 		}
 		for _, pr := range prs {
-			if isGitLabMergeRequest(pr.URL) && pr.URL == run.PRURL && pr.HeadSHA == run.TargetSHA {
+			if domain.IsGitLabMergeRequest(pr.URL) && pr.URL == run.PRURL && pr.HeadSHA == run.TargetSHA {
 				task.BaseSHA = pr.BaseSHA
 			}
 		}

@@ -1618,6 +1618,23 @@ func TestSubmitPublishesTheReviewItself(t *testing.T) {
 		}
 	})
 
+	t.Run("OpenCode is posted for on GitLab only", func(t *testing.T) {
+		const mrURL = "https://gitlab.example.com/o/r/-/merge_requests/1"
+		for _, harness := range []domain.ReviewerHarness{domain.ReviewerOpenCode, domain.ReviewerOpenCodeV2} {
+			st, pub, svc := setup()
+			st.run.Harness = harness
+			if run := submit(t, svc, finding); len(pub.requests) != 0 || run.PublishState != domain.ReviewPublishNone {
+				t.Fatalf("%s on GitHub: posts %d, run %+v, want the verdict recorded only", harness, len(pub.requests), run)
+			}
+			st, pub, svc = setup()
+			st.run.Harness, st.run.PRURL = harness, mrURL
+			st.prs = []domain.PullRequest{{URL: mrURL, Provider: "gitlab", Repo: "o/r", Number: 1, HeadSHA: "sha1"}}
+			if run := submit(t, svc, finding); len(pub.requests) != 1 || pub.requests[0].Findings[0] != finding || run.PublishState != domain.ReviewPublishPublished {
+				t.Fatalf("%s on GitLab: posts %d, run %+v, want it posted", harness, len(pub.requests), run)
+			}
+		}
+	})
+
 	t.Run("a provider without a review API keeps the verdict", func(t *testing.T) {
 		_, _, svc := setup(fmt.Errorf("%w: reviews for provider gitlab", ports.ErrSCMUnsupported))
 		if run := submit(t, svc, finding); run.Status != domain.ReviewRunCompleted || run.PublishState != domain.ReviewPublishNone || run.PublishError != "" {

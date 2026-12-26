@@ -44,12 +44,13 @@ func TestReviewCommandAppliesFinalReadOnlyAgentPermissions(t *testing.T) {
 		t.Fatalf("Harness = %q, want %q", reviewer.Harness(), domain.ReviewerOpenCodeV2)
 	}
 	spec, err := reviewer.ReviewCommand(context.Background(), ports.ReviewInvocation{
-		ReviewerID:     "review-w1",
-		WorkspacePath:  "/worker",
-		Prompt:         "Review this task.",
-		SystemPrompt:   "Read only.",
-		TaskPromptRoot: promptRoot,
-		Config:         domain.AgentConfig{Model: " provider/model "},
+		ReviewerID:      "review-w1",
+		WorkerSessionID: "w1",
+		WorkspacePath:   "/worker",
+		Prompt:          "Review this task.",
+		SystemPrompt:    "Read only.",
+		TaskPromptRoot:  promptRoot,
+		Config:          domain.AgentConfig{Model: " provider/model "},
 	})
 	if err != nil {
 		t.Fatalf("ReviewCommand: %v", err)
@@ -116,6 +117,7 @@ func TestReviewCommandAppliesFinalReadOnlyAgentPermissions(t *testing.T) {
 		"printf '%s' '{ \"reviews\": [] }'",
 		"ao review submit --session ao-1 --run run-1 --verdict approved --body-json -",
 		"ao review submit --session ao-1 --run run-1 --verdict changes_requested --review-id 42 --body-json -",
+		"ao review submit --session w1 --reviews -",
 	} {
 		if permissionEffect(agent.Permissions, "shell", command) != "allow" {
 			t.Errorf("allowed shell command %q was denied", command)
@@ -130,6 +132,11 @@ func TestReviewCommandAppliesFinalReadOnlyAgentPermissions(t *testing.T) {
 
 		"ao review submit --run run-1",
 		"ao review submit --session ao-1 --reviews -",
+		"ao review submit --session w1 --reviews reviews.json",
+		"ao review submit --session w1 --reviews - --host other",
+		"ao review submit --session w1 --reviews - > f",
+		"ao review submit --session w1 --session ao-1 --reviews -",
+		"ao review submit --session ([IO.File]::Delete('README.md')) --reviews -",
 		"gh api --method POST repos/o/r/pulls/1/reviews --input - --jq '.id' <<'AO_REVIEW_EOF'\n{ \"event\": \"COMMENT\", \"body\": \"it's a > b; c | d & $(e) `f` < g\" }\nAO_REVIEW_EOF",
 		"ao review submit --session ao-1 --run run-1 --verdict changes_requested --review-id 42 --body - <<'AO_REVIEW_EOF'\n## Review\nThe worker's check doesn't run; a > b.\nAO_REVIEW_EOF",
 

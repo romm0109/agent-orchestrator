@@ -23,7 +23,7 @@ func reviewTexts(spec LaunchSpec) (prompt, systemPrompt string) {
 
 	queueText := reviewQueueText(spec)
 	steps := postThenRecordReviewText(spec)
-	if spec.Harness.SubmitsOnly() {
+	if spec.Harness.SubmitsOnly(spec.PRURL) {
 		steps = submitOnlyReviewText(spec)
 	}
 	prompt = fmt.Sprintf(`Review the requested implementation pull request(s) owned by worker session %[1]s.
@@ -49,13 +49,12 @@ For each task, use its queued head commit as the review target. %[5]s, then use 
 	return prompt, systemPrompt
 }
 
-func isGitLabMergeRequest(prURL string) bool {
-	return strings.Contains(prURL, "/-/merge_requests/")
-}
-
 // reviewBaseText says where the base commit comes from. The queue names it for
 // GitLab merge requests, whose metadata the reviewer's shell may not read.
 func reviewBaseText(spec LaunchSpec) string {
+	if spec.Harness == domain.ReviewerOpenCodeV2 && domain.IsGitLabMergeRequest(spec.PRURL) {
+		return "Use the base commit the queue names for it; for a task without one, use `git merge-base origin/HEAD <head-commit-from-queue>`"
+	}
 	for _, task := range spec.ReviewQueue {
 		if task.BaseSHA != "" {
 			return "Use the base commit the queue names for it, without `gh` or `glab`; for a task without one, read PR metadata to identify the base commit"
@@ -114,9 +113,10 @@ func submitOnlyReviewText(spec LaunchSpec) string {
 - Run the command exactly as shown: no other commands, redirections, or files around it.
 
 If the heredoc fails because the shell cannot create a temp file for the here document (some reviewer sandboxes are read-only), run the same command once more with the review text piped through printf instead: `+"`printf '%%s' '<the same text>' | <the same command without the heredoc>`"+`. In that form, replace every single quote in the text with '\''.`, delimiter)
-	if spec.Harness == domain.ReviewerCodex {
-		review := `[{"runId":"<run-id>","verdict":"<approved|changes_requested>","body":"<review Markdown>","comments":[{"path":"<file>","line":<n>,"side":"RIGHT","body":"<finding>"}]}]`
-		command = "printf '%s' '" + review + "' | ao review submit --session " + string(spec.WorkerID) + " --reviews -"
+	// OpenCode 1's policy denies printf, so outside Windows it keeps the heredoc.
+	openCode := spec.Harness == domain.ReviewerOpenCodeV2 || spec.Harness == domain.ReviewerOpenCode && runtime.GOOS == "windows"
+	if spec.Harness == domain.ReviewerCodex || openCode {
+		command = "printf '%s' '" + submitReviewsJSON + "' | ao review submit --session " + string(spec.WorkerID) + " --reviews -"
 		finding = `its own entry in "comments"`
 		omit = `Leave "comments" empty only when nothing needs to change.`
 		rules = `Command rules:
@@ -125,8 +125,11 @@ If the heredoc fails because the shell cannot create a temp file for the here do
 - "body" is your whole review Markdown. Use side RIGHT for the PR's version of a line, or LEFT for a deleted line on the base side.
 - Use the worker session shown above and that task's exact run ID; never substitute another worker or task.`
 	}
+	if openCode {
+		command, rules = openCodeSubmitExample(spec, runtime.GOOS)
+	}
 	provider := "GitHub"
-	if isGitLabMergeRequest(spec.PRURL) {
+	if domain.IsGitLabMergeRequest(spec.PRURL) {
 		provider = "GitLab"
 	}
 	return fmt.Sprintf(`For each PR, submit your review to Orchestrator with one command. Orchestrator records your verdict and posts the review, with its inline comments, on the pull request. Do not post to %[5]s yourself.
@@ -150,9 +153,37 @@ If the command reports that the run was superseded, skip it without retrying and
 Do not retry a failing submit command more than twice. If it still fails, stop and report the command's error output in your final message instead of trying again.`, command, finding, omit, rules, provider)
 }
 
+const submitReviewsJSON = `[{"runId":"<run-id>","verdict":"<approved|changes_requested>","body":"<review Markdown>","comments":[{"path":"<file>","line":<n>,"side":"RIGHT","body":"<finding>"}]}]`
+
+// openCodeSubmitExample is OpenCode's one-command submit. On Windows its
+// shell is PowerShell unless SHELL names another: PowerShell has no printf,
+// closes a string at a curly quote, and 5.1 pipes non-ASCII text as "?".
+func openCodeSubmitExample(spec LaunchSpec, goos string) (command, rules string) {
+	command = "'" + submitReviewsJSON + "' | ao review submit --session " + string(spec.WorkerID) + " --reviews -"
+	windows := ""
+	if goos == "windows" {
+		windows = "\n- Write every non-ASCII character, such as a curly quote, dash, or emoji, as its JSON \\uXXXX escape too." +
+			"\n- Keep the whole command under 20,000 characters: Windows limits its length."
+		if spec.Harness == domain.ReviewerOpenCodeV2 {
+			windows += "\n- This command is for PowerShell. If your shell is bash, put `printf '%s' ` in front of it."
+		}
+	} else {
+		command = "printf '%s' " + command
+	}
+	return command, `Command rules:
+- Keep the command on one physical line, with the JSON inside the single quotes.
+- In JSON strings write each newline as \n and each tab as \t, escape double quotes and backslashes, and wherever these characters appear write their JSON escapes instead: ` + shellSafeJSONEscapes(openCodeV2DeniedPrintfChars) + `. Do not use base64.
+- "body" is your whole review Markdown. Use side RIGHT for the PR's version of a line, or LEFT for a deleted line on the base side.
+- Use the worker session shown above and that task's exact run ID; never substitute another worker or task.
+- Run the command alone as shown, without extra pipes, redirections, chaining, environment assignments, or heredocs.` + windows
+}
+
 // reviewMarkerTemplate ends every posted review summary, whichever command
 // posts it, so the lifecycle never relays AO's own review as human feedback.
 var reviewMarkerTemplate = domain.ReviewRunMarker("<run-id>")
+
+const openCodeV2GitHubMetadataText = `- ` + "`gh api repos/{owner}/{repo}/...`" + ` for PR metadata. The base commit is ` + "`base.sha`" + ` in ` + "`gh api repos/{owner}/{repo}/pulls/{number}`" + `. After the endpoint you may add only ` + "`--paginate`" + ` and ` + "`--jq <expression>`" + ` (or ` + "`-q`" + `), with no quotes, for example ` + "`gh api repos/{owner}/{repo}/pulls/{number}/files --paginate --jq .[].filename`" + `.
+`
 
 // reviewShellText describes the shell commands a reviewer harness permits when
 // its policy denies everything else, so the reviewer does not spend its turn on
@@ -161,12 +192,15 @@ func reviewShellText(spec LaunchSpec) string {
 	if spec.Harness != domain.ReviewerOpenCodeV2 {
 		return ""
 	}
+	metadata, denied, submit := openCodeV2GitHubMetadataText, "`gh pr view`", "The submit commands below are the only pipelines allowed."
+	if domain.IsGitLabMergeRequest(spec.PRURL) {
+		metadata, denied, submit = "", "`gh`, `glab`", "The submit command below is the only pipeline allowed."
+	}
 	return `
 Your shell runs only these read commands; use the read, glob, and grep tools for files:
-- ` + "`gh api repos/{owner}/{repo}/...`" + ` for PR metadata. The base commit is ` + "`base.sha`" + ` in ` + "`gh api repos/{owner}/{repo}/pulls/{number}`" + `. After the endpoint you may add only ` + "`--paginate`" + ` and ` + "`--jq <expression>`" + ` (or ` + "`-q`" + `), with no quotes, for example ` + "`gh api repos/{owner}/{repo}/pulls/{number}/files --paginate --jq .[].filename`" + `.
-- ` + "`git diff`, `git log`, `git show`, `git status`, `git rev-parse`, `git merge-base`, and `git ls-tree`" + `, with the subcommand first; read a file at a commit with ` + "`git show <commit>:<path>`" + `. Do not use ` + "`git -C`" + ` or ` + "`git --no-pager`" + `.
+` + metadata + `- ` + "`git diff`, `git log`, `git show`, `git status`, `git rev-parse`, `git merge-base`, and `git ls-tree`" + `, with the subcommand first; read a file at a commit with ` + "`git show <commit>:<path>`" + `. Do not use ` + "`git -C`" + ` or ` + "`git --no-pager`" + `.
 Avoid shell glob patterns using ` + "`*`" + `, ` + "`?`" + `, or brackets. Keep jq array syntax such as ` + "`.[]`" + ` inside jq expressions.
-Run each one alone, without pipes, redirections (including ` + "`2>&1`" + `), chaining, or environment assignments. Every other command, such as ` + "`gh pr view`" + `, ` + "`ls`" + `, ` + "`cat`" + `, or ` + "`head`" + `, is denied; use an allowed command instead of retrying a denied one. The submit commands below are the only pipelines allowed.
+Run each one alone, without pipes, redirections (including ` + "`2>&1`" + `), chaining, or environment assignments. Every other command, such as ` + denied + `, ` + "`ls`" + `, ` + "`cat`" + `, or ` + "`head`" + `, is denied; use an allowed command instead of retrying a denied one. ` + submit + `
 `
 }
 

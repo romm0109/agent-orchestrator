@@ -1,5 +1,7 @@
 package domain
 
+import "strings"
+
 // ReviewerHarness identifies a code-review agent. It is a separate vocabulary
 // from AgentHarness on purpose: a reviewer-only tool (e.g. the Greptile CLI)
 // must not become a valid worker, and a worker harness does not automatically
@@ -71,8 +73,20 @@ func (h ReviewerHarness) IsKnown() bool {
 	return false
 }
 
-// SubmitsOnly reports whether this reviewer leaves posting its review to AO.
-// The others post first, so AO must not post for them again.
-func (h ReviewerHarness) SubmitsOnly() bool {
-	return h == ReviewerClaudeCode || h == ReviewerCodex
+// SubmitsOnly reports whether this reviewer leaves posting its review of prURL
+// to AO. The others post first, so AO must not post for them again. OpenCode
+// posts to GitHub itself but has no way to post to GitLab.
+func (h ReviewerHarness) SubmitsOnly(prURL string) bool {
+	switch h {
+	case ReviewerClaudeCode, ReviewerCodex:
+		return true
+	case ReviewerOpenCode, ReviewerOpenCodeV2:
+		return IsGitLabMergeRequest(prURL)
+	}
+	return false
+}
+
+// IsGitLabMergeRequest reports whether prURL names a GitLab merge request.
+func IsGitLabMergeRequest(prURL string) bool {
+	return strings.Contains(prURL, "/-/merge_requests/")
 }

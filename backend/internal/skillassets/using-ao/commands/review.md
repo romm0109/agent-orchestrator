@@ -72,10 +72,10 @@ ao review ls mer-3
 ### ao review submit
 
 Record a reviewer's result for a worker's PR. For Claude Code and Codex reviewers,
-Orchestrator then posts the review and its inline comments to the PR or GitLab
-merge request, so the reviewer needs no GitHub or GitLab write access. The command
-fails if the provider refuses the review; fix the inline comments and run it
-again. On GitLab each inline comment is its own discussion and the body is a
+and for OpenCode reviewers on a GitLab merge request, Orchestrator then posts
+the review and its inline comments to the PR or GitLab merge request, so the
+reviewer needs no GitHub or GitLab write access. The command fails if the
+provider refuses the review; fix the inline comments and run it again. On GitLab each inline comment is its own discussion and the body is a
 merge-request note; a repeated submit posts only what is still missing. Other reviewers post the review
 themselves first and pass its id with `--review-id`.
 

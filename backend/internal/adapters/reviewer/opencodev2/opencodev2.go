@@ -75,7 +75,7 @@ func (r *Reviewer) ReviewCommand(ctx context.Context, inv ports.ReviewInvocation
 	if err != nil {
 		return ports.ReviewCommandSpec{}, err
 	}
-	argv, content, err := applyReviewerPolicy(argv, inv.TaskPromptRoot)
+	argv, content, err := applyReviewerPolicy(argv, inv)
 	if err != nil {
 		return ports.ReviewCommandSpec{}, err
 	}
@@ -182,7 +182,7 @@ func (r *Reviewer) ReviewRestoreCommand(ctx context.Context, inv ports.ReviewInv
 		cmd.InitialMessage = inv.Prompt
 	}
 	var content string
-	cmd.Argv, content, err = applyReviewerPolicy(cmd.Argv, inv.TaskPromptRoot)
+	cmd.Argv, content, err = applyReviewerPolicy(cmd.Argv, inv)
 	if err != nil {
 		return ports.ReviewCommandSpec{}, false, err
 	}
@@ -224,7 +224,7 @@ type permissionRule struct {
 	Effect   string `json:"effect"`
 }
 
-func applyReviewerPolicy(argv []string, taskPromptRoot string) ([]string, string, error) {
+func applyReviewerPolicy(argv []string, inv ports.ReviewInvocation) ([]string, string, error) {
 	contentIndex := -1
 	for i, arg := range argv {
 		if strings.HasPrefix(arg, configContentPrefix) {
@@ -252,7 +252,7 @@ func applyReviewerPolicy(argv []string, taskPromptRoot string) ([]string, string
 	if err := json.Unmarshal(agents[defaultAgent], &agent); err != nil || agent == nil {
 		return nil, "", errors.Errorf("opencode-v2 reviewer: default agent %q must be an object", defaultAgent)
 	}
-	agent["permissions"] = reviewerPermissions(taskPromptRoot)
+	agent["permissions"] = reviewerPermissions(inv.TaskPromptRoot, inv.WorkerSessionID)
 
 	var err error
 	agents[defaultAgent], err = json.Marshal(agent)
@@ -277,7 +277,7 @@ func applyReviewerPolicy(argv []string, taskPromptRoot string) ([]string, string
 // reviewer task requires. Because these rules belong to the selected agent,
 // they are evaluated after caller/project global rules and cannot inherit a
 // saved broad approval from that agent's existing config.
-func reviewerPermissions(taskPromptRoot string) []permissionRule {
+func reviewerPermissions(taskPromptRoot string, worker domain.SessionID) []permissionRule {
 	rules := []permissionRule{
 		{Action: "*", Resource: "*", Effect: "deny"},
 		{Action: "read", Resource: "*", Effect: "allow"},
@@ -379,6 +379,10 @@ func reviewerPermissions(taskPromptRoot string) []permissionRule {
 		"printf *$*", "printf *`*", "printf *\n*",
 	} {
 		rules = append(rules, permissionRule{Action: "shell", Resource: resource, Effect: "deny"})
+	}
+	// The one --reviews form allowed: this worker, JSON on stdin, no wildcard.
+	if worker != "" {
+		rules = append(rules, permissionRule{Action: "shell", Resource: "ao review submit --session " + string(worker) + " --reviews -", Effect: "allow"})
 	}
 	return rules
 }

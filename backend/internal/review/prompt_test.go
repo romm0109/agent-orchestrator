@@ -219,6 +219,41 @@ func TestCodexReviewSubmitsInlineCommentsToOrchestrator(t *testing.T) {
 	}
 }
 
+// OpenCode's shell can reach neither gh nor glab for a merge request, so it
+// submits to Orchestrator in the one form its policy and shell both accept.
+func TestOpenCodeSubmitsGitLabReviewsToOrchestrator(t *testing.T) {
+	const mrURL = "https://gitlab.example.com/g/p/-/merge_requests/3"
+	spec := LaunchSpec{
+		Harness: domain.ReviewerOpenCodeV2, WorkerID: "worker-1", PRURL: mrURL, TargetSHA: "head1", RunID: "run-1",
+		ReviewQueue: []ports.ReviewTask{{RunID: "run-1", PRURL: mrURL, TargetSHA: "head1", BaseSHA: "base1"}},
+	}
+	prompt, _ := reviewTexts(spec)
+	for _, want := range []string{"base commit base1", " | ao review submit --session worker-1 --reviews -\n", "Do not post to GitLab yourself"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("prompt missing %q:\n%s", want, prompt)
+		}
+	}
+	for _, stale := range []string{"gh api", "post-github", "--review-id", "PR metadata"} {
+		if strings.Contains(prompt, stale) {
+			t.Errorf("prompt still contains %q:\n%s", stale, prompt)
+		}
+	}
+
+	const pipeline = "'" + submitReviewsJSON + "' | ao review submit --session worker-1 --reviews -"
+	if command, rules := openCodeSubmitExample(spec, "darwin"); command != "printf '%s' "+pipeline || strings.Contains(rules, "non-ASCII") {
+		t.Errorf("command = %q, rules:\n%s", command, rules)
+	}
+	command, rules := openCodeSubmitExample(spec, "windows")
+	if command != pipeline {
+		t.Errorf("Windows command = %q, want the PowerShell form %q", command, pipeline)
+	}
+	for _, want := range []string{"every non-ASCII character", "$ as \\u0024", "If your shell is bash"} {
+		if !strings.Contains(rules, want) {
+			t.Errorf("Windows rules missing %q:\n%s", want, rules)
+		}
+	}
+}
+
 func TestAgyReviewChecksRunBeforePosting(t *testing.T) {
 	prompt, _ := reviewTexts(LaunchSpec{Harness: domain.ReviewerAgy, WorkerID: "worker-1", RunID: "run-1"})
 	for _, want := range []string{
