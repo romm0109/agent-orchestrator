@@ -139,6 +139,7 @@ type projectConfig struct {
 	OrchestratorRulesFile string               `json:"orchestratorRulesFile,omitempty"`
 	ReviewerRules         string               `json:"reviewerRules,omitempty"`
 	ReviewerRulesFile     string               `json:"reviewerRulesFile,omitempty"`
+	LiveTestInstructions  string               `json:"liveTestInstructions,omitempty"`
 	AgentConfig           agentConfig          `json:"agentConfig,omitempty"`
 	Worker                roleOverride         `json:"worker,omitempty"`
 	Orchestrator          roleOverride         `json:"orchestrator,omitempty"`
@@ -227,6 +228,7 @@ type projectSetConfigOptions struct {
 	orchestratorRulesFile string
 	reviewerRules         string
 	reviewerRulesFile     string
+	liveTestInstructions  string
 	env                   []string
 	symlink               []string
 	postCreate            []string
@@ -469,6 +471,7 @@ func newConfigSetCommand(ctx *commandContext, noun, short, long string) *cobra.C
 	f.StringVar(&opts.orchestratorRules, "orchestrator-rules", "", "Project-specific standing instructions for orchestrator sessions")
 	f.StringVar(&opts.orchestratorRulesFile, "orchestrator-rules-file", "", "Repo-relative file containing orchestrator standing instructions")
 	f.StringVar(&opts.reviewerRules, "reviewer-rules", "", "Project-specific standing instructions for native reviewers")
+	f.StringVar(&opts.liveTestInstructions, "live-test-instructions", "", "How a live tester installs, starts and signs in to the app, and which test accounts to use")
 	f.StringVar(&opts.reviewerRulesFile, "reviewer-rules-file", "", "Repo-relative file containing reviewer standing instructions, read from the default branch")
 	f.StringArrayVar(&opts.env, "env", nil, "Env var KEY=VALUE forwarded into sessions (repeatable)")
 	f.StringArrayVar(&opts.symlink, "symlink", nil, "Repo-relative path to symlink into workspaces (repeatable)")
@@ -493,7 +496,7 @@ func newConfigSetCommand(ctx *commandContext, noun, short, long string) *cobra.C
 var projectConfigFlags = []string{
 	"canonical-repo-url", "default-branch", "session-prefix", "model", "permission",
 	"worker-agent", "orchestrator-agent", "agent-rules", "agent-rules-file",
-	"orchestrator-rules", "orchestrator-rules-file", "reviewer-rules", "reviewer-rules-file", "env", "symlink", "post-create",
+	"orchestrator-rules", "orchestrator-rules-file", "reviewer-rules", "reviewer-rules-file", "live-test-instructions", "env", "symlink", "post-create",
 	"pre-remove", "tracker-intake", "tracker-repo", "tracker-assignee", "tracker-label", "reviewer",
 	"done-reports", "silent-workers", "paused", "digest",
 }
@@ -543,6 +546,7 @@ func buildProjectConfig(opts projectSetConfigOptions, changed func(name string) 
 	setIfChanged("orchestrator-rules", &cfg.OrchestratorRules, opts.orchestratorRules)
 	setIfChanged("orchestrator-rules-file", &cfg.OrchestratorRulesFile, opts.orchestratorRulesFile)
 	setIfChanged("reviewer-rules", &cfg.ReviewerRules, opts.reviewerRules)
+	setIfChanged("live-test-instructions", &cfg.LiveTestInstructions, opts.liveTestInstructions)
 	setIfChanged("reviewer-rules-file", &cfg.ReviewerRulesFile, opts.reviewerRulesFile)
 	setIfChanged("tracker-repo", &cfg.TrackerIntake.Repo, opts.trackerRepo)
 	setIfChanged("tracker-assignee", &cfg.TrackerIntake.Assignee, opts.trackerAssignee)

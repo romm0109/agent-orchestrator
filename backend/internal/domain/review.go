@@ -126,7 +126,7 @@ type ReviewRun struct {
 	WorkerNoticeError       string     `json:"workerNoticeError,omitempty"`
 	WorkerNoticeAttemptedAt *time.Time `json:"workerNoticeAttemptedAt,omitempty"`
 	// FailureReason is set only on failed runs.
-	FailureReason ReviewFailureReason `json:"failureReason,omitempty" enum:"preflight_failed,launch_failed,never_started,exited_during_launch,turn_ended_without_submit,process_exited,timed_out,daemon_restarted,cancel_unconfirmed"`
+	FailureReason ReviewFailureReason `json:"failureReason,omitempty" enum:"preflight_failed,launch_failed,never_started,exited_during_launch,turn_ended_without_submit,process_exited,timed_out,daemon_restarted,cancel_unconfirmed,test_environment_failed"`
 	// CancelledBy is set only on cancelled runs.
 	CancelledBy ReviewCancelledBy `json:"cancelledBy,omitempty" enum:"user,worker_lifecycle"`
 	// LaunchID is the reviewer launch serving this run; only activity carrying
@@ -259,8 +259,8 @@ func (s ReviewRunStatus) ContractStatus() contract.AOReviewRunStatus {
 	}
 }
 
-// ReviewFailureReason is the daemon-assigned reason a run failed. The reviewer
-// never reports one. Clients show one generic message; the code is kept for
+// ReviewFailureReason is the daemon-assigned reason a run failed. A reviewer
+// can cause only test_environment_failed, through its live test report. Clients show one generic message; the code is kept for
 // `ao review ls`, telemetry and auto-review retry decisions.
 type ReviewFailureReason string
 
@@ -276,13 +276,16 @@ const (
 	ReviewFailureTimedOut               ReviewFailureReason = "timed_out"
 	ReviewFailureDaemonRestarted        ReviewFailureReason = "daemon_restarted"
 	ReviewFailureCancelUnconfirmed      ReviewFailureReason = "cancel_unconfirmed"
+	// ReviewFailureTestEnvironmentFailed means a live tester could not test the
+	// app for a reason the pull request did not cause. The run's Body says why.
+	ReviewFailureTestEnvironmentFailed ReviewFailureReason = "test_environment_failed"
 )
 
 // AutoRetryable reports whether auto review may retry a head after a run
-// failed for this reason. A failed preflight needs a person to fix the
-// harness, and an unconfirmed cancel may still have a reviewer working.
+// failed for this reason. A failed preflight or test environment needs a
+// person to fix it, and an unconfirmed cancel may still have a reviewer working.
 func (r ReviewFailureReason) AutoRetryable() bool {
-	return r != ReviewFailurePreflightFailed && r != ReviewFailureCancelUnconfirmed
+	return r != ReviewFailurePreflightFailed && r != ReviewFailureCancelUnconfirmed && r != ReviewFailureTestEnvironmentFailed
 }
 
 // ReviewCancelledBy records who stopped a cancelled run.

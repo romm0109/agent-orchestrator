@@ -86,11 +86,12 @@ ao review submit [worker-session-id] [flags]
 |---|---|---|
 | `--body string` | Review body: a path to a Markdown file, or `-` to read from stdin | - |
 | `--body-json string` | Review body as one JSON string (a path, or `-` for stdin), so a shell-restricted reviewer can write any character as a JSON escape. Cannot be combined with `--body` | - |
+| `--report-json string` | A live tester's report as JSON: a path, or `-` for stdin. Orchestrator posts the review for it and works out the verdict, so it cannot be combined with the other result flags | - |
 | `--review-id string` | Id of the GitHub PR review just posted (the `.id` from the `gh api` POST that created the review) | - |
 | `--reviews string` | JSON review results array or object: a path, or `-` to read from stdin | - |
 | `--run string` | Review run id | Required |
 | `--session string` | Worker session id (or pass it as the positional argument) | - |
-| `--verdict string` | Review verdict: `approved` or `changes_requested` | Required |
+| `--verdict string` | Review verdict: `approved` or `changes_requested` | Required, except with `--report-json` |
 
 If the local daemon is restarting when a result is submitted, Orchestrator retains the
 parsed result in memory and retries the same idempotent request for up to 30

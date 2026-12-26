@@ -56,6 +56,9 @@ type ProjectConfig struct {
 	ReviewerRules string `json:"reviewerRules,omitempty"`
 	// ReviewerRulesFile is a repo-relative file appended to ReviewerRules, read from the default branch.
 	ReviewerRulesFile string `json:"reviewerRulesFile,omitempty"`
+	// LiveTestInstructions tell a live tester how to install, start and sign in
+	// to the app, and which test accounts to use.
+	LiveTestInstructions string `json:"liveTestInstructions,omitempty"`
 
 	// Bot is the project's identity in Orchestrator V2. Only the bot endpoint
 	// writes it; config and settings writes keep the stored value.
@@ -378,6 +381,9 @@ func (c ProjectConfig) Validate() error {
 	}
 	if len(c.ReviewerRules) > MaxProjectRulesBytes {
 		return errors.Errorf("reviewerRules exceeds %d bytes", MaxProjectRulesBytes)
+	}
+	if len(c.LiveTestInstructions) > MaxProjectRulesBytes {
+		return errors.Errorf("liveTestInstructions exceeds %d bytes", MaxProjectRulesBytes)
 	}
 	if err := validateRepoRelative(c.ReviewerRulesFile); err != nil {
 		return errors.Errorf("reviewerRulesFile %q: %w", c.ReviewerRulesFile, err)

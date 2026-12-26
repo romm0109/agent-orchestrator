@@ -737,3 +737,19 @@ func TestListRetiredFallbackReportsSelectedHarness(t *testing.T) {
 		})
 	}
 }
+
+func TestTriggerRefusesPermissionsTheAgentCannotEnforce(t *testing.T) {
+	store := &fakeStore{}
+	launcher := &fakeLauncher{handle: "review-mer-1"}
+	eng := newEngineForTest(store, fakeSessions{rec: liveWorker(), ok: true}, prAt("sha1"), fakeProjects{}, launcher)
+
+	_, err := eng.TriggerWithOptions(context.Background(), "mer-1", TriggerOptions{
+		Source: domain.ReviewTriggerManual, Capabilities: domain.ReviewerCapabilities{LiveTesting: true},
+	})
+	if !errors.Is(err, ErrInvalid) {
+		t.Fatalf("err = %v, want ErrInvalid", err)
+	}
+	if launcher.spawned || len(store.runs) != 0 {
+		t.Fatalf("spawned = %v, runs = %+v; want no reviewer and no run", launcher.spawned, store.runs)
+	}
+}

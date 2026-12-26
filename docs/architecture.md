@@ -306,6 +306,19 @@ unconfirmed attempt are carried into the retry, and still killed if a new
 launch takes over the reviewer. Suspend gaps
 are kept for a pending stop's grace as they are for active runs.
 
+A reviewer that may run project code (listed commands or live testing) works in
+its own clone of the commit under review, under
+`<data dir>/reviewer-runtime/live/`, never in the worker's worktree. A live
+tester also gets its own port and browser there and none of the user's Git or
+GitHub logins, so it submits a report and the daemon posts the review. Each
+clone has a manifest naming its run. Every reaper pass, the boot pass included,
+stops whatever still runs from a clone whose run ended and then deletes it
+(`internal/review/environment.go`, `environment_sweep.go`). Processes that left
+the reviewer's tree are found by their launch id or working directory; Windows
+can only find the ones still in the tree. An agent that cannot enforce one of
+these permissions reports why through `GET /api/v1/reviewers/capabilities`, and
+a review that asks for it is refused.
+
 ### 4. Change data capture
 
 All durable changes flow through a CDC pipeline:

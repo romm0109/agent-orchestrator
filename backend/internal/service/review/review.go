@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
@@ -84,6 +85,7 @@ type Manager interface {
 	Submit(ctx context.Context, workerID domain.SessionID, runID string, verdict domain.ReviewVerdict, body, githubReviewID string) (domain.ReviewRun, error)
 	SubmitMany(ctx context.Context, workerID domain.SessionID, reviews []SubmittedReview) ([]domain.ReviewRun, error)
 	List(ctx context.Context, workerID domain.SessionID) (reviewcore.SessionReviews, error)
+	ReviewerCapabilities() []ReviewerCapabilities
 }
 
 // Service is the API-facing review service. It delegates to the core engine.
@@ -92,6 +94,8 @@ type Service struct {
 	store              Store
 	requester          ports.SCMReviewRequester
 	resolver           ports.SCMReviewResolver
+	poster             ports.SCMReviewPoster
+	liveTestMu         sync.Mutex
 	clock              func() time.Time
 	telemetry          ports.EventSink
 	codexOperationGate ports.CodexOperationGate
@@ -933,6 +937,9 @@ type SubmittedReview struct {
 	Verdict        domain.ReviewVerdict
 	Body           string
 	GithubReviewID string
+	// LiveTest is a live tester's report. Orchestrator posts it, and it replaces
+	// the other result fields.
+	LiveTest *domain.LiveTestReport
 }
 
 // Submit records a reviewer's result for a specific worker review pass.
@@ -968,7 +975,7 @@ func (s *Service) SubmitMany(ctx context.Context, workerID domain.SessionID, rev
 	runs := make([]domain.ReviewRun, 0, len(reviews))
 	var supersededRunIDs []string
 	for _, review := range reviews {
-		run, err := s.submitOne(ctx, workerID, review)
+		run, err := s.submitReview(ctx, workerID, review)
 		if err != nil {
 			// A newer trigger or lifecycle cancellation may have made one queued
 			// run terminal while the reviewer was working. That run is no longer
@@ -989,6 +996,23 @@ func (s *Service) SubmitMany(ctx context.Context, workerID domain.SessionID, rev
 	}
 	s.notifyReviewDone(ctx, runs)
 	return runs, nil
+}
+
+func (s *Service) submitReview(ctx context.Context, workerID domain.SessionID, review SubmittedReview) (domain.ReviewRun, error) {
+	liveTest, err := s.isLiveTestRun(review.RunID)
+	if err != nil {
+		return domain.ReviewRun{}, err
+	}
+	switch {
+	case liveTest && review.LiveTest == nil:
+		return domain.ReviewRun{}, errors.Errorf("%w: review run %q is a live test; submit its report with --report-json", ErrInvalid, review.RunID)
+	case !liveTest && review.LiveTest != nil:
+		return domain.ReviewRun{}, errors.Errorf("%w: review run %q is not a live test in progress", ErrInvalid, review.RunID)
+	case liveTest:
+		return s.submitLiveTest(ctx, workerID, review.RunID, *review.LiveTest)
+	default:
+		return s.submitOne(ctx, workerID, review)
+	}
 }
 
 func (s *Service) submitOne(ctx context.Context, workerID domain.SessionID, review SubmittedReview) (domain.ReviewRun, error) {

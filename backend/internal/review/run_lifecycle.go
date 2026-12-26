@@ -469,6 +469,7 @@ func (e *Engine) ListObservableReviewers(ctx stdctx.Context) ([]ports.ReviewerTa
 	for _, stop := range e.pendingStops() {
 		targets = append(targets, ports.ReviewerTarget{ReviewID: stop.review.ID, SessionID: stop.review.SessionID, HandleID: stop.review.ReviewerHandleID, LaunchID: stop.review.ReviewerLaunchID})
 	}
+	targets = append(targets, e.environmentTargets()...)
 	runs, err := e.store.ListActiveReviewRuns(ctx)
 	if err != nil || len(runs) == 0 {
 		return targets, err
@@ -535,6 +536,7 @@ func (e *Engine) ApplyReviewerObservations(ctx stdctx.Context, pass ports.Review
 		e.runs.mu.Lock()
 		e.runs.booted = true
 		e.runs.mu.Unlock()
+		errs = append(errs, e.sweepEnvironments(ctx))
 		return errors.Join(errs...)
 	}
 	for _, workerID := range e.bootPendingWorkers() {
@@ -551,6 +553,7 @@ func (e *Engine) ApplyReviewerObservations(ctx stdctx.Context, pass ports.Review
 		unlock()
 		errs = append(errs, err)
 	}
+	errs = append(errs, e.sweepEnvironments(ctx))
 	return errors.Join(errs...)
 }
 
