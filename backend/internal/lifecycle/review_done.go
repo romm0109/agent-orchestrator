@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -95,6 +96,20 @@ func chatNoticeDeliveryState(ctx context.Context, chat reviewNoticeChatStore, id
 	return state, failure, nil
 }
 
+// pendingReviewNotices lists the notices owed to id, without those about its own
+// PRs while a review round on them is open.
+func (m *Manager) pendingReviewNotices(ctx context.Context, store reviewNoticeStore, id domain.SessionID) ([]domain.ReviewRun, error) {
+	runs, err := store.ListPendingReviewRunNotices(ctx, id)
+	if err != nil || len(runs) == 0 {
+		return nil, err
+	}
+	_, open, err := m.undeliveredRounds(ctx, id)
+	if err != nil || !open {
+		return runs, err
+	}
+	return slices.DeleteFunc(runs, func(run domain.ReviewRun) bool { return run.SessionID == id }), nil
+}
+
 // DeliverReviewDoneNotices delivers durable terminal outcomes to the requesting session.
 func (m *Manager) DeliverReviewDoneNotices(ctx context.Context, id domain.SessionID) error {
 	store, ok := m.store.(reviewNoticeStore)
@@ -111,7 +126,7 @@ func (m *Manager) DeliverReviewDoneNotices(ctx context.Context, id domain.Sessio
 	if rec.IsTerminated || rec.Activity.State == domain.ActivityExited {
 		return nil
 	}
-	runs, err := store.ListPendingReviewRunNotices(ctx, id)
+	runs, err := m.pendingReviewNotices(ctx, store, id)
 	if err != nil {
 		return err
 	}

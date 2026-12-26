@@ -56,6 +56,10 @@ type fakeReviewService struct {
 }
 
 func (*fakeReviewService) RecoverChatReviewers(context.Context) error { return nil }
+func (*fakeReviewService) FreezeRounds()                              {}
+func (*fakeReviewService) StartRounds(context.Context, time.Duration) <-chan struct{} {
+	return nil
+}
 
 func (*fakeReviewService) ReviewerObserver() ports.ReviewerObserver { return nil }
 

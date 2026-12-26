@@ -2018,10 +2018,15 @@ func (s *Store) SettleTurnWithFailureCode(
 				}
 			}
 		}
+		reason := domain.ReviewFailureTurnEndedWithoutSubmit
+		if domain.ParseConversationUsageLimit(errMessage, &now) != nil {
+			reason = domain.ReviewFailureRateLimited
+		}
 		if err := q.FailUnsubmittedReviewBatchForChatTurn(ctx, gen.FailUnsubmittedReviewBatchForChatTurnParams{
-			Detail:  detail,
-			EndedAt: sql.NullTime{Time: now, Valid: true},
-			TurnID:  turn.ID,
+			FailureReason: reason,
+			Detail:        detail,
+			EndedAt:       sql.NullTime{Time: now, Valid: true},
+			TurnID:        turn.ID,
 		}); err != nil {
 			return errors.Errorf("settle unsubmitted review batch for turn %s: %w", turn.ID, err)
 		}

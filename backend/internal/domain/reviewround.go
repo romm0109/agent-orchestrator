@@ -137,3 +137,30 @@ type HeldFeedback struct {
 	Kind  HeldFeedbackKind `json:"kind" enum:"merge_conflict,ci_failure,review_finding,comment"`
 	Text  string           `json:"text"`
 }
+
+// HeldNudge is one feedback message a round holds back, as it will be sent.
+type HeldNudge struct {
+	PRURL       string    `json:"prUrl"`
+	PRIdent     string    `json:"prIdent"`
+	Key         string    `json:"key"`
+	Signature   string    `json:"signature"`
+	Text        string    `json:"text"`
+	MaxAttempts int       `json:"maxAttempts,omitempty"`
+	Urgent      bool      `json:"urgent,omitempty"`
+	ThreadID    string    `json:"threadId,omitempty"`
+	Kind        string    `json:"kind,omitempty"`
+	EventAt     time.Time `json:"eventAt,omitzero"`
+	ObservedAt  time.Time `json:"observedAt,omitzero"`
+	Trigger     string    `json:"trigger,omitempty"`
+}
+
+// WorkerReviewer is one reviewer of one worker.
+type WorkerReviewer struct {
+	SessionID SessionID
+	ReviewerKey
+}
+
+// Key identifies the reviewer behind r.
+func (r RoundReviewer) Key() ReviewerKey {
+	return ReviewerKey{Harness: r.Harness, ProfileID: r.ProfileID}
+}

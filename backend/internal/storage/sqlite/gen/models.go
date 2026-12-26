@@ -855,6 +855,46 @@ type Review struct {
 	ProfileID              string
 }
 
+type ReviewHeldFeedback struct {
+	SessionID domain.SessionID
+	Items     string
+	UpdatedAt time.Time
+}
+
+type ReviewRound struct {
+	ID          string
+	SessionID   domain.SessionID
+	ProjectID   *domain.ProjectID
+	PRURL       string
+	TargetSha   string
+	Status      domain.ReviewRoundStatus
+	StartedAt   time.Time
+	EndedAt     sql.NullTime
+	DeliveredAt sql.NullTime
+}
+
+type ReviewRoundReviewer struct {
+	ID            string
+	RoundID       string
+	SessionID     domain.SessionID
+	PRURL         string
+	ProfileID     string
+	Name          string
+	Harness       domain.ReviewerHarness
+	TriggerSource domain.ReviewTriggerSource
+	Status        domain.RoundReviewerStatus
+	Reason        domain.ReviewFailureReason
+	Detail        string
+	TargetSha     string
+	RunID         string
+	Retries       int64
+	RetryAt       sql.NullTime
+	Request       string
+	QueuedAt      time.Time
+	StartedAt     sql.NullTime
+	EndedAt       sql.NullTime
+}
+
 type ReviewRun struct {
 	ID                      string
 	ReviewID                string
