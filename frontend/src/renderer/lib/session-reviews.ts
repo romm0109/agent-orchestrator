@@ -37,7 +37,7 @@ export function sessionReviewsQueryOptions(session: WorkspaceSession, enabled: b
 				params: { path: { sessionId: session.id } },
 			});
 			if (error) throw apiErrorException(error, "Unable to load reviews");
-			return data ?? ({ reviewerHandleId: "", reviews: [], runs: [], activeReviewers: [] } satisfies ReviewsResponse);
+			return data ?? ({ reviewerHandleId: "", reviews: [], runs: [], activeReviewers: [], rounds: [], heldFeedback: [] } satisfies ReviewsResponse);
 		},
 	});
 }
@@ -139,6 +139,20 @@ export function reviewSessionRunAction(reviewStates: PRReviewState[], isTriggeri
 	return appI18n.t("inspector.review.run");
 }
 
+/** The combined verdict of a pull request that only one reviewer looks at. */
+export function combinedFromStatus(status: PRReviewState["status"]): PRReviewState["combined"] {
+	switch (status) {
+		case "running":
+			return { state: "reviewing", done: 0, total: 1 };
+		case "changes_requested":
+			return { state: "changes_requested", done: 1, total: 1 };
+		case "up_to_date":
+			return { state: "approved", done: 1, total: 1 };
+		default:
+			return { state: "not_reviewed", done: 0, total: 0 };
+	}
+}
+
 // Preview-only pins so the reviews section can be seen mid-run and with a verdict
 // left behind by an earlier commit — neither follows from a PR's review decision.
 const MOCK_RUNNING_PR = 322;
@@ -191,6 +205,7 @@ function mockReviewsResponse(session: WorkspaceSession): ReviewsResponse {
 		// produce, so the preview shows every shape the panel can render.
 		if (pr.number === MOCK_RUNNING_PR) {
 			return {
+				combined: combinedFromStatus("running"),
 				latestRun: run({ status: "running" as const, id: `demo-review-run-${pr.number}-live` }),
 				prNumber: pr.number,
 				prUrl: pr.url,
@@ -203,6 +218,7 @@ function mockReviewsResponse(session: WorkspaceSession): ReviewsResponse {
 			// Reviewed, then a new commit landed: the verdict is about code that
 			// has since changed, so the panel demotes it to "Previous".
 			return {
+				combined: combinedFromStatus("needs_review"),
 				previousRun: run({
 					status: "completed",
 					verdict: "changes_requested",
@@ -217,18 +233,20 @@ function mockReviewsResponse(session: WorkspaceSession): ReviewsResponse {
 				title: mockReviewTitle(pr.number),
 			};
 		}
+		const status =
+			pr.review === "approved"
+				? "up_to_date"
+				: pr.review === "changes_requested"
+					? "changes_requested"
+					: pr.state === "draft"
+						? "ineligible"
+						: "needs_review";
 		return {
+			combined: combinedFromStatus(status),
 			latestRun,
 			prNumber: pr.number,
 			prUrl: pr.url,
-			status:
-				pr.review === "approved"
-					? "up_to_date"
-					: pr.review === "changes_requested"
-						? "changes_requested"
-						: pr.state === "draft"
-							? "ineligible"
-							: "needs_review",
+			status,
 			targetSha,
 			title: mockReviewTitle(pr.number),
 		};
@@ -267,7 +285,7 @@ function mockReviewsResponse(session: WorkspaceSession): ReviewsResponse {
 			},
 		];
 	});
-	return { reviewerHandleId: `${session.id}-reviewer`, reviews: states, runs, activeReviewers: [] };
+	return { reviewerHandleId: `${session.id}-reviewer`, reviews: states, runs, activeReviewers: [], rounds: [], heldFeedback: [] };
 }
 
 function mockReviewTitle(prNumber: number): string {

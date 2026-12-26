@@ -227,6 +227,7 @@ ao project set-config <id> [flags]
 | `--default-branch string` | Base branch new session worktrees are created from | - |
 | `--env stringArray` | Env var `KEY=VALUE` forwarded into sessions (repeatable) | - |
 | `--json` | Output the updated project as JSON | - |
+| `--max-reviewers string` | How many reviews may run at once in the project; more wait in line. A number from 1, or `unlimited`. Workers are not counted | `unlimited` |
 | `--model string` | Agent model override (e.g. `claude-opus-4-5`) | - |
 | `--orchestrator-agent string` | Harness override for orchestrator sessions | - |
 | `--orchestrator-rules string` | Project-specific standing instructions appended to orchestrator session prompts. Replaces the full text; an empty string clears it | - |

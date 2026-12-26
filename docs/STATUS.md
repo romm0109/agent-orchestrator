@@ -102,12 +102,16 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
 - PR action engine wired into the API: `POST /prs/{id}/merge` and
   `/prs/{id}/resolve-comments`.
 - Review routes: `/sessions/{sessionId}/reviews` with its trigger, submit, cancel,
-  kill, restore, rerequest, switch and comment-resolve actions, and the reviewer
+  skip, retry, release, kill, restore, rerequest, switch and comment-resolve actions, and the reviewer
   conversation under `/reviews/{reviewId}/conversation`.
 - Custom reviewers over the API only, no screens yet: `/reviewers` and
   `/projects/{id}/reviewers`. They run on demand with
-  `ao review trigger --reviewer`, beside the built-in reviewer or each other.
-  Automatic mode and extra capabilities are refused for now.
+  `ao review trigger --reviewer`, or automatically like the built-in reviewer.
+  Extra capabilities are refused for now.
+- Review rounds: reviews wait in a saved queue under the project's
+  `maxReviewers`, a failed one is tried once more, and the worker's CI failures,
+  merge conflicts, findings and PR comments are held and sent as one message when
+  its rounds end. `ao review skip`, `retry` and `release` change an open round.
 - Interactive reviewer adapters: Aider, Agy, Amp, Auggie, Autohand,
   Claude Code, Cline, Codex, GitHub Copilot, Crush, Cursor, Devin, Droid,
   Grok, Kilo Code, Kimchi, Kiro, Kimi, Muse, OpenCode 1 and 2, and Pi.

@@ -306,6 +306,19 @@ unconfirmed attempt are carried into the retry, and still killed if a new
 launch takes over the reviewer. Suspend gaps
 are kept for a pending stop's grace as they are for active runs.
 
+Reviews start through rounds (`internal/service/review/rounds.go`). Every
+trigger puts its reviewers into the PR's open `review_round`, and a tick starts
+waiting ones, oldest first, while the project's `maxReviewers` has a place. The
+tick also reads finished `review_run` rows back into the round, gives a failed
+reviewer its one retry, and ends the round when nobody in it is left to wait
+for. While a session has an open round, the lifecycle manager keeps its feedback
+batch in `review_held_feedback` instead of sending it
+(`internal/lifecycle/review_rounds.go`). After the last round ends it checks
+each item against current PR facts and sends what is left as one message. A quit
+freezes rounds before reviewers stop, so the next daemon settles them. A review
+cut off by a daemon crash goes back to the front of the queue without using its
+retry; one stopped by a complete quit stays cancelled.
+
 ### 4. Change data capture
 
 All durable changes flow through a CDC pipeline:

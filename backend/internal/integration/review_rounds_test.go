@@ -91,6 +91,8 @@ type roundWorld struct {
 	lcm      *lifecycle.Manager
 	auto     *autoreview.Coordinator
 	worker   domain.SessionID
+	prURL    string
+	mode     domain.SessionMode
 	reviewer map[string]string
 }
 
@@ -124,7 +126,8 @@ func newRoundWorld(t *testing.T, limit int) *roundWorld {
 		w.addReviewer(name, domain.ReviewerModeAutomatic)
 	}
 	w.addReviewer("Accessibility", domain.ReviewerModeOnDemand)
-	w.worker = w.addWorker(roundPR)
+	w.prURL = roundPR
+	w.worker = w.addWorker(w.prURL)
 	w.restart()
 	return w
 }
@@ -151,7 +154,7 @@ func (w *roundWorld) addReviewer(name string, mode domain.ReviewerMode) {
 func (w *roundWorld) addWorker(prURL string) domain.SessionID {
 	w.t.Helper()
 	rec, err := w.store.CreateSession(w.ctx, domain.SessionRecord{
-		ProjectID: "app", Kind: domain.KindWorker, Harness: domain.HarnessCodex, CreatedAt: w.now.Add(-time.Hour), UpdatedAt: w.now,
+		ProjectID: "app", Kind: domain.KindWorker, Mode: w.mode, Harness: domain.HarnessCodex, CreatedAt: w.now.Add(-time.Hour), UpdatedAt: w.now,
 		Activity:          domain.Activity{State: domain.ActivityIdle, LastActivityAt: w.now.Add(-10 * time.Minute)},
 		AutoReviewEnabled: true, AutoInjectReview: true, AutoInjectCI: true,
 		Metadata: domain.SessionMetadata{WorkspacePath: w.t.TempDir(), Branch: "feature"},
@@ -170,9 +173,9 @@ func (w *roundWorld) writePR(id domain.SessionID, url string, change func(*domai
 
 func (w *roundWorld) failCI() {
 	w.t.Helper()
-	w.writePR(w.worker, roundPR, func(pr *domain.PullRequest) { pr.CI = domain.CIFailing })
+	w.writePR(w.worker, w.prURL, func(pr *domain.PullRequest) { pr.CI = domain.CIFailing })
 	w.must(w.lcm.ApplyPRObservation(w.ctx, w.worker, ports.PRObservation{
-		Fetched: true, URL: roundPR, Number: 7, CI: domain.CIFailing,
+		Fetched: true, URL: w.prURL, Number: 7, CI: domain.CIFailing,
 		Checks: []ports.PRCheckObservation{{Name: "build", CommitHash: "head-one", Status: domain.PRCheckFailed, LogTail: "undefined: foo"}},
 	}))
 }
@@ -325,7 +328,7 @@ func TestReviewRoundSendsNothingWhenEveryoneApproves(t *testing.T) {
 	w.sweep()
 	w.wantStatus("Performance", domain.RoundReviewerRunning)
 	w.failCI()
-	w.writePR(w.worker, roundPR, func(*domain.PullRequest) {})
+	w.writePR(w.worker, w.prURL, func(*domain.PullRequest) {})
 	w.submit("Security", domain.VerdictApproved, "")
 	w.submit("Performance", domain.VerdictApproved, "")
 	w.wantSent(0)
@@ -488,7 +491,7 @@ func TestReviewRoundSurvivesARestart(t *testing.T) {
 func TestReviewRoundMovesToANewCommit(t *testing.T) {
 	w := newRoundWorld(t, 1)
 	w.sweep()
-	w.writePR(w.worker, roundPR, func(pr *domain.PullRequest) { pr.HeadSHA = "head-two" })
+	w.writePR(w.worker, w.prURL, func(pr *domain.PullRequest) { pr.HeadSHA = "head-two" })
 	w.submit("Security", domain.VerdictChangesRequested, "Check the path.")
 	if got := w.entry("Performance"); got.Status != domain.RoundReviewerRunning || got.TargetSHA != "head-two" {
 		t.Fatalf("Performance = %+v", got)
@@ -512,7 +515,7 @@ func TestReviewRoundEndsWithItsPullRequest(t *testing.T) {
 	w.sweep()
 	w.submit("Security", domain.VerdictChangesRequested, "Check the path.")
 	w.failCI()
-	w.writePR(w.worker, roundPR, func(pr *domain.PullRequest) { pr.Merged = true })
+	w.writePR(w.worker, w.prURL, func(pr *domain.PullRequest) { pr.Merged = true })
 	w.advance()
 	w.wantStatus("Performance", domain.RoundReviewerCancelled)
 	w.advance()
@@ -536,4 +539,50 @@ func TestReviewRoundWaitsForTheUsersAnswer(t *testing.T) {
 	w.must(w.store.UpdateSession(w.ctx, rec))
 	w.advance()
 	w.wantSent(1)
+}
+
+type roundChatQueue struct{ released int }
+
+func (q *roundChatQueue) ReleaseQueued(context.Context, domain.SessionID) error {
+	q.released++
+	return nil
+}
+func (*roundChatQueue) HasComposerDraft(domain.SessionID) bool { return false }
+
+func TestReviewRoundStartsOneChatTurn(t *testing.T) {
+	w := newRoundWorld(t, 1)
+	w.mode, w.prURL = domain.SessionModeChat, "https://github.com/acme/app/pull/8"
+	w.worker = w.addWorker(w.prURL)
+	queue := &roundChatQueue{}
+	w.lcm.SetChatQueue(queue)
+	w.sweep()
+	w.failCI()
+	w.submit("Security", domain.VerdictChangesRequested, "Check the path.")
+	if len(w.inbox.sent) != 0 || queue.released != 0 {
+		t.Fatalf("queued %d items and started %d turns during the round", len(w.inbox.sent), queue.released)
+	}
+	w.submit("Performance", domain.VerdictApproved, "")
+	w.advance()
+	if len(w.inbox.sent) != 2 || queue.released != 1 {
+		t.Fatalf("queued %d items and started %d turns:\n%s", len(w.inbox.sent), queue.released, strings.Join(w.inbox.sent, "\n=====\n"))
+	}
+}
+
+func TestReviewRoundKeepsFindingsFromAWorkerThatTurnedThemOff(t *testing.T) {
+	w := newRoundWorld(t, 0)
+	w.sweep()
+	rec, _, err := w.store.GetSession(w.ctx, w.worker)
+	w.must(err)
+	rec.AutoInjectReview = false
+	w.must(w.store.UpdateSession(w.ctx, rec))
+	if saved, _, _ := w.store.GetSession(w.ctx, w.worker); saved.AutoInjectReview {
+		_, err = w.store.SetSessionAutoInjectReview(w.ctx, w.worker, false, w.clock())
+		w.must(err)
+	}
+	w.submit("Security", domain.VerdictChangesRequested, "Check the path.")
+	w.submit("Performance", domain.VerdictApproved, "")
+	w.wantSent(0)
+	if left, err := w.store.ListUndeliveredReviewRounds(w.ctx); err != nil || len(left) != 0 {
+		t.Fatalf("undelivered = %+v, %v", left, err)
+	}
 }

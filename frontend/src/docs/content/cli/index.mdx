@@ -433,6 +433,9 @@ The limit covers calls to the daemon. It does not confine a process that runs as
 | `ao review ls [worker-session-id]` | List review state for a worker. Defaults to the calling session. |
 | `ao review trigger [worker-session-id]` | Start Orchestrator's reviewer on a worker's PR heads; defaults to the calling session. Fetches the PRs fresh from the provider first; `--pr <url>` reviews only that PR, attaching it if needed. Fails on a head that already has a review unless `--rerun`. `--agent`, `--model`, `--effort` pick the reviewer for one pass; `--reviewer <name-or-id>` runs one of the project's custom reviewers instead, next to any other reviewer; `--no-inject` keeps auto-inject unchanged. Aliases: `execute`, `restart`. |
 | `ao review cancel [worker-session-id]` | Cancel every running reviewer. Defaults to the calling session. Alias: `stop`. |
+| `ao review skip [worker-session-id]` | Stop waiting for one reviewer in the open review round. `--reviewer <name-or-id>` is required; `default` is the built-in reviewer. |
+| `ao review retry [worker-session-id]` | Ask again for reviews that failed, were skipped or were cancelled. `--reviewer` picks one. |
+| `ao review release [worker-session-id]` | End the open review rounds now and send the worker the feedback they hold. |
 | `ao review submit [worker-session-id]` | Submit a reviewer verdict and results. |
 
 Use each subcommand's help for required review-run IDs, verdict values, and file/stdin inputs.

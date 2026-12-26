@@ -239,6 +239,9 @@ var legacyActorlessUserCLICommands = map[string]struct{}{
 	"ao review cancel":                          {},
 	"ao review ls":                              {},
 	"ao review post-github":                     {},
+	"ao review release":                         {},
+	"ao review retry":                           {},
+	"ao review skip":                            {},
 	"ao review submit":                          {},
 	"ao review trigger":                         {},
 	// ao search is a person searching their own history, or an agent searching
