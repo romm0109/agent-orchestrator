@@ -139,7 +139,7 @@ func (m *Manager) spawnSubagent(ctx context.Context, cfg ports.SpawnConfig) (dom
 		cfg.DisplayName = subagentName(cfg.Prompt)
 	}
 
-	seed := m.seedRecord(cfg, project.Config, m.clock())
+	seed := m.seedRecord(ctx, cfg, project.Config, m.clock())
 	seed.ParentSessionID = parent.ID
 	seed.BrowserTemporary = cfg.BrowserTemporary || parent.BrowserTemporary
 	seed.ProvisionState = domain.SessionProvisionProvisioning

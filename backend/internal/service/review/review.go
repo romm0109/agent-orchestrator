@@ -67,6 +67,10 @@ func reviewErrorKind(err error) string {
 // Manager is the reviews surface the HTTP controller depends on.
 type Manager interface {
 	RecoverChatReviewers(ctx context.Context) error
+	// StartRounds restores the saved review rounds and keeps them moving until
+	// ctx ends. FreezeRounds stops them before a shutdown stops reviewers.
+	StartRounds(ctx context.Context, interval time.Duration) <-chan struct{}
+	FreezeRounds()
 	// ReviewerObserver is the review side of the runtime reaper: the reaper
 	// probes reviewers serving an in-progress run and this reduces each pass
 	// into review-run transitions.
@@ -107,6 +111,7 @@ type Service struct {
 	reviewRefresher    ThreadRefresher
 	doneNotifier       DoneNotifier
 	customReviewers    CustomReviewers
+	rounds             *rounds
 	// engineTrigger indirects the engine's source-tagged trigger so the
 	// instrumented path can be exercised without standing up a full engine and
 	// its eighteen-method store. Defaulted in New; only tests replace it.
@@ -214,6 +219,8 @@ func WithReviewDoneNotifier(n DoneNotifier) Option {
 // CustomReviewers finds the custom reviewers a project uses.
 type CustomReviewers interface {
 	Resolve(ctx context.Context, projectID domain.ProjectID, ref string) (domain.ReviewerProfile, bool, error)
+	// Automatic lists the reviewers that run by themselves, in starting order.
+	Automatic(ctx context.Context, projectID domain.ProjectID) ([]domain.ReviewerProfile, error)
 }
 
 // WithCustomReviewers lets a requested pass run under a custom reviewer.
@@ -557,7 +564,7 @@ func (s *Service) TriggerRequested(ctx context.Context, workerID domain.SessionI
 	if err != nil {
 		return TriggerOutcome{}, err
 	}
-	result, err := s.triggerWithOptions(ctx, workerID, reviewcore.TriggerOptions{
+	result, err := s.requestReview(ctx, workerID, reviewcore.TriggerOptions{
 		Harness:                 req.Harness,
 		Config:                  req.Config,
 		Profile:                 profile,
@@ -741,7 +748,7 @@ func firstNonEmpty(values ...string) string {
 
 // TriggerAuto starts a daemon-initiated review pass.
 func (s *Service) TriggerAuto(ctx context.Context, workerID domain.SessionID, harness domain.ReviewerHarness) (reviewcore.TriggerResult, error) {
-	return s.triggerWithOptions(ctx, workerID, reviewcore.TriggerOptions{Harness: harness, Source: domain.ReviewTriggerAuto})
+	return s.requestReview(ctx, workerID, reviewcore.TriggerOptions{Harness: harness, Source: domain.ReviewTriggerAuto})
 }
 
 // triggerWithOptions is the single instrumented trigger path. Every entry
@@ -805,6 +812,9 @@ func (s *Service) triggerWithOptions(
 
 // Cancel stops the live reviewer pane and marks running review passes as failed.
 func (s *Service) Cancel(ctx context.Context, workerID domain.SessionID) (reviewcore.CancelResult, error) {
+	if _, err := s.skipReviewers(ctx, workerID, "", "", false); err != nil {
+		return reviewcore.CancelResult{}, err
+	}
 	result, err := s.engine.Cancel(ctx, workerID)
 	if err != nil {
 		return result, err
@@ -998,6 +1008,9 @@ func (s *Service) SubmitMany(ctx context.Context, workerID domain.SessionID, rev
 		return nil, errors.Errorf("%w: no submittable review runs in submission", ErrInvalid)
 	}
 	s.notifyReviewDone(ctx, runs)
+	if s.rounds != nil {
+		s.rounds.wake()
+	}
 	return runs, nil
 }
 
@@ -1152,7 +1165,11 @@ func (s *Service) emitReviewNotification(ctx context.Context, run domain.ReviewR
 
 // List returns a worker's review state.
 func (s *Service) List(ctx context.Context, workerID domain.SessionID) (reviewcore.SessionReviews, error) {
-	return s.engine.List(ctx, workerID)
+	state, err := s.engine.List(ctx, workerID)
+	if err != nil {
+		return state, err
+	}
+	return s.withRounds(ctx, workerID, state)
 }
 
 // ArchiveReviewer retires the reviewer surface while preserving its history.

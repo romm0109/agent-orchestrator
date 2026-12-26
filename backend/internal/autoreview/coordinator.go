@@ -41,6 +41,13 @@ type Trigger interface {
 	TriggerAuto(context.Context, domain.SessionID, domain.ReviewerHarness) (reviewcore.TriggerResult, error)
 }
 
+// rounds is implemented by a trigger that also runs custom reviewers and holds
+// feedback until all of them are done.
+type rounds interface {
+	RunsBuiltInAutomatically(context.Context, domain.SessionID) (bool, error)
+	JoinAutomatic(context.Context, domain.SessionID) error
+}
+
 // Result describes whether an evaluation started a review and why it skipped
 // or triggered.
 type Result struct {
@@ -196,8 +203,34 @@ func (c *Coordinator) evaluatePolicy(ctx context.Context, id domain.SessionID) (
 }
 
 // EvaluateSession evaluates one worker against the current project, activity,
-// PR, and review-run facts.
+// PR, and review-run facts, for every automatic reviewer it has.
 func (c *Coordinator) EvaluateSession(ctx context.Context, id domain.SessionID) (Result, error) {
+	custom, ok := c.reviews.(rounds)
+	if !ok {
+		return c.evaluateBuiltIn(ctx, id)
+	}
+	session, found, err := c.store.GetSession(ctx, id)
+	if err != nil {
+		return Result{}, err
+	}
+	if !found || sessionGate(session, c.clock(), c.idleThreshold) != "" {
+		return c.evaluateBuiltIn(ctx, id)
+	}
+	builtIn, err := custom.RunsBuiltInAutomatically(ctx, id)
+	if err != nil {
+		return Result{}, err
+	}
+	var result Result
+	if builtIn {
+		result, err = c.evaluateBuiltIn(ctx, id)
+	} else {
+		result.Reason = "custom_reviewers_only"
+		c.recordDecision(id, "", Decision{Code: result.Reason, Reason: humanDecisionReason(result.Reason), EvaluatedAt: c.clock()})
+	}
+	return result, errors.Join(err, custom.JoinAutomatic(ctx, id))
+}
+
+func (c *Coordinator) evaluateBuiltIn(ctx context.Context, id domain.SessionID) (Result, error) {
 	eval, err := c.evaluatePolicy(ctx, id)
 	if err != nil {
 		c.recordDecision(id, eval.fingerprint, Decision{
@@ -264,6 +297,18 @@ func (c *Coordinator) InspectSession(ctx context.Context, id domain.SessionID) (
 		beforeGen := c.decisions[id].generation
 		c.mu.RUnlock()
 
+		if custom, ok := c.reviews.(rounds); ok {
+			builtIn, err := custom.RunsBuiltInAutomatically(ctx, id)
+			if err != nil {
+				return Decision{}, false, err
+			}
+			c.mu.RLock()
+			recorded, found := c.decisions[id]
+			c.mu.RUnlock()
+			if !builtIn && found && recorded.decision.Code == "custom_reviewers_only" {
+				return recorded.decision, true, nil
+			}
+		}
 		eval, err := c.evaluatePolicy(ctx, id)
 		if err != nil {
 			return Decision{}, false, err
@@ -636,6 +681,10 @@ func humanDecisionReason(code string) string {
 		return "Waiting for next auto-review check"
 	case "triggered":
 		return "Automatic review triggered"
+	case "waiting_in_queue":
+		return "Waiting for a free reviewer place"
+	case "custom_reviewers_only":
+		return "This project's own reviewers run automatically instead of the default one"
 	case "planner_ineligible", "planner_up_to_date":
 		return "No eligible pull request changes to review"
 	default:

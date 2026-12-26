@@ -12,6 +12,7 @@ import (
 	stdctx "context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -259,9 +260,24 @@ type TriggerResult struct {
 	// Queued means the review waits in its round instead of starting now.
 	Queued bool
 	Rounds []domain.ReviewRound
-	// SkipReason describes an automatic trigger that found no eligible work.
+	// SkipReason describes a trigger that found no eligible work or, for a
+	// queued review, why it cannot start yet.
 	SkipReason string
+	// Plan is set instead of everything above when only a plan was asked for.
+	Plan *TriggerPlan
 }
+
+// TriggerPlan is what a trigger would review, and who would do it.
+type TriggerPlan struct {
+	Reviewer domain.ReviewerKey
+	Due      []PRReviewState
+	// Restarts means a due head is already under review by this reviewer, and
+	// the trigger would restart that pass with other settings.
+	Restarts bool
+}
+
+// SkipReviewerBusy means the reviewer is still working on another review.
+const SkipReviewerBusy = "reviewer_busy"
 
 // SessionReviews is a worker's review state: the live reviewer handle plus its
 // recorded passes, newest first.
@@ -327,6 +343,12 @@ type TriggerOptions struct {
 	// The same reviewer is never started twice on one head at the same time:
 	// a person's rerun reuses that running pass, an agent's rerun is told so.
 	Rerun bool
+	// PlanOnly returns what the trigger would review without starting anything.
+	PlanOnly bool
+	// Queued starts a review its round already decided on, for the PRs named in
+	// PRURLs at their newest commit. Older runs still going are left to finish.
+	Queued bool
+	PRURLs []string
 	// BranchPRLookupFoundNone reports that the caller looked up open PRs from
 	// the worker's branch just before this trigger and found none, so a
 	// no-PR error may say so.
@@ -365,9 +387,6 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 	if mode != "" && mode != domain.ReviewerInterfaceChat && mode != domain.ReviewerInterfaceTUI {
 		return TriggerResult{}, errors.Errorf("%w: unknown reviewer interface mode %q", ErrInvalid, mode)
 	}
-	if opts.Profile != nil && source == domain.ReviewTriggerAuto {
-		return TriggerResult{}, errors.Errorf("%w: a custom reviewer cannot run automatically yet", ErrInvalid)
-	}
 	if source == domain.ReviewTriggerAuto && mode != "" {
 		return TriggerResult{}, errors.Errorf("%w: automatic review cannot override interface mode", ErrInvalid)
 	}
@@ -383,7 +402,7 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 	defer unlock()
 
 	result, err := e.triggerReviewer(ctx, workerID, opts)
-	if err != nil || source == domain.ReviewTriggerAuto {
+	if err != nil || source == domain.ReviewTriggerAuto || opts.PlanOnly {
 		return result, err
 	}
 	runs, err := e.store.ListReviewRunsBySession(ctx, workerID)
@@ -427,7 +446,7 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 			}
 		}
 	}
-	if source == domain.ReviewTriggerAuto {
+	if source == domain.ReviewTriggerAuto && !opts.Queued {
 		if reason := autoReviewSessionReason(worker, e.clock()); reason != "" {
 			return TriggerResult{SkipReason: reason}, nil
 		}
@@ -468,6 +487,9 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 			return TriggerResult{}, errors.Errorf("%w: pull request %s is not tracked for worker %q", ErrNotFound, want, workerID)
 		}
 		prs = only
+	}
+	if opts.Queued {
+		prs = slices.DeleteFunc(slices.Clone(prs), func(pr domain.PullRequest) bool { return !slices.Contains(opts.PRURLs, pr.URL) })
 	}
 	profileID, profileInstructions := "", ""
 	var capabilities domain.ReviewerCapabilities
@@ -561,8 +583,10 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 	// Another reviewer that is still working keeps running: a worker may ask
 	// several reviewers for opinions on the same commit at once. Only idle
 	// panes of other reviewers are released.
-	if err := e.destroyIdleOtherReviewerHandles(ctx, workerID, reviewer, reviewRows, runs); err != nil {
-		return TriggerResult{}, err
+	if !opts.PlanOnly {
+		if err := e.destroyIdleOtherReviewerHandles(ctx, workerID, reviewer, reviewRows, runs); err != nil {
+			return TriggerResult{}, err
+		}
 	}
 	modeChanging := hasReview && reviewRow.InterfaceMode != "" && reviewRow.InterfaceMode != selectedMode
 	secondOpinionOverride := hasConfigOverride || (modeChanging && mode != "")
@@ -585,6 +609,9 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 	if opts.Profile != nil {
 		for _, run := range runs {
 			if run.Status.IsActive() && run.Harness != harness {
+				if opts.Queued {
+					return TriggerResult{SkipReason: SkipReviewerBusy}, nil
+				}
 				return TriggerResult{}, errors.Errorf("%w: %s is still finishing a review on %s, its previous agent; wait for it or cancel it", ErrReviewAlreadyRunning, opts.Profile.Name, run.Harness)
 			}
 		}
@@ -592,12 +619,15 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 	if reviewRunsCancelling(runs, reviewer) {
 		// The reviewer is still being stopped and may yet be force-killed;
 		// work handed to it now would die with it.
-		if source == domain.ReviewTriggerAuto {
+		if source == domain.ReviewTriggerAuto || opts.Queued {
 			return TriggerResult{SkipReason: "reviewer_stopping"}, nil
 		}
 		return TriggerResult{}, errors.Errorf("%w: %s is still stopping its previous review; try again in a few seconds", ErrReviewAlreadyRunning, harness)
 	}
 	hadRunningReviewer := HasRunningRun(runs, reviewer)
+	if opts.Queued && hadRunningReviewer {
+		return TriggerResult{SkipReason: SkipReviewerBusy}, nil
+	}
 	reviews := Plan(prs, runs)
 	if source == domain.ReviewTriggerAuto || opts.Rerun {
 		planner := Plan
@@ -609,7 +639,7 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 		// already reviewing one. Reconciliation above has proved the reviewer
 		// terminal is still alive, so do not append work to its active batch. A
 		// later sweep can start the remaining PR after the current run terminates.
-		if hadRunningReviewer {
+		if hadRunningReviewer && !(opts.PlanOnly && opts.Rerun) {
 			// A person's rerun reuses the pass already running for this reviewer;
 			// an agent asked for new work and must hear that none started.
 			if opts.Rerun && source == domain.ReviewTriggerAgent {
@@ -634,12 +664,13 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 		// so refusing it makes the reviewer choice inert exactly when it is most
 		// useful. Ineligible PRs stay excluded: nothing can review those.
 		eligible := reviewState.Status == ReviewStateNeedsReview || (source != domain.ReviewTriggerAuto && reviewState.Status == ReviewStateChangesRequested) || (opts.Rerun && reviewState.Status != ReviewStateIneligible)
-		if source == domain.ReviewTriggerAuto && autoReviewHeadBlocked(runs, reviewState.PRURL, reviewState.TargetSHA, reviewer) {
+		if source == domain.ReviewTriggerAuto && !opts.Queued && autoReviewHeadBlocked(runs, reviewState.PRURL, reviewState.TargetSHA, reviewer) {
 			eligible = false
 		}
 		switch {
 		case reviewState.Status == ReviewStateIneligible:
 			continue
+		case opts.Queued:
 		case opts.Rerun:
 			// An explicit rerun reviews the head again, except that one reviewer
 			// is never started twice on the same head concurrently.
@@ -656,6 +687,13 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 			continue
 		}
 		due = append(due, reviewState)
+	}
+	if opts.PlanOnly {
+		plan := &TriggerPlan{Reviewer: reviewer, Due: due}
+		for _, state := range due {
+			plan.Restarts = plan.Restarts || headRunningForReviewer(runs, state.PRURL, state.TargetSHA, reviewer)
+		}
+		return TriggerResult{Plan: plan, Reviews: reviews, Runs: runs}, nil
 	}
 	previousReview := reviewRow
 	// Permissions are fixed when a reviewer starts, so one that has any never
@@ -753,8 +791,10 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 				restarted = append(restarted, *reviewState.LatestRun)
 				continue
 			}
-		} else if err := e.supersedeOlderRuns(ctx, workerID, reviewState.PRURL, reviewState.TargetSHA); err != nil {
-			return TriggerResult{}, err
+		} else if !opts.Queued {
+			if err := e.supersedeOlderRuns(ctx, workerID, reviewState.PRURL, reviewState.TargetSHA); err != nil {
+				return TriggerResult{}, err
+			}
 		}
 		if batchID == "" {
 			batchID = e.newID()
@@ -1047,6 +1087,9 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 		return failRunsWithContext(settleCtx, domain.ReviewFailureLaunchFailed, err)
 	}
 	for _, stale := range pendingSupersedes {
+		if opts.Queued {
+			break
+		}
 		if err := e.supersedeOlderRuns(ctx, workerID, stale.prURL, stale.targetSHA); err != nil {
 			return TriggerResult{}, failPostSpawn(err, true)
 		}
@@ -2136,6 +2179,29 @@ func legacyReviewerHandle(review domain.Review) string {
 // otherwise by the next reaper pass (which force-kills a reviewer that ignores
 // the interrupt for longer than its cancel timeout).
 func (e *Engine) Cancel(ctx stdctx.Context, workerID domain.SessionID) (CancelResult, error) {
+	return e.cancelRuns(ctx, workerID, nil)
+}
+
+// CancelRuns is Cancel for the named runs. A reviewer working through several
+// PRs stops them all, because one interrupt reaches its whole turn.
+func (e *Engine) CancelRuns(ctx stdctx.Context, workerID domain.SessionID, runIDs []string) (CancelResult, error) {
+	runs, err := e.store.ListActiveReviewRunsBySession(ctx, workerID)
+	if err != nil {
+		return CancelResult{}, err
+	}
+	reviewers := map[domain.ReviewerKey]bool{}
+	for _, run := range runs {
+		if slices.Contains(runIDs, run.ID) {
+			reviewers[run.Key()] = true
+		}
+	}
+	if len(reviewers) == 0 {
+		return CancelResult{}, nil
+	}
+	return e.cancelRuns(ctx, workerID, reviewers)
+}
+
+func (e *Engine) cancelRuns(ctx stdctx.Context, workerID domain.SessionID, only map[domain.ReviewerKey]bool) (CancelResult, error) {
 	if workerID == "" {
 		return CancelResult{}, errors.Errorf("%w: worker session id is required", ErrInvalid)
 	}
@@ -2159,7 +2225,7 @@ func (e *Engine) Cancel(ctx stdctx.Context, workerID domain.SessionID) (CancelRe
 	}
 	running := make([]domain.ReviewRun, 0, len(active))
 	for _, run := range active {
-		if reviewRunInFlight(run.Status) {
+		if reviewRunInFlight(run.Status) && (only == nil || only[run.Key()]) {
 			running = append(running, run)
 		}
 	}

@@ -42,6 +42,8 @@ type chatQueue interface {
 type batchState struct {
 	mu       sync.Mutex
 	sessions map[domain.SessionID]*sessionBatch
+	// restored names the sessions whose stored batch was already read back.
+	restored map[domain.SessionID]bool
 	// window is how long a session's flush waits after a PR check, so PRs
 	// checked in the same pass go together. Zero flushes inline (tests).
 	window time.Duration
@@ -173,6 +175,18 @@ func (m *Manager) flushFeedback(ctx context.Context, id domain.SessionID) error 
 	// One flush per session at a time, from snapshot to release, so an older
 	// flush cannot overwrite what a newer one parked.
 	defer m.react.lockKey("flush:" + string(id))()
+	rec, found, err := m.store.GetSession(ctx, id)
+	if err != nil {
+		return err
+	}
+	live := found && !rec.IsTerminated && rec.Activity.State != domain.ActivityExited
+	var rounds []domain.ReviewRound
+	if found && !rec.IsTerminated && m.guard != nil {
+		var held bool
+		if rounds, held, err = m.prepareRoundBatch(ctx, rec); err != nil || held {
+			return err
+		}
+	}
 	m.batch.mu.Lock()
 	sb := m.batch.sessions[id]
 	var prs []prBatch
@@ -193,34 +207,24 @@ func (m *Manager) flushFeedback(ctx context.Context, id domain.SessionID) error 
 	}
 	m.batch.mu.Unlock()
 
-	rec, found, err := m.store.GetSession(ctx, id)
-	if err != nil {
-		return err
-	}
-	if !found || rec.IsTerminated || rec.Activity.State == domain.ActivityExited {
+	if !live {
 		m.batch.mu.Lock()
 		delete(m.batch.sessions, id)
 		m.batch.mu.Unlock()
-		return nil
+		return m.closeRounds(ctx, id)
 	}
 	if domain.NormalizeSessionMode(rec.Mode) == domain.SessionModeChat && chat != nil {
-		return m.flushChat(ctx, rec, prs, parked || len(prs) > 0, parkedConflict, chat)
+		err = m.flushChat(ctx, rec, prs, parked || len(prs) > 0, parkedConflict, chat)
+	} else {
+		err = m.flushTerminal(ctx, rec, prs)
 	}
-	return m.flushTerminal(ctx, rec, prs)
+	return errors.Join(err, m.finishRounds(ctx, id, rounds))
 }
 
-// conflictsFirst orders a PR's items with its merge conflict first.
+// conflictsFirst orders a PR's items by nudgeRank, its merge conflict first.
 func conflictsFirst(nudges []pendingNudge) []pendingNudge {
 	ordered := slices.Clone(nudges)
-	slices.SortStableFunc(ordered, func(a, b pendingNudge) int {
-		switch {
-		case a.urgent == b.urgent:
-			return 0
-		case a.urgent:
-			return -1
-		}
-		return 1
-	})
+	slices.SortStableFunc(ordered, func(a, b pendingNudge) int { return nudgeRank(a) - nudgeRank(b) })
 	return ordered
 }
 
@@ -604,7 +608,7 @@ func (m *Manager) readyReviewNotices(ctx context.Context, id domain.SessionID) (
 	if !ok {
 		return nil, nil, nil
 	}
-	runs, err := store.ListPendingReviewRunNotices(ctx, id)
+	runs, err := m.pendingReviewNotices(ctx, store, id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -631,5 +635,5 @@ func (m *Manager) readyReviewNotices(ctx context.Context, id domain.SessionID) (
 // isReviewFeedback reports whether a nudge key is review feedback, which goes
 // to the agent only while its session auto-injects review feedback.
 func isReviewFeedback(key string) bool {
-	return strings.HasPrefix(key, "comment:") || strings.HasPrefix(key, "review:")
+	return strings.HasPrefix(key, "comment:") || strings.HasPrefix(key, "review:") || strings.HasPrefix(key, "finding:")
 }

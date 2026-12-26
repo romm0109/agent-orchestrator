@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -1849,7 +1850,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	case prep != nil:
 		rec = prep.record
 	default:
-		seed := m.seedRecord(cfg, project.Config, m.clock())
+		seed := m.seedRecord(ctx, cfg, project.Config, m.clock())
 		seed.StartedByUser = startedByUser(ctx, cfg)
 		seed.Metadata.Model = resolvedSelection.Model
 		seed.Metadata.Effort = resolvedSelection.Effort
@@ -2023,7 +2024,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 				return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrWorkspaceCreate, err)
 			}
 		}
-		seed := m.seedRecord(cfg, project.Config, m.clock())
+		seed := m.seedRecord(ctx, cfg, project.Config, m.clock())
 		seed.ID = id
 		seed.StartedByUser = startedByUser(ctx, cfg)
 		seed.Metadata.ArtifactDir = artifactDir
@@ -8334,12 +8335,31 @@ func seedRecord(cfg ports.SpawnConfig, projectConfig domain.ProjectConfig, now t
 	return seedRecordWithDefault(cfg, projectConfig, nil, now)
 }
 
-func (m *Manager) seedRecord(cfg ports.SpawnConfig, projectConfig domain.ProjectConfig, now time.Time) domain.SessionRecord {
+// projectReviewerStore is optional so stores without custom reviewers work.
+type projectReviewerStore interface {
+	ListProjectReviewers(ctx context.Context, id domain.ProjectID) (map[string]domain.ReviewerMode, error)
+}
+
+func (m *Manager) seedRecord(ctx context.Context, cfg ports.SpawnConfig, projectConfig domain.ProjectConfig, now time.Time) domain.SessionRecord {
 	var globalDefault *bool
 	if m != nil {
 		globalDefault = m.terminateOnPRMergeDefault
+		projectConfig.AutoReview = projectConfig.AutoReview || m.hasAutomaticReviewer(ctx, cfg.ProjectID)
 	}
 	return seedRecordWithDefault(cfg, projectConfig, globalDefault, now)
+}
+
+func (m *Manager) hasAutomaticReviewer(ctx context.Context, id domain.ProjectID) bool {
+	store, ok := m.store.(projectReviewerStore)
+	if !ok || id == "" {
+		return false
+	}
+	modes, err := store.ListProjectReviewers(ctx, id)
+	if err != nil {
+		slog.Default().WarnContext(ctx, "session: list the project's reviewers", "project", id, "err", err)
+		return false
+	}
+	return slices.Contains(slices.Collect(maps.Values(modes)), domain.ReviewerModeAutomatic)
 }
 
 func defaultSessionBranch(id domain.SessionID, kind domain.SessionKind, prefix, branchNamespace string) string {

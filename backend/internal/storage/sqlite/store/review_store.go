@@ -795,7 +795,15 @@ func (s *Store) ListCurrentHeadReviewRunsForSession(ctx context.Context, id doma
 			AutoRetryBlocked: r.AutoRetryBlocked != 0,
 		})
 	}
-	return out, nil
+	encoded, err := json.Marshal([]domain.SessionID{id})
+	if err != nil {
+		return nil, errors.Errorf("marshal session id: %w", err)
+	}
+	runs := map[domain.SessionID][]domain.CurrentHeadReviewRun{id: out}
+	if err := s.withRoundReviewers(ctx, runs, string(encoded)); err != nil {
+		return nil, err
+	}
+	return runs[id], nil
 }
 
 // ListCurrentHeadReviewRunsForSessions batches
@@ -827,6 +835,9 @@ func (s *Store) ListCurrentHeadReviewRunsForSessions(ctx context.Context, ids []
 			FailedAutoRuns:   int(r.FailedAutoRuns),
 			AutoRetryBlocked: r.AutoRetryBlocked != 0,
 		})
+	}
+	if err := s.withRoundReviewers(ctx, out, string(encoded)); err != nil {
+		return nil, err
 	}
 	for _, id := range ids {
 		if out[id] == nil {

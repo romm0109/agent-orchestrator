@@ -108,6 +108,7 @@ import (
 	projectsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/project"
 	prpreviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/prpreview"
 	reportsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/report"
+	reviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/review"
 	reviewersvc "github.com/aoagents/agent-orchestrator/backend/internal/service/reviewer"
 	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/sessionimport"
@@ -1964,6 +1965,14 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		}
 		done := make(chan struct{})
 		startupReconcileDone = done
+		roundsDone := make(chan struct{})
+		lcStack.reviewRoundsDone = roundsDone
+		go func() {
+			defer sentryobs.RecoverBackground()
+			defer close(roundsDone)
+			<-done
+			<-reviewSvc.StartRounds(ctx, reviewsvc.DefaultRoundInterval)
+		}()
 		go func() {
 			defer sentryobs.RecoverBackground()
 			defer close(done)
@@ -2182,6 +2191,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	// runs before the cancel: a non-signal exit path would hang otherwise.
 	// stop only cancels workers; deferred stopSignals keeps a second automatic
 	// SIGTERM from terminating the process while installer restoration runs.
+	reviewSvc.FreezeRounds()
 	stop()
 	if usageLimitResumeDone != nil {
 		<-usageLimitResumeDone

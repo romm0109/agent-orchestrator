@@ -5,6 +5,7 @@ package reviewer
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -217,7 +218,7 @@ func reviewerMode(mode domain.ReviewerMode) (domain.ReviewerMode, error) {
 	case "", domain.ReviewerModeOnDemand:
 		return domain.ReviewerModeOnDemand, nil
 	case domain.ReviewerModeAutomatic:
-		return "", apierr.Conflict("REVIEWER_AUTOMATIC_UNAVAILABLE", "Custom reviewers can only run on demand for now", nil)
+		return mode, nil
 	default:
 		return "", apierr.Invalid("REVIEWER_MODE_INVALID", "mode must be on_demand or automatic", nil)
 	}
@@ -244,6 +245,23 @@ func (s *Service) Resolve(ctx context.Context, projectID domain.ProjectID, ref s
 		}
 	}
 	return named, found, nil
+}
+
+// Automatic lists the project's reviewers that run by themselves, the oldest
+// first.
+func (s *Service) Automatic(ctx context.Context, projectID domain.ProjectID) ([]domain.ReviewerProfile, error) {
+	_, reviewers, err := s.ListForProject(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	var automatic []domain.ReviewerProfile
+	for _, reviewer := range reviewers {
+		if reviewer.Enabled && reviewer.Mode == domain.ReviewerModeAutomatic {
+			automatic = append(automatic, reviewer.Profile)
+		}
+	}
+	slices.SortStableFunc(automatic, func(a, b domain.ReviewerProfile) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	return automatic, nil
 }
 
 func (s *Service) apply(profile *domain.ReviewerProfile, settings Settings) error {

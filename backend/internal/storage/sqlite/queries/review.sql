@@ -347,7 +347,7 @@ WHERE pr.head_sha != ''
   )));
 
 -- name: FailUnsubmittedReviewBatchForChatTurn :exec
-UPDATE review_run SET status = 'failed', failure_reason = 'turn_ended_without_submit',
+UPDATE review_run SET status = 'failed', failure_reason = sqlc.arg(failure_reason),
   body = CASE
     WHEN review_run.body != '' THEN review_run.body
     ELSE sqlc.arg(detail)

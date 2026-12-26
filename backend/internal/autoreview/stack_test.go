@@ -33,8 +33,8 @@ func TestConvertedErrorCarriesCreationStack(t *testing.T) {
 	if st == nil || len(st.Frames) == 0 {
 		t.Fatalf("error %v has no creation stack", err)
 	}
-	if got := st.Frames[len(st.Frames)-1].Function; !strings.HasSuffix(got, "(*Coordinator).EvaluateSession") {
-		t.Fatalf("innermost frame = %q, want (*Coordinator).EvaluateSession", got)
+	if got := st.Frames[len(st.Frames)-1].Function; !strings.HasSuffix(got, "(*Coordinator).evaluateBuiltIn") {
+		t.Fatalf("innermost frame = %q, want (*Coordinator).evaluateBuiltIn", got)
 	}
 }
 

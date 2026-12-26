@@ -68,6 +68,7 @@ type lifecycleStack struct {
 	nativeDone       <-chan struct{}
 	artifactsDone    <-chan struct{}
 	autoReviewDone   <-chan struct{}
+	reviewRoundsDone <-chan struct{}
 	reviewDoneDone   <-chan struct{}
 	scmDone          <-chan struct{}
 	trackerDone      <-chan struct{}
@@ -252,6 +253,9 @@ func (l *lifecycleStack) Stop() {
 	}
 	if l.autoReviewDone != nil {
 		<-l.autoReviewDone
+	}
+	if l.reviewRoundsDone != nil {
+		<-l.reviewRoundsDone
 	}
 	if l.reviewDoneDone != nil {
 		<-l.reviewDoneDone
@@ -529,7 +533,7 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 		reviewsvc.WithCodexAccountOperationGate(codexOperationGate),
 	}
 	if lcm != nil {
-		reviewOpts = append(reviewOpts, reviewsvc.WithReviewDoneNotifier(lcm))
+		reviewOpts = append(reviewOpts, reviewsvc.WithReviewDoneNotifier(lcm), reviewsvc.WithRounds(store, lcm))
 	}
 	if scmProvider != nil {
 		reviewOpts = append(reviewOpts,
