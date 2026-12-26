@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Custom reviewers: spec</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1d2126;--mut:#5d6670;--line:#d9dee3;--soft:#f4f6f8;--acc:#2458b8;--warn:#8a5200;--warnbg:#fff6e6}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e7ea;--mut:#a0a8b1;--line:#343a41;--soft:#1e2227;--acc:#8ab4ff;--warn:#f0bd6a;--warnbg:#2b2417}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px}h2{font-size:22px;margin:48px 0 12px;padding-top:16px;border-top:1px solid var(--line)}h3{font-size:17px;margin:28px 0 6px}
+p,ul,ol{margin:8px 0 12px}li{margin:5px 0}.mut{color:var(--mut)}a{color:var(--acc)}
+nav{background:var(--soft);padding:14px 20px;border-radius:8px;margin:20px 0;columns:2;column-gap:32px}nav a{display:block;padding:2px 0}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:600}
+.q{background:var(--warnbg);border-radius:8px;padding:14px 18px;margin:12px 0}.q h3{margin:0 0 4px;color:var(--warn)}.q p{margin:4px 0}
+.flow{list-style:none;padding:0;counter-reset:s}.flow>li{counter-increment:s;position:relative;padding:0 0 18px 46px;margin:0}.flow>li:before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--acc);color:var(--bg);text-align:center;line-height:28px;font-weight:600;font-size:14px}
+.flow>li:not(:last-child):after{content:"";position:absolute;left:13px;top:32px;bottom:4px;width:2px;background:var(--line)}
+@media(max-width:600px){nav{columns:1}}
+</style></head><body><main>
+<h1>Custom reviewers</h1>
+<p class="mut">Approved spec. 26 December 2026.</p>
+<p>Create named reviewers, each with its own instructions, agent, model and permissions. Some run automatically when a worker finishes; others run when you ask. The worker gets all feedback in one batch, after every reviewer is done.</p>
+<nav><a href="#open">Open questions (none)</a><a href="#today">What changes from today</a><a href="#profile">Reviewer profiles</a><a href="#caps">Capabilities</a><a href="#live">Live testing</a><a href="#limits">Parallel limits and queue</a><a href="#round">Review round flow</a><a href="#push">New commits during a round</a><a href="#hold">Held CI failures and comments</a><a href="#fail">Failure handling</a><a href="#verdict">Combined verdict</a><a href="#ui">Screens and prompts</a><a href="#build">Build order and checks</a></nav>
+
+<h2 id="open">Open questions</h2>
+<p>None. Every question raised so far is answered and included below.</p>
+
+<h2 id="today">What changes from today</h2>
+<div class="tw"><table><tr><th>Area</th><th>Today</th><th>With this feature</th></tr>
+<tr><td>Reviewers</td><td>One default per project. Reviewers are told apart by agent, so two on the same agent collide.</td><td>Many named reviewers, including several on one agent.</td></tr>
+<tr><td>Parallel limit</td><td>None found for reviewers or workers.</td><td>Two limits per project: reviewers at once and workers at once.</td></tr>
+<tr><td>Feedback</td><td>Items ready at the same time are sent together. Nothing waits for reviewers, except a narrow case for a review still being recorded.</td><td>Held until the round ends, then sent once.</td></tr>
+<tr><td>Disagreement</td><td>The newest review of a commit sets the state, so an approval can hide an objection.</td><td>Any objection blocks.</td></tr>
+<tr><td>Failure</td><td>Automatic review stops after three failed attempts on a commit.</td><td>One retry, then the round continues without that reviewer.</td></tr></table></div>
+
+<h2 id="profile">Reviewer profiles</h2>
+<ul><li>A profile has a name, instructions, agent, model, effort, capabilities and a time limit (60 minutes unless you change it).</li>
+<li><b>Global</b> profiles can be used in any project. <b>Project</b> profiles belong to one.</li>
+<li>Each project turns global profiles on, and sets every reviewer to <b>automatic</b> or <b>on demand</b>.</li>
+<li>The profile's instructions are added to the project's review rules. They can't loosen the reviewer's restrictions.</li>
+<li>The built-in reviewer appears as an editable default. Existing projects keep their current behavior until you change them.</li>
+<li>Turning off automatic review for a session stops all its automatic reviewers.</li>
+<li>On-demand reviewers work only on a PR that belongs to a worker.</li></ul>
+<h3>Editing and deleting</h3>
+<p>Running reviews finish with their old settings. Waiting reviews use the new settings, or are cancelled if the reviewer is deleted. Past reviews keep the reviewer's name.</p>
+
+<h2 id="caps">Capabilities</h2>
+<div class="tw"><table><tr><th>Capability</th><th>Default</th><th>Meaning</th></tr>
+<tr><td>Read code</td><td>Always on</td><td>Read the files, diff and PR details.</td></tr>
+<tr><td>Post the review</td><td>Always on</td><td>Only through today's restricted path.</td></tr>
+<tr><td>Listed commands</td><td>Off</td><td>Run only the commands you list, such as <code>npm test</code>, in a separate checkout.</td></tr>
+<tr><td>Live testing</td><td>Off</td><td>Run the app and test it with any command and a browser. See <a href="#live">Live testing</a>.</td></tr>
+<tr><td>Web</td><td>Off</td><td>Search and open web pages.</td></tr>
+<tr><td>MCP</td><td>Off</td><td>Use connected tools. These can change outside systems, and the form says so.</td></tr>
+<tr><td>Edit, commit, push, merge</td><td>Never offered</td><td>Blocked as far as each agent allows. Live testing can change files, but only in its own checkout.</td></tr></table></div>
+<p>Each agent maps these boxes to its own controls. If it can't enforce one, the box is disabled with a reason. Changing the agent keeps your choices, and flags any the new agent can't support before you save.</p>
+<div class="tw"><table><tr><th>Agents</th><th>Control found in the code</th></tr>
+<tr><td>Claude Code, Kimchi, Copilot</td><td>Lists of allowed and denied tools.</td></tr>
+<tr><td>Codex</td><td>A read-only sandbox. Tests that write files need different sandbox settings in the separate checkout.</td></tr>
+<tr><td>Cursor, OpenCode, Kilo Code, Amp, Kiro</td><td>Their own permission settings.</td></tr>
+<tr><td>Cline, Grok, Crush, Auggie, Autohand</td><td>Only normal permission prompts, so the optional boxes start disabled.</td></tr></table></div>
+<p class="mut">Step 4 confirms each agent's exact support before enabling a box. Agents not listed start with the optional boxes disabled.</p>
+
+<h2 id="live">Live testing</h2>
+<p>For a reviewer that starts the app and tries it, for example by clicking through a browser or calling the API with <code>curl</code>.</p>
+<ul><li>It runs any command, in its own checkout of the commit under review.</li>
+<li>It gets its own port and its own browser, so it doesn't disturb the worker, other testers or your browser.</li>
+<li>It isn't given your Git and GitHub logins. Orchestrator posts its review for it.</li>
+<li>Each project says once how to install, start and sign in to the app, and which test accounts to use. The reviewer's instructions say what to test.</li>
+<li>Each finding includes the steps, the expected result and the actual result. The review says what was tested and what wasn't.</li>
+<li>If the app won't start, the reviewer says whether the PR caused it. A PR problem is a finding. Anything else counts as a failed review.</li>
+<li>Everything it started is stopped, and its checkout removed, when the review ends.</li></ul>
+<p><b>Its limits:</b> it still runs on your computer as you. A determined command could find saved logins or reach other services, so use test accounts and data, never production. Full isolation needs a container, which isn't in the first version.</p>
+
+<h2 id="limits">Parallel limits and queue</h2>
+<p>Each project has two settings. Each is a number (1, 2, 3 and so on) or unlimited. Both start as unlimited, so existing projects don't change until you set one.</p>
+<div class="tw"><table><tr><th>Setting</th><th>Counts</th></tr>
+<tr><td>Reviewers at once</td><td>All running reviews in the project: built-in, automatic and on demand.</td></tr>
+<tr><td>Workers at once</td><td>Workers that are starting or actively working. An idle worker, including one waiting for reviews, frees its place.</td></tr></table></div>
+<ul><li>The orchestrator never counts toward either limit.</li>
+<li>Reviewers and workers don't take each other's places.</li>
+<li>The queue is part of the daemon, the background service, so it applies the same way to work started from the app, the command line, the orchestrator or automatically. It is saved, so it survives a restart and works with the app window closed.</li>
+<li>Whatever doesn't fit waits, oldest first, and you can see what is waiting.</li>
+<li>When the worker limit is full, new workers wait and start on their own. Automatic feedback to an idle worker waits for a place too.</li>
+<li>A message you send yourself always goes through, even if that briefly exceeds the worker limit.</li>
+<li>Lowering a limit doesn't stop anything already running.</li>
+<li>The same reviewer never runs twice on the same commit at once.</li>
+<li>Limits are separate for each project, so two busy projects on the same agent account can still reach its rate limit together.</li></ul>
+<p>A low reviewer limit makes rounds longer, and the worker waits for the whole round.</p>
+
+<h3 id="restart">Closing and reopening</h3>
+<div class="tw"><table><tr><th>What you do</th><th>What happens</th></tr>
+<tr><td>Close the window, or Cmd+Q on macOS</td><td>The daemon keeps running, so workers, reviews and the queue carry on.</td></tr>
+<tr><td>Quit completely, or restart the computer</td><td>Everything stops. It continues when you open the app again, as below.</td></tr>
+<tr><td>Update the app</td><td>Running agents are kept, as today. The queue is saved.</td></tr></table></div>
+<p>After a complete quit:</p>
+<ol><li>Limits, queue order, open rounds, finished reviews and held feedback are all restored.</li>
+<li>PRs are checked again first. Reviews of a merged or closed PR are dropped, and waiting ones move to the newest commit.</li>
+<li>Workers stopped mid-task resume first, then waiting workers start, all within the limit. As today, a worker stopped more than a day ago isn't resumed automatically. It stays available to resume yourself and doesn't take a place.</li>
+<li>Reviews that were running stay <b>cancelled</b>, as today. They don't run again on that commit unless you ask. Automatic ones run again on the next commit.</li>
+<li>Reviews that were still waiting run as normal. The round then ends, and the worker gets one combined message with the findings from the reviews that finished.</li>
+<li>Because a review is missing, the PR shows review incomplete unless another reviewer requested changes. You get one notification naming the cancelled reviews, with a Retry action.</li></ol>
+
+<h2 id="round">Review round flow</h2>
+<p>A round is the set of reviews on one PR that must finish before its worker gets feedback.</p>
+<ol class="flow">
+<li><b>Start.</b> The worker has been idle for a minute and its PR isn't a draft. All automatic reviewers join the round. An on-demand review started by you, the worker or the orchestrator also opens a round if none is open, even on a draft.</li>
+<li><b>Queue.</b> Each reviewer waits for a place under the project's reviewer limit.</li>
+<li><b>Review.</b> Reviewers work independently. Their comments appear on GitHub or GitLab as they finish, but aren't sent to the worker yet.</li>
+<li><b>Join.</b> An on-demand reviewer started before the round ends becomes part of it, and the worker waits for that one too.</li>
+<li><b>Settle.</b> The round ends when every reviewer has approved, requested changes, been skipped, or failed after its retry.</li>
+<li><b>Deliver.</b> When all of the worker's open rounds have ended, it gets one message with everything still relevant, as soon as the worker limit has a place. A worker with two PRs waits for both. If there's nothing to fix, it isn't restarted.</li>
+<li><b>Repeat.</b> The worker pushes fixes and goes idle, and a new round starts with the automatic reviewers.</li></ol>
+<h3>Example</h3>
+<p>Security and Performance are automatic, and the project allows one reviewer at a time. Security runs first and requests a change. CI then fails. Performance runs and approves. Only then does the worker get one message with the security finding and the CI failure. The PR shows changes requested.</p>
+
+<h2 id="push">New commits during a round</h2>
+<p>This is rare, because the worker is waiting. It can happen if you message the worker or push yourself.</p>
+<ul><li>The round stays open and moves to the newest commit.</li>
+<li>Waiting reviews switch to the newest commit. Running ones finish on the old commit.</li>
+<li>Once the worker is idle, automatic reviewers run on the new commit. On-demand reviewers that already ran do so again only if you ask.</li>
+<li>Findings from the old commit are still delivered, labelled with that commit. Resolved ones are dropped.</li>
+<li>Only reviews of the newest commit count toward the PR's state.</li></ul>
+
+<h2 id="hold">Held CI failures and comments</h2>
+<div class="tw"><table><tr><th>Item</th><th>During a round</th></tr>
+<tr><td>Reviewer findings</td><td>Held</td></tr><tr><td>CI failures</td><td>Held</td></tr><tr><td>PR comments and reviews from people</td><td>Held</td></tr>
+<tr><td>Merge conflicts</td><td>Held, then first in the batch</td></tr><tr><td>Your direct messages to the worker</td><td>Sent immediately</td></tr>
+<tr><td>Orchestrator messages to the worker</td><td>Sent immediately</td></tr></table></div>
+<ul><li>"Held" means not sent. The worker could still see comments if it looks at the PR itself.</li>
+<li>In chat today, waiting feedback can go out with your next message. During a round it must not: only your message is sent.</li>
+<li>Everything is checked again before sending. A CI failure that now passes, or a resolved comment, is dropped.</li>
+<li>The round doesn't wait for CI to finish. A failure that arrives after the round is sent normally.</li>
+<li>Batch order: merge conflict, CI failures, reviewer findings, then people's comments.</li>
+<li>Your existing switches still apply. If automatic CI fixing is off, CI failures are never sent.</li>
+<li>If the worker is waiting for your answer when the round ends, the batch waits until it can continue.</li>
+<li>Held feedback survives a restart. With no open round, delivery works as it does today.</li></ul>
+
+<h2 id="fail">Failure handling</h2>
+<div class="tw"><table><tr><th>What happens</th><th>Retry?</th><th>Result</th></tr>
+<tr><td>Crashes, never starts, or stops without submitting</td><td>Once, at once</td><td>If it fails again, the round continues without it.</td></tr>
+<tr><td>Runs out of time</td><td>Once, at once</td><td>Same.</td></tr>
+<tr><td>Hits a rate limit</td><td>Once, after 10 minutes</td><td>Same. New reviews on that agent pause too, in every project. This applies where the agent reports the limit.</td></tr>
+<tr><td>Agent is missing or signed out</td><td>No, a retry can't fix it</td><td>Continues without it and tells you what to fix.</td></tr>
+<tr><td>Can't confirm the old reviewer stopped</td><td>No, two could run at once</td><td>Continues without it.</td></tr>
+<tr><td>You quit Orchestrator completely mid-review</td><td>No</td><td>The review stays cancelled and the round continues without it. See <a href="#restart">Closing and reopening</a>.</td></tr>
+<tr><td>The daemon crashes mid-review</td><td>Yes, without using up the one retry</td><td>The review returns to the front of the queue.</td></tr>
+<tr><td>You ask to skip or cancel it</td><td>No</td><td>Continues without it. No notification.</td></tr>
+<tr><td>Worker is closed or the PR is merged or closed</td><td>No</td><td>The round ends, waiting reviews are cancelled, and nothing is sent.</td></tr></table></div>
+<ul><li>A missing review makes the PR <b>review incomplete</b>, never approved.</li>
+<li>You get one notification per round, naming each failed reviewer and why, with a Retry action.</li>
+<li>The worker still gets the other findings. If there are none, it stays idle.</li>
+<li>A manual retry opens a new round for that reviewer. If it approves, the missing review is filled in.</li></ul>
+
+<h3>Stopping the wait</h3>
+<p>There are no buttons for this. Tell the orchestrator, for example "skip the performance reviewer" or "send the feedback now". The worker is released once nothing else is holding it, or at once if you ask to send now. The PR shows review incomplete.</p>
+
+<h2 id="verdict">Combined verdict</h2>
+<p>The first matching row decides the state. Only the newest commit counts, using each reviewer's latest review of it.</p>
+<div class="tw"><table><tr><th>Condition</th><th>PR shows</th></tr>
+<tr><td>Any review is waiting or running</td><td>Reviewing, for example 2 of 3 done</td></tr>
+<tr><td>Any reviewer requested changes</td><td>Changes requested, plus a note if a review is missing</td></tr>
+<tr><td>Any reviewer failed or was skipped</td><td>Review incomplete</td></tr>
+<tr><td>Every reviewer approved</td><td>Approved</td></tr>
+<tr><td>No reviews</td><td>Not reviewed</td></tr></table></div>
+<p>Approval here is internal. It isn't a GitHub approval and doesn't merge anything.</p>
+
+<h2 id="ui">Screens and prompts</h2>
+<ul><li><b>Settings, Reviewers:</b> create and manage global reviewers.</li>
+<li><b>Project settings:</b> turn global reviewers on, choose automatic or on demand, manage project reviewers, set both parallel limits, and describe how to run the app for live testing.</li>
+<li><b>PR review area:</b> a Run reviewer menu, each reviewer's progress and result, and any held feedback.</li>
+<li><b>By prompt:</b> "Create an on-demand security reviewer using Codex" works in the orchestrator chat, as do edits and runs. It is saved and shown at once, unless it is global, automatic, or can run commands, test live, use the web or MCP. Then the orchestrator asks you first.</li></ul>
+
+<h2 id="build">Build order and checks</h2>
+<p>Five tasks, with one draft PR each. Tasks 1, 2 and 3 run together. Tasks 4 and 5 start from task 1's branch once it is ready.</p>
+<div class="tw"><table><tr><th>Draft PR</th><th>Done when</th></tr>
+<tr><td>1. Reviewer foundation</td><td>Two reviewers on the same agent review one commit together without mixing results. Old projects and history still work.</td></tr>
+<tr><td>2. Worker limit and daemon queue</td><td>Automatic starts never exceed the limit, the orchestrator isn't counted, and waiting workers continue after a complete quit and reopen.</td></tr>
+<tr><td>3. Permissions and live testing</td><td>A live tester starts the app, tests it in a browser and cleans up, without changing the worker's files. Boxes an agent can't enforce are reported as unavailable, with a reason.</td></tr>
+<tr><td>4. Review rounds</td><td>The example above produces one message, the reviewer limit holds, and every failure row behaves as listed.</td></tr>
+<tr><td>5. Screens and creation by prompt</td><td>You can do everything here without the command line, and broader reviewers are never saved without your answer. The whole feature is checked together.</td></tr></table></div>
+<p>PRs open as drafts on your fork only. Automatic mode isn't available for custom reviewers until task 4, so no version runs several reviewers without holding feedback.</p>
+<h3>Not included</h3>
+<ul><li>Reviewing local changes without a PR, or PRs without a worker.</li><li>Reviewers that fix code.</li><li>Automatic merging.</li><li>Orchestrator Cloud and the mobile app.</li><li>Running live tests in a container.</li></ul>
+</main></body></html>
