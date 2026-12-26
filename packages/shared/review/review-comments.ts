@@ -31,6 +31,9 @@ export type ReviewRunFacts = {
 	githubReviewId: string;
 	autoInjectReview: boolean;
 	triggerSource: string;
+	/** The custom reviewer that ran it, and its name then. Absent for the built-in reviewer. */
+	profileId?: string;
+	reviewerName?: string;
 };
 
 /** The Orchestrator's review state for one PR. */
@@ -147,6 +150,8 @@ export type ReviewComment = {
 	author: string;
 	/** The agent that ran an Orchestrator review. */
 	harness?: string;
+	/** The custom reviewer that wrote it. */
+	reviewerName?: string;
 	isBot: boolean;
 	body: string;
 	/** When it was written (ISO). */
@@ -181,8 +186,10 @@ export type ReviewReviewerStatus = ReviewVerdict | "pending";
 
 export type ReviewReviewer = {
 	id: string;
-	/** The Orchestrator reviewer, drawn with its agent's logo. */
+	/** An Orchestrator reviewer, drawn with its agent's logo. */
 	orchestrator: boolean;
+	/** The custom reviewer's name; absent for the built-in reviewer. */
+	name?: string;
 	harness?: string;
 	isBot: boolean;
 	isTeam?: boolean;
@@ -237,7 +244,7 @@ const reviewerKey = (login: string, isBot: boolean) => `${isBot ? "bot:" : "user
  * are not ("dana" may be both a person and, without its "[bot]" suffix, an app).
  */
 export function reviewerRowKey(reviewer: Pick<ReviewReviewer, "id" | "isBot" | "orchestrator">): string {
-	return reviewer.orchestrator ? "orchestrator" : reviewerKey(reviewer.id, reviewer.isBot);
+	return reviewer.orchestrator ? reviewer.id : reviewerKey(reviewer.id, reviewer.isBot);
 }
 
 /** GitHub anchors a review at #pullrequestreview-<id> on the PR page. */
@@ -391,8 +398,11 @@ function buildComments(pr: ReviewPRFacts | undefined, aoRuns: ReviewRunFacts[]):
 	const byAuthor = (login: string) => Boolean(author) && loginKey(login) === author;
 	const aoRunByReviewId = new Map(aoRuns.filter((run) => run.githubReviewId).map((run) => [run.githubReviewId, run]));
 
-	// The Orchestrator's passes: the newest reads as current, earlier ones are history.
-	aoRuns.forEach((run, index) => {
+	// The Orchestrator's passes: each reviewer's newest reads as current, its earlier ones are history.
+	const newestPassBy = new Set<string>();
+	aoRuns.forEach((run) => {
+		const earlier = newestPassBy.has(run.profileId ?? "");
+		newestPassBy.add(run.profileId ?? "");
 		drafts.push({
 			key: `run:${run.id}`,
 			sentKey: `run:${run.id}`,
@@ -400,13 +410,14 @@ function buildComments(pr: ReviewPRFacts | undefined, aoRuns: ReviewRunFacts[]):
 			source: "orchestrator",
 			author: run.harness || "reviewer",
 			harness: run.harness || undefined,
+			reviewerName: run.reviewerName || undefined,
 			isBot: false,
 			body: run.body.trim(),
 			at: run.createdAt,
 			url: run.githubReviewId && run.prUrl ? `${run.prUrl}#pullrequestreview-${run.githubReviewId}` : undefined,
 			verdict: runVerdict(run.verdict),
 			resolved: false,
-			earlier: index > 0,
+			earlier,
 			replies: [],
 			delivered: run.autoInjectReview,
 			runId: run.id,
@@ -494,6 +505,7 @@ function buildComments(pr: ReviewPRFacts | undefined, aoRuns: ReviewRunFacts[]):
 			source: run ? "orchestrator" : "provider",
 			author: run ? run.harness || "reviewer" : input.first.author,
 			harness: run?.harness || undefined,
+			reviewerName: run?.reviewerName || undefined,
 			isBot: run ? false : input.first.isBot,
 			body: input.first.body.trim(),
 			at: at ?? run?.createdAt,
@@ -605,7 +617,7 @@ function withoutSortKeys(draft: Draft): ReviewComment {
 
 function buildReviewers(pr: ReviewPRFacts | undefined, aoState: ReviewStateFacts | undefined, aoRuns: ReviewRunFacts[]): ReviewReviewer[] {
 	const reviewers: ReviewReviewer[] = [];
-	const latestRun = aoRuns[0];
+	const latestRun = aoRuns.find((run) => !run.profileId);
 	if (latestRun || aoState?.status === "up_to_date" || aoState?.status === "changes_requested") {
 		reviewers.push({
 			id: "orchestrator",
@@ -617,6 +629,12 @@ function buildReviewers(pr: ReviewPRFacts | undefined, aoState: ReviewStateFacts
 				: aoState?.status === "up_to_date" ? "approved" : aoState?.status === "changes_requested" ? "changes_requested" : "commented",
 			canRerequest: false,
 		});
+	}
+	const custom = new Set<string>();
+	for (const run of aoRuns) {
+		if (!run.profileId || custom.has(run.profileId)) continue;
+		custom.add(run.profileId);
+		reviewers.push({ id: `orchestrator:${run.profileId}`, orchestrator: true, name: run.reviewerName || undefined, harness: run.harness || undefined, isBot: false, status: runVerdict(run.verdict), canRerequest: false });
 	}
 	if (!pr) return reviewers;
 	const author = pr.author ? loginKey(pr.author) : "";

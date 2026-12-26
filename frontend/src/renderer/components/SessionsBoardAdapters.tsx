@@ -73,6 +73,14 @@ export function toBoardSessionPresentation(
 	session: WorkspaceSession,
 	issue = trackerIssueLink(session.issueId),
 ): BoardSessionPresentation {
+	const queuedStatus = session.workerQueue?.kind === "start"
+		? {
+				className: "text-status-idle",
+				indicatorClassName: "bg-status-idle",
+				label: appI18n.t("workerQueue.position", { position: session.workerQueue.position }),
+				tone: "var(--color-status-idle)",
+			}
+		: undefined;
 	const provisioningStatus =
 		session.provisionState === "provisioning"
 			? {
@@ -110,7 +118,7 @@ export function toBoardSessionPresentation(
 		provider: session.provider,
 		status: session.status,
 		statusReadiness: session.statusReadiness,
-		statusPresentation: provisioningStatus ?? failedStartStatus ?? importStatus,
+		statusPresentation: queuedStatus ?? provisioningStatus ?? failedStartStatus ?? importStatus,
 		title: session.title,
 		trackerIssue: issue,
 		updatedAt: session.updatedAt,

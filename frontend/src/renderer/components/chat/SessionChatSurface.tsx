@@ -83,6 +83,7 @@ import { SessionBackgroundTasks } from "../BackgroundTasks";
 import { HostReconnectingEmpty } from "../HostOfflineStatus";
 import { useConnectorRestartStore, type ReadyConnector } from "../../stores/connector-restart-store";
 import { ChatConnectorsMenu } from "./ChatConnectorsMenu";
+import { ReviewerProposalDock } from "../ReviewerProposalCard";
 import { ConnectorProposalDock, connectorAskIn } from "./ConnectorProposalDock";
 import { SessionRestoreComposerRow, useSessionRestoreInFlight } from "../SessionRestoreComposerRow";
 import type { BackgroundTask } from "../../hooks/useBackgroundTasks";
@@ -520,7 +521,12 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 		() => connectorsOn ? (fullscreenSurface: HTMLElement | null) => <ChatConnectorsMenu fullscreenSurface={fullscreenSurface} blocked={connectorsBlocked} quickDetailsContainer={fullscreenSurface ? null : connectorsContainer} sessionId={session.id} hostId={hostId} agentId={snapshot?.harness} agentName={connectorAgent} servers={connectorServers} ownSignIn={ownSignIn} ownToggle={ownToggle} onSignedIn={offerConnectorRestart} /> : undefined,
 		[connectorAgent, connectorServers, connectorsBlocked, connectorsContainer, connectorsOn, hostId, snapshot?.harness, offerConnectorRestart, ownSignIn, ownToggle, session.id],
 	);
-	const connectorDock = <ConnectorProposalDock sessionId={session.id} hostId={hostId} asked={connectorAsk.asked} waiting={connectorAsk.waiting} restart={connectorRestart} />;
+	const connectorDock = (
+		<>
+			<ReviewerProposalDock sessionId={session.id} hostId={hostId} />
+			<ConnectorProposalDock sessionId={session.id} hostId={hostId} asked={connectorAsk.asked} waiting={connectorAsk.waiting} restart={connectorRestart} />
+		</>
+	);
 	// A failed turn (a usage limit, an outage) holds the queue: messages wait with nothing running.
 	// That is not the agent working, so a switch then runs at once and the daemon keeps the queue.
 	const queueHeldByFailure = queuedTurnCount > 0 && !hasRunningTurn && !controllerBusy &&

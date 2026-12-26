@@ -37,7 +37,7 @@ export function sessionReviewsQueryOptions(session: WorkspaceSession, enabled: b
 				params: { path: { sessionId: session.id } },
 			});
 			if (error) throw apiErrorException(error, "Unable to load reviews");
-			return data ?? ({ reviewerHandleId: "", reviews: [], runs: [], activeReviewers: [] } satisfies ReviewsResponse);
+			return data ?? ({ reviewerHandleId: "", reviews: [], runs: [], activeReviewers: [], rounds: [], heldFeedback: [] } satisfies ReviewsResponse);
 		},
 	});
 }
@@ -59,11 +59,16 @@ export function reviewRunIsActive(status: ReviewRunStatus | undefined): boolean 
 	return status === "queued" || status === "launching" || status === "running" || status === "cancelling";
 }
 
+export function reviewerPending(reviewer: { status: ReviewsResponse["rounds"][number]["reviewers"][number]["status"] }): boolean {
+	return reviewer.status === "waiting" || reviewer.status === "running";
+}
+
 function reviewsHaveActiveRun(data: ReviewsResponse | undefined): boolean {
 	if (!data) return false;
 	return (
 		(data.reviews ?? []).some((review) => review.status === "running" || reviewRunIsActive(review.latestRun?.status)) ||
-		(data.runs ?? []).some((run) => reviewRunIsActive(run.status))
+		(data.runs ?? []).some((run) => reviewRunIsActive(run.status)) ||
+		(data.rounds ?? []).some((round) => round.status === "open" && round.reviewers.some(reviewerPending))
 	);
 }
 
@@ -191,6 +196,7 @@ function mockReviewsResponse(session: WorkspaceSession): ReviewsResponse {
 		// produce, so the preview shows every shape the panel can render.
 		if (pr.number === MOCK_RUNNING_PR) {
 			return {
+				combined: { state: "reviewing", done: 1, total: 3 },
 				latestRun: run({ status: "running" as const, id: `demo-review-run-${pr.number}-live` }),
 				prNumber: pr.number,
 				prUrl: pr.url,
@@ -203,6 +209,7 @@ function mockReviewsResponse(session: WorkspaceSession): ReviewsResponse {
 			// Reviewed, then a new commit landed: the verdict is about code that
 			// has since changed, so the panel demotes it to "Previous".
 			return {
+				combined: { state: "not_reviewed", done: 0, total: 0 },
 				previousRun: run({
 					status: "completed",
 					verdict: "changes_requested",
@@ -218,6 +225,7 @@ function mockReviewsResponse(session: WorkspaceSession): ReviewsResponse {
 			};
 		}
 		return {
+			combined: { state: pr.review === "approved" ? "approved" : pr.review === "changes_requested" ? "changes_requested" : "not_reviewed", done: latestRun ? 1 : 0, total: latestRun ? 1 : 0 },
 			latestRun,
 			prNumber: pr.number,
 			prUrl: pr.url,
@@ -267,7 +275,32 @@ function mockReviewsResponse(session: WorkspaceSession): ReviewsResponse {
 			},
 		];
 	});
-	return { reviewerHandleId: `${session.id}-reviewer`, reviews: states, runs, activeReviewers: [] };
+	return { reviewerHandleId: `${session.id}-reviewer`, reviews: states, runs, activeReviewers: [], ...mockRounds(states) };
+}
+
+function mockRounds(states: PRReviewState[]): Pick<ReviewsResponse, "heldFeedback" | "rounds"> {
+	const state = states.find((candidate) => candidate.prNumber === MOCK_RUNNING_PR);
+	if (!state) return { heldFeedback: [], rounds: [] };
+	const at = new Date(Date.now() - 4 * 60 * 1000).toISOString();
+	const reviewer = { targetSha: state.targetSha, queuedAt: at, triggerSource: "auto" as const };
+	return {
+		heldFeedback: [
+			{ prUrl: state.prUrl, kind: "ci_failure", text: "unit-tests failed" },
+			{ prUrl: state.prUrl, kind: "review_finding", text: "Security: the token is written to the log" },
+		],
+		rounds: [{
+			id: "demo-round",
+			prUrl: state.prUrl,
+			startedAt: at,
+			status: "open",
+			targetSha: state.targetSha,
+			reviewers: [
+				{ ...reviewer, id: "demo-round-security", profileId: "demo-security", name: "Security", harness: "codex", status: "changes_requested" },
+				{ ...reviewer, id: "demo-round-built-in", harness: "claude-code", status: "running" },
+				{ ...reviewer, id: "demo-round-ui", profileId: "demo-ui-tester", name: "UI tester", harness: "claude-code", status: "waiting", queuePosition: 1 },
+			],
+		}],
+	};
 }
 
 function mockReviewTitle(prNumber: number): string {

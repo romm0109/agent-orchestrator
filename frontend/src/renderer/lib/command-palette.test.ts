@@ -360,6 +360,7 @@ const reviewState = (
 	prNumber,
 	prUrl: `https://github.com/o/r/pull/${prNumber}`,
 	status,
+	combined: { state: "not_reviewed", done: 0, total: 0 },
 	targetSha: "sha",
 	title: `PR ${prNumber}`,
 	...overrides,

@@ -133,6 +133,7 @@ const SETTINGS_ENTRIES: SettingsEntry[] = [
 	{ id: "manage-notifications", section: "notifications", label: "settings.notifications.manage", keywords: ["mute", "notification types", "machines"], when: "notificationsOn" },
 	{ id: "harness", section: "harness", label: "settings.harness", keywords: [] },
 	{ id: "connectors", section: "connectors", label: "settings.connectors", keywords: ["mcp", "mcp servers", "tools", "integrations"], when: "developerMode" },
+	{ id: "reviewers", section: "reviewers", label: "settings.reviewers", keywords: ["code review", "custom reviewer", "security review"] },
 	{ id: "remote-hosts", section: "remoteHosts", label: "settings.remoteHosts", keywords: [] },
 	{ id: "remote-enable", section: "remoteHosts", label: "remote.enable", keywords: ["remote access"] },
 	{ id: "saved-hosts", section: "remoteHosts", label: "remote.savedHosts", keywords: ["servers", "ssh"] },
