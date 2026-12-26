@@ -731,8 +731,9 @@ func launchedRun(runs, earlier []domain.ReviewRun, entry domain.RoundReviewer, r
 		if run.PRURL != entry.PRURL || run.ProfileID != entry.ProfileID {
 			continue
 		}
-		if slices.ContainsFunc(earlier, func(old domain.ReviewRun) bool { return old.ID == run.ID }) &&
-			!(reused && run.Status.IsActive() && run.TargetSHA == entry.TargetSHA && run.Harness == entry.Harness) {
+		existed := slices.ContainsFunc(earlier, func(old domain.ReviewRun) bool { return old.ID == run.ID })
+		joined := reused && run.Status.IsActive() && run.TargetSHA == entry.TargetSHA && run.Harness == entry.Harness
+		if existed && !joined {
 			continue
 		}
 		if newest.ID == "" || run.CreatedAt.After(newest.CreatedAt) {

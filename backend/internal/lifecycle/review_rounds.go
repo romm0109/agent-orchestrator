@@ -57,10 +57,10 @@ func (m *Manager) undeliveredRounds(ctx context.Context, id domain.SessionID) (r
 // lock.
 func (m *Manager) prepareRoundBatch(ctx context.Context, rec domain.SessionRecord) (ended []domain.ReviewRound, held bool, err error) {
 	rounds, open, err := m.undeliveredRounds(ctx, rec.ID)
-	if err != nil || len(rounds) == 0 {
+	store, ok := m.store.(reviewRoundStore)
+	if err != nil || len(rounds) == 0 || !ok {
 		return nil, false, err
 	}
-	store := m.store.(reviewRoundStore)
 	if err := m.restoreHeldBatch(ctx, store, rec.ID); err != nil {
 		return nil, false, err
 	}
@@ -81,10 +81,10 @@ func (m *Manager) prepareRoundBatch(ctx context.Context, rec domain.SessionRecor
 // finishRounds records rounds as delivered once id's batch is empty, and keeps
 // what is left of it stored otherwise.
 func (m *Manager) finishRounds(ctx context.Context, id domain.SessionID, rounds []domain.ReviewRound) error {
-	if len(rounds) == 0 {
+	store, ok := m.store.(reviewRoundStore)
+	if len(rounds) == 0 || !ok {
 		return nil
 	}
-	store := m.store.(reviewRoundStore)
 	if err := m.saveHeldBatch(ctx, store, id); err != nil || len(m.heldBatch(id)) > 0 {
 		return err
 	}
@@ -376,7 +376,8 @@ func (m *Manager) holdsQueued(ctx context.Context, id domain.SessionID, key, kin
 // takeBackQueued returns a nudge Chat dropped for an open round to id's batch.
 func (m *Manager) takeBackQueued(ctx context.Context, id domain.SessionID, target nudgeTarget, key, text string) error {
 	_, open, err := m.undeliveredRounds(ctx, id)
-	if err != nil || !open {
+	store, ok := m.store.(reviewRoundStore)
+	if err != nil || !open || !ok {
 		return err
 	}
 	if stale, _, err := m.nudgeStale(ctx, id, key); err != nil || stale {
@@ -402,7 +403,6 @@ func (m *Manager) takeBackQueued(ctx context.Context, id domain.SessionID, targe
 		return nil
 	}
 	m.addToBatch(id, target.prURL, prIdent(pr), pendingNudge{key: key, sig: sig, msg: strings.TrimPrefix(text, conflictFirst+"\n\n"), urgent: target.kind == "merge-conflict"})
-	store := m.store.(reviewRoundStore)
 	return errors.Join(m.restoreHeldBatch(ctx, store, id), m.saveHeldBatch(ctx, store, id))
 }
 
