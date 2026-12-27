@@ -13,6 +13,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors/errorstest"
 
 	workeragent "github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/claudecode"
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
@@ -385,6 +386,15 @@ func TestReviewRestoreCommandEmitsResumeWithPolicySystemPromptAndTask(t *testing
 	}
 	if contains(got.Argv, "--session-id") {
 		t.Fatalf("resume argv unexpectedly starts a fresh session: %#v", got.Argv)
+	}
+
+	capabilities := domain.ReviewerCapabilities{Commands: []string{"npm test"}}
+	allowed, disallowed := workeragent.ReviewerTools(capabilities, "/checkout")
+	got, ok, err = New().ReviewRestoreCommand(context.Background(), ports.ReviewInvocation{
+		ReviewerID: "review-w1", RunID: "run-3", AgentSessionID: persistedID, WorkspacePath: "/checkout", Prompt: "task", Capabilities: capabilities,
+	})
+	if err != nil || !ok || !containsSubsequence(got.Argv, []string{"--allowedTools", strings.Join(allowed, ",")}) || !containsSubsequence(got.Argv, []string{"--disallowedTools", strings.Join(disallowed, ",")}) {
+		t.Fatalf("resume with permissions = %#v, ok=%v, err=%v; want the current ones", got.Argv, ok, err)
 	}
 }
 

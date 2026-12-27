@@ -194,7 +194,7 @@ func (r *Reviewer) ReviewMessage(_ context.Context, inv ports.ReviewInvocation) 
 }
 
 // ReviewRestoreCommand resumes the reviewer Claude Code conversation captured
-// from hooks, reapplying the same read-only tool policy as a fresh review launch.
+// from hooks, reapplying the same tool policy as a fresh review launch.
 func (r *Reviewer) ReviewRestoreCommand(ctx context.Context, inv ports.ReviewInvocation) (ports.ReviewCommandSpec, bool, error) {
 	if migratedID, ok, err := r.restoreSessionID(ctx, inv); err != nil {
 		return ports.ReviewCommandSpec{}, false, err
@@ -203,10 +203,11 @@ func (r *Reviewer) ReviewRestoreCommand(ctx context.Context, inv ports.ReviewInv
 	} else if migratedID != "" {
 		inv.AgentSessionID = migratedID
 	}
+	allowedTools, disallowedTools := workeragent.ReviewerTools(inv.Capabilities, inv.WorkspacePath)
 	cmd, ok, err := agentrestore.Command(ctx, r.agent, inv, agentrestore.Options{
 		Permissions:     ports.PermissionModeDefault,
-		AllowedTools:    workeragent.ReviewerAllowedTools,
-		DisallowedTools: workeragent.ReviewerDisallowedTools,
+		AllowedTools:    allowedTools,
+		DisallowedTools: disallowedTools,
 	})
 	if err != nil || !ok {
 		return cmd, ok, err

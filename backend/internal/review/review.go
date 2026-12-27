@@ -12,6 +12,7 @@ import (
 	stdctx "context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -669,6 +670,15 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 		if capabilities.LiveTesting && strings.Contains(due[0].PRURL, "/-/merge_requests/") {
 			return TriggerResult{}, errors.Errorf("%w: Orchestrator can post a live tester's review on GitHub only", ErrInvalid)
 		}
+		if capabilities.NeedsCheckout() && hasReview {
+			if err := e.removeEndedEnvironments(ctx, reviewRow); err != nil {
+				return TriggerResult{}, errors.Errorf("clean up after the previous review: %w", err)
+			}
+			if reviewRow, hasReview, err = e.store.GetReviewBySessionAndReviewer(ctx, workerID, reviewer); err != nil {
+				return TriggerResult{}, err
+			}
+			previousReview = reviewRow
+		}
 	}
 
 	var checkout string
@@ -709,7 +719,20 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 	}
 	staleLaunchPolicy := hasReview && selectedMode != domain.ReviewerInterfaceChat && reviewRow.ReviewerHandleID != "" &&
 		!e.launcherPolicyCurrent(ctx, harness, reviewRow.ReviewerHandleID, reviewRow.ReviewerLaunchID)
-	replaceSurface := hasConfigOverride || profileEdited(opts.Profile, runs, hadRunningReviewer) || replaceWorkspaceSurface || staleLaunchPolicy || replacePermissions
+	edited := profileEdited(opts.Profile, runs, hadRunningReviewer)
+	if len(due) > 0 && edited && reviewRow.AgentSessionID != "" {
+		// Now, so that no later attempt reopens it if this launch fails.
+		if _, err := e.store.UpdateReviewAgentSessionID(ctx, reviewRow.ID, ""); err != nil {
+			return TriggerResult{}, err
+		}
+		reviewRow.AgentSessionID = ""
+		previousReview.AgentSessionID = ""
+	}
+	replaceConversation := hasConfigOverride || edited || replaceWorkspaceSurface || staleLaunchPolicy ||
+		(replacePermissions && lastRunFailed(runs, reviewer))
+	// Permissions are applied at launch, so a new process can continue the
+	// same conversation.
+	replaceSurface := replaceConversation || replacePermissions
 	now := e.clock()
 	reviewRow, err = e.upsertReview(ctx, worker, reviewer, reviewRow.ReviewerHandleID, reviewRow.AgentSessionID, reviewRow.ReviewerLaunchID, "", domain.ActivityActive, now)
 	if err != nil {
@@ -900,13 +923,13 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 	queueRuns = append(queueRuns, created...)
 	queue := reviewQueue(queueRuns)
 	launchRun := queueRuns[0]
-	freshReviewer := replaceSurface || (modelChanged && !keepServingReviewer)
+	freshReviewer := replaceConversation || (modelChanged && !keepServingReviewer)
 	launchAgentSessionID := reviewRow.AgentSessionID
 	if freshReviewer || selectedMode == domain.ReviewerInterfaceChat {
 		launchAgentSessionID = ""
 	}
 	persistedAgentSessionID := launchAgentSessionID
-	if !freshReviewer && reviewRow.ReviewerHandleID != "" && reviewerPaneReusable(reviewRow, hadRunningReviewer) {
+	if !freshReviewer && !replaceSurface && reviewRow.ReviewerHandleID != "" && reviewerPaneReusable(reviewRow, hadRunningReviewer) {
 		alive, err := e.launcher.Alive(ctx, reviewRow.ReviewerHandleID, reviewRow.ReviewerLaunchID)
 		if err != nil {
 			return TriggerResult{}, failRuns(domain.ReviewFailureLaunchFailed, err)
@@ -973,12 +996,20 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 		launchSpec.ProfileInstructions = profileInstructions
 		launchSpec.DeferInitialMessage = deferInitialMessage
 		launchSpec.Capabilities = capabilities
+		if capabilities.LiveTesting {
+			launchSpec.LastLiveTest = lastLiveTest(opts.Profile, runs, launchRun)
+		}
 		if capabilities.NeedsCheckout() {
 			environment, err = e.prepareEnvironment(ctx, worker.ProjectID, launchSpec, pullRequestsByURL(trackedPRs)[launchRun.PRURL])
 			if err != nil {
 				return TriggerResult{}, rollbackReplacement(errors.Errorf("prepare the reviewer's checkout: %w", err))
 			}
 			launchSpec.Environment = environment
+			if environment.moved {
+				freshReviewer = true
+				launchSpec.AgentSessionID = ""
+				persistedAgentSessionID = ""
+			}
 		}
 		if staleLaunchPolicy && !modeChanging && reviewerHandleName(previousHandleID) == reviewerHandleID(launchSpec) {
 			launchSpec.ReplaceTerminalHandleID = previousHandleID
@@ -1414,6 +1445,37 @@ func profileEdited(profile *domain.ReviewerProfile, runs []domain.ReviewRun, run
 		}
 	}
 	return len(runs) > 0
+}
+
+// lastRunFailed reports whether the reviewer's newest pass failed. Its
+// conversation may be what broke, so a reviewer that restarts for every pass
+// must not reopen it.
+func lastRunFailed(runs []domain.ReviewRun, reviewer domain.ReviewerKey) bool {
+	last, ok := newestRun(reviewRunsForReviewer(runs, reviewer))
+	return ok && last.Status == domain.ReviewRunFailed
+}
+
+// lastLiveTest returns the live tester's newest finished review of the pull
+// request, unless its settings changed since or it tested the same commit.
+func lastLiveTest(profile *domain.ReviewerProfile, runs []domain.ReviewRun, next domain.ReviewRun) domain.ReviewRun {
+	var finished []domain.ReviewRun
+	for _, run := range reviewRunsForReviewer(runs, next.Key()) {
+		if run.PRURL == next.PRURL && run.Status == domain.ReviewRunCompleted && run.Body != "" {
+			finished = append(finished, run)
+		}
+	}
+	last, ok := newestRun(finished)
+	if !ok || last.TargetSHA == next.TargetSHA || last.CreatedAt.Before(profile.UpdatedAt) {
+		return domain.ReviewRun{}
+	}
+	return last
+}
+
+func newestRun(runs []domain.ReviewRun) (domain.ReviewRun, bool) {
+	if len(runs) == 0 {
+		return domain.ReviewRun{}, false
+	}
+	return slices.MaxFunc(runs, func(a, b domain.ReviewRun) int { return a.CreatedAt.Compare(b.CreatedAt) }), true
 }
 
 // HasRunningRun reports whether the reviewer has an active pass on any head.
