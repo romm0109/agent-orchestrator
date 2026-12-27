@@ -19,9 +19,9 @@ import (
 const watchScript = `(cat <&3 >/dev/null; "$0" exec "$1" sh -c '
 pid=$(cat "$0" 2>/dev/null) || exit 0
 rm -f "$0"
-kill -0 "$pid" 2>/dev/null && kill -TERM -- "-$pid" 2>/dev/null || exit 0
-for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 -- "-$pid" 2>/dev/null || exit 0; sleep 0.1; done
-kill -KILL -- "-$pid"' "$2") >/dev/null 2>&1 &`
+kill -0 "$pid" 2>/dev/null && kill -TERM "-$pid" 2>/dev/null || exit 0
+for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 "-$pid" 2>/dev/null || exit 0; sleep 0.1; done
+kill -KILL "-$pid"' "$2") >/dev/null 2>&1 &`
 
 const enterScript = `echo $$ >"$0"; exec "$@"`
 
