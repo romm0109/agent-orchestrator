@@ -27,7 +27,7 @@ Docker mode. Agents, their sign-in and clean-up are under Settings > Docker.
 | `ao docker setup try <file>` | Build and run a setup in a throwaway container: packages, services, sample data, apps, then tests. Waits, and exits with an error when a step fails |
 | `ao docker setup propose <file>` | Save a setup for the user to approve |
 | `ao docker setup approve <version>`, `decline <version>` | Only the user can. From an agent it exits 3 or fails with `DOCKER_SETUP_USER_ONLY` |
-| `ao docker services [--reset]` | In a worker: start its services and load the sample data. `--reset` deletes this worker's data first |
+| `ao docker services [--reset]` | In a worker, a live tester or a reviewer that may run commands: start its services and load the sample data. `--reset` deletes this worker's data first |
 | `ao docker status` | Whether Docker runs, the workers' containers, the free disk space and what can be removed |
 | `ao docker clean [--all] [--logins]` | Remove what closed workers left, unused images and old copies. Never a clone, or the data of a worker that still exists |
 | `ao docker worktree <session>` | Only the user can. Start a worker that waits for its first container in a worktree instead |

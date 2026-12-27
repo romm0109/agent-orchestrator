@@ -28,17 +28,24 @@ func FromContainer(remoteAddr string) bool {
 	return ok
 }
 
+// Session returns the session whose container a request to the daemon came from, or "".
+func Session(remoteAddr string) string {
+	value, _ := fromContainers.Load(remoteAddr)
+	session, _ := value.(string)
+	return session
+}
+
 func http2Only() *http.Protocols {
 	protocols := new(http.Protocols)
 	protocols.SetUnencryptedHTTP2(true)
 	return protocols
 }
 
-// Serve passes a container's connections to the daemon's port until in ends.
-func Serve(ctx context.Context, in io.Reader, out io.WriteCloser, port int, ready func()) {
+// Serve passes the connections of the session's container to the daemon's port until in ends.
+func Serve(ctx context.Context, in io.Reader, out io.WriteCloser, port int, session string, ready func()) {
 	mux := http.NewServeMux()
 	mux.HandleFunc(readyPath, func(http.ResponseWriter, *http.Request) { ready() })
-	mux.HandleFunc(tunnelPath, func(w http.ResponseWriter, r *http.Request) { tunnel(w, r, port) })
+	mux.HandleFunc(tunnelPath, func(w http.ResponseWriter, r *http.Request) { tunnel(w, r, port, session) })
 	listener := &pipeListener{conn: make(chan net.Conn, 1), closed: make(chan struct{})}
 	listener.conn <- &pipeConn{Reader: in, Writer: out, close: func() error {
 		_ = listener.Close()
@@ -74,7 +81,7 @@ func (l *pipeListener) Close() error {
 
 func (*pipeListener) Addr() net.Addr { return pipeAddr{} }
 
-func tunnel(w http.ResponseWriter, r *http.Request, port int) {
+func tunnel(w http.ResponseWriter, r *http.Request, port int, session string) {
 	conn, err := (&net.Dialer{}).DialContext(r.Context(), "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
@@ -82,7 +89,7 @@ func tunnel(w http.ResponseWriter, r *http.Request, port int) {
 	}
 	defer func() { _ = conn.Close() }()
 	address := conn.LocalAddr().String()
-	fromContainers.Store(address, true)
+	fromContainers.Store(address, session)
 	defer fromContainers.Delete(address)
 	stop := context.AfterFunc(r.Context(), func() { _ = conn.Close() })
 	defer stop()

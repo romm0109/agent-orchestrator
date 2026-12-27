@@ -214,6 +214,8 @@ type ReviewInvocation struct {
 	// ShellEnv must reach the shell commands of a reviewer with its own
 	// checkout, for a CLI that filters its commands' environment.
 	ShellEnv map[string]string
+	// LoginEnv points at the agent's login in the reviewer's own container.
+	LoginEnv map[string]string
 	// DataDir is AO's owned state root. Reviewer prelaunch hooks may use it for
 	// profile installation but must not write outside AO/workspace boundaries.
 	DataDir string
@@ -279,4 +281,10 @@ type ReviewCommandSpec struct {
 // adapter is registered for that harness.
 type ReviewerResolver interface {
 	Reviewer(harness domain.ReviewerHarness) (Reviewer, bool)
+}
+
+// ReviewerFolders is implemented by adapters that keep files of their own for a
+// reviewer below the data directory. Its container shares only these.
+type ReviewerFolders interface {
+	ReviewFolders(dataDir, reviewerID string) []string
 }

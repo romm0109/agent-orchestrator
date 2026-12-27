@@ -86,17 +86,17 @@ func (e *Engine) connect(ctx context.Context, container, session string) error {
 	if !ok {
 		b = &bridge{ready: make(chan struct{})}
 		e.bridges[container] = b
-		go e.serveBridge(container, b)
+		go e.serveBridge(container, session, b)
 	}
 	e.bridgeMu.Unlock()
 	return b.wait(ctx)
 }
 
-func (e *Engine) serveBridge(container string, b *bridge) {
+func (e *Engine) serveBridge(container, session string, b *bridge) {
 	retry := bridgeRetryFirst
 	for {
 		started := time.Now()
-		err := e.runBridge(container, b)
+		err := e.runBridge(container, session, b)
 		b.setReady(false)
 		if e.ctx.Err() != nil || b.stopping.Load() || !e.running(container) {
 			e.bridgeMu.Lock()
@@ -126,7 +126,7 @@ func (e *Engine) running(container string) bool {
 	return err != nil || state == "running"
 }
 
-func (e *Engine) runBridge(container string, b *bridge) error {
+func (e *Engine) runBridge(container, session string, b *bridge) error {
 	binary, err := dockerBinary()
 	if err != nil {
 		return err
@@ -146,7 +146,7 @@ func (e *Engine) runBridge(container string, b *bridge) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	containerlink.Serve(e.ctx, stdout, stdin, e.opts.Port, func() { b.setReady(true) })
+	containerlink.Serve(e.ctx, stdout, stdin, e.opts.Port, session, func() { b.setReady(true) })
 	_ = stdin.Close()
 	if err := cmd.Wait(); err != nil {
 		return errors.Errorf("%w: %s", err, tail(stderr.String(), 500))

@@ -26,6 +26,7 @@ const (
 	reviewObserveGrace = 3 * time.Minute
 	reviewerBusyDelay  = 10 * time.Second
 	installActiveDelay = 30 * time.Second
+	containerStartWait = 20 * time.Second
 	cancelRunTimeout   = time.Minute
 
 	skipInQueue        = "waiting_in_queue"
@@ -773,6 +774,9 @@ func (s *Service) settleLaunch(entry *domain.RoundReviewer, run domain.ReviewRun
 		requeue(entry, nil)
 	case errors.Is(launchErr, reviewcore.ErrHarnessInstallActive):
 		requeue(entry, later(installActiveDelay))
+	case errors.Is(launchErr, ports.ErrDockerUnavailable), errors.Is(launchErr, ports.ErrDockerDiskFull):
+		requeue(entry, later(installActiveDelay))
+		entry.Detail = oneLineError(launchErr)
 	case errors.Is(launchErr, ports.ErrChatUsageLimited):
 		failReviewer(entry, domain.ReviewFailureRateLimited, failureText(domain.ReviewFailureRateLimited, entry.Harness), now)
 	case started:
@@ -857,6 +861,10 @@ func (s *Service) requestReview(ctx context.Context, workerID domain.SessionID, 
 	var launchErr error
 	for _, launch := range launches {
 		if slices.ContainsFunc(launch.entries, func(id string) bool { return slices.Contains(entries, id) }) {
+			if s.engine != nil && s.engine.UsesContainer(ctx, workerID) {
+				result, started, launchErr = s.runContainerLaunch(ctx, launch)
+				continue
+			}
 			result, launchErr = s.runLaunch(ctx, launch)
 			started = true
 			continue
@@ -870,7 +878,8 @@ func (s *Service) requestReview(ctx context.Context, workerID domain.SessionID, 
 	waiting := false
 	for _, round := range all {
 		for _, entry := range round.Reviewers {
-			waiting = waiting || (slices.Contains(entries, entry.ID) && entry.Status == domain.RoundReviewerWaiting)
+			starting := entry.Status == domain.RoundReviewerRunning && entry.RunID == "" && launchErr == nil && !started
+			waiting = waiting || (slices.Contains(entries, entry.ID) && (entry.Status == domain.RoundReviewerWaiting || starting))
 		}
 	}
 	if launchErr != nil && !waiting {
@@ -889,6 +898,25 @@ func (s *Service) requestReview(ctx context.Context, workerID domain.SessionID, 
 		return result, err
 	}
 	return result, nil
+}
+
+// runContainerLaunch does not keep the caller waiting for a container that takes
+// long to build. The review then starts by itself.
+func (s *Service) runContainerLaunch(ctx context.Context, launch reviewLaunch) (result reviewcore.TriggerResult, done bool, err error) {
+	finished := make(chan struct{})
+	var launched reviewcore.TriggerResult
+	var launchErr error
+	s.rounds.launches.Go(func() {
+		defer close(finished)
+		launched, launchErr = s.runLaunch(context.WithoutCancel(ctx), launch)
+	})
+	select {
+	case <-finished:
+		return launched, true, launchErr
+	case <-time.After(containerStartWait):
+	case <-ctx.Done():
+	}
+	return reviewcore.TriggerResult{}, false, nil
 }
 
 func (s *Service) queueReviews(ctx context.Context, workerID domain.SessionID, opts reviewcore.TriggerOptions, plan reviewcore.TriggerPlan) ([]string, []reviewLaunch, error) {

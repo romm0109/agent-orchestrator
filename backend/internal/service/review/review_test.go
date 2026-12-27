@@ -1501,3 +1501,39 @@ func TestSubmitLiveTestPostsOnceForTheTester(t *testing.T) {
 		}
 	})
 }
+
+func TestPostContainerReviewPostsOnlyItsOwnReview(t *testing.T) {
+	const prURL = "https://github.com/o/r/pull/1"
+	valid := ContainerReview{Endpoint: "repos/o/r/pulls/1/reviews", Event: "COMMENT", CommitSHA: "sha1", Body: "Looks good."}
+	cases := []struct {
+		name   string
+		status domain.ReviewRunStatus
+		edit   func(*ContainerReview)
+		posted int
+	}{
+		{"its own pull request and commit", domain.ReviewRunRunning, func(*ContainerReview) {}, 1},
+		{"another pull request", domain.ReviewRunRunning, func(r *ContainerReview) { r.Endpoint = "repos/o/r/pulls/2/reviews" }, 0},
+		{"another repository", domain.ReviewRunRunning, func(r *ContainerReview) { r.Endpoint = "repos/o/other/pulls/1/reviews" }, 0},
+		{"another commit", domain.ReviewRunRunning, func(r *ContainerReview) { r.CommitSHA = "sha2" }, 0},
+		{"an approval", domain.ReviewRunRunning, func(r *ContainerReview) { r.Event = "APPROVE" }, 0},
+		{"an ended review", domain.ReviewRunCompleted, func(*ContainerReview) {}, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			st := &fakeStore{
+				ok:  true,
+				run: domain.ReviewRun{ID: "run-1", SessionID: "mer-1", PRURL: prURL, TargetSHA: "sha1", Status: tc.status},
+				prs: []domain.PullRequest{{URL: prURL, Number: 1, Provider: "github", Host: "github.com", Repo: "o/r", HeadSHA: "sha1"}},
+			}
+			poster := &fakeReviewPoster{}
+			engine := reviewcore.New(reviewcore.Deps{Launcher: reviewcore.NewLauncher(nil, nil, t.TempDir())})
+			svc := New(engine, st, WithReviewPoster(poster))
+			review := valid
+			tc.edit(&review)
+			_, err := svc.PostContainerReview(context.Background(), reviewcore.ContainerReviewer{WorkerID: "mer-1", ReviewID: "r1", RunID: "run-1"}, review)
+			if len(poster.requests) != tc.posted || (tc.posted == 0) != errors.Is(err, ErrInvalid) {
+				t.Fatalf("posted %+v, err = %v; want %d posted", poster.requests, err, tc.posted)
+			}
+		})
+	}
+}

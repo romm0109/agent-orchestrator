@@ -20,6 +20,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/harnessendpoint"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	aoprocess "github.com/aoagents/agent-orchestrator/backend/internal/process"
 	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
 )
@@ -51,7 +52,17 @@ type Environment struct {
 	LiveTesting bool             `json:"liveTesting"`
 	Port        int              `json:"port,omitempty"`
 	CreatedAt   time.Time        `json:"createdAt"`
+	// Container is the session name of a Docker mode reviewer's own container.
+	Container domain.SessionID `json:"container,omitempty"`
+	ProjectID domain.ProjectID `json:"projectId,omitempty"`
+	// Checkout is the reviewed repository in that container's clone.
+	Checkout string `json:"checkout,omitempty"`
 
+	harness         domain.ReviewerHarness
+	containerRoot   string
+	containerEnv    map[string]string
+	containerApps   *domain.DockerSetup
+	targetBranch    string
 	baseSHA         string
 	lastTest        domain.ReviewRun
 	browserDir      string
@@ -60,7 +71,12 @@ type Environment struct {
 	appInstructions string
 }
 
-func (e *Environment) checkout() string { return filepath.Join(e.root, "checkout") }
+func (e *Environment) checkout() string {
+	if e.Checkout != "" {
+		return e.Checkout
+	}
+	return filepath.Join(e.root, "checkout")
+}
 
 func (e *Environment) composeProject() string {
 	return "ao-review-" + strings.ToLower(filepath.Base(e.root))
@@ -84,7 +100,11 @@ func (l *agentLauncher) PrepareEnvironment(ctx context.Context, spec LaunchSpec,
 	if strings.TrimSpace(l.dataDir) == "" {
 		return nil, errors.New("reviewer checkout data directory is required")
 	}
-	ctx, cancel := context.WithTimeout(ctx, environmentPrepareTimeout)
+	timeout := environmentPrepareTimeout
+	if spec.Commits != nil {
+		timeout = containerPrepareTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	if err := os.MkdirAll(l.environmentsRoot(), 0o700); err != nil {
 		return nil, errors.Errorf("create reviewer checkout directory: %w", err)
@@ -105,9 +125,18 @@ func (l *agentLauncher) PrepareEnvironment(ctx context.Context, spec LaunchSpec,
 	env := &Environment{
 		root: root, moved: moved, LaunchID: spec.LaunchID, ReviewID: spec.ReviewSessionID, WorkerID: spec.WorkerID, RunID: spec.RunID,
 		LiveTesting: spec.Capabilities.LiveTesting, CreatedAt: time.Now().UTC(),
-		prTitle: pr.Title, appInstructions: strings.TrimSpace(appInstructions),
+		prTitle: pr.Title, appInstructions: strings.TrimSpace(appInstructions), targetBranch: pr.TargetBranch,
 	}
-	if err := l.fillEnvironment(ctx, env, spec, pr); err != nil {
+	fill := l.fillEnvironment
+	if spec.Commits != nil {
+		fill = l.fillContainer
+	}
+	if err := fill(ctx, env, spec, pr); err != nil {
+		if env.Container != "" {
+			if removeErr := l.removeContainer(context.WithoutCancel(ctx), env); removeErr != nil {
+				return nil, errors.Join(err, removeErr)
+			}
+		}
 		if removeErr := removeTree(root); removeErr != nil {
 			err = errors.Join(err, removeErr)
 		}
@@ -135,18 +164,25 @@ func (l *agentLauncher) fillEnvironment(ctx context.Context, env *Environment, s
 		env.Port = port
 		env.browserDir, env.hasBrowser = l.browser()
 	}
-	raw, err := json.Marshal(env)
-	if err != nil {
-		return errors.Errorf("encode reviewer checkout manifest: %w", err)
-	}
-	if err := harnessendpoint.WriteFileAtomic(filepath.Join(env.root, environmentManifest), raw); err != nil {
-		return errors.Errorf("write reviewer checkout manifest: %w", err)
+	if err := env.save(); err != nil {
+		return err
 	}
 	if err := env.cloneCheckout(ctx, spec.WorkspacePath, spec.TargetSHA, pr.BaseSHA); err != nil {
 		return err
 	}
 	if last := spec.LastLiveTest; last.TargetSHA != "" && env.ensureCommit(ctx, last.TargetSHA) == nil {
 		env.lastTest = last
+	}
+	return nil
+}
+
+func (e *Environment) save() error {
+	raw, err := json.Marshal(e)
+	if err != nil {
+		return errors.Errorf("encode reviewer checkout manifest: %w", err)
+	}
+	if err := harnessendpoint.WriteFileAtomic(filepath.Join(e.root, environmentManifest), raw); err != nil {
+		return errors.Errorf("write reviewer checkout manifest: %w", err)
 	}
 	return nil
 }
@@ -247,6 +283,9 @@ func (l *agentLauncher) browser() (dir string, found bool) {
 // shellEnv is what a live tester's processes get on top of the usual reviewer
 // environment. It withholds the user's Git and GitHub logins.
 func (e *Environment) shellEnv() map[string]string {
+	if e.Container != "" {
+		return e.containerShellEnv()
+	}
 	if !e.LiveTesting {
 		return nil
 	}
@@ -268,12 +307,10 @@ func (e *Environment) shellEnv() map[string]string {
 		"AGENT_BROWSER_SESSION":    "live",
 		"AGENT_BROWSER_CONFIG":     filepath.Join(e.root, "browser", "config.json"),
 	}
-	for _, name := range []string{
-		"SSH_AUTH_SOCK", "GIT_ASKPASS", "SSH_ASKPASS",
-		"GITHUB_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "GITHUB_PAT", "AO_GITHUB_TOKEN", "COPILOT_GITHUB_TOKEN",
-		"GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN", "GLAB_TOKEN", "OAUTH_TOKEN", "AO_GITLAB_TOKEN", "AO_GITLAB_HOST_TOKENS", "CI_JOB_TOKEN",
-	} {
-		env[name] = ""
+	for _, name := range ports.GitLoginEnv {
+		if _, set := env[name]; !set {
+			env[name] = ""
+		}
 	}
 	return env
 }
@@ -315,6 +352,11 @@ func (l *agentLauncher) Environments() ([]*Environment, error) {
 func (l *agentLauncher) RemoveEnvironment(ctx context.Context, env *Environment) error {
 	if env.LaunchID != "" {
 		if err := l.stopStrays(ctx, env); err != nil {
+			return err
+		}
+	}
+	if env.Container != "" {
+		if err := l.removeContainer(ctx, env); err != nil {
 			return err
 		}
 	}

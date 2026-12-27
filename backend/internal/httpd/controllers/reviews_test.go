@@ -186,6 +186,14 @@ func (f *fakeReviewService) SubmitMany(_ context.Context, _ domain.SessionID, re
 	return runs, nil
 }
 
+func (*fakeReviewService) ContainerReviewer(domain.SessionID) (reviewcore.ContainerReviewer, bool, error) {
+	return reviewcore.ContainerReviewer{}, false, nil
+}
+
+func (*fakeReviewService) PostContainerReview(context.Context, reviewcore.ContainerReviewer, reviewsvc.ContainerReview) (string, error) {
+	return "", nil
+}
+
 func (f *fakeReviewService) List(context.Context, domain.SessionID) (reviewcore.SessionReviews, error) {
 	return f.list, nil
 }

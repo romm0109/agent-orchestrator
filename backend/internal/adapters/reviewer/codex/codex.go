@@ -10,6 +10,7 @@ import (
 
 	workeragent "github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/codex"
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/reviewer/agentrestore"
+	"github.com/aoagents/agent-orchestrator/backend/internal/box"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -173,7 +174,7 @@ func codexCapabilityArgs(ctx context.Context, argv []string, inv ports.ReviewInv
 
 func codexSandboxArgs(inv ports.ReviewInvocation) []string {
 	sandbox := "read-only"
-	if inv.Capabilities.LiveTesting {
+	if inv.Capabilities.LiveTesting || box.DockerRoot(inv.WorkspacePath) != "" {
 		sandbox = "danger-full-access"
 	}
 	args := append([]string{"--sandbox", sandbox}, workeragent.ReviewerShellOverrides(inv.ShellEnv)...)

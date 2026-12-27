@@ -316,6 +316,7 @@ type sessionLifecycle interface {
 	CleanDocker(ctx context.Context, clean ports.DockerClean) ([]ports.DockerRemovable, error)
 	UseWorktreeInstead(ctx context.Context, id domain.SessionID) error
 	DockerProjectEnv(ctx context.Context, id domain.ProjectID) (map[string]string, error)
+	StartDockerReview(ctx context.Context, id domain.SessionID) (ports.ContainerApps, error)
 	TryDockerSetup(ctx context.Context, project domain.ProjectID, id domain.SessionID, setup domain.DockerSetup) (int64, error)
 	SetComputerUseRemote(target func(context.Context) (hostID, label string))
 	SetComputerUseBinding(bind func(sessionID, target string))
@@ -526,6 +527,7 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 		RuleFiles:  gitWS,
 		Launcher: reviewcore.NewLauncher(reviewers, runtime, cfg.DataDir,
 			reviewcore.WithRunFilePath(cfg.RunFilePath),
+			reviewcore.WithContainers(mgr),
 			reviewcore.WithComposeReaper(dockerreap.New().ReapComposeProject),
 			reviewcore.WithAgentAuth(reviewerAgentAuth{readiness: agentReadiness}),
 			reviewcore.WithReviewerChat(reviewerChat)),

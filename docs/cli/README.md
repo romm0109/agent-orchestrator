@@ -789,7 +789,8 @@ waits for its first container in a worktree instead; only the user can.
 container, `ao docker agents ls` shows the last result, and
 `ao docker agents login <agent>` signs in to one agent for containers only.
 `ao container-exec`, `ao container-bridge`, `ao container-forward` and
-`ao container-check` are hidden commands that the daemon runs for it.
+`ao container-check` are hidden commands that the daemon runs for it. `ao review gh`
+is hidden too: it stands in for `gh` in a reviewer's container.
 
 A spawned session's permission mode is `--permission` when given, otherwise
 the project's setting for the role (`<role>.agentConfig.permissions`, then

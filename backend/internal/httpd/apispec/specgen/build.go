@@ -979,6 +979,10 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"DomainLiveTestReport":                        "LiveTestReport",
 	"DomainLiveTestFinding":                       "LiveTestFinding",
 	"ControllersSubmitReviewInput":                "SubmitReviewInput",
+	"ControllersPostReviewInput":                  "PostReviewInput",
+	"ControllersPostReviewDetail":                 "PostReviewDetail",
+	"ControllersPostReviewComment":                "PostReviewComment",
+	"ControllersPostReviewResponse":               "PostReviewResponse",
 	// domain review entities
 	"DomainReviewRun":                  "ReviewRun",
 	"ReviewPRReviewState":              "PRReviewState",
@@ -5006,6 +5010,20 @@ func reviewOperations() []operation {
 			resps: []respUnit{
 				{http.StatusOK, controllers.ReviewRunResponse{}},
 				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusUnprocessableEntity, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/reviews/post", id: "postReview", tag: "reviews",
+			summary:    "Post the review of a reviewer in a container, which has no GitHub login",
+			pathParams: []any{controllers.SessionIDParam{}},
+			reqBody:    controllers.PostReviewInput{},
+			resps: []respUnit{
+				{http.StatusOK, controllers.PostReviewResponse{}},
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusForbidden, envelope.APIError{}},
 				{http.StatusUnprocessableEntity, envelope.APIError{}},
 				{http.StatusNotFound, envelope.APIError{}},
 				{http.StatusNotImplemented, envelope.APIError{}},

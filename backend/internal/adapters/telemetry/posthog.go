@@ -112,6 +112,7 @@ var remoteCommandTokens = map[string]struct{}{
 	"fork":             {},
 	"frame":            {},
 	"get":              {},
+	"gh":               {},
 	"help":             {},
 	"highlight":        {},
 	"history":          {},

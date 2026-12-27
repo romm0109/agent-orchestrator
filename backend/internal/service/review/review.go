@@ -91,6 +91,8 @@ type Manager interface {
 	ApplyReviewActivitySignal(ctx context.Context, reviewSessionID string, signal ActivitySignal) error
 	Submit(ctx context.Context, workerID domain.SessionID, runID string, verdict domain.ReviewVerdict, body, githubReviewID string) (domain.ReviewRun, error)
 	SubmitMany(ctx context.Context, workerID domain.SessionID, reviews []SubmittedReview) ([]domain.ReviewRun, error)
+	ContainerReviewer(container domain.SessionID) (reviewcore.ContainerReviewer, bool, error)
+	PostContainerReview(ctx context.Context, reviewer reviewcore.ContainerReviewer, review ContainerReview) (string, error)
 	List(ctx context.Context, workerID domain.SessionID) (reviewcore.SessionReviews, error)
 	CapabilitySupport(harness domain.ReviewerHarness) ports.ReviewerCapabilitySupport
 }
@@ -770,6 +772,11 @@ func (s *Service) triggerWithOptions(
 			"trigger":    string(source),
 		})
 		return reviewcore.TriggerResult{}, err
+	}
+	if s.engine != nil {
+		if err := s.engine.WarmContainer(ctx, workerID, opts); err != nil {
+			return reviewcore.TriggerResult{}, err
+		}
 	}
 	usesCodex := s.codexReviewUsesCodex(ctx, workerID, harness)
 	var release func()

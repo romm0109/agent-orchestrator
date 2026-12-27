@@ -88,7 +88,9 @@ their own terminal: it is interactive.
 - The container sees only that clone and copies of the agent's settings and the
   agent's and GitHub logins.
   Other folders, SSH keys and Docker itself are out of reach. The internet is not.
-- It cannot be forked, moved, reviewed, given subagents or switched to
+- Its reviewers each get a container of their own, with the commit under review and
+  no Git or GitHub login. Orchestrator posts their review.
+- It cannot be forked, moved, given subagents or switched to
   another agent, and orchestrators and standalone sessions cannot use it. These
   fail with `DOCKER_UNSUPPORTED` or `FORK_DOCKER`.
 

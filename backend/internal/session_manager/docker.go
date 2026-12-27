@@ -36,6 +36,10 @@ type DockerEngine interface {
 	BeginTry(session domain.SessionID, harness domain.AgentHarness, setup domain.DockerSetup) error
 	RunTry(ctx context.Context, root string) (int64, error)
 	EndTry(ctx context.Context, session domain.SessionID) error
+	WarmReview(ctx context.Context, project domain.ProjectID, harness domain.AgentHarness, spec ports.DockerReviewSpec) error
+	BeginReview(session domain.SessionID, harness domain.AgentHarness, spec ports.DockerReviewSpec) error
+	StartApps(ctx context.Context, root string, apps []string) (ports.ContainerApps, error)
+	StartServices(ctx context.Context, root string, reset bool) (ports.ContainerApps, error)
 }
 
 // SetDocker installs the engine for Docker mode sessions.

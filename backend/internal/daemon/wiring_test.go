@@ -1158,6 +1158,10 @@ func (*fakeSessionLifecycle) UseWorktreeInstead(context.Context, domain.SessionI
 	return nil
 }
 
+func (*fakeSessionLifecycle) StartDockerReview(context.Context, domain.SessionID) (ports.ContainerApps, error) {
+	return ports.ContainerApps{}, nil
+}
+
 func (*fakeSessionLifecycle) TryDockerSetup(context.Context, domain.ProjectID, domain.SessionID, domain.DockerSetup) (int64, error) {
 	return 0, nil
 }

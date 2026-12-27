@@ -460,9 +460,7 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 	if box.Root(worker.Metadata.WorkspacePath) != "" {
 		return TriggerResult{}, errors.Errorf("%w: %w", ErrInvalid, ports.ErrWalledUnsupported)
 	}
-	if box.DockerRoot(worker.Metadata.WorkspacePath) != "" {
-		return TriggerResult{}, errors.Errorf("%w: %w", ErrInvalid, ports.ErrDockerUnsupported)
-	}
+	docker := box.DockerRoot(worker.Metadata.WorkspacePath) != ""
 
 	trackedPRs, err := e.prs.ListPRsBySession(ctx, workerID)
 	if err != nil {
@@ -570,9 +568,9 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 	if selectedMode == "" {
 		selectedMode = e.launcher.InterfaceMode(harness)
 	}
-	if !capabilities.IsZero() {
+	if !capabilities.IsZero() || docker {
 		// Only the terminal launch applies a reviewer's own permissions.
-		if mode == domain.ReviewerInterfaceChat {
+		if mode == domain.ReviewerInterfaceChat && !docker {
 			return TriggerResult{}, errors.Errorf("%w: a reviewer with extra permissions runs in a terminal, not Chat", ErrInvalid)
 		}
 		selectedMode = domain.ReviewerInterfaceTUI
@@ -699,9 +697,10 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 		return TriggerResult{Plan: plan, Reviews: reviews, Runs: runs}, nil
 	}
 	previousReview := reviewRow
+	ownCheckout := docker || capabilities.NeedsCheckout()
 	// Permissions are fixed when a reviewer starts, so one that has any never
 	// takes another task, and a running one is never replaced.
-	replacePermissions := !capabilities.IsZero() || !e.launchedCapabilities(ctx, reviewRow).IsZero()
+	replacePermissions := docker || !capabilities.IsZero() || !e.launchedCapabilities(ctx, reviewRow).IsZero()
 	if len(due) > 0 && replacePermissions {
 		if hadRunningReviewer {
 			if source == domain.ReviewTriggerAuto {
@@ -709,13 +708,17 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 			}
 			return TriggerResult{}, errors.Errorf("%w: %s is still reviewing; wait for its result, or cancel it with `ao review cancel`", ErrReviewAlreadyRunning, harness)
 		}
+		if docker {
+			// The others wait for this reviewer's next container.
+			due = due[:1]
+		}
 		if capabilities.NeedsCheckout() && len(due) > 1 {
 			return TriggerResult{}, errors.Errorf("%w: a reviewer that runs project code reviews one pull request at a time; choose one with --pr", ErrInvalid)
 		}
 		if capabilities.LiveTesting && strings.Contains(due[0].PRURL, "/-/merge_requests/") {
 			return TriggerResult{}, errors.Errorf("%w: Orchestrator can post a live tester's review on GitHub only", ErrInvalid)
 		}
-		if capabilities.NeedsCheckout() && hasReview {
+		if ownCheckout && hasReview {
 			if err := e.removeEndedEnvironments(ctx, reviewRow); err != nil {
 				return TriggerResult{}, errors.Errorf("clean up after the previous review: %w", err)
 			}
@@ -726,12 +729,19 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 		}
 	}
 
-	var checkout string
+	var checkout, repository string
+	var commits map[string][]string
 	var replaceWorkspaceSurface bool
 	if len(due) > 0 {
 		workspace, err := e.workspaceReview(ctx, worker)
 		if err != nil {
 			return TriggerResult{}, err
+		}
+		if docker {
+			repository, commits, err = containerCommits(ctx, workspace, worker, trackedPRs, due[0])
+			if err != nil {
+				return TriggerResult{}, err
+			}
 		}
 		if workspace != nil {
 			var previousCheckout string
@@ -997,8 +1007,11 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 			return TriggerResult{}, failRuns(domain.ReviewFailurePreflightFailed, err)
 		}
 		defer releaseHarness()
-		if err := e.launcher.Preflight(ctx, harness, worker.Metadata.WorkspacePath, selectedMode); err != nil {
-			return TriggerResult{}, failRuns(domain.ReviewFailurePreflightFailed, errors.Errorf("reviewer preflight: %w", err))
+		// WarmContainer checked a Docker reviewer's agent where it will run.
+		if !docker {
+			if err := e.launcher.Preflight(ctx, harness, worker.Metadata.WorkspacePath, selectedMode); err != nil {
+				return TriggerResult{}, failRuns(domain.ReviewFailurePreflightFailed, errors.Errorf("reviewer preflight: %w", err))
+			}
 		}
 		// A review owns one Chat controller. Stop it while its durable fence
 		// still belongs to it before a config replacement claims a new epoch.
@@ -1046,12 +1059,16 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 		if capabilities.LiveTesting {
 			launchSpec.LastLiveTest = lastLiveTest(opts.Profile, runs, launchRun)
 		}
-		if capabilities.NeedsCheckout() {
+		launchSpec.Commits, launchSpec.Repository = commits, repository
+		if ownCheckout {
 			environment, err = e.prepareEnvironment(ctx, worker.ProjectID, launchSpec, pullRequestsByURL(trackedPRs)[launchRun.PRURL])
 			if err != nil {
 				return TriggerResult{}, rollbackReplacement(errors.Errorf("prepare the reviewer's checkout: %w", err))
 			}
 			launchSpec.Environment = environment
+			if environment.containerApps != nil && len(capabilities.Commands) > 0 {
+				launchSpec.Capabilities.Commands = append([]string{startAppCommand}, capabilities.Commands...)
+			}
 			if environment.moved {
 				freshReviewer = true
 				launchSpec.AgentSessionID = ""
@@ -1767,6 +1784,10 @@ func (e *Engine) restoreReviewerLocked(
 		if runs, err = e.store.ListReviewRunsBySession(ctx, workerID); err != nil {
 			return RestoreReviewerResult{}, err
 		}
+	}
+	if box.DockerRoot(worker.Metadata.WorkspacePath) != "" {
+		// Its container ended with its review; the next one continues the conversation.
+		return RestoreReviewerResult{}, nil
 	}
 	reviewRow, hasReview, err := e.store.GetReviewBySessionAndReviewer(ctx, workerID, reviewer)
 	if err != nil {

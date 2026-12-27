@@ -327,3 +327,8 @@ func reviewerMCPConfigIDs(workspacePath string) ([]string, error) {
 	}
 	return ids, nil
 }
+
+// ReviewFolders implements ports.ReviewerFolders.
+func (*Reviewer) ReviewFolders(dataDir, reviewerID string) []string {
+	return []string{reviewerProfileDir(ports.ReviewInvocation{DataDir: dataDir, ReviewerID: reviewerID})}
+}

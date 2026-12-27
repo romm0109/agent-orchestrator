@@ -16,6 +16,9 @@ const DockerDir = ".orchestrator-docker"
 // DockerTryPrefix starts the session name of a setup's try-out.
 const DockerTryPrefix = "docker-try-"
 
+// DockerReviewPrefix starts the session name of a reviewer's own container.
+const DockerReviewPrefix = "docker-review-"
+
 const dockerStateDir = DockerDir + "-state"
 
 // EnterContainer returns the host command that runs argv in root's container.
@@ -122,12 +125,27 @@ func DockerAgent(dataDir, session string) string {
 	return strings.TrimSpace(string(agent))
 }
 
+// DockerReview reports the session name of a reviewer's container.
+func DockerReview(session string) bool { return strings.HasPrefix(session, DockerReviewPrefix) }
+
+// DockerClone returns the clone of the session in dataDir, or "".
+func DockerClone(dataDir, session string) string {
+	if DockerAgent(dataDir, session) == "" {
+		return ""
+	}
+	clones, _ := filepath.Glob(filepath.Join(dataDir, "worktrees", DockerDir, "*", session))
+	if len(clones) != 1 {
+		return ""
+	}
+	return clones[0]
+}
+
 // DockerSessions returns the sessions that run in containers, with the archived ones that kept their clone.
 func DockerSessions(dataDir string) []string {
 	files, _ := filepath.Glob(dockerAgentFile(dataDir, "*"))
 	sessions := make([]string, 0, len(files))
 	for _, file := range files {
-		if session := filepath.Base(filepath.Dir(file)); !strings.HasPrefix(session, DockerTryPrefix) {
+		if session := filepath.Base(filepath.Dir(file)); !strings.HasPrefix(session, DockerTryPrefix) && !DockerReview(session) {
 			sessions = append(sessions, session)
 		}
 	}
