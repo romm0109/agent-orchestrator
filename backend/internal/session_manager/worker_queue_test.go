@@ -116,3 +116,64 @@ func TestWorkerLimitHoldsConcurrentTerminalWorkers(t *testing.T) {
 		t.Fatalf("launched=%d err=%v, want the next waiting worker", rt.created, err)
 	}
 }
+
+type placeFreeingStore struct {
+	*sqlite.Store
+	free func()
+}
+
+func (s *placeFreeingStore) ListBusyWorkers(ctx context.Context, project domain.ProjectID) ([]domain.SessionID, error) {
+	busy, err := s.Store.ListBusyWorkers(ctx, project)
+	if s.free != nil {
+		free := s.free
+		s.free = nil
+		free()
+	}
+	return busy, err
+}
+
+func TestWorkerQueueKeepsOrderWhenAPlaceFreesDuringAPass(t *testing.T) {
+	ctx := context.Background()
+	dataDir := t.TempDir()
+	st := sqlitetest.MustOpenAt(t, dataDir)
+	config := testRoleAgents()
+	config.MaxWorkers = 1
+	if err := st.UpsertProject(ctx, domain.ProjectRecord{ID: "mer", Path: dataDir, Config: config, RegisteredAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := newWorkerLimitManager(t, st, dataDir, t.TempDir())
+	var ids []domain.SessionID
+	for i := range 3 {
+		rec, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, RequestedMode: domain.SessionModeTUI, Prompt: fmt.Sprintf("task %d", i)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, rec.ID)
+	}
+	setActivity := func(state domain.ActivityState) {
+		rec, _, err := st.GetSession(ctx, ids[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec.Activity = domain.Activity{State: state, LastActivityAt: time.Now()}
+		if err := st.UpdateSession(ctx, rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setActivity(domain.ActivityActive)
+	again, rt := newWorkerLimitManager(t, st, dataDir, t.TempDir())
+	again.store = &placeFreeingStore{Store: st, free: func() { setActivity(domain.ActivityIdle) }}
+	for range 2 {
+		if _, err := again.dispatchWorkerQueue(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, secondWaits, err := st.GetWorkerQueueItem(ctx, ids[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, thirdWaits, err := st.GetWorkerQueueItem(ctx, ids[2])
+	if err != nil || secondWaits || !thirdWaits || rt.created != 1 {
+		t.Fatalf("second waits=%v third waits=%v launched=%d err=%v, want only the second to start", secondWaits, thirdWaits, rt.created, err)
+	}
+}

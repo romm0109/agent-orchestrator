@@ -524,8 +524,10 @@ func (m *Manager) dispatchWorkerQueue(ctx context.Context) (bool, error) {
 		return true, err
 	}
 	var errs []error
+	// A place that frees during this pass belongs to the older item that just found none.
+	full := make(map[domain.ProjectID]bool)
 	for _, item := range items {
-		if ready, err := m.claimQueuedPlace(ctx, store, item); err != nil {
+		if ready, err := m.claimQueuedPlace(ctx, store, item, full); err != nil {
 			errs = append(errs, err)
 		} else if ready {
 			m.runInBackground(func() {
@@ -540,7 +542,7 @@ func (m *Manager) dispatchWorkerQueue(ctx context.Context) (bool, error) {
 	return len(items) > 0, errors.Join(errs...)
 }
 
-func (m *Manager) claimQueuedPlace(ctx context.Context, store workerQueueStore, item domain.WorkerQueueItem) (bool, error) {
+func (m *Manager) claimQueuedPlace(ctx context.Context, store workerQueueStore, item domain.WorkerQueueItem, full map[domain.ProjectID]bool) (bool, error) {
 	_, limit, err := m.workerLimit(ctx, item.ProjectID)
 	if err != nil {
 		return false, err
@@ -562,8 +564,12 @@ func (m *Manager) claimQueuedPlace(ctx context.Context, store workerQueueStore, 
 		return false, nil
 	}
 	if limit > 0 && !working && m.places.grants[item.SessionID] == nil {
+		if full[item.ProjectID] {
+			return false, nil
+		}
 		free, busy, err := m.freeWorkerPlaces(ctx, store, item.ProjectID, limit)
 		if err != nil || free-m.pendingWorkerResumes(ctx, item.ProjectID, busy) <= 0 {
+			full[item.ProjectID] = true
 			return false, err
 		}
 	}
