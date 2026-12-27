@@ -17,12 +17,12 @@ nav{background:var(--soft);padding:14px 20px;border-radius:8px;margin:20px 0;col
 pre{background:var(--soft);border-radius:8px;padding:14px 16px;overflow-x:auto;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
 </style></head><body><main>
 <h1>Docker mode</h1>
-<p class="mut">Draft for approval. 27 December 2026.</p>
+<p class="mut">Approved spec. 27 December 2026.</p>
 <p>An option to run each worker in its own container: its clone, its agent, and the app it builds. Several workers can then run the same project at once without fighting over ports or databases.</p>
-<nav><a href="#open">Choices to check</a><a href="#today">What changes from today</a><a href="#one">What one worker gets</a><a href="#repos">Projects with several repos</a><a href="#setup">Setting up a project</a><a href="#agents">Bringing in your agents</a><a href="#logins">Logins</a><a href="#life">When containers run</a><a href="#reviewers">Reviewers</a><a href="#how">How it connects to the app</a><a href="#safety">Safety</a><a href="#cost">What this costs</a><a href="#fail">Failure handling</a><a href="#screens">Screens and commands</a><a href="#build">Build order and checks</a></nav>
+<nav><a href="#open">Open questions</a><a href="#today">What changes from today</a><a href="#one">What one worker gets</a><a href="#repos">Projects with several repos</a><a href="#setup">Setting up a project</a><a href="#agents">Bringing in your agents</a><a href="#logins">Logins</a><a href="#life">When containers run</a><a href="#reviewers">Reviewers</a><a href="#how">How it connects to the app</a><a href="#safety">Safety</a><a href="#cost">What this costs</a><a href="#fail">Failure handling</a><a href="#screens">Screens and commands</a><a href="#build">Build order and checks</a></nav>
 
-<h2 id="open">Choices to check</h2>
-<p>You decided the main points. These smaller ones are my choices, and are easy to change now:</p><ul><li><b>The app never changes the logins on your computer.</b> It only copies them. See <a href="#logins">Logins</a>.</li>
+<h2 id="open">Open questions</h2>
+<p>None. These choices are part of the approved spec, and can still be changed:</p><ul><li><b>The app never changes the logins on your computer.</b> It only copies them. See <a href="#logins">Logins</a>.</li>
 <li><b>Your GitHub login is copied for workers too</b>, so they can push and open PRs. SSH keys are never copied. Reviewers get neither.</li>
 <li><b>A container stops after 15 minutes without work</b> and starts again with your next message. Its database is kept until the worker is removed.</li>
 <li><b>Orchestrators stay on your computer.</b> They only coordinate, so they don't clash. Workers and reviewers go inside.</li>
