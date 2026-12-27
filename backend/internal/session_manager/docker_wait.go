@@ -41,14 +41,18 @@ type dockerWaitStore interface {
 
 // DockerHooks is what the rest of the daemon does for Docker workers.
 type DockerHooks struct {
+	Chat   ChatContainers
 	Notify func(context.Context, ports.NotificationIntent) error
 	// InUse reports a container that has to stay on without agent work.
 	InUse func(context.Context, domain.SessionID) bool
 }
 
-type chatContainers interface {
+// ChatContainers is what Chat does for a worker whose container stops and starts.
+type ChatContainers interface {
 	HibernateChatForContainer(ctx context.Context, id domain.SessionID, minIdle time.Duration) (bool, error)
+	SettleStoppedChat(ctx context.Context, id domain.SessionID) error
 	WakeChat(id domain.SessionID)
+	HasQueuedTurn(ctx context.Context, id domain.SessionID) bool
 	ParkSides(ctx context.Context, id domain.SessionID) bool
 }
 
@@ -113,6 +117,13 @@ func (m *Manager) endDockerWait(ctx context.Context, id domain.SessionID) {
 			m.logger.Warn("end the wait of a Docker worker", "sessionID", id, "error", err)
 		}
 	}
+}
+
+func capitalize(text string) string {
+	if text == "" {
+		return ""
+	}
+	return strings.ToUpper(text[:1]) + text[1:]
 }
 
 func cutText(text string, limit int) string {
@@ -201,6 +212,11 @@ func (m *Manager) sleepChat(ctx context.Context, id domain.SessionID) error {
 			m.chat.HasLiveChatController(id) {
 			return nil
 		}
+		if chat := m.dockerWatch.hooks.Chat; chat != nil {
+			if err := chat.SettleStoppedChat(ctx, id); err != nil {
+				return err
+			}
+		}
 		at := m.clock()
 		if done, err := store.SetSessionHibernated(ctx, id, rec.Revision, &at); err != nil || done {
 			return err
@@ -209,8 +225,16 @@ func (m *Manager) sleepChat(ctx context.Context, id domain.SessionID) error {
 	return errors.New("the session changed at the same time")
 }
 
+// asleepRecord puts a chat back to sleep first, because a restart of Orchestrator ends that and only a wake keeps its queued messages.
+func (m *Manager) asleepRecord(ctx context.Context, id domain.SessionID) (domain.SessionRecord, error) {
+	if err := m.sleepChat(ctx, id); err != nil {
+		return domain.SessionRecord{}, err
+	}
+	return m.getRecord(ctx, id)
+}
+
 func (m *Manager) notifyDocker(ctx context.Context, wait domain.DockerWait) {
-	intent := ports.NotificationIntent{Type: domain.NotificationDockerWaiting, SessionID: wait.SessionID, CreatedAt: m.clock(), Body: wait.Detail}
+	intent := ports.NotificationIntent{Type: domain.NotificationDockerWaiting, SessionID: wait.SessionID, CreatedAt: m.clock(), Body: capitalize(wait.Detail)}
 	rec, err := m.getRecord(ctx, wait.SessionID)
 	if err != nil || m.dockerWatch.hooks.Notify == nil {
 		return
@@ -353,11 +377,12 @@ func (m *Manager) holdDockerMessage(ctx context.Context, id domain.SessionID, me
 }
 
 func (m *Manager) startDockerWorker(ctx context.Context, id domain.SessionID) {
-	rec, err := m.getRecord(ctx, id)
+	rec, err := m.asleepRecord(ctx, id)
 	if err != nil {
+		m.logger.Warn("start a Docker worker again", "sessionID", id, "error", err)
 		return
 	}
-	if chat, ok := m.chat.(chatContainers); ok && rec.HibernatedAt != nil {
+	if chat := m.dockerWatch.hooks.Chat; chat != nil && rec.HibernatedAt != nil {
 		chat.WakeChat(id)
 		return
 	}
@@ -396,6 +421,8 @@ func (m *Manager) RunDockerWatch(ctx context.Context) {
 type lostWorker struct {
 	rec     domain.SessionRecord
 	working bool
+	// alive means that only its turn ended.
+	alive bool
 }
 
 func (m *Manager) watchDocker(ctx context.Context) error {
@@ -491,9 +518,23 @@ func (m *Manager) lookAtDockerWorkers(ctx context.Context, ids []string, waiting
 			m.endDockerWait(ctx, id)
 		case !held && seen && rec.Activity.State == domain.ActivityExited && before != domain.ActivityExited:
 			lost = append(lost, lostWorker{rec: rec, working: before == domain.ActivityActive})
+		case !held && before == domain.ActivityActive && rec.Activity.State == domain.ActivityIdle && m.lastTurnFailed(ctx, id):
+			lost = append(lost, lostWorker{rec: rec, alive: true})
 		}
 	}
 	return live, lost, nil
+}
+
+func (m *Manager) lastTurnFailed(ctx context.Context, id domain.SessionID) bool {
+	store, ok := m.store.(interface {
+		ListFailedLatestTurns(ctx context.Context, ids []domain.SessionID) (map[domain.SessionID]string, error)
+	})
+	if !ok {
+		return false
+	}
+	failed, err := store.ListFailedLatestTurns(ctx, []domain.SessionID{id})
+	_, found := failed[id]
+	return err == nil && found
 }
 
 func (m *Manager) agentOperationRunning(id domain.SessionID) bool {
@@ -511,6 +552,9 @@ func (m *Manager) settleLostWorker(ctx context.Context, worker lostWorker, probe
 	}
 	wait := domain.DockerWait{SessionID: id, Reason: domain.DockerWaitDocker, Detail: ports.ErrDockerUnavailable.Error(), Resume: resume, Since: m.clock()}
 	if probeErr != nil {
+		if worker.alive {
+			return nil
+		}
 		return m.holdDocker(ctx, wait)
 	}
 	outOfMemory, err := m.docker.OutOfMemory(ctx, id)
@@ -519,8 +563,17 @@ func (m *Manager) settleLostWorker(ctx context.Context, worker lostWorker, probe
 	}
 	if outOfMemory {
 		wait.Reason, wait.Resume = domain.DockerStoppedMemory, ""
+		if worker.alive {
+			// What is left of the agent cannot answer. Its next message starts it anew.
+			if _, err := m.exitAgent(ctx, id, false, false); err != nil {
+				m.logger.Warn("stop an agent that ran out of memory", "sessionID", id, "error", err)
+			}
+		}
 		wait.Detail = "The container ran out of memory, so its agent stopped. Its files are kept. Send a message to continue, or give Docker more memory first"
 		return m.holdDocker(ctx, wait)
+	}
+	if worker.alive {
+		return nil
 	}
 	running, err := m.docker.Running(ctx, id)
 	if err != nil || running {
@@ -625,13 +678,33 @@ func (m *Manager) releaseDockerWait(ctx context.Context, wait domain.DockerWait)
 	m.logger.Info("Docker worker can run again", "sessionID", id, "reason", wait.Reason, "resume", wait.Resume)
 	switch wait.Resume {
 	case domain.DockerResumeContinue:
+		if m.agentOperationRunning(id) {
+			return nil
+		}
+		if rec, err := m.asleepRecord(ctx, id); err != nil {
+			return err
+		} else if chat := m.dockerWatch.hooks.Chat; chat != nil && rec.HibernatedAt != nil {
+			// A message starts the agent and waits in its queue until then. One from the user already asks it to go on.
+			if chat.HasQueuedTurn(ctx, id) {
+				chat.WakeChat(id)
+				return nil
+			}
+			return m.Send(ctx, id, resumeAfterQuitMessage, nil)
+		}
 		if err := m.noteResumeAfterQuit(id); err != nil {
 			return err
 		}
 		m.endDockerWait(ctx, id)
 		m.runInBackground(func() {
-			if err := m.resumeAfterQuitSession(m.backgroundContext, id); err != nil {
-				m.logger.Warn("continue a Docker worker", "sessionID", id, "error", err)
+			// The first call starts the agent, the second asks it to continue.
+			for range 2 {
+				if err := m.resumeAfterQuitSession(m.backgroundContext, id); err != nil {
+					m.logger.Warn("continue a Docker worker", "sessionID", id, "error", err)
+				}
+				select {
+				case <-m.backgroundContext.Done():
+				case <-time.After(dockerTerminalSettle):
+				}
 			}
 		})
 	case domain.DockerResumeStart:
@@ -749,7 +822,7 @@ func (m *Manager) stopIdleContainer(ctx context.Context, rec domain.SessionRecor
 	if m.dockerWatch.hooks.InUse != nil && m.dockerWatch.hooks.InUse(ctx, id) {
 		return nil
 	}
-	if chat, ok := m.chat.(chatContainers); ok && !chat.ParkSides(ctx, id) {
+	if chat := m.dockerWatch.hooks.Chat; chat != nil && !chat.ParkSides(ctx, id) {
 		return nil
 	}
 	userStopped := rec.Activity.State == domain.ActivityExited
@@ -790,8 +863,8 @@ func (m *Manager) stopIdleAgent(ctx context.Context, rec domain.SessionRecord) (
 		}
 		return err == nil || errors.Is(err, ErrAgentExited), err
 	}
-	chat, ok := m.chat.(chatContainers)
-	if !ok {
+	chat := m.dockerWatch.hooks.Chat
+	if chat == nil {
 		return false, nil
 	}
 	if err := m.beginAgentOperation(ctx, rec.ID, agentOperationHibernate); err != nil {

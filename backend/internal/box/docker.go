@@ -89,6 +89,24 @@ func MarkDocker(dataDir, session, agent string) error {
 	return nil
 }
 
+func noSetupFile(dataDir, session string) string {
+	return filepath.Join(filepath.Dir(dockerAgentFile(dataDir, session)), "no-setup")
+}
+
+// MarkNoSetup records that the session's container runs without the project's setup.
+func MarkNoSetup(dataDir, session string) error {
+	if err := os.WriteFile(noSetupFile(dataDir, session), nil, 0o600); err != nil {
+		return errors.Errorf("record a container without setup: %w", err)
+	}
+	return nil
+}
+
+// NoSetup reports a session of MarkNoSetup.
+func NoSetup(dataDir, session string) bool {
+	_, err := os.Stat(noSetupFile(dataDir, session))
+	return err == nil
+}
+
 // UnmarkDocker removes the record of a session that never started.
 func UnmarkDocker(dataDir, session string) { _ = os.Remove(dockerAgentFile(dataDir, session)) }
 

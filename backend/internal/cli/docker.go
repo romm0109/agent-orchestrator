@@ -321,7 +321,7 @@ clones and their data stay.`,
 		},
 	})
 	cmd.Flags().BoolVar(&images, "all", false, "Also remove recent images that no worker uses; the next worker builds them again")
-	cmd.Flags().BoolVar(&logins, "logins", false, "Also remove copied logins that no running container uses")
+	cmd.Flags().BoolVar(&logins, "logins", false, "Also remove copied logins that no running container uses; a worker copies its login again when it starts")
 	return cmd
 }
 

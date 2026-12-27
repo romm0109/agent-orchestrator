@@ -143,6 +143,8 @@ type SpawnConfig struct {
 	// Walled runs the session inside the sandbox in its own worktree.
 	Walled bool
 	Docker bool
+	// DockerNoSetup leaves the project's setup out of the container, so its writer starts when it no longer builds.
+	DockerNoSetup bool
 	// Worktree keeps the session out of Docker mode in a project that has it on.
 	Worktree bool
 	// CloudOrigin is the Cloud session that asked for this one.

@@ -25,12 +25,29 @@ all of them.
 | `ao docker setup propose <file>` | Save a setup for the user to approve |
 | `ao docker setup approve <version>`, `decline <version>` | Only the user can. From an agent it exits 3 or fails with `DOCKER_SETUP_USER_ONLY` |
 | `ao docker services [--reset]` | In a worker: start its services and load the sample data. `--reset` deletes this worker's data first |
+| `ao docker status` | Whether Docker runs, the workers' containers, the free disk space and what can be removed |
+| `ao docker clean [--all] [--logins]` | Remove what closed workers left, unused images and old copies. Never a clone, or the data of a worker that still exists |
+| `ao docker worktree <session>` | Only the user can. Start a worker that waits for its first container in a worktree instead |
 
 `setup` commands default to the calling session's project; `--project <id>`
 picks another.
 
 In a Docker worker, `ao preview start [app]` starts the services, the sample data
 and the apps, all of them or the one you name. See [preview.md](preview.md).
+
+## Waiting and stopped workers
+
+`ao session ls` shows `waiting (docker)`, `waiting (setup)` or `waiting (disk)` when
+a worker's container cannot start. It starts by itself once Docker runs, a
+working setup is approved or there is space, so do not spawn it again or close it.
+Messages sent meanwhile are kept. `ao session get <id>` says why it waits.
+
+A worker without work for 15 minutes stops its container, and the next message
+starts it again with the same conversation. `stopped (memory)` means the
+container ran out of memory: its files are kept, and a message continues it.
+
+`ao docker setup write` works while the approved setup is broken, because its own
+worker starts without that setup.
 
 ## The setup
 

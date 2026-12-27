@@ -739,6 +739,9 @@ the report. Re-running skips rows that already exist.
 | `ao preview [url]`                  | `POST /api/v1/sessions/{id}/preview`           |
 | `ao preview clear`                  | `DELETE /api/v1/sessions/{id}/preview`         |
 | `ao preview start/status/stop`      | `POST/GET/DELETE /api/v1/sessions/{id}/preview/server` |
+| `ao docker status`                  | `GET /api/v1/docker/status`                    |
+| `ao docker clean`                   | `POST /api/v1/docker/clean`                    |
+| `ao docker worktree <session>`      | `POST /api/v1/sessions/{id}/docker-worktree`   |
 | `ao artifact add <path>...`         | `POST /api/v1/sessions/{id}/artifact-registrations` |
 | `ao artifact ls <session>`          | `GET /api/v1/sessions/{id}`; lists its `artifactFiles` |
 | `ao artifact get <session> <path>`  | `GET /api/v1/sessions/{id}/artifact-files/{path}?source=1`; saves the file under its own name in the current folder (refused if that file exists), `-o FILE` elsewhere, `-o -` to standard output. Up to 64 MiB. |
@@ -776,6 +779,9 @@ branch, issue, or PR-claim options.
 makes it the project's default, and `ao spawn --worktree` opts one worker out.
 `ao docker setup show|write|try|propose|approve|decline` handles the project's
 setup, and `ao docker services` starts a worker's services from inside it.
+`ao docker status` shows whether Docker runs, the workers' containers and what
+`ao docker clean` can remove. `ao docker worktree <session>` starts a worker that
+waits for its first container in a worktree instead; only the user can.
 `ao container-exec`, `ao container-bridge` and `ao container-forward` are hidden
 commands that the daemon runs for it.
 

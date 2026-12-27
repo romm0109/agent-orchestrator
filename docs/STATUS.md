@@ -38,7 +38,9 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
   or Codex worker with its own clone, container and login copy. A project can turn
   it on for all new workers (`dockerMode`) and have an agent write a setup that the
   user approves, which gives each worker its own apps, services and sample data,
-  also with several repositories. Copied logins and the setup are not yet tested on
+  also with several repositories. Containers stop after 15 minutes without work, and
+  workers wait and continue by themselves when Docker, the setup or the disk is the
+  problem. Copied logins and the setup are not yet tested on
   macOS. No desktop controls yet. See
   [architecture](architecture.md#docker-mode).
 - A per-project worker limit (`maxWorkers`, set with `ao project set-config

@@ -1278,7 +1278,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	dockerEngine := newDockerEngine(ctx, cfg, store, sessMgr.DockerProjectEnv, log)
 	box.UseDocker(dockerEngine.Enter)
 	sessMgr.SetDocker(dockerEngine)
-	sessMgr.SetDockerHooks(sessionmanager.DockerHooks{Notify: notificationWriter.Notify, InUse: containerAppOpen(dockerEngine, browserBroker)})
+	sessMgr.SetDockerHooks(sessionmanager.DockerHooks{Chat: chatSvc, Notify: notificationWriter.Notify, InUse: containerAppOpen(dockerEngine, browserBroker)})
 	chatSvc.SetStoppedContainerCheck(sessMgr.DockerContainerStopped)
 	projectSvc.SetDockerCheck(dockerEngine.Installed)
 	managedPreview.SetContainers(dockerEngine, containerPreviewReady(sessionSvc, log))

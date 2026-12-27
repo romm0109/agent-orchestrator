@@ -115,7 +115,16 @@ func (e *Engine) Stop(ctx context.Context, session domain.SessionID) error {
 	if len(services) == len(names) {
 		return nil
 	}
+	e.bridgeMu.Lock()
+	b := e.bridges[name]
+	e.bridgeMu.Unlock()
+	if b != nil {
+		b.stopping.Store(true)
+	}
 	_, err = e.docker(ctx, "stop", "-t", "3", name)
+	if err != nil && b != nil {
+		b.stopping.Store(false)
+	}
 	return err
 }
 
@@ -326,20 +335,33 @@ func (*Engine) entries(dir string, want func(string) bool) ([]string, error) {
 	return paths, nil
 }
 
-// unusedLogins returns the copied logins that no running container mounts. A worker copies its login again when it starts.
+// unusedLogins returns the credentials that no running container mounts. A worker copies them again when it starts.
+// Agents keep their conversations beside them, so the folders stay.
 func (e *Engine) unusedLogins(ctx context.Context) ([]string, error) {
 	out, err := e.docker(ctx, "ps", "--filter", "label="+dataLabel+"="+e.dataKey(), "--format", `{{.Label "`+loginLabel+`"}}`)
 	if err != nil {
 		return nil, err
 	}
 	used := strings.Fields(out)
-	paths, err := e.entries(e.loginsDir(), func(name string) bool {
-		return !strings.HasSuffix(name, ".json") && !slices.Contains(used, name)
-	})
-	if _, statErr := os.Stat(e.ghTokenFile()); statErr == nil && len(used) == 0 {
+	var paths []string
+	if len(used) == 0 {
 		paths = append(paths, e.ghTokenFile())
 	}
-	return paths, err
+	for harness, kind := range logins {
+		copies, err := e.entries(e.loginsDir(), func(name string) bool {
+			return strings.HasPrefix(name, string(harness)+"-") && !strings.HasSuffix(name, ".json") && !slices.Contains(used, name)
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, dir := range copies {
+			paths = append(paths, filepath.Join(dir, kind.file))
+		}
+	}
+	return slices.DeleteFunc(paths, func(path string) bool {
+		_, err := os.Lstat(path)
+		return err != nil
+	}), nil
 }
 
 // Status reports what Docker mode uses and what a clean-up can remove.
@@ -450,7 +472,7 @@ func (e *Engine) Clean(ctx context.Context, clean ports.DockerClean, keep func(d
 		errs = append(errs, err)
 		count = 0
 		for _, path := range logins {
-			if err := os.RemoveAll(path); err != nil {
+			if err := os.Remove(path); err != nil {
 				errs = append(errs, errors.Errorf("remove a copied login: %w", err))
 				continue
 			}

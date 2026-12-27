@@ -1394,6 +1394,33 @@ by default, and nothing below runs without it.
   start time, so a daemon restart does not lose them. Each has a port that Docker
   picks on `127.0.0.1`; `ao container-forward` joins it to the app, also when the app
   listens on loopback only. `previewserver` hands Docker sessions to the engine.
+- **When containers run.** `session_manager/docker_wait.go` holds these rules, and
+  `RunDockerWatch` applies them every few seconds. A worker's container starts
+  with its agent. After 15 minutes without work it stops the agent, then the
+  container and its services, unless the browser panel shows one of the worker's
+  apps or something else started in it lately. The next
+  message, or any program started in the clone, starts it again. A full quit stops
+  the containers too. The session keeps its conversation, clone and data.
+- **Waiting.** A worker whose container cannot run gets a row in `docker_wait`:
+  `docker` (Docker is not running), `setup` (the approved setup does not build),
+  `disk` (under 5 GB free), `memory` (its agent ran out of memory) or `idle`. The
+  row also says how the worker continues. Every start of a Docker worker goes
+  through the durable worker queue, so a waiting one starts by itself, also after
+  a restart of the daemon. Messages stay queued until then. Orchestrator tries to
+  open the Docker app once, and sends one `docker_waiting` notification for each
+  outage or broken setup, not one per worker. A worker never moves to a worktree
+  by itself: `POST /sessions/{id}/docker-worktree` does that, for the user only and
+  only before its first start. The session's `docker` field is made from the row
+  at read time.
+- **When Docker stops.** A container that is gone is a fact only when Docker
+  answers. When it does not, workers are shown as waiting and nothing ends them.
+  A turn that was cut off is continued afterwards, as after a quit.
+- **Clean-up.** Closing a worker removes its container and data. Hourly, and when
+  Docker comes back, the daemon removes those of sessions it no longer knows, only
+  with its own data-folder label. `ao docker clean` also removes unused images, old
+  Linux copies of Orchestrator and, with `--logins`, the copied credentials. Agents
+  keep conversations in the same folder, so only the credential file goes. No
+  clean-up touches a clone.
 - **Network.** All containers are on one bridge network where containers cannot
   reach each other.
 - **Codex's sandbox** cannot start in a container, so the container replaces it.

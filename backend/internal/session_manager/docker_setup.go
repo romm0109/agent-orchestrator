@@ -84,6 +84,10 @@ func (m *Manager) dockerSetupPrompt(ctx context.Context, project domain.ProjectI
 	}
 	var out strings.Builder
 	out.WriteString("## Your container\n\nYou run in your own Docker container, a Linux computer with its own ports, so other workers cannot get in your way. Docker itself is not available in it.")
+	if box.NoSetup(m.dataDir, string(id)) {
+		out.WriteString(" The project's setup is left out of it; a try-out runs one in a container of its own.")
+		return out.String()
+	}
 	setup, err := m.docker.Setup(ctx, project)
 	if err != nil || setup == nil {
 		out.WriteString(" The project has no approved Docker setup, so its tools and services may be missing.")

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/container/dockerreap"
@@ -39,6 +40,8 @@ type bridge struct {
 	mu    sync.Mutex
 	ready chan struct{}
 	open  bool
+	// stopping keeps a container that Orchestrator stops from being reported as lost.
+	stopping atomic.Bool
 }
 
 func (b *bridge) setReady(open bool) {
@@ -95,7 +98,7 @@ func (e *Engine) serveBridge(container string, b *bridge) {
 		started := time.Now()
 		err := e.runBridge(container, b)
 		b.setReady(false)
-		if e.ctx.Err() != nil || !e.running(container) {
+		if e.ctx.Err() != nil || b.stopping.Load() || !e.running(container) {
 			e.bridgeMu.Lock()
 			delete(e.bridges, container)
 			e.bridgeMu.Unlock()

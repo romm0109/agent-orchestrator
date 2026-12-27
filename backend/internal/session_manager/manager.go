@@ -1917,7 +1917,11 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	id := rec.ID
 	startPlace.bind(id)
 	if cfg.Docker {
-		if err := box.MarkDocker(m.dataDir, string(id), string(cfg.Harness)); err != nil {
+		err := box.MarkDocker(m.dataDir, string(id), string(cfg.Harness))
+		if err == nil && cfg.DockerNoSetup {
+			err = box.MarkNoSetup(m.dataDir, string(id))
+		}
+		if err != nil {
 			m.rollbackSpawnSeedRow(ctx, id)
 			return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrSpawnCreate, err)
 		}

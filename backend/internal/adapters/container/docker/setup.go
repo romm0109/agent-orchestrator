@@ -44,6 +44,9 @@ func (e *Engine) setupFor(ctx context.Context, root string) (*domain.DockerSetup
 	if try := e.tryOf(filepath.Base(root)); try != nil {
 		return try, nil
 	}
+	if box.NoSetup(e.opts.DataDir, filepath.Base(root)) {
+		return nil, nil
+	}
 	return e.Setup(ctx, projectOf(root))
 }
 

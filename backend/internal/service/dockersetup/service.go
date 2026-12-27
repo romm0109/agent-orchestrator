@@ -271,7 +271,7 @@ func (s *Service) Write(ctx context.Context, id domain.ProjectID, harness domain
 		return domain.Session{}, err
 	}
 	session, _, _, err := s.deps.Sessions.Spawn(ctx, ports.SpawnConfig{
-		ProjectID: id, Kind: domain.KindWorker, Harness: harness, Docker: true, Async: true,
+		ProjectID: id, Kind: domain.KindWorker, Harness: harness, Docker: true, DockerNoSetup: true, Async: true,
 		RequestedMode: domain.SessionModeChat, DisplayName: "Write the Docker setup", DisplayNameExplicit: true,
 		Prompt: writePrompt(project, record.Approved != nil, change),
 	})

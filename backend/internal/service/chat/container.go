@@ -17,8 +17,33 @@ func (s *Service) HibernateChatForContainer(ctx context.Context, id domain.Sessi
 	return s.hibernateChat(ctx, id, hibernateOptions{container: true, minIdle: minIdle, ignoreViews: true})
 }
 
+// SettleStoppedChat ends the turn that a stopped container interrupted and keeps the queued messages.
+func (s *Service) SettleStoppedChat(ctx context.Context, id domain.SessionID) error {
+	store, ok := s.store.(interface {
+		SettleStoppedTurns(ctx context.Context, session domain.SessionID, conversationID string, now time.Time) error
+	})
+	if !ok || s.HasLiveChatController(id) {
+		return nil
+	}
+	conversation, err := s.store.ConversationForSession(ctx, id)
+	if err != nil {
+		return err
+	}
+	return store.SettleStoppedTurns(ctx, id, conversation.ID, s.now())
+}
+
 // WakeChat starts a stopped provider in the background and sends its queued messages.
 func (s *Service) WakeChat(id domain.SessionID) { s.startBackgroundWake(id) }
+
+// HasQueuedTurn reports a message that waits for the provider.
+func (s *Service) HasQueuedTurn(ctx context.Context, id domain.SessionID) bool {
+	conversation, err := s.store.ConversationForSession(ctx, id)
+	if err != nil {
+		return false
+	}
+	_, err = s.store.NextQueuedTurn(ctx, conversation.ID)
+	return err == nil
+}
 
 // ParkSides stops the session's side chats until they are next opened. It reports false when one is working.
 func (s *Service) ParkSides(ctx context.Context, id domain.SessionID) bool {

@@ -15,6 +15,7 @@ import (
 
 	"golang.org/x/sync/singleflight"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/box"
 	"github.com/aoagents/agent-orchestrator/backend/internal/deliverytelemetry"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
@@ -2979,7 +2980,7 @@ func (s *Service) dockerWaits(ctx context.Context) map[domain.SessionID]domain.D
 	lister, ok := s.store.(interface {
 		ListDockerWaits(context.Context) ([]domain.DockerWait, error)
 	})
-	if !ok {
+	if !ok || len(box.DockerSessions(s.dataDir)) == 0 {
 		return nil
 	}
 	waits, err := lister.ListDockerWaits(ctx)
