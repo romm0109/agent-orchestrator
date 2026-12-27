@@ -3402,7 +3402,7 @@ function ChatWorkspaceContent({
 									{welcomeLeaving ? (
 										<h1
 											aria-hidden="true"
-											className="chat-welcome-leaving pointer-events-none absolute inset-x-0 bottom-full mb-5 text-center text-2xl font-normal tracking-tight text-foreground sm:text-3xl"
+											className="chat-welcome-leaving pointer-events-none absolute inset-x-0 bottom-full mb-5 text-balance text-center text-heading-lg font-bold leading-tight tracking-tight-xl text-foreground sm:text-display"
 										>
 											{emptyChatHeading}
 										</h1>
@@ -10986,7 +10986,7 @@ function WelcomeStack({ heading, pageHeading, lead, showPrompts: promptsAllowed 
 				// The `/` and `@` menus open where the heading stands, so it steps aside for them.
 				// Anchored on the composer box alone: a group-has variant would restyle the app
 				// on every DOM change (style-invalidation.test.ts).
-				className="mb-5 text-center text-2xl font-normal tracking-tight text-foreground transition-opacity duration-normal ease-out motion-reduce:transition-none [[data-chat-composer-box][data-suggest-open]>*>&]:opacity-0 sm:text-3xl"
+				className="mb-5 text-balance text-center text-heading-lg font-bold leading-tight tracking-tight-xl text-foreground transition-opacity duration-normal ease-out motion-reduce:transition-none [[data-chat-composer-box][data-suggest-open]>*>&]:opacity-0 sm:text-display"
 			>
 				{heading}
 			</Heading>

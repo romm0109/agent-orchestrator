@@ -7,7 +7,7 @@ import { extendTailwindMerge } from "tailwind-merge";
 const twMerge = extendTailwindMerge({
 	extend: {
 		theme: {
-			text: ["label", "body", "glyph-xs", "nano", "glyph", "dialog-title", "caption", "control", "brand", "subtitle", "heading-sm", "heading", "heading-lg"],
+			text: ["label", "body", "glyph-xs", "nano", "glyph", "dialog-title", "caption", "control", "brand", "subtitle", "heading-sm", "heading", "heading-lg", "display"],
 		},
 		// The icon scale (tokens.css --size-icon-*). Without it a caller's size
 		// does not replace a default one: both classes stay and stylesheet order

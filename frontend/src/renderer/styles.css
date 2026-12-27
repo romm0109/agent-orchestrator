@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "../styles/tokens.css";
+@import "@fontsource-variable/figtree";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 @import "./components/artifact-document.css";
@@ -89,6 +90,7 @@ html[data-window-translucent="true"]::view-transition-old(root) {
 	--text-dialog-title: var(--font-size-dialog-title);
 	--text-heading: var(--font-size-heading);
 	--text-heading-lg: var(--font-size-heading-lg);
+	--text-display: var(--font-size-display);
 
 	/* Radius — align Tailwind rounded-* with token scale */
 	--radius-xs: var(--radius-xs);
@@ -156,6 +158,9 @@ html[data-window-translucent="true"]::view-transition-old(root) {
 	--color-popover-foreground: var(--color-text-primary);
 	--color-input: var(--bridge-border);
 	--color-sidebar: var(--color-bg-sidebar);
+	--color-panel: var(--color-bg-panel);
+	--color-board-card: var(--color-bg-board-card);
+	--color-board-card-hover: var(--color-bg-board-card-hover);
 	--color-sidebar-foreground: var(--sidebar-foreground);
 	--color-sidebar-primary: var(--sidebar-primary);
 	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
@@ -543,6 +548,12 @@ html[data-modal-handoff] .dialog-overlay,
 		0 0 8px var(--color-working);
 }
 
+/* The status strip along a board card's foot. Its text colour is the card's
+ * status colour, which tints the fill. */
+@utility board-card-strip {
+	background-color: color-mix(in srgb, currentColor 18%, var(--color-bg-board-strip));
+}
+
 @utility session-card-terminated {
 	border-color: color-mix(in srgb, var(--color-status-terminated) 32%, var(--color-border));
 	background-color: color-mix(in srgb, var(--color-status-terminated) 7%, var(--color-bg-primary));
@@ -607,7 +618,7 @@ html[data-modal-handoff] .dialog-overlay,
 	flex-direction: column;
 	overflow: hidden;
 	border-radius: var(--radius-center-panel);
-	border: 1px solid var(--color-border-strong);
+	border: 1px solid transparent;
 	background-color: var(--color-bg-primary);
 }
 
@@ -670,7 +681,7 @@ html[data-ao-platform="darwin"] .settings-dialog-body :is(button, a, input, sele
 }
 
 .sidebar-hidden .center-panel-shell--mac > .center-panel-surface {
-	border-color: color-mix(in srgb, var(--color-border-strong) 50%, transparent);
+	border-color: transparent;
 }
 
 /* Floating top bar (macOS, windowed). The top bar keeps its place in the
@@ -763,11 +774,7 @@ html[data-ao-platform="darwin"] .settings-dialog-body :is(button, a, input, sele
 
 .center-panel-shell--floating-topbar > .center-panel-surface::after {
 	z-index: var(--z-index-chrome);
-	border: 1px solid var(--color-border-strong);
-}
-
-.sidebar-hidden .center-panel-shell--floating-topbar > .center-panel-surface::after {
-	border-color: color-mix(in srgb, var(--color-border-strong) 50%, transparent);
+	border: 1px solid transparent;
 }
 
 
@@ -1112,6 +1119,47 @@ html:not([data-window-translucent="true"]) .sidebar-v2-projects [data-active-pro
 .sidebar-v2-projects [data-project-at-end] ~ .edge-fade-cap--end,
 .sidebar-v2-projects [data-fade-start-offset] ~ .edge-fade-cap--start {
 	--edge-fade-surface: var(--project-surface);
+}
+
+/* The sidebar is a rounded panel floating on the window's canvas. It is drawn
+ * behind the content, so rows keep their own geometry; sticky rows inside read
+ * the same colour from --sidebar. */
+[data-slot="sidebar-container"] {
+	padding: 0 0 var(--size-side-panel-gap) var(--size-side-panel-gap);
+}
+
+html[data-ao-platform="darwin"] {
+	--size-side-panel-gap: var(--size-center-panel-inset-mac);
+}
+
+[data-slot="sidebar-inner"] {
+	--sidebar: var(--color-bg-panel);
+	--color-bg-sidebar: var(--color-bg-panel);
+	border-radius: var(--radius-side-panel);
+	background-color: var(--color-bg-panel);
+	padding-block: var(--space-2) var(--space-1);
+}
+
+/* The selected row is a filled pill in the accent. Everything on it, marks and
+ * actions included, takes the pill's own text colour. */
+[data-slot="sidebar"] .group\/nav-row[data-active="true"],
+[data-slot="sidebar"] .group\/nav-row[data-active="true"] ~ * {
+	--foreground: var(--color-nav-selected-foreground);
+	--color-text-primary: var(--color-nav-selected-foreground);
+	--sidebar-foreground: var(--color-nav-selected-foreground);
+	--muted-foreground: var(--color-nav-selected-foreground);
+	--color-text-muted: var(--color-nav-selected-foreground);
+	--color-text-passive: var(--color-nav-selected-foreground);
+	--color-status-working: var(--color-nav-selected-foreground);
+	--color-status-needs-you: var(--color-nav-selected-foreground);
+	--color-status-validating: var(--color-nav-selected-foreground);
+	--color-status-in-review: var(--color-nav-selected-foreground);
+	--color-status-ready: var(--color-nav-selected-foreground);
+	--color-status-merged: var(--color-nav-selected-foreground);
+}
+
+[data-slot="sidebar"] .group\/nav-row[data-active="true"] > [data-nav-row-highlight] {
+	background-color: var(--color-bg-nav-selected);
 }
 
 /* The Orchestrators / Sessions split (SidebarSectionsSplit). Until its divider
@@ -5133,15 +5181,12 @@ html [data-bubble-turn] [data-chat-focus-bubble].chat-bubble {
 	text-wrap: balance;
 }
 
-/* In a bot's chat the person's own bubble takes the bot's colour, with white
-   text. The palette's colours share one lightness, so the same 18% darkening
-   gives every one of them the same contrast against white (about 5:1). A queued
-   message keeps its dashed outline. */
+/* In a bot's chat the person's own bubble takes the theme's bubble colour in
+   both of its forms. A queued message keeps its dashed outline. */
 :root:root [data-bot-bubbles] [data-bubble-turn] .cursor-chat-human-message.cursor-chat-human-message:not([data-queued]),
 /* A message sent while the bot worked is drawn by its own bubble. */
 :root:root [data-bot-bubbles] [data-bubble-turn] [data-chat-focus-bubble].bg-raised {
-	--color-chat-user-bubble-foreground: #fff;
-	background: color-mix(in oklch, var(--bot-bubble) 82%, black);
+	background: var(--color-chat-user-bubble);
 	color: var(--color-chat-user-bubble-foreground);
 	box-shadow: none;
 	border-color: transparent;
@@ -5168,14 +5213,14 @@ html [data-bubble-turn] [data-chat-focus-bubble].chat-bubble {
 	}
 
 	& :is([data-message-token], [data-image-chip], [data-mention-chip], [data-pr-chip], [data-named-path], .bg-chat-file, code.text-markdown-code) {
-		background: color-mix(in oklch, var(--bot-bubble) 72%, black);
+		background: color-mix(in oklch, var(--color-chat-user-bubble) 86%, var(--color-chat-user-bubble-foreground));
 		color: var(--color-chat-user-bubble-foreground);
 	}
 
 	& .group:hover > .bg-chat-file,
 	& a:is([data-pr-chip], [data-message-token]):hover,
 	& [data-image-chip]:hover {
-		background: color-mix(in oklch, var(--bot-bubble) 64%, black);
+		background: color-mix(in oklch, var(--color-chat-user-bubble) 78%, var(--color-chat-user-bubble-foreground));
 	}
 }
 
@@ -8283,6 +8328,10 @@ html:root[data-window-translucent="true"] {
 	--solid-secondary: var(--secondary);
 	--solid-accent: var(--accent);
 	--solid-sidebar-accent: var(--sidebar-accent);
+	--solid-panel: var(--color-bg-panel);
+	--solid-board-card: var(--color-bg-board-card);
+	--solid-board-card-hover: var(--color-bg-board-card-hover);
+	--solid-board-strip: var(--color-bg-board-strip);
 }
 
 /* Light follows native light apps: a frosted sidebar over a solid content
@@ -8320,7 +8369,16 @@ html[data-window-translucent="true"] body {
 	--secondary: color-mix(in oklch, var(--foreground) 6%, transparent);
 	--accent: color-mix(in oklch, var(--foreground) 8%, transparent);
 	--sidebar-accent: color-mix(in oklch, var(--foreground) 7%, transparent);
+	--color-bg-panel: color-mix(in oklch, var(--foreground) 5%, transparent);
+	--color-bg-board-card: color-mix(in oklch, var(--foreground) 7%, transparent);
+	--color-bg-board-card-hover: color-mix(in oklch, var(--foreground) 11%, transparent);
+	--color-bg-board-strip: transparent;
 	background: transparent;
+}
+
+/* The panel is one wash over the material; a sticky row inside adds no second. */
+html[data-window-translucent="true"] [data-slot="sidebar-inner"] {
+	--color-bg-sidebar: transparent;
 }
 
 /* Floating surfaces sit above the material: back to solid theme values.
@@ -8352,6 +8410,10 @@ html[data-window-translucent="true"] :is(
  * opaque panel does (the native browser rules above). Dark keeps the clear
  * single-tint panel. */
 html[data-theme="light"][data-window-translucent="true"] .center-panel-surface {
+	--color-bg-panel: var(--solid-panel);
+	--color-bg-board-card: var(--solid-board-card);
+	--color-bg-board-card-hover: var(--solid-board-card-hover);
+	--color-bg-board-strip: var(--solid-board-strip);
 	--color-bg-primary: var(--solid-bg-primary);
 	--color-bg-secondary: var(--solid-bg-secondary);
 	--color-bg-tertiary: var(--solid-bg-tertiary);
@@ -9080,34 +9142,6 @@ body.is-pane-dragging webview {
  * !important, except where a hammer has to beat explicit utility durations.
  * ------------------------------------------------------------------------- */
 
-/* Centre panel edge: a whisper, 30% of the strong hairline; 15% with the
- * sidebar closed. */
-html[data-new-desktop-ui] .center-panel-surface {
-	--center-panel-edge: color-mix(in srgb, var(--color-border-strong) 30%, transparent);
-	border-color: var(--center-panel-edge);
-}
-
-html[data-new-desktop-ui] .center-panel-shell--floating-topbar > .center-panel-surface::after {
-	border-color: var(--center-panel-edge);
-}
-
-html[data-new-desktop-ui] .sidebar-hidden .center-panel-shell--mac > .center-panel-surface,
-html[data-new-desktop-ui] .sidebar-hidden .center-panel-shell--floating-topbar > .center-panel-surface::after {
-	border-color: color-mix(in srgb, var(--color-border-strong) 15%, transparent);
-}
-
-/* In dark the strong hairline at 30% all but vanishes against the frame, so
- * the edge is a slight text tint instead, a step lighter than the frame it
- * meets: 3%, 2% with the sidebar closed. */
-html[data-new-desktop-ui]:not([data-theme="light"]) .center-panel-surface {
-	--center-panel-edge: color-mix(in srgb, var(--color-text-primary) 3%, transparent);
-}
-
-html[data-new-desktop-ui]:not([data-theme="light"]) .sidebar-hidden .center-panel-shell--mac > .center-panel-surface,
-html[data-new-desktop-ui]:not([data-theme="light"]) .sidebar-hidden .center-panel-shell--floating-topbar > .center-panel-surface::after {
-	border-color: color-mix(in srgb, var(--color-text-primary) 2%, transparent);
-}
-
 /* A page with no top bar (new chat) keeps the floating frame with its top at
  * the window inset. Closing the sidebar reserves the bar's band for the
  * traffic lights, so the top edge slides down to it, in step with the sidebar,
@@ -9206,9 +9240,10 @@ html[data-new-desktop-ui] .center-panel-shell--floating-topbar.center-panel-shel
 html[data-new-desktop-ui] {
 	/* The nav rows' height, so a collapsed row is square. */
 	--sidebar-rail-button: 32px;
-	/* 12px from the window edge to a button and 12px from it to the panel,
-	 * whose own 8px inset sits inside that. */
-	--sidebar-width-rail: calc(var(--sidebar-rail-button) + 16px);
+	/* The rail is the sidebar's panel narrowed to one button, 9px of panel on
+	 * either side of it. */
+	--sidebar-width-rail: calc(var(--size-side-panel-gap) + var(--sidebar-rail-button) + 2 * var(--sidebar-rail-inset));
+	--sidebar-rail-inset: 9px;
 }
 
 /* Open, 2px past the right edge stay painted: the resize line is centered on
@@ -9219,7 +9254,7 @@ html[data-new-desktop-ui] .sidebar-rail-clip {
 }
 
 html[data-new-desktop-ui] [data-rail-collapsed="true"] .sidebar-rail-clip {
-	clip-path: inset(0 calc(100% - var(--sidebar-width-rail)) 0 0);
+	clip-path: inset(0 calc(100% - var(--sidebar-width-rail)) var(--size-side-panel-gap) 0 round 0 var(--radius-side-panel) var(--radius-side-panel) 0);
 }
 
 html[data-new-desktop-ui] .sidebar-rail-clip :is([data-sidebar-topnav], [data-sidebar-settings-nav]) [data-sidebar="menu-button"] {
@@ -9306,7 +9341,7 @@ html[data-new-desktop-ui] [data-rail-collapsed="true"] :is([data-sidebar-rail-fo
 }
 
 html[data-new-desktop-ui] {
-	--spacing-titlebar-cluster-left-fullscreen: calc(13px + var(--sidebar-rail-button) / 2 - var(--size-control-md) / 2);
+	--spacing-titlebar-cluster-left-fullscreen: calc(var(--size-side-panel-gap) + var(--sidebar-rail-inset) + var(--sidebar-rail-button) / 2 - var(--size-control-md) / 2);
 	--titlebar-history-inset-fullscreen: calc(var(--sidebar-width-rail) + var(--size-center-panel-inset-mac) - var(--spacing-titlebar-cluster-left-fullscreen) - var(--size-control-md) - 4px);
 }
 
@@ -9392,7 +9427,7 @@ html[data-new-desktop-ui][data-theme="light"] .browser-popout-overlay--tab-pills
  * inside the panel, and the panel corners, which drop to 10px to stay
  * concentric with the 18px window corner. The top bar keeps its 50px band
  * (the traffic-light row): its controls are 32px, the sidebar rows' height,
- * with 8.5px above and below, and their centre line stays put. The sidebar's content moves 2px right and its footer 2px
+ * with 8.5px above and below, and their centre line stays put. The sidebar's panel takes the same inset and its footer moves 2px
  * up, and main moves the native window buttons 2px right to match
  * (MAC_INTERFACE_V2_EDGE_EXTRA in shared/window-chrome.ts). */
 html[data-new-desktop-ui][data-ao-platform="darwin"] {
@@ -9405,10 +9440,6 @@ html[data-new-desktop-ui][data-ao-platform="darwin"] {
 html[data-new-desktop-ui][data-ao-platform="darwin"] .center-panel-shell.center-panel-shell--floating-topbar {
 	--floating-topbar-height: calc(var(--size-topbar-primary) + 14px);
 	--floating-topbar-gap: calc(var(--space-2) + 0.5px);
-}
-
-html[data-new-desktop-ui][data-ao-platform="darwin"] [data-slot="sidebar-container"] {
-	padding-left: 3px;
 }
 
 /* The sidebar footer's bottom inset grows by the same 2px (8px to 10px). Its
@@ -9816,9 +9847,9 @@ html[data-new-desktop-ui] :is(.center-panel-shell--tab-pills, .browser-popout-ov
 	border-radius: var(--radius-control);
 }
 
-/* The composer's add, picker, dictate and send controls, one padding inside its corner. */
+/* The composer's add, picker, dictate and send controls are pills like every button. */
 html[data-new-desktop-ui] .cursor-chat-composer button:is(.rounded-full, .rounded-lg) {
-	border-radius: calc(var(--radius-chat-composer) - var(--composer-inset));
+	border-radius: var(--radius-button);
 }
 
 /* Sidebar row actions (project and session rows, section "+") keep their
@@ -10201,23 +10232,7 @@ html[data-new-desktop-ui]:not([data-theme="light"]) .cursor-chat-surface .chat-m
 	border-color: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
 }
 
-/* Board cards. In dark the card's fill draws it: a 9% edge on the 5% face
- * added up into a ring, so the edge drops to 4% and the footer line with
- * it; under the pointer the face brightens (the hover tint replaced it
- * with a fainter one, so the card sank). A selected, needs-you or ended
- * card keeps its own edge and tint. No card shrinks on press. */
-html[data-new-desktop-ui]:not([data-theme="light"]) [data-testid="board-session-card"]:not([data-selected], .border-status-needs-you, .session-card-terminated) {
-	border-color: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
-}
-
-html[data-new-desktop-ui]:not([data-theme="light"]) [data-testid="board-session-card"] .border-t {
-	border-color: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
-}
-
-html[data-new-desktop-ui]:not([data-theme="light"]) [data-testid="board-session-card"]:not([data-selected], .border-status-needs-you, .session-card-terminated):is(:hover, :focus-within) {
-	background-color: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
-}
-
+/* No card shrinks on press. */
 html[data-new-desktop-ui] [data-testid="board-session-card"] {
 	scale: none;
 }
@@ -10486,7 +10501,7 @@ html[data-new-desktop-ui] .cursor-chat-composer [data-context-meter] > svg {
  * (ui/command.tsx), not a dialog. */
 html[data-new-desktop-ui] {
 	--dialog-inset: 12px;
-	--radius-dialog: 14px;
+	--radius-dialog: 20px;
 	/* One step under --radius-control, for a control set close inside a
 	 * container whose own corner is near the control's. */
 	--radius-control-nested: var(--radius-md);
@@ -10536,7 +10551,7 @@ html[data-new-desktop-ui][data-window-translucent="true"]:not([data-theme="light
 html[data-new-desktop-ui] [data-slot="dialog-content"] > [data-dialog-x] {
 	top: var(--dialog-inset);
 	right: var(--dialog-inset);
-	border-radius: var(--radius-control);
+	border-radius: var(--radius-button);
 }
 
 html[data-new-desktop-ui] [data-slot="dialog-content"] > [data-dialog-x] {
@@ -10599,8 +10614,8 @@ html[data-new-desktop-ui] .dialog-section-footer {
  * control, as tall as the ✕. Icon buttons keep theirs. */
 html[data-new-desktop-ui] :is(.dialog-section-footer, [data-slot="dialog-footer"]) button[class*="h-control-"] {
 	height: var(--size-control-form);
-	padding-inline: 12px;
-	border-radius: var(--radius-control-nested);
+	padding-inline: 14px;
+	border-radius: var(--radius-button);
 	font-size: var(--text-sm);
 }
 

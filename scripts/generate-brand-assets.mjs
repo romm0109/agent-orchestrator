@@ -8,7 +8,7 @@ const { chromium } = createRequire(path.join(root, "frontend/package.json"))("@p
 
 const TILE = "#06363b";
 const source = readFileSync(path.join(root, "assets/brand/pullcrew.svg"), "utf8");
-const mark = source.slice(source.indexOf("<g "), source.lastIndexOf("</svg>"));
+const mark = source.slice(source.indexOf("<g "), source.search(/<metadata|<\/svg>/));
 const oneColour = (colour) => mark.replace(/#[0-9a-f]{6}/gi, colour);
 const cup = (x) =>
 	`<g transform="translate(${x} 0)" fill="none" stroke="#000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 44H62V68Q62 82 48 82H28Q14 82 14 68Z"/><path d="M62 50H70Q80 50 80 60T70 70H62"/><path d="M27 20V30M38 20V30M49 20V30"/></g>`;
