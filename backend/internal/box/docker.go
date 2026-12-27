@@ -13,6 +13,9 @@ import (
 // DockerDir holds <project>/<session> clones, whose programs all run in containers.
 const DockerDir = ".orchestrator-docker"
 
+// DockerTryPrefix starts the session name of a setup's try-out.
+const DockerTryPrefix = "docker-try-"
+
 const dockerStateDir = DockerDir + "-state"
 
 // EnterContainer returns the host command that runs argv in root's container.

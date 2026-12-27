@@ -1,0 +1,395 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+)
+
+const dockerPoll = 2 * time.Second
+
+type dockerSetupContentDTO struct {
+	Packages []string `json:"packages"`
+	Install  []string `json:"install"`
+	Prepare  []string `json:"prepare"`
+	Services []struct {
+		Name  string `json:"name"`
+		Image string `json:"image"`
+	} `json:"services"`
+	Data []string `json:"data"`
+	Apps []struct {
+		Name string `json:"name"`
+		Run  string `json:"run"`
+		Port int    `json:"port"`
+	} `json:"apps"`
+	Test []string `json:"test"`
+}
+
+type dockerSetupVersionDTO struct {
+	Setup     json.RawMessage `json:"setup"`
+	Digest    string          `json:"digest"`
+	SessionID string          `json:"sessionId,omitempty"`
+}
+
+type dockerTryDTO struct {
+	Digest      string    `json:"digest"`
+	State       string    `json:"state"`
+	Step        string    `json:"step,omitempty"`
+	Error       string    `json:"error,omitempty"`
+	Log         string    `json:"log,omitempty"`
+	MemoryBytes int64     `json:"memoryBytes,omitempty"`
+	StartedAt   time.Time `json:"startedAt"`
+	FinishedAt  time.Time `json:"finishedAt,omitzero"`
+}
+
+type dockerSetupDTO struct {
+	Enabled          bool                   `json:"enabled"`
+	Approved         *dockerSetupVersionDTO `json:"approved,omitempty"`
+	Proposed         *dockerSetupVersionDTO `json:"proposed,omitempty"`
+	Try              *dockerTryDTO          `json:"try,omitempty"`
+	SuggestedWorkers int                    `json:"suggestedWorkers,omitempty"`
+}
+
+type dockerServicesDTO struct {
+	Ready bool   `json:"ready"`
+	Step  string `json:"step,omitempty"`
+}
+
+func newDockerCommand(ctx *commandContext) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "docker",
+		Short: "Set up and use a project's Docker mode",
+		Long: `Docker mode runs each worker in its own container with its own app, services
+and sample data. Turn it on with "ao project set-config <project> --docker on",
+or for one worker with "ao spawn --docker".`,
+	}
+	cmd.AddCommand(newDockerSetupCommand(ctx), newDockerServicesCommand(ctx))
+	return cmd
+}
+
+func newDockerSetupCommand(ctx *commandContext) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "setup",
+		Short: "Write, try and approve how a project runs in Docker",
+	}
+	var project string
+	cmd.PersistentFlags().StringVarP(&project, "project", "p", "", "Project id (default: this session's project)")
+
+	show := markJSON(&cobra.Command{
+		Use:   "show",
+		Short: "Show the approved setup, the one that waits for approval, and the last try-out",
+		Args:  noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			id, setup, err := ctx.dockerSetup(cmd.Context(), project)
+			if err != nil {
+				return err
+			}
+			if ctx.json {
+				return writeJSON(cmd.OutOrStdout(), setup)
+			}
+			return writeDockerSetup(cmd.OutOrStdout(), id, setup)
+		},
+	})
+
+	var agent string
+	write := markJSON(&cobra.Command{
+		Use:   "write [change]",
+		Short: "Start an agent that writes the setup, or changes the approved one",
+		Args:  atMostOneArg,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			id, err := ctx.dockerProject(cmd.Context(), project)
+			if err != nil {
+				return err
+			}
+			body := map[string]string{"harness": agent, "change": strings.Join(args, " ")}
+			var out struct {
+				Session struct {
+					ID string `json:"id"`
+				} `json:"session"`
+			}
+			if err := ctx.postJSON(cmd.Context(), dockerSetupPath(id)+"/write", body, &out); err != nil {
+				return err
+			}
+			if ctx.json {
+				return writeJSON(cmd.OutOrStdout(), map[string]string{"sessionId": out.Session.ID})
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s writes the Docker setup of %s\n", out.Session.ID, id)
+			return err
+		},
+	})
+	write.Flags().StringVar(&agent, "agent", "", "Agent that writes it, claude-code or codex (default: the project's worker agent)")
+
+	try := markJSON(&cobra.Command{
+		Use:   "try <file>",
+		Short: "Build and run a setup in a throwaway container, and wait for the result",
+		Args:  usageArgs(cobra.ExactArgs(1)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			id, body, err := ctx.dockerSetupFile(cmd.Context(), project, args[0])
+			if err != nil {
+				return err
+			}
+			if err := ctx.postJSON(cmd.Context(), dockerSetupPath(id)+"/try", body, nil); err != nil {
+				return err
+			}
+			setup, err := ctx.waitForDockerTry(cmd, id)
+			if err != nil {
+				return err
+			}
+			if ctx.json {
+				if err := writeJSON(cmd.OutOrStdout(), setup.Try); err != nil {
+					return err
+				}
+			} else if err := writeDockerTry(cmd.OutOrStdout(), id, setup); err != nil {
+				return err
+			}
+			if setup.Try.State != "passed" {
+				return errors.New("the try-out did not pass")
+			}
+			return nil
+		},
+	})
+
+	propose := markJSON(&cobra.Command{
+		Use:   "propose <file>",
+		Short: "Save a setup for the user to approve",
+		Args:  usageArgs(cobra.ExactArgs(1)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			id, body, err := ctx.dockerSetupFile(cmd.Context(), project, args[0])
+			if err != nil {
+				return err
+			}
+			var setup dockerSetupDTO
+			if err := ctx.postJSON(cmd.Context(), dockerSetupPath(id)+"/propose", body, &setup); err != nil {
+				return err
+			}
+			if ctx.json {
+				return writeJSON(cmd.OutOrStdout(), setup)
+			}
+			return writeDockerSetup(cmd.OutOrStdout(), id, setup)
+		},
+	})
+
+	cmd.AddCommand(show, write, try, propose,
+		newDockerAnswerCommand(ctx, &project, "approve", "Let workers run the proposed setup (only the user can)"),
+		newDockerAnswerCommand(ctx, &project, "decline", "Drop the proposed setup (only the user can)"))
+	return cmd
+}
+
+func newDockerAnswerCommand(ctx *commandContext, project *string, answer, short string) *cobra.Command {
+	return markJSON(&cobra.Command{
+		Use:   answer + " <version>",
+		Short: short,
+		Long:  short + ".\n\n<version> is the one that \"ao docker setup show\" lists, so you answer for exactly the setup you read.",
+		Args:  usageArgs(cobra.ExactArgs(1)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if ctx.fromSession != "" {
+				return exitError{code: exitNeedsInput, err: fmt.Errorf("only the user can %s a Docker setup: ask them to run ao docker setup %s %s", answer, answer, args[0])}
+			}
+			id, err := ctx.dockerProject(cmd.Context(), *project)
+			if err != nil {
+				return err
+			}
+			var setup dockerSetupDTO
+			if err := ctx.postJSON(cmd.Context(), dockerSetupPath(id)+"/"+answer, map[string]string{"digest": args[0]}, &setup); err != nil {
+				return err
+			}
+			if ctx.json {
+				return writeJSON(cmd.OutOrStdout(), setup)
+			}
+			return writeDockerSetup(cmd.OutOrStdout(), id, setup)
+		},
+	})
+}
+
+func newDockerServicesCommand(ctx *commandContext) *cobra.Command {
+	var reset bool
+	cmd := markJSON(&cobra.Command{
+		Use:   "services",
+		Short: "Start this worker's services and load its sample data, and wait until they are ready",
+		Args:  noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if ctx.fromSession == "" {
+				return usageError{errors.New("run ao docker services inside a session")}
+			}
+			path := "sessions/" + url.PathEscape(ctx.fromSession) + "/docker-services"
+			step := ""
+			for {
+				var out dockerServicesDTO
+				if err := ctx.postJSON(cmd.Context(), path, map[string]bool{"reset": reset}, &out); err != nil {
+					return err
+				}
+				if out.Ready {
+					if ctx.json {
+						return writeJSON(cmd.OutOrStdout(), out)
+					}
+					_, err := fmt.Fprintln(cmd.OutOrStdout(), "The services are ready")
+					return err
+				}
+				reset = false
+				if out.Step != step {
+					step = out.Step
+					_, _ = fmt.Fprintln(cmd.ErrOrStderr(), step)
+				}
+			}
+		},
+	})
+	cmd.Flags().BoolVar(&reset, "reset", false, "Delete this worker's data first, so the sample data is loaded again")
+	return cmd
+}
+
+func waitDocker(ctx context.Context) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(dockerPoll):
+		return nil
+	}
+}
+
+func dockerSetupPath(project string) string {
+	return "projects/" + url.PathEscape(project) + "/docker-setup"
+}
+
+func (c *commandContext) dockerProject(ctx context.Context, project string) (string, error) {
+	resolved, err := c.resolveSpawnProject(ctx, project)
+	return resolved.ID, err
+}
+
+func (c *commandContext) dockerSetup(ctx context.Context, project string) (string, dockerSetupDTO, error) {
+	var out dockerSetupDTO
+	id, err := c.dockerProject(ctx, project)
+	if err != nil {
+		return "", out, err
+	}
+	err = c.getJSON(ctx, dockerSetupPath(id), &out)
+	return id, out, err
+}
+
+func (c *commandContext) dockerSetupFile(ctx context.Context, project, file string) (string, map[string]json.RawMessage, error) {
+	data, err := os.ReadFile(file) //nolint:gosec // The file the user or agent names.
+	if err != nil {
+		return "", nil, usageError{err}
+	}
+	if !json.Valid(data) {
+		return "", nil, usageError{fmt.Errorf("%s is not valid JSON", file)}
+	}
+	id, err := c.dockerProject(ctx, project)
+	return id, map[string]json.RawMessage{"setup": data}, err
+}
+
+func (c *commandContext) waitForDockerTry(cmd *cobra.Command, id string) (dockerSetupDTO, error) {
+	step := ""
+	for {
+		var out dockerSetupDTO
+		if err := c.getJSON(cmd.Context(), dockerSetupPath(id), &out); err != nil {
+			return out, err
+		}
+		if out.Try == nil {
+			return out, errors.New("the try-out ended without a result; try again")
+		}
+		if out.Try.State != "running" {
+			return out, nil
+		}
+		if out.Try.Step != step {
+			step = out.Try.Step
+			_, _ = fmt.Fprintln(cmd.ErrOrStderr(), step)
+		}
+		if err := waitDocker(cmd.Context()); err != nil {
+			return out, err
+		}
+	}
+}
+
+func writeDockerTry(out io.Writer, project string, setup dockerSetupDTO) error {
+	try := setup.Try
+	text := "The try-out of " + try.Digest + " " + try.State
+	if took := try.FinishedAt.Sub(try.StartedAt); took > 0 {
+		text += " after " + took.Round(time.Second).String()
+	}
+	if try.Step != "" {
+		text += ": " + try.Step
+	}
+	if try.Error != "" {
+		text += "\n" + try.Error
+	}
+	if try.Log != "" {
+		text += "\n\n" + strings.TrimRight(try.Log, "\n")
+	}
+	if try.MemoryBytes > 0 {
+		text += fmt.Sprintf("\nIt used up to %d MB of memory.", try.MemoryBytes>>20)
+	}
+	if setup.SuggestedWorkers > 0 {
+		text += fmt.Sprintf("\nAbout %d workers fit in Docker's memory: ao project set-config %s --max-workers %d", setup.SuggestedWorkers, project, setup.SuggestedWorkers)
+	}
+	_, err := fmt.Fprintln(out, text)
+	return err
+}
+
+func writeDockerSetup(out io.Writer, project string, setup dockerSetupDTO) error {
+	var text strings.Builder
+	state := "off"
+	if setup.Enabled {
+		state = "on"
+	}
+	fmt.Fprintf(&text, "Docker mode is %s for new workers of %s\n", state, project)
+	for _, version := range []struct {
+		title string
+		dto   *dockerSetupVersionDTO
+	}{{"Approved setup", setup.Approved}, {"Waits for your approval:", setup.Proposed}} {
+		if version.dto == nil {
+			continue
+		}
+		var content dockerSetupContentDTO
+		if err := json.Unmarshal(version.dto.Setup, &content); err != nil {
+			return err
+		}
+		fmt.Fprintf(&text, "\n%s %s\n", version.title, version.dto.Digest)
+		content.write(&text)
+	}
+	if setup.Approved == nil && setup.Proposed == nil {
+		fmt.Fprintf(&text, "\nIt has no setup yet. To have an agent write one: ao docker setup write --project %s\n", project)
+	}
+	if setup.Proposed != nil {
+		fmt.Fprintf(&text, "\nRead all of it with --json, then run: ao docker setup approve %s --project %s\n", setup.Proposed.Digest, project)
+	}
+	if _, err := io.WriteString(out, text.String()); err != nil || setup.Try == nil {
+		return err
+	}
+	if _, err := fmt.Fprintln(out); err != nil {
+		return err
+	}
+	return writeDockerTry(out, project, setup)
+}
+
+func (s dockerSetupContentDTO) write(out *strings.Builder) {
+	line := func(title string, values []string) {
+		if len(values) > 0 {
+			fmt.Fprintf(out, "  %-10s %s\n", title, strings.Join(values, "\n             "))
+		}
+	}
+	if len(s.Packages) > 0 {
+		line("Packages", []string{strings.Join(s.Packages, " ")})
+	}
+	line("Installs", s.Install)
+	line("Prepares", s.Prepare)
+	services := make([]string, 0, len(s.Services))
+	for _, service := range s.Services {
+		services = append(services, service.Name+" ("+service.Image+")")
+	}
+	line("Services", services)
+	line("Data", s.Data)
+	apps := make([]string, 0, len(s.Apps))
+	for _, app := range s.Apps {
+		apps = append(apps, fmt.Sprintf("%s on port %d: %s", app.Name, app.Port, app.Run))
+	}
+	line("Apps", apps)
+	line("Tests", s.Test)
+}

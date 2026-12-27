@@ -35,8 +35,11 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
   rollback, cleanup, send, activity, PR claim/list. Orchestrator routes
   (list/spawn/get) are wired too.
 - Docker mode for one worker (`ao spawn --docker`, off by default): a Claude Code
-  or Codex worker with its own clone, container and login copy. Copied logins are
-  not yet tested on macOS. No desktop controls yet. See
+  or Codex worker with its own clone, container and login copy. A project can turn
+  it on for all new workers (`dockerMode`) and have an agent write a setup that the
+  user approves, which gives each worker its own apps, services and sample data,
+  also with several repositories. Copied logins and the setup are not yet tested on
+  macOS. No desktop controls yet. See
   [architecture](architecture.md#docker-mode).
 - A per-project worker limit (`maxWorkers`, set with `ao project set-config
   --max-workers`) with a durable queue for the starts and automatic messages it

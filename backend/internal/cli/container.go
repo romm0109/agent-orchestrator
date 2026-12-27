@@ -42,3 +42,15 @@ func newContainerBridgeCommand() *cobra.Command {
 		},
 	}
 }
+
+func newContainerForwardCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:    "container-forward <address>=<port>...",
+		Short:  "Join a Docker mode container's published ports to its apps (internal)",
+		Hidden: true,
+		Args:   cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return containerlink.Forward(cmd.Context(), args)
+		},
+	}
+}

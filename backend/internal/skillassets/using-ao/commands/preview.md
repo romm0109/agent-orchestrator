@@ -67,6 +67,16 @@ ao preview [url] [flags]
 ao preview [command]
 ```
 
+## In a Docker worker
+
+`ao preview start [app]` starts the services, sample data and apps of the
+project's approved setup, not `.ao/launch.json`. Without a name it starts every
+app and opens the first one. The first start can take minutes; the command waits
+and prints each step. It prints the address that works in the user's browser and
+in `ao browser`. `ao preview http://localhost:<port>` with an app's own port opens
+that address too. Running it again restarts the apps. `DOCKER_NO_SETUP` means that the
+project has no approved setup: see [docker.md](docker.md).
+
 ## Flags
 
 No flags beyond `-h / --help`.

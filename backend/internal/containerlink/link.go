@@ -20,6 +20,14 @@ const (
 	maxTunnels = 1000
 )
 
+var fromContainers sync.Map
+
+// FromContainer reports whether a request to the daemon came through a container's link.
+func FromContainer(remoteAddr string) bool {
+	_, ok := fromContainers.Load(remoteAddr)
+	return ok
+}
+
 func http2Only() *http.Protocols {
 	protocols := new(http.Protocols)
 	protocols.SetUnencryptedHTTP2(true)
@@ -73,6 +81,9 @@ func tunnel(w http.ResponseWriter, r *http.Request, port int) {
 		return
 	}
 	defer func() { _ = conn.Close() }()
+	address := conn.LocalAddr().String()
+	fromContainers.Store(address, true)
+	defer fromContainers.Delete(address)
 	stop := context.AfterFunc(r.Context(), func() { _ = conn.Close() })
 	defer stop()
 	flush := http.NewResponseController(w).Flush

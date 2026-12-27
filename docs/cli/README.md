@@ -772,8 +772,12 @@ or registering a project. Standalone sessions do not support orchestrator,
 branch, issue, or PR-claim options.
 
 `ao spawn --docker` runs a Claude Code or Codex worker in its own container; see
-[Docker mode](../architecture.md#docker-mode). `ao container-exec` and
-`ao container-bridge` are hidden commands that the daemon runs for it.
+[Docker mode](../architecture.md#docker-mode). `ao project set-config <id> --docker on`
+makes it the project's default, and `ao spawn --worktree` opts one worker out.
+`ao docker setup show|write|try|propose|approve|decline` handles the project's
+setup, and `ao docker services` starts a worker's services from inside it.
+`ao container-exec`, `ao container-bridge` and `ao container-forward` are hidden
+commands that the daemon runs for it.
 
 A spawned session's permission mode is `--permission` when given, otherwise
 the project's setting for the role (`<role>.agentConfig.permissions`, then

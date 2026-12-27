@@ -890,6 +890,8 @@ type SpawnSessionRequest struct {
 	// Docker runs a worker in its own container, with its own clone of the
 	// project. It needs Docker running and the Claude Code or Codex agent.
 	Docker bool `json:"docker,omitempty"`
+	// Worktree runs the worker in a worktree although the project's dockerMode is on.
+	Worktree bool `json:"worktree,omitempty"`
 	// BrowserTemporary opens the session's browser signed out, separate from every
 	// other session, and cleared when the session ends. A profile the user picks
 	// for the session still wins.
@@ -1411,6 +1413,18 @@ type PreviewServerStatusResponse struct {
 	StartedAt     time.Time        `json:"startedAt,omitempty"`
 	Error         string           `json:"error,omitempty"`
 	Logs          []string         `json:"logs"`
+	// Step says what the start of a Docker mode worker's apps is doing.
+	Step string `json:"step,omitempty"`
+	// Apps lists each app of a Docker mode worker, with its own address.
+	Apps []PreviewServerApp `json:"apps,omitempty"`
+}
+
+// PreviewServerApp is one app in a Docker mode worker's container.
+type PreviewServerApp struct {
+	Name       string `json:"name"`
+	State      string `json:"state" enum:"stopped,starting,ready,failed"`
+	TargetKind string `json:"targetKind" enum:"app,api"`
+	URL        string `json:"url,omitempty"`
 }
 
 // BrowserStatusQuery selects the session whose logical browser is inspected.

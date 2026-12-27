@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/dockersetup"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/reposetup"
 
 	"github.com/google/uuid"
@@ -1274,9 +1275,10 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	sessMgr.SetComputerUseSessionTarget(computerUse.SessionBinding)
 	connectorSvc := connectors.New(cfg.DataDir, fmt.Sprintf("http://%s:%d", config.LoopbackHost, cfg.Port))
 	wireConnectors(connectorSvc, store, sessMgr)
-	dockerEngine := newDockerEngine(ctx, cfg, log)
+	dockerEngine := newDockerEngine(ctx, cfg, store, sessMgr.DockerProjectEnv, log)
 	box.UseDocker(dockerEngine.Enter)
 	sessMgr.SetDocker(dockerEngine)
+	managedPreview.SetContainers(dockerEngine, containerPreviewReady(sessionSvc, log))
 	aoMCP := newAOMCPService(cfg, buildVersion, aoMCPDeps{
 		getSession:    store.GetSession,
 		sideByHostID:  chatSvc.SideByHostID,
@@ -1346,6 +1348,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	sessionSearchSvc := startSessionSearch(ctx, store, cfg.StateDir, log)
 	browserService := browsersvc.New(sessionSvc, browserBroker, browserAuthority)
 	browserService.UseLender(lender)
+	browserService.UseContainerURL(dockerEngine.HostURL)
 	computerUse.UseLender(lender)
 	computerUse.SetHostID(hostIdentity.HostID)
 	go computerUse.RefreshRemoteTarget(ctx)
@@ -1733,6 +1736,8 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		DesktopWorkspaces:  sessionSvc,
 		PRs:                prActions,
 		Reviews:            reviewSvc,
+		DockerSetup:        dockersetup.New(ctx, dockersetup.Deps{Store: store, Engine: dockerEngine, Runner: sessMgr, Sessions: sessionSvc, Log: log}),
+		ContainerURL:       dockerEngine.HostURL,
 		Reviewers:          reviewersvc.New(store, reviewSvc.CapabilitySupport),
 		AutoReview:         autoReview,
 		Notifications:      notifier,

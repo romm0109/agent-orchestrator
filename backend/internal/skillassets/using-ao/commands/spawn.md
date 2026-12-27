@@ -32,6 +32,7 @@ ao spawn [flags]
 | `--account string` | Claude Code, Codex or Antigravity (agy) account id to start on (from `ao account ls`); the account must be signed in | The agent's default account |
 | `--name string` | Display name shown in the sidebar (max 100 characters) | Required |
 | `--mode chat\|tui` | Initial session interface; Chat requires harness support (including Grok Build via native ACP) | Daemon default, otherwise Terminal UI |
+| `--worktree` | Run the worker in an ordinary worktree although the project has Docker mode on | Off |
 | `--docker` | Run the worker in its own Docker container, with its own clone of the project. See [Docker mode](#docker-mode) | Off |
 | `--output artifact` | Request finished user-facing files in the worker’s artifact directory instead of a PR or MR. Omit this flag for mixed requests. | Ordinary task |
 | `--review` | Claim the PR to review it, not work on it: turn off automatic CI and review-comment fixing and native auto-review before the claim. Implies `--no-takeover` | Requires `--claim-pr` |
@@ -70,13 +71,16 @@ Available harnesses: `claude-code`, `codex`, `aider`, `opencode`, `opencode-v2`,
 
 `--docker` runs a Claude Code or Codex worker, its terminals and its setup
 commands in a Docker container. Docker must be running, or the spawn fails with
-`DOCKER_UNAVAILABLE`. Use it only when the user asks for it.
+`DOCKER_UNAVAILABLE`. Use it only when the user asks for it. In a project with
+Docker mode on, new workers use it without the option, and `--worktree` starts
+one in an ordinary worktree. [docker.md](docker.md) covers the project's setup,
+which gives a worker its app, services and sample data.
 
 - The worker works in its own clone, not a worktree: its branch is not in the
   user's repository until it is pushed.
 - The container sees only that clone and copies of the agent's and GitHub logins.
   Other folders, SSH keys and Docker itself are out of reach. The internet is not.
-- It cannot be forked, moved, reviewed, previewed, given subagents or switched to
+- It cannot be forked, moved, reviewed, given subagents or switched to
   another agent, and orchestrators and standalone sessions cannot use it. These
   fail with `DOCKER_UNSUPPORTED` or `FORK_DOCKER`.
 

@@ -1135,6 +1135,12 @@ func (*fakeSessionLifecycle) SetComputerUseSessionTarget(func(context.Context, s
 func (*fakeSessionLifecycle) SetSessionConnectors(func(context.Context, sessionmanager.SessionConnectorsInput) []ports.ChatMCPServerConfig) {
 }
 func (*fakeSessionLifecycle) SetDocker(sessionmanager.DockerEngine) {}
+func (*fakeSessionLifecycle) DockerProjectEnv(context.Context, domain.ProjectID) (map[string]string, error) {
+	return nil, nil
+}
+func (*fakeSessionLifecycle) TryDockerSetup(context.Context, domain.ProjectID, domain.SessionID, domain.DockerSetup) (int64, error) {
+	return 0, nil
+}
 
 func (*fakeSessionLifecycle) SetAOMCP(func(string, string) (ports.ChatMCPServerConfig, bool)) {
 }

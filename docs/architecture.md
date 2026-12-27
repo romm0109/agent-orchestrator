@@ -1346,8 +1346,9 @@ sequenceDiagram
 
 ## Docker mode
 
-`ao spawn --docker` gives one Claude Code or Codex worker its own container. It is
-off by default, and nothing below runs without it.
+`ao spawn --docker` gives one Claude Code or Codex worker its own container, and
+`dockerMode` in a project's config makes that its new workers' default. It is off
+by default, and nothing below runs without it.
 
 - **Clone.** The worker's files are in
   `<data dir>/worktrees/.orchestrator-docker/<project>/<session>`, a checkout of a
@@ -1372,6 +1373,29 @@ off by default, and nothing below runs without it.
   of a `docker exec` command. `ao` in the container connects to the container's
   own loopback port 43117, and the daemon opens no other listener. The link
   reconnects after a daemon restart.
+- **Project setup.** `domain.DockerSetup` says what to install and how to run the
+  project's apps, services, sample data and tests. `internal/service/dockersetup`
+  keeps the approved and the proposed one in the `docker_setup` table. Containers
+  run only the approved one, and the approve route refuses agents and every request
+  that arrives over a container's link. Unknown fields are refused, so a setup
+  cannot ask for a mount, a privilege or Docker.
+- **Try-out.** Session Manager makes a clone like a new worker's under a
+  `docker-try-` id. The engine runs the whole setup in it without logins or a link
+  to the daemon, then removes everything.
+- **Setup in a container.** Packages and tools become an image on top of the
+  agent's. A container keeps the version it was made with, in
+  `.orchestrator-docker-state/<session>/setup.json`, until it is next started.
+  `folders` are volumes over the clone.
+- **Services** are containers that share the worker's network, so they answer at
+  its `localhost`. Their data is in volumes of that session, and so is the mark
+  that the sample data is loaded. They start with the apps or `ao docker services`,
+  never with the worker.
+- **Apps** run in the worker's container and are found again by process id and
+  start time, so a daemon restart does not lose them. Each has a port that Docker
+  picks on `127.0.0.1`; `ao container-forward` joins it to the app, also when the app
+  listens on loopback only. `previewserver` hands Docker sessions to the engine.
+- **Network.** All containers are on one bridge network where containers cannot
+  reach each other.
 - **Codex's sandbox** cannot start in a container, so the container replaces it.
   Codex's read-only mode still asks before edits and commands it does not trust.
 

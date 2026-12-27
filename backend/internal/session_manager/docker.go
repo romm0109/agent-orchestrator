@@ -2,6 +2,7 @@ package sessionmanager
 
 import (
 	"context"
+	"strings"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/box"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -17,6 +18,11 @@ type DockerEngine interface {
 	ContainerURL(url string) string
 	UseLogin(session domain.SessionID, harness domain.AgentHarness, env map[string]string) error
 	UseHostLogin(harness domain.AgentHarness, env map[string]string) error
+	Setup(ctx context.Context, project domain.ProjectID) (*domain.DockerSetup, error)
+	InstallPackages(ctx context.Context, root string) error
+	BeginTry(session domain.SessionID, harness domain.AgentHarness, setup domain.DockerSetup) error
+	RunTry(ctx context.Context, root string) (int64, error)
+	EndTry(ctx context.Context, session domain.SessionID) error
 }
 
 // SetDocker installs the engine for Docker mode sessions.
@@ -24,6 +30,11 @@ func (m *Manager) SetDocker(engine DockerEngine) { m.docker = engine }
 
 func (m *Manager) usesDocker(id domain.SessionID) bool {
 	return box.DockerAgent(m.dataDir, string(id)) != ""
+}
+
+// A try-out of a project's Docker setup looks like a worker but is no session.
+func isDockerTry(id domain.SessionID) bool {
+	return strings.HasPrefix(string(id), box.DockerTryPrefix)
 }
 
 // A container has ao but not ao-mcp.
@@ -56,6 +67,9 @@ func (m *Manager) dockerMCPServers(session string, servers []ports.ChatMCPServer
 func (m *Manager) prepareDocker(ctx context.Context, project domain.ProjectRecord, id domain.SessionID, root string) error {
 	if m.docker == nil {
 		return ports.ErrDockerUnavailable
+	}
+	if isDockerTry(id) {
+		return m.docker.Prepare(ctx, root)
 	}
 	harness := domain.AgentHarness(box.DockerAgent(m.dataDir, string(id)))
 	if _, err := m.runtimeEnvChecked(id, domain.ProjectID(project.ID), "", project.Config.Env, "", harness); err != nil {

@@ -153,7 +153,10 @@ func (e *Engine) Resume(ctx context.Context) {
 	if _, err := os.Stat(e.root()); err != nil {
 		return
 	}
-	out, err := e.docker(ctx, "ps", "--filter", "label="+dataLabel+"="+e.dataKey(),
+	if err := e.removeLabeled(ctx, tryLabel+"="+e.dataKey()); err != nil {
+		e.opts.Log.Warn("cannot remove unfinished Docker setup tries", "error", err)
+	}
+	out, err := e.docker(ctx, "ps", "--filter", "label="+dataLabel+"="+e.dataKey(), "--filter", "label="+loginLabel,
 		"--format", `{{.Names}} {{.Label "`+dockerreap.SessionLabel+`"}}`)
 	if err != nil {
 		e.opts.Log.Warn("cannot list Docker mode containers", "error", err)

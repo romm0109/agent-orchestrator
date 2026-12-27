@@ -428,6 +428,19 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersReviewerProposalEnvelope":      "ReviewerProposalEnvelope",
 	"ControllersListReviewerProposalsResponse": "ListReviewerProposalsResponse",
 	"DomainReviewerCapabilities":               "ReviewerCapabilities",
+	"ControllersDockerSetupRequest":            "DockerSetupRequest",
+	"ControllersDockerSetupAnswerRequest":      "DockerSetupAnswerRequest",
+	"ControllersWriteDockerSetupRequest":       "WriteDockerSetupRequest",
+	"ControllersStartDockerServicesRequest":    "StartDockerServicesRequest",
+	"ControllersDockerServicesResponse":        "DockerServicesResponse",
+	"ControllersProposedDockerSetup":           "ProposedDockerSetup",
+	"ControllersApprovedDockerSetup":           "ApprovedDockerSetup",
+	"ControllersDockerSetupResponse":           "DockerSetupResponse",
+	"ControllersPreviewServerApp":              "PreviewServerApp",
+	"DomainDockerSetup":                        "DockerSetup",
+	"DomainDockerService":                      "DockerService",
+	"DomainDockerApp":                          "DockerApp",
+	"DomainDockerTry":                          "DockerTry",
 	"DomainContainerReapConfig":                "ContainerReapConfig",
 	"DomainAttributionConfig":                  "AttributionConfig",
 	"DomainAgentConfig":                        "AgentConfig",
@@ -1202,6 +1215,7 @@ func operations() []operation {
 	ops = append(ops, cloudSuggestionOperations()...)
 	ops = append(ops, shellTerminalOperations()...)
 	ops = append(ops, repoSetupOperations()...)
+	ops = append(ops, dockerOperations()...)
 	ops = append(ops, connectorOperations()...)
 	ops = append(ops, systemOperations()...)
 	ops = append(ops, computerUseOperations()...)

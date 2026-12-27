@@ -39,6 +39,7 @@ var jsonRefused = map[string]string{
 	"ao chat-bridge":             jsonRefusedInternal,
 	"ao container-exec":          jsonRefusedInternal,
 	"ao container-bridge":        jsonRefusedInternal,
+	"ao container-forward":       jsonRefusedInternal,
 	"ao browser-host":            jsonRefusedInternal,
 	"ao unreal-provider":         jsonRefusedInternal,
 	"ao agent-process supervise": jsonRefusedInternal,

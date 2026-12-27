@@ -2610,6 +2610,10 @@ func mapSessionError(err error) error {
 			"Provider history can be used only after Orchestrator identifies a legacy text-only mismatch", nil)
 	case errors.Is(err, ports.ErrDockerUnsupported):
 		return apierr.Conflict("DOCKER_UNSUPPORTED", ports.ErrDockerUnsupported.Error(), nil)
+	case errors.Is(err, ports.ErrDockerSetupFailed):
+		var failed *ports.DockerSetupError
+		errors.As(err, &failed)
+		return apierr.Conflict("DOCKER_SETUP_FAILED", failed.Error(), nil)
 	case errors.Is(err, ports.ErrDockerUnavailable):
 		return apierr.Conflict("DOCKER_UNAVAILABLE", ports.ErrDockerUnavailable.Error(), nil)
 	case errors.Is(err, ports.ErrWalledUnsupported):

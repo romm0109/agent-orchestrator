@@ -148,7 +148,9 @@ func TestTimestampRepairTriggerInventory(t *testing.T) {
 	// tables only ever hold canonical timestamps, and repair removes any emitted CDC rows transactionally.
 	// review_round_cdc_* and review_round_reviewer_cdc_* fire on inserts and on
 	// state changes. Their tables postdate the legacy encodings too.
-	const reviewed = "573a16163075af469d3a255d7967cda6af0da49d334e03eb8bd33d78b907632f"
+	// docker_setup_cdc_* only write change_log rows, and docker_setup_forget_removed_project fires only on an
+	// archived_at that turns from NULL, which repair never does. docker_setup postdates the legacy encodings.
+	const reviewed = "9698bc63a95148ce52974e24ab0977ec8a53faaa539a0858edcbfccad83b7220"
 	if got := fmt.Sprintf("%x", hash.Sum(nil)); got != reviewed {
 		t.Fatalf("timestamp trigger inventory changed; review preservation logic before updating fingerprint: %s", got)
 	}

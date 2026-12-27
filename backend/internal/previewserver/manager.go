@@ -91,6 +91,9 @@ type Status struct {
 	StartedAt     time.Time        `json:"startedAt,omitempty"`
 	Error         string           `json:"error,omitempty"`
 	Logs          []string         `json:"logs"`
+	// Step and Apps are set for a Docker mode worker, which runs all its project's apps.
+	Step string               `json:"step,omitempty"`
+	Apps []ports.ContainerApp `json:"apps,omitempty"`
 }
 
 type launchFile struct {
@@ -165,6 +168,9 @@ type Manager struct {
 
 	onExitMu sync.Mutex
 	onExit   OnExitFunc
+
+	containers       Containers
+	onContainerReady func(context.Context, domain.SessionID, Status)
 }
 
 // New creates a managed preview-server supervisor.
@@ -238,8 +244,10 @@ func (m *Manager) Start(
 	if box.Root(workspacePath) != "" {
 		return stoppedStatus(sessionID), Error{Code: "PREVIEW_WALLED", Message: ports.ErrWalledUnsupported.Error()}
 	}
-	if box.DockerRoot(workspacePath) != "" {
-		return stoppedStatus(sessionID), Error{Code: "DOCKER_UNSUPPORTED", Message: ports.ErrDockerUnsupported.Error()}
+	if root := box.DockerRoot(workspacePath); root != "" {
+		releaseOperation()
+		operationLocked = false
+		return m.startContainerApps(ctx, sessionID, root, configurationName)
 	}
 	cfg, err := loadConfiguration(workspacePath, configurationName)
 	if err != nil {
@@ -396,6 +404,12 @@ func (m *Manager) Start(
 
 // Stop terminates the exact process tree AO launched for the session.
 func (m *Manager) Stop(ctx context.Context, sessionID domain.SessionID) (Status, error) {
+	if m.inContainer(sessionID) {
+		if err := m.containers.StopApps(ctx, sessionID); err != nil {
+			return m.Status(sessionID), serviceError("PREVIEW_STOP_FAILED", err.Error())
+		}
+		return m.Status(sessionID), nil
+	}
 	releaseOperation := m.acquireOperation(sessionID)
 	defer releaseOperation()
 	return m.stop(ctx, sessionID)
@@ -494,6 +508,9 @@ func (m *Manager) acquireOperation(sessionID domain.SessionID) func() {
 
 // Status returns the latest managed preview state for a session.
 func (m *Manager) Status(sessionID domain.SessionID) Status {
+	if m.inContainer(sessionID) {
+		return m.containerStatus(sessionID, "")
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	run := m.runs[sessionID]

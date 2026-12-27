@@ -96,7 +96,10 @@ type APIDeps struct {
 	Directories    controllers.DirectoryBrowserService
 	ShellTerminals controllers.ShellTerminalService
 	RepoSetup      controllers.RepoSetupService
-	Connectors     controllers.ConnectorService
+	DockerSetup    controllers.DockerSetupService
+	// ContainerURL turns an address in a Docker mode worker into this computer's; nil changes nothing.
+	ContainerURL func(ctx context.Context, session domain.SessionID, address string) string
+	Connectors   controllers.ConnectorService
 	// AOMCP serves Orchestrator's built-in MCP tools over loopback Streamable HTTP.
 	AOMCP AOMCPHandler
 	// Conversations is nil until a Chat driver is wired; the controller then
@@ -254,6 +257,7 @@ type API struct {
 	fs            *controllers.FSController
 	shellTerms    *controllers.ShellTerminalsController
 	repoSetup     *controllers.RepoSetupController
+	docker        *controllers.DockerController
 	connectors    *controllers.ConnectorsController
 	conversations *controllers.ConversationsController
 	settings      *controllers.SettingsController
@@ -319,6 +323,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 			AgentBrowser:             agentBrowserURL(cfg.AgentBrowserURL),
 			AgentBrowserToken:        cfg.AgentBrowserToken,
 			HostID:                   deps.HostID,
+			ContainerURL:             deps.ContainerURL,
 			LatestMessages:           deps.LatestMessages,
 			ReadStates:               deps.SessionReads,
 			Notify:                   deps.Notify,
@@ -330,6 +335,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		reviews:       &controllers.ReviewsController{Svc: deps.Reviews, AutoReview: deps.AutoReview},
 		notifications: &controllers.NotificationsController{Svc: deps.Notifications, Stream: deps.NotificationStream},
 		reports:       &controllers.ReportsController{Svc: deps.Reports},
+		docker:        &controllers.DockerController{Svc: deps.DockerSetup, HostID: deps.HostID},
 		reviewers:     &controllers.ReviewersController{Svc: deps.Reviewers},
 		followUps:     &controllers.FollowUpsController{Svc: deps.FollowUps},
 		routines:      &controllers.RoutinesController{Svc: deps.Routines, Pauser: routinePauser(deps.Projects)},
@@ -604,6 +610,7 @@ func (a *API) Register(root chi.Router) {
 			a.prs.Register(r)
 			a.reviews.Register(r)
 			a.reviewers.Register(r)
+			a.docker.Register(r)
 			a.notifications.Register(r)
 			a.reports.Register(r)
 			a.followUps.Register(r)

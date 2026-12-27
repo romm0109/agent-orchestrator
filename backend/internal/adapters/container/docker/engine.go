@@ -56,7 +56,11 @@ type Options struct {
 	AgentBinary func(context.Context, domain.AgentHarness) (string, error)
 	GitHubToken func(context.Context) (string, error)
 	ACPRuntime  func(context.Context) (string, error)
-	Log         *slog.Logger
+	// Setup returns the project's approved setup, or nil.
+	Setup func(context.Context, domain.ProjectID) (*domain.DockerSetup, error)
+	// ProjectEnv returns the project's variables.
+	ProjectEnv func(context.Context, domain.ProjectID) (map[string]string, error)
+	Log        *slog.Logger
 }
 
 // Engine runs the containers of Docker mode sessions.
@@ -68,11 +72,14 @@ type Engine struct {
 	loginsMu sync.Mutex
 	bridgeMu sync.Mutex
 	bridges  map[string]*bridge
+	tries    sync.Map
+	appsMu   sync.Mutex
+	starts   map[string]*appStart
 }
 
 // New returns an engine whose connections to containers end with ctx.
 func New(ctx context.Context, opts Options) *Engine {
-	return &Engine{opts: opts, ctx: ctx, bridges: map[string]*bridge{}}
+	return &Engine{opts: opts, ctx: ctx, bridges: map[string]*bridge{}, starts: map[string]*appStart{}}
 }
 
 func (e *Engine) root() string { return filepath.Join(e.opts.DataDir, "docker") }
@@ -155,39 +162,49 @@ func (e *Engine) containerName(session string) string { return "ao-" + e.dataKey
 
 // Prepare starts the container of the session whose clone is root.
 func (e *Engine) Prepare(ctx context.Context, root string) error {
-	_, err := e.ensure(ctx, root)
+	_, _, err := e.ensure(ctx, root)
 	return err
 }
 
-func (e *Engine) ensure(ctx context.Context, root string) (string, error) {
+func (e *Engine) ensure(ctx context.Context, root string) (name string, created bool, err error) {
 	session := filepath.Base(root)
 	harness := domain.AgentHarness(box.DockerAgent(e.opts.DataDir, session))
 	if !e.Supports(harness) {
-		return "", errors.Errorf("session %s has no Docker mode agent", session)
+		return "", false, errors.Errorf("session %s has no Docker mode agent", session)
 	}
-	name := e.containerName(session)
+	name = e.containerName(session)
 	defer e.lock(name)()
+	try := e.tryOf(session)
 
 	assets, err := e.syncAssets(ctx)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
-	if err := e.syncGitHub(ctx); err != nil {
-		return "", err
+	login := ""
+	if try == nil {
+		if err := e.syncGitHub(ctx); err != nil {
+			return "", false, err
+		}
+		if login, err = e.syncLogin(ctx, session, harness); err != nil {
+			return "", false, err
+		}
 	}
-	login, err := e.syncLogin(ctx, session, harness)
+	setup, err := e.setupFor(ctx, root)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	state, err := e.docker(ctx, "ps", "-a", "--no-trunc", "--filter", "name=^/"+name+"$",
-		"--format", `{{.State}} {{.Label "`+loginLabel+`"}}`)
+		"--format", `{{.State}}|{{.Label "`+loginLabel+`"}}|{{.Label "`+setupLabel+`"}}`)
 	if err != nil {
-		return "", errors.Errorf("%w: open Docker and try again (%w)", ports.ErrDockerUnavailable, err)
+		return "", false, errors.Errorf("%w: open Docker and try again (%w)", ports.ErrDockerUnavailable, err)
 	}
-	status, current, _ := strings.Cut(state, " ")
-	if status != "" && current != filepath.Base(login) {
+	status, labels, _ := strings.Cut(state, "|")
+	current, applied, _ := strings.Cut(labels, "|")
+	// A running worker keeps its setup until its container stops.
+	outdated := status != "running" && applied != setupDigest(setup)
+	if status != "" && (current != loginName(login) || outdated) {
 		if _, err := e.docker(ctx, "rm", "-f", name); err != nil {
-			return "", err
+			return "", false, err
 		}
 		status = ""
 	}
@@ -196,38 +213,58 @@ func (e *Engine) ensure(ctx context.Context, root string) (string, error) {
 	case "":
 		image, err := e.ensureImage(ctx, harness)
 		if err != nil {
-			return "", err
+			return "", false, err
+		}
+		if image, err = e.ensureSetupImage(ctx, root, image, setup); err != nil {
+			return "", false, err
+		}
+		if err := e.ensureNetwork(ctx); err != nil {
+			return "", false, err
 		}
 		args, err := e.runArgs(name, root, session, image, login)
 		if err != nil {
-			return "", err
+			return "", false, err
+		}
+		args, err = e.withSetup(ctx, args, name, root, session, setup)
+		if err != nil {
+			return "", false, err
 		}
 		if _, err := e.docker(ctx, args...); err != nil {
 			_, _ = e.docker(context.WithoutCancel(ctx), "rm", "-f", name)
-			return "", err
+			return "", false, err
 		}
+		if err := e.ownFolders(ctx, name, root, setup); err != nil {
+			_, _ = e.docker(context.WithoutCancel(ctx), "rm", "-f", name)
+			return "", false, err
+		}
+		created = true
 	case "paused":
 		if _, err := e.docker(ctx, "unpause", name); err != nil {
-			return "", err
+			return "", false, err
 		}
 	default:
 		if _, err := e.docker(ctx, "start", name); err != nil {
-			return "", err
+			return "", false, err
 		}
 	}
 	if err := e.linkAssets(ctx, name, assets); err != nil {
-		return "", err
+		return "", false, err
+	}
+	if try != nil {
+		return name, created, nil
 	}
 	if err := e.connect(ctx, name, session); err != nil {
-		return "", err
+		return "", false, err
 	}
-	return name, nil
+	return name, created, nil
 }
 
-// Remove removes the session's container.
+// Remove removes the session's containers and their data.
 func (e *Engine) Remove(ctx context.Context, session domain.SessionID) error {
-	_, err := e.docker(ctx, "rm", "-f", e.containerName(string(session)))
-	return err
+	if e.tryOf(string(session)) == nil {
+		e.cancelStart(string(session))
+	}
+	return e.removeLabeled(ctx, dockerreap.SessionLabel+"="+string(session))
 }
 
 // Supports reports whether harness can run in a container.
@@ -252,20 +289,24 @@ type mount struct {
 func (e *Engine) runArgs(name, root, session, image, login string) ([]string, error) {
 	data := e.opts.DataDir
 	mounts := []mount{
-		{path: root}, {path: box.DockerRepos(root)}, {path: login},
+		{path: root}, {path: box.DockerRepos(root)},
 		{path: filepath.Join(data, "artifacts", session)}, {path: filepath.Join(data, "canvas", session)},
 		{path: runDir(root), readOnly: true},
 		{path: filepath.Join(data, "prompts", session), readOnly: true},
 		{path: filepath.Join(data, "attachments", session), readOnly: true},
 		{path: skillassets.Dir(data), readOnly: true}, {path: skillassets.BugTriageDir(data), readOnly: true},
 		{path: attribution.HooksDir(data), readOnly: true},
-		{path: e.assetsDir(), readOnly: true}, {path: e.gitHubDir(), readOnly: true},
+		{path: e.assetsDir(), readOnly: true},
+	}
+	if login != "" {
+		mounts = append(mounts, mount{path: login}, mount{path: e.gitHubDir(), readOnly: true})
 	}
 	owner := fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid())
 	args := []string{
 		"run", "-d", "--init", "--name", name, "--hostname", session,
 		"--label", dockerreap.SessionLabel + "=" + session,
-		"--label", dataLabel + "=" + e.dataKey(), "--label", loginLabel + "=" + filepath.Base(login),
+		"--label", dataLabel + "=" + e.dataKey(), "--label", loginLabel + "=" + loginName(login),
+		"--network", e.networkName(),
 		"--user", owner, "--security-opt", "no-new-privileges",
 		"--tmpfs", fmt.Sprintf("%s:uid=%d,gid=%d,mode=0700", data, os.Getuid(), os.Getgid()),
 		"--workdir", root,
@@ -289,6 +330,13 @@ func (e *Engine) runArgs(name, root, session, image, login string) ([]string, er
 		args = append(args, "--mount", value)
 	}
 	return append(args, image, "sleep", "infinity"), nil
+}
+
+func loginName(login string) string {
+	if login == "" {
+		return ""
+	}
+	return filepath.Base(login)
 }
 
 func (e *Engine) ensureImage(ctx context.Context, harness domain.AgentHarness) (string, error) {
@@ -339,9 +387,16 @@ func (e *Engine) Enter(ctx context.Context, root, dir string, argv, env []string
 			values[key] = value
 		}
 	}
-	name, err := e.ensure(ctx, root)
+	name, created, err := e.ensure(ctx, root)
 	if err != nil {
 		return nil, err
+	}
+	if created && e.tryOf(sessionOf(root)) == nil {
+		go func() {
+			if err := e.InstallPackages(e.ctx, root); err != nil {
+				e.opts.Log.Warn("cannot install the packages of a new container", "container", name, "error", err)
+			}
+		}()
 	}
 	executable, err := e.opts.Executable()
 	if err != nil {
@@ -354,6 +409,13 @@ func (e *Engine) Enter(ctx context.Context, root, dir string, argv, env []string
 	args := []string{executable, "container-exec", "--docker", binary, "--container", name, "--dir", dir}
 	for _, key := range containerEnv(values, os.Environ()) {
 		args = append(args, "--env", key)
+	}
+	urls, err := e.appURLs(ctx, name, sessionOf(root))
+	if err != nil {
+		return nil, err
+	}
+	for key, value := range urls {
+		args = append(args, "--env", key+"="+value)
 	}
 	return append(append(args, "--"), containerArgv(argv)...), nil
 }

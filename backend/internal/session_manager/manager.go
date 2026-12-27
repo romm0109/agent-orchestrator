@@ -1655,6 +1655,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		cfg.AgentConfig.Permissions = domain.PermissionModeBypassPermissions
 		cfg.TaskPreparation, cfg.Fork = "", nil
 	}
+	cfg.Docker = cfg.Docker || projectUsesDocker(cfg, project)
 	if cfg.Docker {
 		if cfg.Walled || cfg.Kind != domain.KindWorker || projectKind == domain.ProjectKindScratch || cfg.Fork != nil || m.docker == nil || !m.docker.Supports(cfg.Harness) {
 			return domain.SessionRecord{}, 0, 0, errors.Errorf("spawn: %w", ports.ErrDockerUnsupported)
@@ -3481,6 +3482,9 @@ func (m *Manager) createSessionWorkspaceAt(ctx context.Context, project domain.P
 					break
 				}
 			}
+		}
+		if isDockerTry(id) {
+			continue
 		}
 		if storeErr := m.store.UpsertSessionWorktree(persistCtx, domain.SessionWorktreeRecord{
 			SessionID:    id,
@@ -8714,6 +8718,9 @@ func (m *Manager) buildSystemPrompt(ctx context.Context, kind domain.SessionKind
 			cfg.RepoNames = repoNames
 		}
 	}
+	if note := m.dockerSetupPrompt(ctx, projectID, sessionID); note != "" {
+		cfg.AdditionalSections = append(cfg.AdditionalSections, note)
+	}
 	if kind == domain.KindWorker {
 		if note := m.forkBoundaryPrompt(ctx, sessionID); note != "" {
 			cfg.AdditionalSections = append(cfg.AdditionalSections, note)
@@ -9534,6 +9541,11 @@ func (m *Manager) provisionWorkspaceWith(ctx context.Context, project domain.Pro
 		// from what its cloned dependencies were installed from.
 		aoEnv = map[string]string{"AO_FORK": "1"}
 	}
+	if root := box.DockerRoot(workspacePath); root != "" {
+		if err := m.docker.InstallPackages(ctx, root); err != nil {
+			return err
+		}
+	}
 	if err := runPostCreate(ctx, workspacePath, project.Path, project.Config.PostCreate, project.Config.Env, aoEnv); err != nil {
 		return err
 	}
@@ -9891,6 +9903,11 @@ func (m *Manager) cleanupPreparedAgentWorkspaceStrict(ctx context.Context, agent
 }
 
 func (m *Manager) cleanupAgentWorkspace(ctx context.Context, rec domain.SessionRecord, workspacePath string) {
+	if m.docker != nil && box.DockerRoot(workspacePath) != "" {
+		if err := m.docker.Remove(ctx, rec.ID); err != nil {
+			m.logger.Warn("workspace cleanup: container and its data not removed", "sessionID", rec.ID, "error", err)
+		}
+	}
 	agent, ok := m.agents.Agent(rec.Harness)
 	if !ok {
 		return

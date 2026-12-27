@@ -165,6 +165,7 @@ type projectConfig struct {
 	SilentWorkers string                `json:"silentWorkers,omitempty"`
 	Paused        bool                  `json:"paused,omitempty"`
 	MaxWorkers    int                   `json:"maxWorkers,omitempty"`
+	DockerMode    bool                  `json:"dockerMode,omitempty"`
 	Routines      []routineConfig       `json:"routines,omitempty"`
 	Digest        *digestConfig         `json:"digest,omitempty"`
 	Retention     *retentionConfig      `json:"retention,omitempty"`
@@ -245,6 +246,7 @@ type projectSetConfigOptions struct {
 	paused                string
 	digest                string
 	maxWorkers            string
+	docker                string
 	maxReviewers          string
 	configJSON            string
 	clear                 bool
@@ -490,6 +492,7 @@ func newConfigSetCommand(ctx *commandContext, noun, short, long string) *cobra.C
 	f.StringVar(&opts.doneReports, "done-reports", "", "Orchestrator V2: whether a worker's done report wakes the orchestrator: wake (default) or log")
 	f.StringVar(&opts.paused, "paused", "", "Orchestrator V2: true holds every wake except your own messages until set to false")
 	f.StringVar(&opts.maxWorkers, "max-workers", "", "How many workers may start or work at once; more wait their turn (a number, or unlimited, the default). The orchestrator and reviewers are not counted")
+	f.StringVar(&opts.docker, "docker", "", "Whether new workers start in their own Docker container: on or off (default). A task can still choose with ao spawn --docker or --worktree")
 	f.StringVar(&opts.maxReviewers, "max-reviewers", "", "How many reviews may run at once; more wait their turn (a number, or unlimited, the default). Workers are not counted")
 	f.StringVar(&opts.digest, "digest", "", "Orchestrator V2: on shows the user a \"While you were away\" summary in the chat; off (default) keeps nothing for it")
 	f.StringVar(&opts.configJSON, "config-json", "", "Full config as a JSON object (overrides field flags)")
@@ -504,7 +507,7 @@ var projectConfigFlags = []string{
 	"worker-agent", "orchestrator-agent", "agent-rules", "agent-rules-file",
 	"orchestrator-rules", "orchestrator-rules-file", "reviewer-rules", "reviewer-rules-file", "live-test-instructions", "env", "symlink", "post-create",
 	"pre-remove", "tracker-intake", "tracker-repo", "tracker-assignee", "tracker-label", "reviewer",
-	"done-reports", "silent-workers", "paused", "digest", "max-workers", "max-reviewers",
+	"done-reports", "silent-workers", "paused", "digest", "max-workers", "max-reviewers", "docker",
 }
 
 // buildProjectConfig turns the set-config flags into the typed config sent to
@@ -575,6 +578,16 @@ func buildProjectConfig(opts projectSetConfigOptions, changed func(name string) 
 				return projectConfig{}, usageError{fmt.Errorf("--max-workers must be a number from 1, or unlimited, not %q", opts.maxWorkers)}
 			}
 			cfg.MaxWorkers = limit
+		}
+	}
+	if changed("docker") {
+		switch strings.ToLower(strings.TrimSpace(opts.docker)) {
+		case "on", "true":
+			cfg.DockerMode = true
+		case "off", "false":
+			cfg.DockerMode = false
+		default:
+			return projectConfig{}, usageError{fmt.Errorf("--docker must be on or off, not %q", opts.docker)}
 		}
 	}
 	if changed("max-reviewers") {

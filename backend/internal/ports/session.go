@@ -143,6 +143,8 @@ type SpawnConfig struct {
 	// Walled runs the session inside the sandbox in its own worktree.
 	Walled bool
 	Docker bool
+	// Worktree keeps the session out of Docker mode in a project that has it on.
+	Worktree bool
 	// CloudOrigin is the Cloud session that asked for this one.
 	CloudOrigin *domain.CloudOrigin
 	// BrowserTemporary opens the session's browser signed out, with its own data.

@@ -44,6 +44,7 @@ type spawnOptions struct {
 	skipAgentCheck   bool
 	temporaryBrowser bool
 	docker           bool
+	worktree         bool
 	json             bool
 	trackerProvider  string
 	// removedRepo catches the removed --repo flag, so using it is a clear
@@ -74,6 +75,7 @@ type spawnRequest struct {
 	TerminateOnPRMerge  *bool  `json:"terminateOnPrMerge,omitempty"`
 	BrowserTemporary    bool   `json:"browserTemporary,omitempty"`
 	Docker              bool   `json:"docker,omitempty"`
+	Worktree            bool   `json:"worktree,omitempty"`
 	// Async publishes a Chat session as starting, with its prompt queued, before
 	// the worktree and agent are up, as the desktop's new task does. The CLI
 	// then waits for the start to settle so failures still reach the caller.
@@ -231,6 +233,7 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 				DisplayNameExplicit: true,
 				BrowserTemporary:    opts.temporaryBrowser,
 				Docker:              opts.docker,
+				Worktree:            opts.worktree,
 				Async:               !opts.standalone,
 			}
 			var res spawnResult
@@ -336,6 +339,8 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 	f.BoolVar(&opts.noTakeover, "no-takeover", false, "Refuse if another active session owns the claimed PR (requires --claim-pr)")
 	f.BoolVar(&opts.review, "review", false, "Claim the PR to review it, not work on it: start with automatic CI and review-comment fixing and native auto-review off; implies --no-takeover (requires --claim-pr)")
 	f.BoolVar(&opts.docker, "docker", false, "Run the worker in its own Docker container, with its own clone of the project and a copy of the agent's login (Claude Code and Codex only)")
+	f.BoolVar(&opts.worktree, "worktree", false, "Run the worker in a worktree on this computer, in a project that uses Docker mode")
+	cmd.MarkFlagsMutuallyExclusive("docker", "worktree")
 	f.BoolVar(&opts.temporaryBrowser, "temporary-browser", false, "Start the session's browser signed out and separate from every other session; its data is cleared when the session ends")
 	f.BoolVar(&opts.skipAgentCheck, "skip-agent-check", false, "Skip CLI readiness warnings (the daemon still validates launch readiness)")
 	ctx.bindJSON(cmd, &opts.json)
