@@ -2338,6 +2338,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/docker/agents/{agent}/sign-in/terminal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open a terminal that signs an agent in for Docker mode only, then tests it again */
+        post: operations["openDockerSignInTerminal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/docker/agents/sync": {
         parameters: {
             query?: never;
@@ -11236,6 +11253,8 @@ export interface components {
             /** @enum {string} */
             reviewerHarness?: "claude-code" | "codex" | "copilot" | "cursor" | "kilocode" | "opencode" | "opencode-v2" | "kiro" | "pi" | "agy" | "devin" | "droid" | "kimi" | "kimchi" | "muse" | "amp" | "aider" | "grok" | "crush" | "auggie" | "cline" | "autohand";
             roleAgent?: string;
+            /** @description Whether this worker runs in its own container (Docker mode). */
+            runsInDocker?: boolean;
             /** @enum {string} */
             scmStatus?: "pr_open" | "draft" | "ci_failed" | "review_pending" | "changes_requested" | "commented" | "approved" | "mergeable" | "merged";
             staleBinary?: components["schemas"]["SessionStaleBinary"];
@@ -11903,6 +11922,7 @@ export interface components {
             branch?: string;
             brief: string;
             clientRequestId?: string;
+            docker?: boolean;
             effort?: null | string;
             fastMode?: boolean;
             /** @enum {string} */
@@ -11910,6 +11930,7 @@ export interface components {
             model?: string;
             projectId: string;
             taskPreparation?: string;
+            worktree?: boolean;
         };
         DelegateTaskResponse: {
             ok: boolean;
@@ -12068,11 +12089,14 @@ export interface components {
         };
         DockerAgent: {
             agent: string;
+            /** @description Whether the agent can be signed in for containers only. */
+            canSignIn?: boolean;
             /** Format: date-time */
             checkedAt: string;
             hostPrograms?: string[];
             reason?: string;
-            state: string;
+            /** @enum {string} */
+            state: "ready" | "unconfirmed" | "needs_sign_in" | "failed" | "not_possible";
             version?: string;
         };
         DockerAgentsResponse: {
@@ -13508,6 +13532,11 @@ export interface components {
             memoryBytes?: number;
             removable: components["schemas"]["PortsDockerRemovable"][];
             running: boolean;
+            /**
+             * Format: int64
+             * @description The memory that the workers' containers use now.
+             */
+            usedMemoryBytes?: number;
         };
         PostPRCommentRequest: {
             attachments?: components["schemas"]["PRCommentAttachment"][];
@@ -14589,6 +14618,8 @@ export interface components {
             reviewerConfig?: components["schemas"]["AgentConfig"];
             /** @enum {string} */
             reviewerHarness?: "claude-code" | "codex" | "copilot" | "cursor" | "kilocode" | "opencode" | "opencode-v2" | "kiro" | "pi" | "agy" | "devin" | "droid" | "kimi" | "kimchi" | "muse" | "amp" | "aider" | "grok" | "crush" | "auggie" | "cline" | "autohand";
+            /** @description Whether this worker runs in its own container (Docker mode). */
+            runsInDocker?: boolean;
             /** @enum {string} */
             scmStatus?: "pr_open" | "draft" | "ci_failed" | "review_pending" | "changes_requested" | "commented" | "approved" | "mergeable" | "merged";
             staleBinary?: components["schemas"]["SessionStaleBinary"];
@@ -25577,6 +25608,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DockerSignInResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    openDockerSignInTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent, such as claude-code */
+                agent: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShellTerminalEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
                 };
             };
             /** @description Conflict */

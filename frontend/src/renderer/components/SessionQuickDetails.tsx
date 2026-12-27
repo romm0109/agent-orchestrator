@@ -6,6 +6,7 @@ import { useReducedMotion } from "motion/react";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
+	Box,
 	CalendarClock,
 	CheckWaves,
 	ChevronDown,
@@ -67,6 +68,7 @@ import { ChangeCountDescription } from "./ChangedFilesList";
 import { useContinueHere } from "./cloud-suggestions/ContinueHereButton";
 import { useContinueInCloud } from "./cloud-suggestions/ContinueInCloudButton";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { DockerAppsPanel } from "./DockerWorker";
 import { blockedSentence, prMergeMethod, usePRMerge, usePRMergeAccess, usePRStateChange } from "./PRActions";
 import { SubagentIcon } from "./icons";
 import { AgentAvatar } from "./AgentAvatar";
@@ -537,6 +539,13 @@ export const SessionQuickDetailsPanel = memo(function SessionQuickDetailsPanel({
 
 			{/* Where it runs, and the move to the other place */}
 			{!orchestrator && !hostId ? <QuickMoveMenu session={session} /> : null}
+
+			{session.runsInDocker && !hostId ? (
+				<div className="flex min-w-0 gap-2 px-2 py-1" data-testid="quick-details-docker">
+					<Box aria-hidden="true" className="mt-1.5 size-icon-sm shrink-0 text-muted-foreground" />
+					<DockerAppsPanel className="flex-1" session={session} />
+				</div>
+			) : null}
 
 			{summaryGone ? <QuickAccountRow hostId={hostId} session={session} /> : null}
 

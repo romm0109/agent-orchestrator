@@ -20,7 +20,7 @@ var (
 	// ErrDockerUnsupported refuses what Docker mode cannot do yet.
 	ErrDockerUnsupported = errors.New("Docker mode runs only workers in a Git project, and cannot fork, move or change the agent of one yet")
 	// ErrDockerNoSetup reports that the container has no approved setup to run.
-	ErrDockerNoSetup = errors.New("this worker's container has no approved setup. Write one with `ao docker setup write`; a worker that already runs gets it after a restart")
+	ErrDockerNoSetup = errors.New("this worker's container has no approved setup. Write one in the project's settings, or with `ao docker setup write`; a worker that already runs gets it after a restart")
 	// ErrDockerNoApp reports an app that the setup does not have.
 	ErrDockerNoApp = errors.New("the setup has no such app")
 	// ErrDockerSetupFailed reports that a command of the setup failed.
@@ -68,6 +68,7 @@ type DockerStatus struct {
 	Error       string            `json:"error,omitempty"`
 	InstallURL  string            `json:"installUrl,omitempty" description:"Set when Docker is not installed."`
 	MemoryBytes int64             `json:"memoryBytes,omitempty" description:"The memory that Docker can use."`
+	UsedMemory  int64             `json:"usedMemoryBytes,omitempty" description:"The memory that the workers' containers use now."`
 	FreeBytes   int64             `json:"freeBytes,omitempty" description:"The free space of the disk that Docker mode uses."`
 	DiskLow     bool              `json:"diskLow" description:"Whether too little space is free to start a new container."`
 	Containers  []DockerContainer `json:"containers"`
@@ -145,10 +146,11 @@ const (
 
 // DockerAgent is one agent of this computer in the last report.
 type DockerAgent struct {
-	Agent   domain.AgentHarness `json:"agent"`
-	State   DockerAgentState    `json:"state"`
-	Reason  string              `json:"reason,omitempty"`
-	Version string              `json:"version,omitempty"`
+	Agent     domain.AgentHarness `json:"agent"`
+	State     DockerAgentState    `json:"state" enum:"ready,unconfirmed,needs_sign_in,failed,not_possible"`
+	CanSignIn bool                `json:"canSignIn,omitempty" description:"Whether the agent can be signed in for containers only."`
+	Reason    string              `json:"reason,omitempty"`
+	Version   string              `json:"version,omitempty"`
 	// HostPrograms are programs of this computer that the agent's settings name.
 	HostPrograms []string  `json:"hostPrograms,omitempty"`
 	CheckedAt    time.Time `json:"checkedAt"`

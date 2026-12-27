@@ -119,6 +119,8 @@ func (m *Manager) endDockerWait(ctx context.Context, id domain.SessionID) {
 	}
 }
 
+const dockerCleanHint = "Clean up under Settings > Docker, or with `ao docker clean`"
+
 func capitalize(text string) string {
 	if text == "" {
 		return ""
@@ -149,9 +151,9 @@ func (m *Manager) dockerWaitFor(ctx context.Context, rec domain.SessionRecord, c
 		}
 	case errors.Is(cause, ports.ErrDockerDiskFull):
 		wait.Reason = domain.DockerWaitDisk
-		wait.Detail = "The disk is nearly full. See what can be removed with `ao docker status`"
+		wait.Detail = "The disk is nearly full. " + dockerCleanHint
 		if err := m.docker.DiskFull(ctx); err != nil {
-			wait.Detail = err.Error() + ". See what can be removed with `ao docker status`"
+			wait.Detail = err.Error() + ". " + dockerCleanHint
 		}
 	case errors.As(cause, &setup):
 		wait.Reason, wait.Detail = domain.DockerWaitSetup, cutText(setup.Error(), dockerDetailLimit)
@@ -247,7 +249,7 @@ func (m *Manager) notifyDocker(ctx context.Context, wait domain.DockerWait) {
 	switch wait.Reason {
 	case domain.DockerWaitSetup:
 		intent.Title = "The Docker setup of " + string(rec.ProjectID) + " no longer builds"
-		intent.Body += "\n\nNew workers wait. To have an agent suggest a fix for you to approve: `ao docker setup write --project " + string(rec.ProjectID) + " \"Fix the build\"`"
+		intent.Body += "\n\nNew workers wait. In the project's settings, under Docker mode, an agent can suggest a fix for you to approve."
 		intent.SourceKey = "docker_setup:" + string(rec.ProjectID) + ":" + wait.Setup
 	case domain.DockerWaitDisk:
 		intent.Title = "The disk is too full for a new container"

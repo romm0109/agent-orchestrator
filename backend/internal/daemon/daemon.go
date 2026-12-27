@@ -1289,6 +1289,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	sessMgr.SetDockerHooks(sessionmanager.DockerHooks{Chat: chatSvc, Notify: notificationWriter.Notify, InUse: containerAppOpen(dockerEngine, browserBroker)})
 	chatSvc.SetStoppedContainerCheck(sessMgr.DockerContainerStopped)
 	projectSvc.SetDockerCheck(dockerEngine.Installed)
+	projectSvc.SetDockerTurnedOn(func() { go firstDockerSync(ctx, dockerEngine, log) })
 	managedPreview.SetContainers(dockerEngine, containerPreviewReady(sessionSvc, log))
 	aoMCP := newAOMCPService(cfg, buildVersion, aoMCPDeps{
 		getSession:    store.GetSession,
@@ -1740,6 +1741,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		SystemChecks:       systemChecks,
 		Installer:          systemInstall,
 		DockerAgents:       dockerEngine,
+		DockerSignIn:       dockerSignInTerminal(cfg, shellTermSvc),
 		Dictation:          dictationService,
 		ComputerUse:        computerUse,
 		Sessions:           sessionSvc,

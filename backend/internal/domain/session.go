@@ -844,6 +844,7 @@ type Session struct {
 	// request was never answered. It is the provider's error, read from the
 	// turn at read time and cleared by any newer turn. Never persisted.
 	LastTurnError string `json:"lastTurnError,omitempty" description:"Error of the session's latest Chat turn when that turn failed; absent once a newer turn starts. Best effort: also absent when the turn could not be read, so its absence does not prove the latest turn succeeded."`
+	RunsInDocker  bool   `json:"runsInDocker,omitempty" description:"Whether this worker runs in its own container (Docker mode)."`
 	// Docker is set while the container of a Docker worker does not run.
 	Docker *DockerStatus `json:"docker,omitempty" description:"Set while a Docker mode worker's container does not run: why, and whether the worker starts by itself. Its agent then reads as idle, not as exited."`
 	// WorkerQueue is set while the project's worker limit holds this session.

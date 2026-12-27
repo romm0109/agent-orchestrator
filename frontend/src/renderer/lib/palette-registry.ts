@@ -134,6 +134,7 @@ const SETTINGS_ENTRIES: SettingsEntry[] = [
 	{ id: "harness", section: "harness", label: "settings.harness", keywords: [] },
 	{ id: "connectors", section: "connectors", label: "settings.connectors", keywords: ["mcp", "mcp servers", "tools", "integrations"], when: "developerMode" },
 	{ id: "reviewers", section: "reviewers", label: "settings.reviewers", keywords: ["custom reviewer", "security review"] },
+	{ id: "docker", section: "docker", label: "settings.docker", keywords: ["container", "containers", "docker mode"], when: "notWindows" },
 	{ id: "remote-hosts", section: "remoteHosts", label: "settings.remoteHosts", keywords: [] },
 	{ id: "remote-enable", section: "remoteHosts", label: "remote.enable", keywords: ["remote access"] },
 	{ id: "saved-hosts", section: "remoteHosts", label: "remote.savedHosts", keywords: ["servers", "ssh"] },

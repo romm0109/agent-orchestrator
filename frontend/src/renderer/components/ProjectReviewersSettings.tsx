@@ -36,13 +36,13 @@ const draftOf = (config: ProjectConfig | undefined): Draft => ({
 const sameDraft = (a: Draft, b: Draft) => a.maxReviewers === b.maxReviewers && a.maxWorkers === b.maxWorkers && a.liveTestInstructions.trim() === b.liveTestInstructions.trim();
 const validLimit = (text: string) => text === "" || (/^\d+$/.test(text) && Number.isSafeInteger(Number(text)) && Number(text) > 0);
 
-async function readProject(projectId: string): Promise<Project> {
+export async function readProject(projectId: string): Promise<Project> {
 	const { data, error } = await apiClient.GET("/api/v1/projects/{id}", { params: { path: { id: projectId } } });
 	if (error || data?.status !== "ok") throw apiErrorException(error);
 	return data.project as Project;
 }
 
-async function changeConfig(projectId: string, change: (config: ProjectConfig) => ProjectConfig): Promise<void> {
+export async function changeConfig(projectId: string, change: (config: ProjectConfig) => ProjectConfig): Promise<void> {
 	const latest = await readProject(projectId);
 	const { error } = await apiClient.PUT("/api/v1/projects/{id}", {
 		params: { path: { id: projectId } },
@@ -66,7 +66,7 @@ export function ProjectReviewersSettings({ projectId, onSaveState }: { projectId
 	);
 }
 
-function useRefreshProject(projectId: string) {
+export function useRefreshProject(projectId: string) {
 	const queryClient = useQueryClient();
 	return () => Promise.all([
 		queryClient.invalidateQueries({ queryKey: reviewersQueryRoot }),

@@ -32,7 +32,9 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/artifactsnapshot"
 	"github.com/aoagents/agent-orchestrator/backend/internal/attachmentstore"
+	"github.com/aoagents/agent-orchestrator/backend/internal/caller"
 	"github.com/aoagents/agent-orchestrator/backend/internal/canvas"
+	"github.com/aoagents/agent-orchestrator/backend/internal/containerlink"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
@@ -2283,6 +2285,9 @@ func (c *SessionsController) authorizePreviewServer(w http.ResponseWriter, r *ht
 		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "SESSION_TERMINATED", "Session is terminated", nil)
 		return false
 	}
+	if sess.RunsInDocker && caller.From(r.Context()) == "" && !containerlink.FromContainer(r.RemoteAddr) {
+		return true
+	}
 	if c.Capabilities.Valid(
 		id,
 		strings.TrimSpace(r.Header.Get(browserCapabilityHeader)),
@@ -2939,6 +2944,8 @@ func (c *SessionsController) delegateTask(w http.ResponseWriter, r *http.Request
 		AccountID:         strings.TrimSpace(in.AccountID),
 		Attachments:       attachments,
 		TaskPreparation:   domain.TaskPreparationToken(strings.TrimSpace(in.TaskPreparation)),
+		Docker:            in.Docker,
+		Worktree:          in.Worktree,
 		FastMode:          in.FastMode,
 		AutoCompactWindow: in.AutoCompactWindow,
 	})

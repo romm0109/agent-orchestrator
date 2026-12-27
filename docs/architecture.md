@@ -1376,7 +1376,9 @@ by default, and nothing below runs without it.
   needs, and which folders of the data dir it uses. `ao docker agents sync`
   (`sync.go`) builds each installed agent's image, copies those files, starts the
   agent in a container that is then removed, and saves the result in
-  `<data dir>/docker/agents.json`. A spawn is refused with
+  `<data dir>/docker/agents.json`. The first project that turns Docker mode on
+  starts the first sync. `POST /docker/agents/{agent}/sign-in/terminal` opens a
+  hidden terminal that runs `ao docker agents login`. A spawn is refused with
   `DOCKER_AGENT_NOT_READY` and the reason when the agent is not ready.
 - **Engine.** `internal/adapters/container/docker` builds one image per agent
   version, starts and removes containers, and copies logins. Session Manager

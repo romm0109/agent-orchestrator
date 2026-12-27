@@ -394,6 +394,7 @@ func (e *Engine) Status(ctx context.Context, keep func(domain.SessionID) bool) (
 		return status, err
 	}
 	status.Containers = append(status.Containers, containers...)
+	status.UsedMemory = e.containersMemory(ctx, "ao-"+e.dataKey()+"-")
 	add := func(kind string, count int, bytes int64) {
 		if count > 0 {
 			status.Removable = append(status.Removable, ports.DockerRemovable{Kind: kind, Count: count, Bytes: bytes})

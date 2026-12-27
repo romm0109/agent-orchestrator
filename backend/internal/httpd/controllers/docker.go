@@ -17,6 +17,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/envelope"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/dockersetup"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/shellterm"
 )
 
 // Shorter than a request's time limit; the start goes on without the request.
@@ -36,10 +37,14 @@ type DockerSetupService interface {
 	StartServices(ctx context.Context, id domain.SessionID, reset bool) (ports.ContainerApps, error)
 }
 
+// DockerSignInOpener opens a terminal that signs an agent in for containers only.
+type DockerSignInOpener func(ctx context.Context, agent domain.AgentHarness) (shellterm.ShellTerminal, error)
+
 // DockerController owns the project Docker setup routes.
 type DockerController struct {
 	Svc    DockerSetupService
 	Agents ports.DockerAgents
+	SignIn DockerSignInOpener
 	HostID string
 }
 
@@ -58,6 +63,7 @@ func (c *DockerController) Register(r chi.Router) {
 	r.Get("/docker/agents", c.list)
 	r.Post("/docker/agents/sync", c.sync)
 	r.Post("/docker/agents/{agent}/sign-in", c.signIn)
+	r.Post("/docker/agents/{agent}/sign-in/terminal", c.signInTerminal)
 }
 
 // DockerSetupRequest carries a setup to try or propose.
@@ -337,6 +343,28 @@ func (c *DockerController) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	envelope.WriteJSON(w, http.StatusOK, DockerSignInResponse{Command: command})
+}
+
+func (c *DockerController) signInTerminal(w http.ResponseWriter, r *http.Request) {
+	if c.SignIn == nil {
+		apispec.NotImplemented(w, r, http.MethodPost, "/api/v1/docker/agents/{agent}/sign-in/terminal")
+		return
+	}
+	if caller.From(r.Context()) != "" || containerlink.FromContainer(r.RemoteAddr) {
+		envelope.WriteAPIError(w, r, http.StatusForbidden, "forbidden", "DOCKER_SIGN_IN_USER_ONLY", "Only the user can sign an agent in", nil)
+		return
+	}
+	agent := domain.AgentHarness(chi.URLParam(r, "agent"))
+	if !agent.IsKnown() {
+		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "DOCKER_AGENT_NOT_READY", ports.ErrDockerAgentNotReady.Error(), nil)
+		return
+	}
+	terminal, err := c.SignIn(r.Context(), agent)
+	if err != nil {
+		envelope.WriteError(w, r, err)
+		return
+	}
+	envelope.WriteJSON(w, http.StatusCreated, ShellTerminalEnvelope{ShellTerminal: shellTerminalResponse(terminal)})
 }
 
 func writeDockerError(w http.ResponseWriter, r *http.Request, err error) {

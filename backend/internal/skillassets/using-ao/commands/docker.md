@@ -15,6 +15,9 @@ all of them.
 2. `ao docker setup write`: starts a worker that writes the setup.
 3. The user reads and approves what it proposes.
 
+In the desktop app the user does all of this in the project's settings, under
+Docker mode. Agents, their sign-in and clean-up are under Settings > Docker.
+
 ## Commands
 
 | Command | What it does |

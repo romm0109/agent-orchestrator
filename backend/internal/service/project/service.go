@@ -109,6 +109,7 @@ type Service struct {
 	projectFiles    FilesWriter
 	supportsChat    func(domain.AgentHarness) bool
 	dockerInstalled func() error
+	dockerTurnedOn  func()
 	mode            func(context.Context) (domain.OrchestratorMode, error)
 	// addMu serialises the whole body of Add. Workspace registration performs
 	// filesystem mutations (git init, .gitignore writes, commits) that are not
@@ -986,6 +987,9 @@ func (m *Service) UpdateSettings(ctx context.Context, id domain.ProjectID, in Up
 // SetDockerCheck keeps Docker mode off on a computer without Docker.
 func (m *Service) SetDockerCheck(installed func() error) { m.dockerInstalled = installed }
 
+// SetDockerTurnedOn is called after Docker mode was turned on for a project.
+func (m *Service) SetDockerTurnedOn(turnedOn func()) { m.dockerTurnedOn = turnedOn }
+
 // SetConfig replaces the project's stored config. The typed config is validated
 // here so a bad value is rejected when set rather than surfacing at spawn.
 func (m *Service) SetConfig(ctx context.Context, id domain.ProjectID, in SetConfigInput) (Project, error) {
@@ -1033,6 +1037,9 @@ func (m *Service) SetConfig(ctx context.Context, id domain.ProjectID, in SetConf
 	}
 	if !updated {
 		return Project{}, apierr.NotFound("PROJECT_NOT_FOUND", "Unknown project")
+	}
+	if in.Config.DockerMode && !row.Config.DockerMode && m.dockerTurnedOn != nil {
+		m.dockerTurnedOn()
 	}
 	fresh, ok, err := m.store.GetProject(ctx, row.ID)
 	if err != nil || !ok {

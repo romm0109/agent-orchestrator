@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -2257,6 +2258,7 @@ func (s *Service) sessionsFromRecords(ctx context.Context, filtered []domain.Ses
 	subagents := s.subagentActivity(ctx)
 	waiting := s.workerQueue(ctx)
 	dockerWaits := s.dockerWaits(ctx)
+	inDocker := box.DockerSessions(s.dataDir)
 	out := make([]domain.Session, 0, len(filtered))
 	for _, rec := range filtered {
 		facts, found := cleanupBySession[rec.ID]
@@ -2268,6 +2270,7 @@ func (s *Service) sessionsFromRecords(ctx context.Context, filtered []domain.Ses
 		sess.TerminalTitle = presentedTerminalTitle(rec, titles[rec.ID])
 		sess.LastTurnError = turnErrors[rec.ID]
 		sess.WorkerQueue, sess.Docker = waiting[rec.ID], docker
+		sess.RunsInDocker = slices.Contains(inDocker, string(rec.ID))
 		out = append(out, sess)
 	}
 	if s.statusRecoveryRevision() != recoveryRevision {
@@ -2936,7 +2939,7 @@ func (s *Service) toSession(ctx context.Context, rec domain.SessionRecord) (doma
 	}
 	sess.TerminalTitle = presentedTerminalTitle(rec, s.storedTerminalTitles(ctx, []domain.SessionID{rec.ID})[rec.ID])
 	sess.LastTurnError = s.failedLatestTurns(ctx, []domain.SessionRecord{rec})[rec.ID]
-	sess.Docker = docker
+	sess.Docker, sess.RunsInDocker = docker, box.DockerAgent(s.dataDir, string(rec.ID)) != ""
 	if rec.Kind == domain.KindWorker {
 		sess.WorkerQueue = s.workerQueue(ctx)[rec.ID]
 	}
