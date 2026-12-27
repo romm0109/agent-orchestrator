@@ -34807,38 +34807,6 @@ components:
       - reviewId
       - harness
       type: object
-    DomainRoundPlugin:
-      properties:
-        detail:
-          type: string
-        joinedAt:
-          format: date-time
-          type: string
-        name:
-          type: string
-        pluginId:
-          type: string
-        status:
-          enum:
-          - running
-          - asking
-          - passed
-          - changes_requested
-          - failed
-          - cancelled
-          type: string
-        targetSha:
-          type: string
-        workflowId:
-          type: string
-      required:
-      - workflowId
-      - pluginId
-      - name
-      - status
-      - targetSha
-      - joinedAt
-      type: object
     DomainSessionInterfaceTransition:
       properties:
         completedAt:
@@ -39790,7 +39758,7 @@ components:
           type: string
         plugins:
           items:
-            $ref: '#/components/schemas/DomainRoundPlugin'
+            $ref: '#/components/schemas/RoundPlugin'
           type: array
         prUrl:
           type: string
@@ -40260,6 +40228,38 @@ components:
       required:
       - ok
       - sessionId
+      type: object
+    RoundPlugin:
+      properties:
+        detail:
+          type: string
+        joinedAt:
+          format: date-time
+          type: string
+        name:
+          type: string
+        pluginId:
+          type: string
+        status:
+          enum:
+          - running
+          - asking
+          - passed
+          - changes_requested
+          - failed
+          - cancelled
+          type: string
+        targetSha:
+          type: string
+        workflowId:
+          type: string
+      required:
+      - workflowId
+      - pluginId
+      - name
+      - status
+      - targetSha
+      - joinedAt
       type: object
     RoundReviewer:
       properties:

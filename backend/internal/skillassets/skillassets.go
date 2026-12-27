@@ -60,7 +60,7 @@ func Materialize(destDir string) error {
 	return materialize(SkillName, destDir)
 }
 
-// PluginFile returns a file of the plugin guide: ao-plugin.d.ts or one in starter/.
+// PluginFile returns a file of the plugin guide: ao-plugin.d.ts or one in starter/ or finish-checks/.
 func PluginFile(name string) ([]byte, error) {
 	return files.ReadFile(path.Join(SkillName, "plugin", name))
 }

@@ -8462,6 +8462,7 @@
 	"pluginWorkflow.state.cancelled": "Отменено",
 	"pluginWorkflow.state.stopped": "Остановлено",
 	"pluginWorkflow.state.commandFailed": "Команда завершилась с ошибкой",
+	"pluginWorkflow.reviewer": "Ревьюер: {{name}}",
 	"plugins.from": "Из {{name}}",
 	"plugins.openSettings": "Открыть в настройках",
 	"plugins.turnOff": "Выключить",

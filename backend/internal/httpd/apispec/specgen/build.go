@@ -438,6 +438,7 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersRetryReviewRequest":            "RetryReviewRequest",
 	"DomainReviewRound":                        "ReviewRound",
 	"DomainRoundReviewer":                      "RoundReviewer",
+	"DomainRoundPlugin":                        "RoundPlugin",
 	"DomainCombinedReview":                     "CombinedReview",
 	"DomainHeldFeedback":                       "HeldFeedback",
 	// httpd/controllers (wire envelopes)

@@ -109,17 +109,23 @@ func newPluginCommand(ctx *commandContext) *cobra.Command {
 
 func newPluginNewCommand(ctx *commandContext) *cobra.Command {
 	var asJSON bool
+	var example string
 	cmd := &cobra.Command{
 		Use:   "new <author.name> [folder]",
 		Short: "Create a working starter plugin",
 		Long: "Create a working starter plugin.\n\n" +
 			"An agent's plugin goes into its session's own files, outside the repository,\n" +
-			"unless you name a folder. The folder must not exist yet.",
+			"unless you name a folder. The folder must not exist yet.\n\n" +
+			"--example finish-checks starts from a plugin that runs the tests when a worker\n" +
+			"finishes, asks the reviewer named Security, then asks the user.",
 		Args: usageArgs(cobra.RangeArgs(1, 2)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id := args[0]
 			if !pluginhost.ValidID(domain.PluginID(id)) {
 				return usageError{fmt.Errorf("%q can't be a plugin id; use your name, a dot and the plugin's name in small letters, such as rom.hello", id)}
+			}
+			if example != "starter" && example != "finish-checks" {
+				return usageError{fmt.Errorf("there is no example %q; use finish-checks", example)}
 			}
 			dir := id
 			if len(args) == 2 {
@@ -135,7 +141,7 @@ func newPluginNewCommand(ctx *commandContext) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := writeStarterPlugin(dir, id); err != nil {
+			if err := writeStarterPlugin(dir, id, example); err != nil {
 				return err
 			}
 			if asJSON {
@@ -145,11 +151,12 @@ func newPluginNewCommand(ctx *commandContext) *cobra.Command {
 			return err
 		},
 	}
+	cmd.Flags().StringVar(&example, "example", "starter", "What to start from: starter or finish-checks")
 	ctx.bindJSON(cmd, &asJSON)
 	return cmd
 }
 
-func writeStarterPlugin(dir, id string) error {
+func writeStarterPlugin(dir, id, example string) error {
 	if err := os.MkdirAll(filepath.Dir(dir), 0o750); err != nil {
 		return err
 	}
@@ -160,7 +167,7 @@ func writeStarterPlugin(dir, id string) error {
 	name = strings.ReplaceAll(name, "-", " ")
 	name = strings.ToUpper(name[:1]) + name[1:]
 	fill := strings.NewReplacer("PLUGIN_ID", id, "PLUGIN_NAME", name)
-	for file, source := range map[string]string{"plugin.json": "starter/plugin.json", "index.ts": "starter/index.ts", "ao-plugin.d.ts": "ao-plugin.d.ts"} {
+	for file, source := range map[string]string{"plugin.json": example + "/plugin.json", "index.ts": example + "/index.ts", "ao-plugin.d.ts": "ao-plugin.d.ts"} {
 		data, err := skillassets.PluginFile(source)
 		if err != nil {
 			return err

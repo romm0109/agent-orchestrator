@@ -41,6 +41,11 @@ const STATUS: Record<Status, MessageKey> = {
 	commandFailed: "pluginWorkflow.state.commandFailed",
 };
 
+const VERDICTS = {
+	approved: "inspector.review.approved",
+	changes_requested: "inspector.review.changesRequested",
+} as const;
+
 function StatusIcon({ status }: { status: Status }) {
 	const className = "size-icon-sm shrink-0";
 	switch (status) {
@@ -104,10 +109,11 @@ function Question({ sessionId, step, workflowId }: { sessionId: string; step: Pl
 
 function StepDetails({ step }: { step: PluginStep }) {
 	const { t } = useTranslation();
-	const text = step.kind === "run" ? stripAnsi(step.output ?? "").trimEnd() : step.kind === "ask" ? step.question : step.message;
+	const text = step.kind === "run" ? stripAnsi(step.output ?? "").trimEnd() : step.kind === "ask" ? step.question : step.kind === "review" ? step.review : step.message;
 	return (
 		<>
 			{step.command ? <p className="m-0 break-words px-1 font-mono text-caption text-muted-foreground select-text">{step.command}</p> : null}
+			{step.reviewer ? <p className="m-0 break-words px-1 text-caption text-muted-foreground">{t("pluginWorkflow.reviewer", { name: step.reviewer })}</p> : null}
 			{step.commandFailed ? <p className="m-0 px-1 text-caption text-muted-foreground">{t("scriptRun.exitCode", { code: step.exitCode })}</p> : null}
 			{step.error ? <p className="m-0 whitespace-pre-wrap break-words px-1 text-xs text-error select-text">{step.error}</p> : null}
 			{text ? (
@@ -133,10 +139,10 @@ function StepRow({ step }: { step: PluginStep }) {
 		<>
 			<StatusIcon status={status} />
 			<span className="min-w-0 flex-1 truncate text-xs text-foreground" title={step.name}>{step.name}</span>
-			<span className="max-w-1/2 shrink-0 truncate text-caption text-muted-foreground">{step.answer || t(STATUS[status])}</span>
+			<span className="max-w-1/2 shrink-0 truncate text-caption text-muted-foreground">{step.answer || t(step.verdict ? VERDICTS[step.verdict] : STATUS[status])}</span>
 		</>
 	);
-	if (step.state === "waiting" || !(step.command || step.question || step.message || step.error)) {
+	if (step.state === "waiting" || !(step.command || step.question || step.message || step.review || step.reviewer || step.error)) {
 		return <li className="flex min-h-8 items-center gap-2 py-1 pl-2.5 pr-7.5">{label}</li>;
 	}
 	return (

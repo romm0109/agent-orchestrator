@@ -11845,17 +11845,6 @@ export interface components {
             profileId?: string;
             reviewId: string;
         };
-        DomainRoundPlugin: {
-            detail?: string;
-            /** Format: date-time */
-            joinedAt: string;
-            name: string;
-            pluginId: string;
-            /** @enum {string} */
-            status: "running" | "asking" | "passed" | "changes_requested" | "failed" | "cancelled";
-            targetSha: string;
-            workflowId: string;
-        };
         DomainSessionInterfaceTransition: {
             /** Format: date-time */
             completedAt?: string;
@@ -13790,7 +13779,7 @@ export interface components {
             /** Format: date-time */
             endedAt?: null | string;
             id: string;
-            plugins: components["schemas"]["DomainRoundPlugin"][];
+            plugins: components["schemas"]["RoundPlugin"][];
             prUrl: string;
             reviewers: components["schemas"]["RoundReviewer"][];
             /** Format: date-time */
@@ -13966,6 +13955,17 @@ export interface components {
             killed?: boolean;
             ok: boolean;
             sessionId: string;
+        };
+        RoundPlugin: {
+            detail?: string;
+            /** Format: date-time */
+            joinedAt: string;
+            name: string;
+            pluginId: string;
+            /** @enum {string} */
+            status: "running" | "asking" | "passed" | "changes_requested" | "failed" | "cancelled";
+            targetSha: string;
+            workflowId: string;
         };
         RoundReviewer: {
             detail?: string;

@@ -614,6 +614,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 										reviewId?: unknown;
 										reviewSurface?: unknown;
 										reviewerConfigChanged?: unknown;
+										reviewRound?: unknown;
 										interfaceTransitionId?: unknown;
 										activity?: unknown;
 										shellTerminalHandleId?: unknown;
@@ -627,6 +628,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 								: undefined;
 						if (typeof payload?.pluginWorkflowId === "string") {
 							void queryClient.invalidateQueries({ queryKey: pluginWorkflowsQueryKey(String(decoded.sessionId)) });
+							void queryClient.invalidateQueries({ queryKey: sessionReviewsQueryKey(String(decoded.sessionId)) });
 							return;
 						}
 						if (typeof decoded.sessionId === "string" && decoded.sessionId) prSummarySessions.push(decoded.sessionId);
@@ -669,7 +671,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 						}
 						if (
 							decoded.type === "session_updated" &&
-							payload?.reviewerConfigChanged === true &&
+							(payload?.reviewerConfigChanged === true || payload?.reviewRound === true) &&
 							typeof decoded.sessionId === "string" &&
 							decoded.sessionId
 						) {

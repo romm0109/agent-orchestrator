@@ -18,8 +18,9 @@ on a schedule, and a normal change to the repository for the user's own code.
 | Event | `worker.needsInput` | A worker waits for the user |
 | Event | `pr.opened`, `pr.updated`, `pr.merged` | A worker's pull request was opened, got new commits, or was merged |
 | Event | `ci.failed`, `ci.passed` | How the CI checks of its newest commit ended |
-| Event | `review.finished` | One of Orchestrator's reviewers finished: `approved`, `changes_requested` or `failed` |
+| Event | `review.finished` | A review round ended: every reviewer of the pull request is done. `review` has the outcome, and `review.reviews` what each one said |
 | Action | `run` | Runs a shell command in the worker's folder. 30 minutes at most, unless you set `timeoutMinutes` |
+| Action | `review` | Has a custom reviewer of the project look at the worker's open pull request, and waits for its verdict. See [Review rounds](#review-rounds) |
 | Action | `ask` | Shows the user a question with up to 6 buttons, on the worker and in their notifications, and waits for the answer |
 | Action | `sendBack` | Sends the worker back to work with a message and ends the workflow |
 | Action | `message` | Sends a message to a worker |
@@ -31,7 +32,7 @@ on a schedule, and a normal change to the repository for the user's own code.
 
 Every event is about one worker and has `workerId`, `workerName` and
 `projectId`; the pull request, CI and review events also have `pr`. A plugin
-can't start a review yet.
+can't merge a pull request or approve one.
 
 That is the whole list. [plugin/ao-plugin.d.ts](../plugin/ao-plugin.d.ts) has
 the exact types. If the user wants something that is not on it, say so before
@@ -52,6 +53,10 @@ internet. Do that only when the task needs it, and tell the user.
 
    Use small letters, digits and hyphens. For the author, use the user's short
    name or their GitHub name if you know it, otherwise `my`: `my.worker-news`.
+   For checks before the user looks at a worker's work, start from the finished
+   example: `ao plugin new <author>.finish-checks --example finish-checks`. It
+   runs the tests, asks a reviewer named Security, then asks the user. Put the
+   project's own test command and a reviewer from `ao reviewer ls` in it.
 
 2. Edit `plugin.json` and `index.ts` in that folder. Write a `description` that
    tells the user in plain words what it does: they read it before they turn it on.
@@ -176,6 +181,43 @@ export default (ao: Ao) => {
   user. The count starts again when the user writes to the worker.
 - Don't wait in your own code with a timer. 10 minutes with no step running
   counts as a crash.
+
+## Review rounds
+
+A worker's reviewers run together in a round, and the worker gets everything
+they found in one message when the round ends ([review.md](review.md)). A
+workflow whose plugin uses `run`, `review` or `sendBack` joins that round, for
+every event except `worker.started`, `worker.needsInput` and `pr.merged`, when
+the worker has an open pull request:
+
+- The round waits for the workflow, and the automatic reviewers start at the
+  same time as it. Limits on how many reviews run at once count here too.
+- `sendBack` puts your message into the round's one message, next to the
+  findings, CI failures and comments. The pull request shows changes requested.
+- `ask` lets go of the round, because the user may take days. The rest goes to
+  the worker, and a `sendBack` after the answer is a message of its own.
+- A workflow that fails makes the review incomplete, never approved. One that
+  passes doesn't approve either: only reviewers do.
+
+`event.review("Check security", "Security")` starts the custom reviewer with
+that name from `ao reviewer ls`, also one that only runs when asked. If it
+already reviewed the newest commit, you get that verdict and no new review
+starts. Its findings reach the worker with the round, so don't send them back
+yourself: when the verdict is `changes_requested`, just return. The step throws
+when the worker has no open pull request, so look first:
+
+```ts
+import type { Ao } from "./ao-plugin.d.ts"
+
+export default (ao: Ao) => {
+  ao.on("worker.finished", async (event) => {
+    const worker = await ao.worker(event.workerId)
+    if (!worker.prs.some((pr) => pr.state === "open" || pr.state === "draft")) return
+    const review = await event.review("Check security", "Security")
+    if (review.verdict === "approved") await event.ask("Ask the user", "Security approved. Happy with this?", ["Yes", "Not yet"])
+  })
+}
+```
 
 ## Saved data
 

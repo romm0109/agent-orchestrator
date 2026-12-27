@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "../../api/schema";
 import { apiClient } from "../lib/api-client";
 import { apiErrorException } from "../lib/api-error-exception";
+import { sessionReviewsQueryKey } from "../lib/session-reviews";
 
 export type PluginWorkflow = components["schemas"]["PluginWorkflow"];
 export type PluginStep = components["schemas"]["PluginStep"];
@@ -29,7 +30,10 @@ export function useRetryPluginWorkflow(sessionId: string) {
 			const { error } = await apiClient.POST("/api/v1/plugins/workflows/{workflowId}/retry", { params: { path: { workflowId } } });
 			if (error) throw apiErrorException(error);
 		},
-		onSettled: () => queryClient.invalidateQueries({ queryKey: pluginWorkflowsQueryKey(sessionId) }),
+		onSettled: () => Promise.all([
+			queryClient.invalidateQueries({ queryKey: pluginWorkflowsQueryKey(sessionId) }),
+			queryClient.invalidateQueries({ queryKey: sessionReviewsQueryKey(sessionId) }),
+		]),
 	});
 }
 
@@ -40,6 +44,9 @@ export function useAnswerPluginQuestion(sessionId: string) {
 			const { error } = await apiClient.POST("/api/v1/plugins/workflows/{workflowId}/answer", { params: { path: { workflowId } }, body: { step, answer } });
 			if (error) throw apiErrorException(error);
 		},
-		onSettled: () => queryClient.invalidateQueries({ queryKey: pluginWorkflowsQueryKey(sessionId) }),
+		onSettled: () => Promise.all([
+			queryClient.invalidateQueries({ queryKey: pluginWorkflowsQueryKey(sessionId) }),
+			queryClient.invalidateQueries({ queryKey: sessionReviewsQueryKey(sessionId) }),
+		]),
 	});
 }

@@ -2,8 +2,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { InspectorSection } from "@aoagents/product-ui";
-import { ChevronDown, Settings2 } from "@/components/app-icons";
+import { ChevronDown, Plug, Settings2 } from "@/components/app-icons";
 import type { components } from "../../../api/schema";
+import { useRetryPluginWorkflow } from "../../hooks/usePluginWorkflows";
 import { useProjectReviewers } from "../../hooks/useReviewers";
 import { apiErrorException } from "../../lib/api-error-exception";
 import { clientForSessionHost } from "../../lib/host-clients";
@@ -15,6 +16,7 @@ import { Button } from "../ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
 
 type RoundReviewer = components["schemas"]["RoundReviewer"];
+type RoundPlugin = components["schemas"]["RoundPlugin"];
 type CombinedReview = components["schemas"]["CombinedReview"];
 type HeldFeedback = components["schemas"]["HeldFeedback"];
 
@@ -61,6 +63,15 @@ function reviewerStatus(t: TFunction, reviewer: RoundReviewer): { label: string;
 	}
 }
 
+const PLUGIN_STATUS = {
+	running: { label: "pluginWorkflow.state.running", tone: "text-working" },
+	asking: { label: "pluginWorkflow.state.waiting", tone: "text-warning" },
+	passed: { label: "pluginWorkflow.state.passed", tone: "text-success" },
+	changes_requested: { label: "pluginWorkflow.state.sentBack", tone: "text-warning" },
+	failed: { label: "pluginWorkflow.state.failed", tone: "text-error" },
+	cancelled: { label: "pluginWorkflow.state.cancelled", tone: "text-muted-foreground" },
+} as const;
+
 const canRetry = (reviewer: RoundReviewer) => reviewer.status === "failed" || reviewer.status === "skipped" || reviewer.status === "cancelled";
 
 export async function retryReviews(sessionId: string, body: { reviewer?: string; prUrl?: string }, hostId?: string): Promise<ReviewsResponse> {
@@ -97,6 +108,28 @@ function HeldList({ items }: { items: HeldFeedback[] }) {
 	);
 }
 
+function PluginRow({ hostId, plugin, sessionId }: { hostId?: string; plugin: RoundPlugin; sessionId: string }) {
+	const { t } = useTranslation();
+	const retry = useRetryPluginWorkflow(sessionId);
+	const status = PLUGIN_STATUS[plugin.status];
+	return (
+		<li className="flex min-w-0 flex-col py-1.5">
+			<div className="flex min-h-6 min-w-0 items-center gap-2 text-sm">
+				<Plug aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+				<span className="min-w-0 flex-1 truncate text-foreground">{plugin.name}</span>
+				<span className={cn("shrink-0 text-xs", status.tone)}>{t(status.label)}</span>
+				{plugin.status === "failed" && !hostId ? (
+					<Button type="button" variant="ghost" size="sm" aria-label={t("reviewers.retryNamed", { name: plugin.name })} loading={retry.isPending} onClick={() => retry.mutate(plugin.workflowId)}>
+						{t("inspector.review.retry")}
+					</Button>
+				) : null}
+			</div>
+			{plugin.detail ? <p className="break-words pl-6 text-xs leading-normal text-muted-foreground">{plugin.detail}</p> : null}
+			{retry.error ? <p role="alert" className="pl-6 text-xs leading-normal text-error">{retry.error.message}</p> : null}
+		</li>
+	);
+}
+
 export function ReviewRounds({ heldFeedback, hostId, reviewStates, rounds, sessionId }: {
 	heldFeedback: HeldFeedback[];
 	hostId?: string;
@@ -112,7 +145,7 @@ export function ReviewRounds({ heldFeedback, hostId, reviewStates, rounds, sessi
 	});
 	const blocks = reviewStates.flatMap((state) => {
 		const round = rounds.find((candidate) => candidate.prUrl === state.prUrl);
-		return round && round.reviewers.length > 0 ? [{ state, round }] : [];
+		return round && round.reviewers.length + round.plugins.length > 0 ? [{ state, round }] : [];
 	});
 	if (blocks.length === 0 && heldFeedback.length === 0) return null;
 	return (
@@ -156,6 +189,7 @@ export function ReviewRounds({ heldFeedback, hostId, reviewStates, rounds, sessi
 										</li>
 									);
 								})}
+								{round.plugins.map((plugin) => <PluginRow key={plugin.workflowId} hostId={hostId} plugin={plugin} sessionId={sessionId} />)}
 							</ul>
 						</div>
 					);

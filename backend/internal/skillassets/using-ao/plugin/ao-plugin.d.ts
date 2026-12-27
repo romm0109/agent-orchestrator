@@ -27,6 +27,8 @@ export interface Review {
 	verdict: "approved" | "changes_requested" | "failed";
 	/** What the reviewer wrote. */
 	body: string;
+	/** The custom reviewer's name. Left out for the built-in one. */
+	reviewer?: string;
 }
 
 export interface PullRequestEvent extends WorkerEvent {
@@ -34,7 +36,8 @@ export interface PullRequestEvent extends WorkerEvent {
 }
 
 export interface ReviewEvent extends PullRequestEvent {
-	review: Review;
+	/** The outcome of all reviewers: "changes_requested" when one asks for changes, "failed" when a review is missing. */
+	review: Review & { reviews: Review[] };
 }
 
 /** Each event and what your function receives. List the ones you use in uses.events. */
@@ -54,7 +57,7 @@ export interface Events {
 	"ci.failed": PullRequestEvent;
 	/** The CI checks of the newest commit passed. */
 	"ci.passed": PullRequestEvent;
-	/** One of Orchestrator's reviewers finished. */
+	/** A review round ended: every reviewer of the pull request is done. */
 	"review.finished": ReviewEvent;
 }
 
@@ -85,6 +88,12 @@ export interface Steps {
 
 	/** Runs a shell command in the worker's folder. A command that fails is a normal result. Limit: 30 minutes. Needs "run". */
 	run(name: string, command: string, options?: { timeoutMinutes?: number }): Promise<RunResult>;
+
+	/**
+	 * Has one of the project's custom reviewers look at the worker's open pull request, and waits for it.
+	 * Throws when there is no open pull request, no reviewer with that name, or no review came. Needs "review".
+	 */
+	review(name: string, reviewer: string): Promise<{ verdict: "approved" | "changes_requested"; body: string }>;
 
 	/** Asks the user and waits, for days if needed. Returns the answer they picked. Up to 6 answers. Needs "ask". */
 	ask<const Option extends string>(name: string, question: string, options: readonly Option[]): Promise<Option>;

@@ -7902,6 +7902,7 @@
 	"pluginWorkflow.state.cancelled": "已取消",
 	"pluginWorkflow.state.stopped": "已停止",
 	"pluginWorkflow.state.commandFailed": "命令失败",
+	"pluginWorkflow.reviewer": "审查者：{{name}}",
 	"plugins.from": "来自 {{name}}",
 	"plugins.openSettings": "在设置中打开",
 	"plugins.turnOff": "关闭",

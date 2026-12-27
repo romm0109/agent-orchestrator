@@ -46,7 +46,7 @@ var Places = []PlaceSpec{
 	{Name: "page", Positions: []string{}},
 	{Name: "panel", Positions: []string{}, Sample: sampleWorkerSpot},
 	{Name: "settings", Positions: []string{}},
-	{Name: "anywhere", Positions: []string{}, Sample: sampleWorker},
+	{Name: "anywhere", Positions: []string{}, Sample: sampleWorkerSpot},
 	{Name: "floating", Positions: []string{}},
 	{Name: "sidebar.nav", Positions: []string{insideEnd}},
 	{Name: "sidebar.footer", Positions: []string{insideStart}},

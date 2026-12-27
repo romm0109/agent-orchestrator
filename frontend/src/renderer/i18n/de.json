@@ -7920,6 +7920,7 @@
 	"pluginWorkflow.state.cancelled": "Abgebrochen",
 	"pluginWorkflow.state.stopped": "Gestoppt",
 	"pluginWorkflow.state.commandFailed": "Befehl fehlgeschlagen",
+	"pluginWorkflow.reviewer": "Reviewer: {{name}}",
 	"plugins.from": "Von {{name}}",
 	"plugins.openSettings": "In den Einstellungen öffnen",
 	"plugins.turnOff": "Ausschalten",

@@ -7920,6 +7920,7 @@
 	"pluginWorkflow.state.cancelled": "キャンセル済み",
 	"pluginWorkflow.state.stopped": "停止",
 	"pluginWorkflow.state.commandFailed": "コマンドが失敗",
+	"pluginWorkflow.reviewer": "レビュアー: {{name}}",
 	"plugins.from": "{{name}} が追加",
 	"plugins.openSettings": "設定で開く",
 	"plugins.turnOff": "オフにする",

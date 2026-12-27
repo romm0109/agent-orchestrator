@@ -7900,6 +7900,7 @@
 	"pluginWorkflow.state.cancelled": "Cancelled",
 	"pluginWorkflow.state.stopped": "Stopped",
 	"pluginWorkflow.state.commandFailed": "Command failed",
+	"pluginWorkflow.reviewer": "Reviewer: {{name}}",
 	"plugins.from": "From {{name}}",
 	"plugins.openSettings": "Open in Settings",
 	"plugins.turnOff": "Turn off",

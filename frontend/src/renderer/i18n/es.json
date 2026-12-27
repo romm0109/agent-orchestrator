@@ -8195,6 +8195,7 @@
 	"pluginWorkflow.state.cancelled": "Cancelado",
 	"pluginWorkflow.state.stopped": "Detenido",
 	"pluginWorkflow.state.commandFailed": "El comando falló",
+	"pluginWorkflow.reviewer": "Revisor: {{name}}",
 	"plugins.from": "De {{name}}",
 	"plugins.openSettings": "Abrir en Ajustes",
 	"plugins.turnOff": "Desactivar",

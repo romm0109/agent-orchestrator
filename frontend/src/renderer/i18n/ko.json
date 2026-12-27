@@ -7920,6 +7920,7 @@
 	"pluginWorkflow.state.cancelled": "취소됨",
 	"pluginWorkflow.state.stopped": "중지됨",
 	"pluginWorkflow.state.commandFailed": "명령 실패",
+	"pluginWorkflow.reviewer": "리뷰어: {{name}}",
 	"plugins.from": "{{name}}에서 추가함",
 	"plugins.openSettings": "설정에서 열기",
 	"plugins.turnOff": "끄기",

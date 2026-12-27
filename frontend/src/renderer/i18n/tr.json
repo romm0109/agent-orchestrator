@@ -7900,6 +7900,7 @@
 	"pluginWorkflow.state.cancelled": "İptal edildi",
 	"pluginWorkflow.state.stopped": "Durduruldu",
 	"pluginWorkflow.state.commandFailed": "Komut başarısız oldu",
+	"pluginWorkflow.reviewer": "İnceleyen: {{name}}",
 	"plugins.from": "{{name}} ekledi",
 	"plugins.openSettings": "Ayarlarda aç",
 	"plugins.turnOff": "Kapat",
