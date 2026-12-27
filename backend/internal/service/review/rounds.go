@@ -235,7 +235,12 @@ func (s *Service) advanceRound(ctx context.Context, round *domain.ReviewRound) e
 			entry.TargetSHA = pr.HeadSHA
 		}
 	}
-	if !s.awaitsAutomatic(worker, pr) {
+	for i := range round.Plugins {
+		if round.Plugins[i].Status == domain.RoundPluginRunning {
+			round.Plugins[i].TargetSHA = pr.HeadSHA
+		}
+	}
+	if !s.awaitsAutomatic(worker, pr) || abandonedByPlugins(*round) {
 		round.TargetSHA = pr.HeadSHA
 	}
 	settled, err := s.roundSettled(ctx, *round, pr, now)
@@ -261,6 +266,14 @@ func (s *Service) awaitsAutomatic(worker domain.SessionRecord, pr domain.PullReq
 	return worker.AutoReviewEnabled && worker.Kind == domain.KindWorker && worker.Activity.State != domain.ActivityExited && !pr.Draft
 }
 
+// abandonedByPlugins reports whether a round only plugins opened has nothing left
+// to wait for before any automatic reviewer joined it.
+func abandonedByPlugins(round domain.ReviewRound) bool {
+	return round.TargetSHA == "" && len(round.Reviewers) == 0 && !slices.ContainsFunc(round.Plugins, func(plugin domain.RoundPlugin) bool {
+		return plugin.Status != domain.RoundPluginCancelled
+	})
+}
+
 func (s *Service) roundSettled(ctx context.Context, round domain.ReviewRound, pr domain.PullRequest, now time.Time) (bool, error) {
 	if round.TargetSHA != pr.HeadSHA {
 		return false, nil
@@ -269,6 +282,9 @@ func (s *Service) roundSettled(ctx context.Context, round domain.ReviewRound, pr
 		if entry.Status.Pending() {
 			return false, nil
 		}
+	}
+	if slices.ContainsFunc(round.Plugins, func(plugin domain.RoundPlugin) bool { return plugin.Status == domain.RoundPluginRunning }) {
+		return false, nil
 	}
 	for _, entry := range round.Reviewers {
 		if entry.Status != domain.RoundReviewerChangesRequested && entry.Status != domain.RoundReviewerApproved {
@@ -437,12 +453,12 @@ func entryReviewer(entry domain.RoundReviewer) domain.WorkerReviewer {
 }
 
 func cloneRound(round domain.ReviewRound) domain.ReviewRound {
-	round.Reviewers = slices.Clone(round.Reviewers)
+	round.Reviewers, round.Plugins = slices.Clone(round.Reviewers), slices.Clone(round.Plugins)
 	return round
 }
 
 func roundsEqual(a, b domain.ReviewRound) bool {
-	return a.Status == b.Status && a.TargetSHA == b.TargetSHA && slices.Equal(a.Reviewers, b.Reviewers)
+	return a.Status == b.Status && a.TargetSHA == b.TargetSHA && slices.Equal(a.Reviewers, b.Reviewers) && slices.Equal(a.Plugins, b.Plugins)
 }
 
 func (s *Service) trackedPR(ctx context.Context, id domain.SessionID, prURL string) (domain.PullRequest, bool, error) {
@@ -1120,6 +1136,9 @@ func (s *Service) skipReviewers(ctx context.Context, workerID domain.SessionID, 
 		}
 		found = true
 		if end {
+			for j := range round.Plugins {
+				round.Plugins[j].Released = round.Plugins[j].Released || round.Plugins[j].Status == domain.RoundPluginRunning
+			}
 			endRound(round, now)
 		}
 		if err := r.store.SaveReviewRound(ctx, *round); err != nil {
@@ -1256,11 +1275,19 @@ func (s *Service) withRounds(ctx context.Context, workerID domain.SessionID, sta
 		return state, err
 	}
 	holding := false
+	sentBack := map[string]bool{}
 	for _, round := range all {
 		if round.DeliveredAt != nil {
 			continue
 		}
 		holding = true
+		for _, plugin := range round.Plugins {
+			if plugin.Released || plugin.Status != domain.RoundPluginChangesRequested || sentBack[plugin.WorkflowID] {
+				continue
+			}
+			sentBack[plugin.WorkflowID] = true
+			state.HeldFeedback = append(state.HeldFeedback, domain.HeldFeedback{PRURL: round.PRURL, Kind: domain.HeldFeedbackReview, Text: plugin.Message})
+		}
 		for _, entry := range round.Reviewers {
 			i := slices.IndexFunc(runs, func(run domain.ReviewRun) bool { return run.ID == entry.RunID })
 			if entry.Status == domain.RoundReviewerChangesRequested && i >= 0 && runs[i].AutoInjectReview {
@@ -1276,6 +1303,9 @@ func (s *Service) withRounds(ctx context.Context, workerID domain.SessionID, sta
 		return state, err
 	}
 	for _, item := range held {
+		if strings.HasPrefix(item.Key, "plugin:") {
+			continue
+		}
 		kind := domain.HeldFeedbackComment
 		switch {
 		case item.Urgent:
@@ -1293,6 +1323,21 @@ func heldRank(kind domain.HeldFeedbackKind) int {
 	return slices.Index([]domain.HeldFeedbackKind{
 		domain.HeldFeedbackMergeConflict, domain.HeldFeedbackCIFailure, domain.HeldFeedbackReview, domain.HeldFeedbackComment,
 	}, kind)
+}
+
+// earlierReviewers returns the reviewers of the last round that had some on the
+// commit of a round that only plugins joined.
+func earlierReviewers(all []domain.ReviewRound, round domain.ReviewRound) []domain.RoundReviewer {
+	reviewers := []domain.RoundReviewer{}
+	for _, earlier := range all {
+		if earlier.ID == round.ID {
+			break
+		}
+		if earlier.PRURL == round.PRURL && earlier.TargetSHA == round.TargetSHA && len(earlier.Reviewers) > 0 {
+			reviewers = slices.Clone(earlier.Reviewers)
+		}
+	}
+	return reviewers
 }
 
 // visibleRounds keeps each PR's newest round and every undelivered one, with
@@ -1326,6 +1371,9 @@ func (s *Service) visibleRounds(ctx context.Context, all []domain.ReviewRound) (
 	}
 	for i := range visible {
 		visible[i].Reviewers = slices.Clone(visible[i].Reviewers)
+		if len(visible[i].Reviewers) == 0 {
+			visible[i].Reviewers = earlierReviewers(all, visible[i])
+		}
 		for j := range visible[i].Reviewers {
 			visible[i].Reviewers[j].QueuePosition = places[visible[i].Reviewers[j].ID]
 		}

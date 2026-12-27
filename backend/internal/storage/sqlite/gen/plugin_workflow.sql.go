@@ -287,22 +287,27 @@ func (q *Queries) ListPluginPRFacts(ctx context.Context, endedAfter time.Time) (
 }
 
 const listPluginReviewFacts = `-- name: ListPluginReviewFacts :many
-SELECT r.id, r.pr_url, r.verdict, r.status, r.body
-FROM review_run r JOIN sessions s ON s.id = r.session_id
-WHERE s.kind = 'worker' AND s.is_terminated = 0 AND r.status IN ('completed', 'failed')
-  AND r.id = (SELECT latest.id FROM review_run latest
-              WHERE latest.session_id = r.session_id AND latest.pr_url = r.pr_url
-              ORDER BY latest.created_at DESC, latest.id DESC LIMIT 1)
+SELECT r.id, r.pr_url, rr.name, rr.status, CAST(COALESCE(run.body, '') AS TEXT) AS body
+FROM review_round r JOIN sessions s ON s.id = r.session_id
+JOIN review_round_reviewer rr ON rr.round_id = r.id
+LEFT JOIN review_run run ON run.id = rr.run_id
+WHERE s.kind = 'worker' AND s.is_terminated = 0
+  AND r.id = (SELECT latest.id FROM review_round latest
+              WHERE latest.session_id = r.session_id AND latest.pr_url = r.pr_url AND latest.status = 'ended'
+                AND EXISTS (SELECT 1 FROM review_round_reviewer reviewer WHERE reviewer.round_id = latest.id)
+              ORDER BY latest.ended_at DESC, latest.id DESC LIMIT 1)
+ORDER BY r.id, rr.queued_at, rr.id
 `
 
 type ListPluginReviewFactsRow struct {
-	ID      string
-	PRURL   string
-	Verdict domain.ReviewVerdict
-	Status  domain.ReviewRunStatus
-	Body    string
+	ID     string
+	PRURL  string
+	Name   string
+	Status domain.RoundReviewerStatus
+	Body   string
 }
 
+// The reviewers of each open worker's latest ended round per pull request.
 func (q *Queries) ListPluginReviewFacts(ctx context.Context) ([]ListPluginReviewFactsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listPluginReviewFacts)
 	if err != nil {
@@ -315,7 +320,7 @@ func (q *Queries) ListPluginReviewFacts(ctx context.Context) ([]ListPluginReview
 		if err := rows.Scan(
 			&i.ID,
 			&i.PRURL,
-			&i.Verdict,
+			&i.Name,
 			&i.Status,
 			&i.Body,
 		); err != nil {

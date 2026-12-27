@@ -6813,6 +6813,10 @@ type PluginStepView struct {
 	ExitCode int    `json:"exitCode,omitempty"`
 	// CommandFailed says the command ended with an error, which the plugin can handle.
 	CommandFailed bool `json:"commandFailed,omitempty"`
+	// Reviewer, Verdict and Review belong to a review step.
+	Reviewer string `json:"reviewer,omitempty"`
+	Verdict  string `json:"verdict,omitempty" enum:"approved,changes_requested"`
+	Review   string `json:"review,omitempty"`
 	// Question, Options and Answer belong to an ask step.
 	Question string   `json:"question,omitempty"`
 	Options  []string `json:"options,omitempty"`

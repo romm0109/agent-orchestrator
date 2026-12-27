@@ -146,7 +146,11 @@ func (s *Service) runStep(caller *instance, f *flow, run *stepRun, call pluginho
 			return nil, err
 		}
 	}
-	result, err := s.act(ctx, caller, f, run, call, resumed)
+	since := step.StartedAt
+	if resumed {
+		since = saved.StartedAt
+	}
+	result, err := s.act(ctx, caller, f, run, call, resumed, since)
 	cutOff := ctx.Err() != nil && (err != nil || !reachesSomebody(call.Action))
 	if cutOff {
 		return nil, errWorkflowEnded
@@ -175,7 +179,7 @@ func (s *Service) runStep(caller *instance, f *flow, run *stepRun, call pluginho
 
 // reachesSomebody says whether an action does something that must not happen twice.
 func reachesSomebody(action string) bool {
-	return action != pluginhost.ActionRun && action != pluginhost.ActionAsk
+	return action != pluginhost.ActionRun && action != pluginhost.ActionReview && action != pluginhost.ActionAsk
 }
 
 // checkSendBacks stops a workflow that sent its worker back too often in a row.
@@ -196,7 +200,7 @@ func (s *Service) checkSendBacks(ctx context.Context, w *domain.PluginWorkflow) 
 	return errWorkflowEnded
 }
 
-func (s *Service) act(ctx context.Context, caller *instance, f *flow, run *stepRun, call pluginhost.StepCall, resumed bool) (json.RawMessage, error) {
+func (s *Service) act(ctx context.Context, caller *instance, f *flow, run *stepRun, call pluginhost.StepCall, resumed bool, since time.Time) (json.RawMessage, error) {
 	w := &f.workflow
 	switch call.Action {
 	case pluginhost.ActionRun:
@@ -209,9 +213,22 @@ func (s *Service) act(ctx context.Context, caller *instance, f *flow, run *stepR
 			return nil, err
 		}
 		return marshalEvent(result)
+	case pluginhost.ActionReview:
+		in, err := pluginhost.ReadReview(call.Input)
+		if err != nil {
+			return nil, err
+		}
+		review, err := s.deps.Rounds.PluginReview(ctx, w.SessionID, in.Reviewer, eventPR(w), since)
+		if err != nil {
+			return nil, err
+		}
+		return marshalEvent(pluginhost.ReviewResult{Verdict: string(review.Status), Body: review.Body})
 	case pluginhost.ActionAsk:
 		in, err := pluginhost.ReadAsk(call.Input)
 		if err != nil {
+			return nil, err
+		}
+		if err := s.deps.Rounds.ReleasePlugin(ctx, *w); err != nil {
 			return nil, err
 		}
 		s.notifyWorkflow(w, domain.NotificationPluginQuestion, "ask:"+shortHash(call.Name), func(plugin, worker string) (string, string) {
@@ -227,6 +244,12 @@ func (s *Service) act(ctx context.Context, caller *instance, f *flow, run *stepR
 		in, err := pluginhost.ReadSendBack(call.Input)
 		if err != nil {
 			return nil, err
+		}
+		if joinsRound(caller, w.Event) {
+			joined, err := s.deps.Rounds.PluginSendsBack(ctx, *w, caller.folder.Manifest.Name, eventPR(w), !resumed)
+			if err != nil || joined {
+				return nil, err
+			}
 		}
 		return nil, s.send(ctx, caller, w.SessionID, in.Message, deliveryID(w.ID, call.Name), resumed)
 	default:

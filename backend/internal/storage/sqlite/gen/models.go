@@ -926,6 +926,15 @@ type ReviewRound struct {
 	DeliveredAt sql.NullTime
 }
 
+type ReviewRoundPlugin struct {
+	RoundID    string
+	WorkflowID string
+	Name       string
+	TargetSha  string
+	Released   bool
+	JoinedAt   time.Time
+}
+
 type ReviewRoundReviewer struct {
 	ID            string
 	RoundID       string

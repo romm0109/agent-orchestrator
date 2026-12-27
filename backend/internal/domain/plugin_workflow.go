@@ -87,16 +87,21 @@ type PluginPRFact struct {
 	SessionID SessionID
 	ProjectID ProjectID
 	Name      string
-	// Review is the pull request's latest finished review, if any.
+	// Review is the pull request's latest ended review round, if any.
 	Review *PluginReviewFact
 }
 
-// PluginReviewFact is a finished review of a pull request.
+// PluginReviewFact is a pull request's latest review round that ended.
 type PluginReviewFact struct {
-	RunID   string
-	Status  ReviewRunStatus
-	Verdict ReviewVerdict
-	Body    string
+	RoundID   string
+	Reviewers []PluginReviewerFact
+}
+
+// PluginReviewerFact is how one reviewer of a round ended.
+type PluginReviewerFact struct {
+	Name   string
+	Status RoundReviewerStatus
+	Body   string
 }
 
 // PluginFacts is everything plugin events are derived from.

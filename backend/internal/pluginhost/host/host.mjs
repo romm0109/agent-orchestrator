@@ -71,6 +71,7 @@ function createEvent(data, run) {
 			return runStep(run.workflow, name, work, options?.timeoutMinutes);
 		}),
 		run: (name, command, options) => act(name, "run", { ...options, command }),
+		review: (name, reviewer) => act(name, "review", { reviewer }),
 		ask: (name, question, options) => act(name, "ask", { question, options }),
 		sendBack: (name, message) => act(name, "sendBack", { message }),
 		message: (name, message, options) => act(name, "message", { workerId: options?.workerId ?? data.workerId, message }),

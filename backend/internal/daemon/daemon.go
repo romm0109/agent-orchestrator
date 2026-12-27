@@ -1162,7 +1162,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	pluginSvc := pluginsvc.New(pluginsvc.Deps{
 		Store: store, Dir: filepath.Join(cfg.StateDir, "plugins"), RunDir: filepath.Join(cfg.DataDir, "plugin-host"),
 		AppVersion: cfg.Telemetry.AppVersion, Node: claudeacp.Node, Notify: notificationWriter.Notify, Log: log,
-		ResolveNotification: notificationWriter.Resolve, Workers: pluginWorkers{store: store, sessions: sessionSvc, manager: sessMgr},
+		ResolveNotification: notificationWriter.Resolve, Workers: pluginWorkers{store: store, sessions: sessionSvc, manager: sessMgr}, Rounds: reviewSvc,
 	})
 	defer pluginSvc.Close()
 	defer cdcPipe.Broadcaster.Subscribe(pluginSvc.Observe)()

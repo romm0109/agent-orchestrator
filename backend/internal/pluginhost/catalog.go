@@ -56,9 +56,13 @@ type ReviewEvent struct {
 
 // ReviewEventReview is how a review ended.
 type ReviewEventReview struct {
+	// Reviewer is the custom reviewer's name, or empty for the built-in one.
+	Reviewer string `json:"reviewer,omitempty"`
 	// Verdict is approved, changes_requested, or failed when there is no review.
 	Verdict string `json:"verdict"`
 	Body    string `json:"body"`
+	// Reviews is what each reviewer said, for review.finished.
+	Reviews []ReviewEventReview `json:"reviews,omitempty"`
 }
 
 // The events. All of them are about one worker.
@@ -77,6 +81,7 @@ const (
 // The actions.
 const (
 	ActionRun         = "run"
+	ActionReview      = "review"
 	ActionAsk         = "ask"
 	ActionSendBack    = "sendBack"
 	ActionMessage     = "message"
@@ -89,7 +94,9 @@ var (
 	samplePR     = PREvent{WorkerEvent: sampleWorker, PR: PREventPR{
 		URL: "https://github.com/sample/app/pull/1", Number: 1, Title: "Sample pull request", Branch: "sample", HeadSHA: "0123456789abcdef0123456789abcdef01234567",
 	}}
-	sampleReview = ReviewEvent{PREvent: samplePR, Review: ReviewEventReview{Verdict: "approved", Body: "Looks good."}}
+	sampleReview = ReviewEvent{PREvent: samplePR, Review: ReviewEventReview{
+		Verdict: "approved", Body: "Looks good.", Reviews: []ReviewEventReview{{Reviewer: "Sample reviewer", Verdict: "approved", Body: "Looks good."}},
+	}}
 )
 
 func check[T any](read func(json.RawMessage) (T, error)) func(json.RawMessage) error {
@@ -115,6 +122,7 @@ var (
 	}
 	Actions = []ActionSpec{
 		{Name: ActionRun, StepOnly: true, Validate: check(ReadRun), Sample: RunResult{OK: true, Output: "Sample output\n"}},
+		{Name: ActionReview, StepOnly: true, Validate: check(ReadReview), Sample: ReviewResult{Verdict: "approved", Body: "Looks good."}},
 		{Name: ActionAsk, StepOnly: true, Validate: check(ReadAsk)},
 		{Name: ActionSendBack, StepOnly: true, Validate: check(ReadSendBack)},
 		{Name: ActionMessage, Validate: check(ReadMessage)},

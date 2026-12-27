@@ -18,6 +18,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/pluginhost"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	reviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/review"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/sqlitetest"
 )
@@ -80,7 +81,7 @@ func newWorld(t *testing.T) *world {
 	t.Cleanup(func() { _ = store.Close() })
 	w := &world{store: store}
 	w.deps = Deps{
-		Store: store, Dir: t.TempDir(), RunDir: t.TempDir(), AppVersion: "1.0.0", Workers: w,
+		Store: store, Dir: t.TempDir(), RunDir: t.TempDir(), AppVersion: "1.0.0", Workers: w, Rounds: reviewsvc.New(nil, store),
 		Node: func(context.Context) (string, error) { return node, nil },
 		Notify: func(_ context.Context, intent ports.NotificationIntent) error {
 			w.mu.Lock()

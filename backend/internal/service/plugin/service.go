@@ -68,6 +68,17 @@ type Workers interface {
 	Get(ctx context.Context, id domain.SessionID) (pluginhost.Worker, error)
 }
 
+// Rounds holds a worker's feedback back until its reviews, and the plugins that
+// joined them, are done.
+type Rounds interface {
+	JoinPlugin(ctx context.Context, workflow domain.PluginWorkflow, name, prURL string, again bool) error
+	// PluginSendsBack returns false when the message has to be sent on its own.
+	PluginSendsBack(ctx context.Context, workflow domain.PluginWorkflow, name, prURL string, open bool) (bool, error)
+	ReleasePlugin(ctx context.Context, workflow domain.PluginWorkflow) error
+	PluginReview(ctx context.Context, worker domain.SessionID, reviewer, prURL string, since time.Time) (domain.PluginReviewerFact, error)
+	WakeRounds()
+}
+
 // Deps are what the service needs.
 type Deps struct {
 	Store Store
@@ -82,6 +93,7 @@ type Deps struct {
 	// ResolveNotification closes notifications whose question was settled.
 	ResolveNotification func(ctx context.Context, resolution ports.NotificationResolution) error
 	Workers             Workers
+	Rounds              Rounds
 	Log                 *slog.Logger
 }
 

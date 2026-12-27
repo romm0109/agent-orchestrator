@@ -18,6 +18,7 @@ const (
 	maxQuestion      = 2000
 	maxOptions       = 6
 	maxOption        = 60
+	maxReviewerName  = 200
 	maxStepResult    = 1 << 20
 	defaultRunLimit  = 30
 	maxRunLimit      = 24 * 60
@@ -85,6 +86,17 @@ type RunResult struct {
 	Output   string `json:"output"`
 }
 
+// ReviewInput is the input of the review action.
+type ReviewInput struct {
+	Reviewer string `json:"reviewer"`
+}
+
+// ReviewResult is the result of the review action.
+type ReviewResult struct {
+	Verdict string `json:"verdict"`
+	Body    string `json:"body"`
+}
+
 // AskInput is the input of the ask action.
 type AskInput struct {
 	Question string   `json:"question"`
@@ -148,6 +160,16 @@ func ReadRun(input json.RawMessage) (RunInput, error) {
 		return in, invalid("timeoutMinutes must be between 0 and %d", maxRunLimit)
 	}
 	return in, textBetween("run's command", strings.TrimSpace(in.Command), maxCommand)
+}
+
+// ReadReview reads and checks the input of the review action.
+func ReadReview(input json.RawMessage) (ReviewInput, error) {
+	var in ReviewInput
+	if err := json.Unmarshal(input, &in); err != nil {
+		return in, invalid("review needs the name of a reviewer as text")
+	}
+	in.Reviewer = strings.TrimSpace(in.Reviewer)
+	return in, textBetween("the reviewer's name", in.Reviewer, maxReviewerName)
 }
 
 // ReadAsk reads and checks the input of the ask action.

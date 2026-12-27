@@ -3,6 +3,7 @@ package plugin
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
@@ -222,6 +223,11 @@ func (s *Service) runWorkflow(inst *instance, process *pluginhost.Process, f *fl
 	if f.ctx.Err() != nil {
 		return
 	}
+	if joinsRound(inst, w.Event) {
+		if err := s.deps.Rounds.JoinPlugin(f.ctx, *w, inst.folder.Manifest.Name, eventPR(w), false); err != nil && f.ctx.Err() == nil {
+			inst.log.note("%s for %s could not join the review round: %v", w.Event, w.SessionID, err)
+		}
+	}
 	var outcome pluginhost.EventOutcome
 	err := process.Call(f.ctx, "event", pluginhost.EventCall{Name: w.Event, Event: w.Data, Workflow: w.ID}, &outcome)
 	if f.ctx.Err() != nil || errors.Is(err, pluginhost.ErrExited) {
@@ -240,6 +246,29 @@ func (s *Service) runWorkflow(inst *instance, process *pluginhost.Process, f *fl
 		reason = outcome.Step + ": " + reason
 	}
 	s.end(w, domain.PluginWorkflowFailed, reason)
+}
+
+// joinsRound reports whether a plugin's workflows for an event belong to the
+// worker's review rounds: it checks the work or sends it back, and the event is
+// about work that is ready to be looked at.
+func joinsRound(inst *instance, event string) bool {
+	switch event {
+	case pluginhost.EventWorkerStarted, pluginhost.EventWorkerNeedsInput, pluginhost.EventPRMerged:
+		return false
+	}
+	return slices.ContainsFunc(inst.rec.ApprovedUses.Actions, func(action string) bool {
+		return action == pluginhost.ActionRun || action == pluginhost.ActionReview || action == pluginhost.ActionSendBack
+	})
+}
+
+// eventPR is the pull request a workflow's event is about, or "" for all of the
+// worker's.
+func eventPR(w *domain.PluginWorkflow) string {
+	var event pluginhost.PREvent
+	if err := json.Unmarshal(w.Data, &event); err != nil {
+		return ""
+	}
+	return event.PR.URL
 }
 
 // end ends an open workflow and tells the user when it failed.
@@ -265,6 +294,7 @@ func (s *Service) finish(w *domain.PluginWorkflow, state domain.PluginWorkflowSt
 	}
 	s.flowMu.Unlock()
 	if ended {
+		s.deps.Rounds.WakeRounds()
 		s.settleQuestions(ctx, w.SessionID)
 	}
 	return ended
@@ -506,6 +536,11 @@ func (s *Service) Retry(ctx context.Context, id string) error {
 	}
 	if w, err = s.workflow(ctx, id); err != nil {
 		return err
+	}
+	if joinsRound(inst, w.Event) {
+		if err := s.deps.Rounds.JoinPlugin(ctx, w, inst.folder.Manifest.Name, eventPR(&w), true); err != nil {
+			inst.log.note("%s for %s could not join the review round: %v", w.Event, w.SessionID, err)
+		}
 	}
 	s.dispatch(inst, w)
 	return nil

@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/autoreview"
@@ -97,15 +98,37 @@ func occurrences(facts domain.PluginFacts, now time.Time) []occurrence {
 			add("ci", pr.HeadSHA+" running", "", "", data)
 		}
 		if review := pr.Review; review != nil {
-			verdict := string(review.Verdict)
-			if review.Status != domain.ReviewRunCompleted || verdict == "" {
-				verdict = "failed"
-			}
-			add("review", review.RunID, pluginhost.EventReviewFinished, pluginhost.EventReviewFinished, pluginhost.ReviewEvent{
-				PREvent: data, Review: pluginhost.ReviewEventReview{Verdict: verdict, Body: review.Body},
+			add("review", review.RoundID, pluginhost.EventReviewFinished, pluginhost.EventReviewFinished, pluginhost.ReviewEvent{
+				PREvent: data, Review: roundOutcome(review.Reviewers),
 			})
 		}
 	}
+	return out
+}
+
+// roundOutcome sums up a review round: it asks for changes when one reviewer
+// does, and otherwise failed when a review is missing.
+func roundOutcome(reviewers []domain.PluginReviewerFact) pluginhost.ReviewEventReview {
+	out := pluginhost.ReviewEventReview{Verdict: string(domain.VerdictApproved)}
+	var bodies []string
+	for _, reviewer := range reviewers {
+		verdict := string(reviewer.Status)
+		switch reviewer.Status {
+		case domain.RoundReviewerApproved:
+		case domain.RoundReviewerChangesRequested:
+			out.Verdict = verdict
+		default:
+			verdict = "failed"
+			if out.Verdict == string(domain.VerdictApproved) {
+				out.Verdict = verdict
+			}
+		}
+		out.Reviews = append(out.Reviews, pluginhost.ReviewEventReview{Reviewer: reviewer.Name, Verdict: verdict, Body: reviewer.Body})
+		if reviewer.Body != "" {
+			bodies = append(bodies, reviewer.Body)
+		}
+	}
+	out.Body = strings.Join(bodies, "\n\n")
 	return out
 }
 

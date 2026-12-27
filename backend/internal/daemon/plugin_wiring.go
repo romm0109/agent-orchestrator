@@ -120,7 +120,7 @@ func (w pluginWorkers) view(ctx context.Context, s *domain.Session) (pluginhost.
 		}
 		for j := range runs {
 			if run := &runs[j]; run.PRURL == pr.URL && run.Status == domain.ReviewRunCompleted {
-				view.Reviews = append(view.Reviews, pluginhost.ReviewEventReview{Verdict: string(run.Verdict), Body: run.Body})
+				view.Reviews = append(view.Reviews, pluginhost.ReviewEventReview{Reviewer: run.ReviewerName, Verdict: string(run.Verdict), Body: run.Body})
 			}
 		}
 		out.PRs = append(out.PRs, view)

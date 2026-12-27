@@ -34,13 +34,16 @@ func (s *Store) PluginFacts(ctx context.Context) (domain.PluginFacts, error) {
 	if err != nil {
 		return facts, errors.Errorf("list plugin pr facts: %w", err)
 	}
-	runs, err := s.qr.ListPluginReviewFacts(ctx)
+	reviewers, err := s.qr.ListPluginReviewFacts(ctx)
 	if err != nil {
 		return facts, errors.Errorf("list plugin review facts: %w", err)
 	}
 	reviews := map[string]*domain.PluginReviewFact{}
-	for _, r := range runs {
-		reviews[r.PRURL] = &domain.PluginReviewFact{RunID: r.ID, Status: r.Status, Verdict: r.Verdict, Body: r.Body}
+	for _, r := range reviewers {
+		if reviews[r.PRURL] == nil {
+			reviews[r.PRURL] = &domain.PluginReviewFact{RoundID: r.ID}
+		}
+		reviews[r.PRURL].Reviewers = append(reviews[r.PRURL].Reviewers, domain.PluginReviewerFact{Name: r.Name, Status: r.Status, Body: r.Body})
 	}
 	for i := range prs {
 		r := &prs[i]

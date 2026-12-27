@@ -296,6 +296,14 @@ func pluginStepView(step *domain.PluginStep) PluginStepView {
 		if step.State == domain.PluginStepDone && json.Unmarshal(step.Result, &result) == nil {
 			view.Output, view.ExitCode, view.CommandFailed = result.Output, result.ExitCode, !result.OK
 		}
+	case pluginhost.ActionReview:
+		if in, err := pluginhost.ReadReview(step.Input); err == nil {
+			view.Reviewer = in.Reviewer
+		}
+		var result pluginhost.ReviewResult
+		if step.State == domain.PluginStepDone && json.Unmarshal(step.Result, &result) == nil {
+			view.Verdict, view.Review = result.Verdict, result.Body
+		}
 	case pluginhost.ActionAsk:
 		if in, err := pluginhost.ReadAsk(step.Input); err == nil {
 			view.Question, view.Options = in.Question, in.Options
