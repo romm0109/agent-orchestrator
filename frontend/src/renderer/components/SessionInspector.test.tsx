@@ -781,7 +781,7 @@ describe("SessionInspector PR section", () => {
     expect(section.getByRole("link", { name: /gitlab.com\/release\/notes MR #9/ })).toHaveAttribute("href", "https://gitlab.com/release/notes/-/merge_requests/9");
     expect(section.getByText("Reported by worker")).toBeInTheDocument();
     expect(section.getByText("External repository")).toBeInTheDocument();
-    expect(section.getByRole("button", { name: /Linked for reference.*Orchestrator does not track checks/ })).toBeInTheDocument();
+    expect(section.getByRole("button", { name: /Linked for reference.*PullCrew does not track checks/ })).toBeInTheDocument();
     expect(section.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
     expect(section.queryByRole("button", { name: /^Merge PR #|merge: PR #/ })).not.toBeInTheDocument();
     expect(section.queryByText("No pull request opened yet.")).not.toBeInTheDocument();
@@ -4928,7 +4928,7 @@ describe("SessionInspector summary reviews", () => {
     await openReviewsSection();
 
     const row = await screen.findByTestId("review-comment");
-    expect(row).toHaveTextContent("Orchestrator");
+    expect(row).toHaveTextContent("PullCrew");
     // The agent shows as its logo, named on hover rather than in a chip.
     expect(within(row).getByTitle("PullCrew · Codex")).toBeInTheDocument();
     expect(row).not.toHaveTextContent("Codex");
@@ -5434,7 +5434,7 @@ describe("SessionInspector summary reviews", () => {
     await openReviewsSection();
 
     const aoInline = await commentRowWith("Current-pass comment.");
-    expect(aoInline).toHaveTextContent("Orchestrator");
+    expect(aoInline).toHaveTextContent("PullCrew");
     expect(aoInline).not.toHaveTextContent("codebanditssss");
     const external = await commentRowWith("External comment.");
     expect(within(external).getByRole("status", { name: "Sent to agent" })).toBeInTheDocument();

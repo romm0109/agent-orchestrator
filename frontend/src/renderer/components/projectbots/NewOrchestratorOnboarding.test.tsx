@@ -200,16 +200,16 @@ describe("NewOrchestratorOnboarding", () => {
 		expect(navigate).toHaveBeenCalledWith({ to: "/orchestrators/$orchestratorId", params: { orchestratorId: "orchestrator-3" } });
 	});
 
-	it("starts from scratch, takes an objective written on the next step, and names it PullCrew N", async () => {
+	it("starts from scratch, takes an objective written on the next step, and names it Orchestrator N", async () => {
 		renderOnboarding();
 		expect(screen.getByText("Start from scratch", { selector: "[data-onboarding-preview] h3" })).toBeInTheDocument();
 		await next();
-		expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("PullCrew 3");
+		expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Orchestrator 3");
 		expect(screen.getByRole("textbox", { name: "Objective" })).toHaveValue("");
 		await userEvent.type(screen.getByRole("textbox", { name: "Objective" }), "Ship the docs site");
 		await next();
 		await userEvent.click(screen.getByRole("button", { name: "Add later" }));
-		expect(create).toHaveBeenCalledWith({ name: "PullCrew 3", color: "green", objective: "Ship the docs site" });
+		expect(create).toHaveBeenCalledWith({ name: "Orchestrator 3", color: "green", objective: "Ship the docs site" });
 		expect(addRepos).toHaveBeenCalledWith("orchestrator-3", false, []);
 		expect(readBotSetup("orchestrator-3")).toEqual({ page: true, repos: { later: true }, done: true, starting: true });
 	});
@@ -240,7 +240,7 @@ describe("NewOrchestratorOnboarding", () => {
 		await next();
 		await next();
 		await userEvent.click(screen.getByRole("button", { name: "Add later" }));
-		expect(create).toHaveBeenCalledWith({ name: "PullCrew 3", color: "green", objective: "" });
+		expect(create).toHaveBeenCalledWith({ name: "Orchestrator 3", color: "green", objective: "" });
 	});
 
 	it("keeps an edited name, and the picked repos, through Back", async () => {
@@ -538,7 +538,7 @@ describe("NewOrchestratorOnboarding", () => {
 		await userEvent.click(within(picker()).getByRole("button", { name: "Low effort" }));
 		expect(picker()).toHaveAttribute("data-agent", "claude-code");
 		await next();
-		expect(create).toHaveBeenCalledWith({ name: "PullCrew 3", color: "green", objective: "", agent: { harness: "claude-code", model: "claude-code-model", mode: "", effort: "low" } });
+		expect(create).toHaveBeenCalledWith({ name: "Orchestrator 3", color: "green", objective: "", agent: { harness: "claude-code", model: "claude-code-model", mode: "", effort: "low" } });
 	});
 
 	it("holds Continue and Add later until it knows the agent, then makes it on the Settings default that arrived", async () => {
@@ -674,8 +674,8 @@ describe("NewOrchestratorOnboarding", () => {
 	});
 
 	it("names it after the first free number, or the objective with the first free number after it", () => {
-		expect(nextOrchestratorName(["web-app", "PullCrew 2"], (n) => `PullCrew ${n}`)).toBe("PullCrew 3");
-		expect(nextOrchestratorName(["PullCrew 3", "a"], (n) => `PullCrew ${n}`)).toBe("PullCrew 4");
+		expect(nextOrchestratorName(["web-app", "Orchestrator 2"], (n) => `Orchestrator ${n}`)).toBe("Orchestrator 3");
+		expect(nextOrchestratorName(["Orchestrator 3", "a"], (n) => `Orchestrator ${n}`)).toBe("Orchestrator 4");
 		expect(uniqueOrchestratorName("QA Engineer", ["web-app"])).toBe("QA Engineer");
 		expect(uniqueOrchestratorName("QA Engineer", ["qa engineer", "QA Engineer 2"])).toBe("QA Engineer 3");
 	});

@@ -381,7 +381,7 @@ func TestReopenedSessionGetsItsDeviceBack(t *testing.T) {
 func TestReopenAfterDeletionMakesTheSameModel(t *testing.T) {
 	for name, remove := range map[string]func(*madeLab){
 		"by PullCrew": func(l *madeLab) { l.pass(73 * time.Hour); l.svc.sweepMade(context.Background()) },
-		"by hand":         func(l *madeLab) { l.p.removeDevice("made-1") },
+		"by hand":     func(l *madeLab) { l.p.removeDevice("made-1") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			lab := newMadeLab(t, simulator("A"))

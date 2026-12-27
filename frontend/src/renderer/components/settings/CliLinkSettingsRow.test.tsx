@@ -43,7 +43,7 @@ describe("CliLinkSettings", () => {
 	it("says why where the app cannot install the command", async () => {
 		inspect.mockResolvedValue({ ok: false, code: "unsupported", message: "Move PullCrew to Applications before installing the ao command." });
 		render(<CliLinkSettings />);
-		expect(await screen.findByText(/Move Orchestrator to Applications/)).toBeInTheDocument();
+		expect(await screen.findByText(/Move PullCrew to Applications/)).toBeInTheDocument();
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 		expect(screen.getByText("ao command")).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Install" })).not.toBeInTheDocument();

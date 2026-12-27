@@ -6216,7 +6216,7 @@
 	"automations.cloud.turnOnRebinds": "Al activarla, se ejecutará como tú, con tu sesión de {{agent}} en Orchestrator Cloud.",
 	"automations.cloud.error.turnOnNeedsLogin": "Al activarla, se ejecutará como tú. Inicia sesión en {{agent}} en Orchestrator Cloud primero.",
 	"automations.cloud.error.agentLoginRequired": "Inicia sesión en {{agent}} en Orchestrator Cloud primero: la automatización se ejecuta con esa sesión.",
-	"automations.cloud.error.repository_not_accessible": "La GitHub App de PullCrew no puede acceder al repositorio de este proyecto, así que una ejecución no podría subir su trabajo. Da acceso a la App en GitHub y vuelve a guardar.",
+	"automations.cloud.error.repository_not_accessible": "La GitHub App de Orchestrator no puede acceder al repositorio de este proyecto, así que una ejecución no podría subir su trabajo. Da acceso a la App en GitHub y vuelve a guardar.",
 	"automations.cloud.error.repository_unreachable": "Tu token de GitHub no puede subir cambios al repositorio de este proyecto, así que una ejecución no podría subir su trabajo. Usa un token con permiso de escritura y vuelve a guardar.",
 	"automations.cloud.error.SANDBOX_QUOTA_EXCEEDED": "Tu espacio de trabajo llegó a su límite de sesiones, así que la ejecución no pudo empezar. Elimina sesiones o aumenta el límite y vuelve a intentarlo.",
 	"automations.cloud.error.PLAN_REQUIRED": "Elige un plan de Orchestrator Cloud antes de programar automatizaciones en la nube.",

@@ -91,10 +91,10 @@ describe("SessionsBoardView", () => {
 		expect(swatch).toHaveClass("size-[var(--size-swatch)]", "rounded-full");
 		expect(swatch.style.boxShadow).toBe("");
 		const title = within(buildingLane).getByText("Building");
-		expect(title).toHaveClass("text-xs", "font-medium");
+		expect(title).toHaveClass("text-subtitle", "font-bold");
 		expect(title).not.toHaveClass("font-mono", "uppercase", "tracking-wide-sm");
 		const count = within(buildingLane).getByText("2");
-		expect(count).toHaveClass("tabular-nums", "text-xs");
+		expect(count).toHaveClass("tabular-nums", "text-subtitle");
 		expect(count).not.toHaveClass("font-mono");
 		expect(
 			within(buildingLane)
@@ -218,7 +218,7 @@ describe("SessionsBoardView", () => {
 			expect(card).toHaveClass(
 				"animate-attention-card-pulse",
 				"border-status-needs-you",
-				"bg-[color-mix(in_srgb,var(--color-status-needs-you)_8%,var(--color-surface))]",
+				"bg-[color-mix(in_srgb,var(--color-status-needs-you)_10%,var(--color-bg-board-card))]",
 			);
 		},
 	);
@@ -268,8 +268,8 @@ describe("SessionsBoardView", () => {
 		);
 
 		const card = screen.getByTestId("board-session-card");
-		expect(card).toHaveClass("border", "border-border", "bg-surface");
-		expect(card).toHaveClass("rounded-lg");
+		expect(card).toHaveClass("border", "border-transparent", "bg-board-card");
+		expect(card).toHaveClass("rounded-(--radius-board-card)");
 		expect(card).not.toHaveClass("animate-attention-card-pulse", "border-status-needs-you");
 	});
 

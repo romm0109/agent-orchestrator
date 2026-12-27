@@ -90,6 +90,7 @@ html[data-window-translucent="true"]::view-transition-old(root) {
 	--text-dialog-title: var(--font-size-dialog-title);
 	--text-heading: var(--font-size-heading);
 	--text-heading-lg: var(--font-size-heading-lg);
+	--text-welcome: clamp(var(--font-size-heading-lg), 8cqi, var(--font-size-display));
 
 	/* Radius — align Tailwind rounded-* with token scale */
 	--radius-xs: var(--radius-xs);
@@ -548,10 +549,6 @@ html[data-modal-handoff] .dialog-overlay,
 }
 
 /* The home screen's question: display size on a page, smaller in a side panel. */
-@utility text-welcome {
-	font-size: clamp(var(--font-size-heading-lg), 8cqi, var(--font-size-display));
-}
-
 /* The status strip along a board card's foot. Its text colour is the card's
  * status colour, which tints the fill. */
 @utility board-card-strip {

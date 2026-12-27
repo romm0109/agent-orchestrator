@@ -109,7 +109,7 @@ describe("Sidebar in Orchestrator V2", () => {
 	it("names the row's menu for the orchestrator, not the project", async () => {
 		state.mode = "v2";
 		renderSidebar();
-		await userEvent.click(screen.getByRole("button", { name: "PullCrew actions for Shipper" }));
+		await userEvent.click(screen.getByRole("button", { name: "Orchestrator actions for Shipper" }));
 		expect(await screen.findByRole("menuitem", { name: /Orchestrator settings/ })).toBeInTheDocument();
 		expect(screen.getByRole("menuitem", { name: /Remove orchestrator/ })).toBeInTheDocument();
 		expect(screen.queryByRole("menuitem", { name: /project/i })).not.toBeInTheDocument();

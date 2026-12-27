@@ -209,7 +209,7 @@ describe("Project settings › Sharing", () => {
 		await waitFor(() => expect(mocks.calls.find((call) => call[0] === "createShareLink")).toEqual([
 			"createShareLink", "org", "proj", { role: "viewer", accessScope: "anyone", interaction: "view", modeCap: "read-only", expiresInHours: 168 },
 		]));
-		await waitFor(async () => expect((await general()).querySelector("[data-general-access-sentence]")?.textContent).toContain("Anyone signed in to PullCrew with the link can watch every worker in this project"));
+		await waitFor(async () => expect((await general()).querySelector("[data-general-access-sentence]")?.textContent).toContain("Anyone signed in to Orchestrator.inc with the link can watch every worker in this project"));
 		const copy = within(generalSection()).getByRole("button", { name: "Copy link" });
 		await waitFor(() => expect(copy).toHaveAttribute("data-share-copy-link", "ready"));
 		await userEvent.click(copy);
@@ -252,7 +252,7 @@ describe("Project settings › Sharing", () => {
 		expect(fromSettings).toEqual({
 			audience: [
 				"Only people with accessOnly people with access can open it",
-				"Anyone with the linkAnyone signed in to PullCrew who has the link",
+				"Anyone with the linkAnyone signed in to Orchestrator.inc who has the link",
 			],
 			access: [
 				"Can watchSee the chat, terminal and files",

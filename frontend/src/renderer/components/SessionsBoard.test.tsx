@@ -648,7 +648,7 @@ describe("SessionsBoard", () => {
 
 		renderBoard("p1");
 
-		const button = screen.getByRole("button", { name: `PullCrew, ${label}` });
+		const button = screen.getByRole("button", { name: `Orchestrator, ${label}` });
 		const indicator = button.querySelector("span.size-dot-sm");
 		expect(within(button).getByText("Orchestrator").hasAttribute("data-compact-label")).toBe(true);
 		expect(indicator).toBeNull();
@@ -1946,14 +1946,14 @@ describe("SessionsBoard", () => {
 			expect(card).toHaveClass(
 				"animate-attention-card-pulse",
 				"border-status-needs-you",
-				"bg-[color-mix(in_srgb,var(--color-status-needs-you)_8%,var(--color-surface))]",
+				"bg-[color-mix(in_srgb,var(--color-status-needs-you)_10%,var(--color-bg-board-card))]",
 			);
 		}
 
 		const ordinaryCard = screen
 			.getByText("idle worker")
 			.closest('[data-testid="board-session-card"]');
-		expect(ordinaryCard).toHaveClass("border-border", "bg-surface");
+		expect(ordinaryCard).toHaveClass("border-transparent", "bg-board-card");
 		expect(ordinaryCard).not.toHaveClass("animate-attention-card-pulse");
 	});
 

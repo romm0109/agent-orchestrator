@@ -460,7 +460,7 @@ describe("SessionTopbarActions orchestrator actions", () => {
 			},
 		]);
 
-		const button = screen.getByRole("button", { name: `PullCrew, ${label}` });
+		const button = screen.getByRole("button", { name: `Orchestrator, ${label}` });
 		const indicator = button.querySelector("span.size-dot-sm");
 		expect(indicator).toBeNull();
 	});
@@ -474,7 +474,7 @@ describe("SessionTopbarActions orchestrator actions", () => {
 		} satisfies WorkspaceSession;
 		renderBoardActions([worker, exitedOrchestrator]);
 
-		await userEvent.click(screen.getByRole("button", { name: "PullCrew, Exited" }));
+		await userEvent.click(screen.getByRole("button", { name: "Orchestrator, Exited" }));
 
 		expect(await screen.findByRole("alert")).toHaveTextContent("resume request failed");
 		expect(navigateMock).toHaveBeenCalledTimes(1);
@@ -489,7 +489,7 @@ describe("SessionTopbarActions orchestrator actions", () => {
 		} satisfies WorkspaceSession;
 		renderBoardActions([worker, exitedOrchestrator], { identity: { name: "Nova", color: "blue", nameSet: true, setUp: true } });
 
-		await userEvent.click(screen.getByRole("button", { name: "PullCrew, Exited" }));
+		await userEvent.click(screen.getByRole("button", { name: "Orchestrator, Exited" }));
 
 		expect(navigateMock).toHaveBeenCalledExactlyOnceWith({ to: "/orchestrators/$orchestratorId", params: { orchestratorId: "proj-1" }, search: {} });
 		expect(postMock).not.toHaveBeenCalled();

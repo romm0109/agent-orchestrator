@@ -6006,7 +6006,7 @@
 	"automations.cloud.turnOnRebinds": "开启后，它将以你的身份、使用你在 Orchestrator Cloud 中的 {{agent}} 登录运行。",
 	"automations.cloud.error.turnOnNeedsLogin": "开启后，它将以你的身份运行。请先在 Orchestrator Cloud 中登录 {{agent}}。",
 	"automations.cloud.error.agentLoginRequired": "请先在 Orchestrator Cloud 中登录 {{agent}}：自动化将使用该登录运行。",
-	"automations.cloud.error.repository_not_accessible": "PullCrew 的 GitHub App 无法访问此项目的仓库，因此运行无法推送其工作。请在 GitHub 中为该 App 授予访问权限，然后重新保存。",
+	"automations.cloud.error.repository_not_accessible": "Orchestrator 的 GitHub App 无法访问此项目的仓库，因此运行无法推送其工作。请在 GitHub 中为该 App 授予访问权限，然后重新保存。",
 	"automations.cloud.error.repository_unreachable": "你的 GitHub 令牌无法推送到此项目的仓库，因此运行无法推送其工作。请使用具有写入权限的令牌，然后重新保存。",
 	"automations.cloud.error.SANDBOX_QUOTA_EXCEEDED": "你的工作区已达到会话上限，因此运行未能开始。请删除一些会话或提高上限，然后重试。",
 	"automations.cloud.error.PLAN_REQUIRED": "请先选择 Orchestrator Cloud 套餐，再安排云端自动化。",

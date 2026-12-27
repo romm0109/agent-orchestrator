@@ -6024,7 +6024,7 @@
 	"automations.cloud.turnOnRebinds": "オンにすると、Orchestrator Cloud のあなたの {{agent}} ログインで、あなたとして実行されます。",
 	"automations.cloud.error.turnOnNeedsLogin": "オンにすると、あなたとして実行されます。先に Orchestrator Cloud で {{agent}} にログインしてください。",
 	"automations.cloud.error.agentLoginRequired": "先に Orchestrator Cloud で {{agent}} にログインしてください。自動化はそのログインで実行されます。",
-	"automations.cloud.error.repository_not_accessible": "PullCrew の GitHub App がこのプロジェクトのリポジトリにアクセスできないため、実行で作業をプッシュできません。GitHub で App にアクセスを許可してから、もう一度保存してください。",
+	"automations.cloud.error.repository_not_accessible": "Orchestrator の GitHub App がこのプロジェクトのリポジトリにアクセスできないため、実行で作業をプッシュできません。GitHub で App にアクセスを許可してから、もう一度保存してください。",
 	"automations.cloud.error.repository_unreachable": "お使いの GitHub トークンではこのプロジェクトのリポジトリにプッシュできないため、実行で作業をプッシュできません。書き込み権限のあるトークンを使ってから、もう一度保存してください。",
 	"automations.cloud.error.SANDBOX_QUOTA_EXCEEDED": "ワークスペースのセッション数が上限に達しているため、実行を開始できませんでした。セッションを削除するか上限を引き上げてから、もう一度お試しください。",
 	"automations.cloud.error.PLAN_REQUIRED": "クラウドの自動化をスケジュールする前に、Orchestrator Cloud のプランを選択してください。",

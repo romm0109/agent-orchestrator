@@ -4,7 +4,7 @@ import { APP_RETURN_URL, authCallbackReturnUrl, renderAuthCallbackPage } from ".
 
 describe("renderAuthCallbackPage", () => {
 	it("names the service on success and failure", () => {
-		expect(renderAuthCallbackPage({ provider: "cloud", ok: true })).toContain("<title>Signed in to PullCrew</title>");
+		expect(renderAuthCallbackPage({ provider: "cloud", ok: true })).toContain("<title>Signed in to Orchestrator</title>");
 		expect(renderAuthCallbackPage({ provider: "claude-code", ok: true })).toContain("<h1>Signed in to Claude Code</h1>");
 		expect(renderAuthCallbackPage({ provider: "github", ok: false })).toContain("<h1>Couldn’t sign in to GitHub</h1>");
 	});

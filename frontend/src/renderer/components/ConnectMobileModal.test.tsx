@@ -337,7 +337,7 @@ test("does not tell LAN users to join the same Wi-Fi", async () => {
 	await waitFor(() => expect(qrPayload()).not.toBeNull());
 
 	expect(screen.queryByText(/same Wi-Fi/i)).not.toBeInTheDocument();
-	expect(screen.getByText("Scan with the PullCrew mobile app")).toBeInTheDocument();
+	expect(screen.getByText("Scan with the Orchestrator mobile app")).toBeInTheDocument();
 });
 
 // Both stores are listed in step one now. The platform dropdown that used to
@@ -345,8 +345,8 @@ test("does not tell LAN users to join the same Wi-Fi", async () => {
 test("offers both store links without a platform choice", async () => {
 	renderMobileSettings();
 
-	expect(await screen.findByRole("button", { name: "Open PullCrew on the App Store" })).toBeInTheDocument();
-	expect(screen.getByRole("button", { name: "Open PullCrew on Google Play" })).toBeInTheDocument();
+	expect(await screen.findByRole("button", { name: "Open Orchestrator on the App Store" })).toBeInTheDocument();
+	expect(screen.getByRole("button", { name: "Open Orchestrator on Google Play" })).toBeInTheDocument();
 	expect(screen.queryByRole("button", { name: "Get the app" })).not.toBeInTheDocument();
 });
 
@@ -355,8 +355,8 @@ test("offers both store links without a platform choice", async () => {
 test("shows the store links as one segmented control beside Get the app", async () => {
 	renderMobileSettings();
 
-	const ios = await screen.findByRole("button", { name: "Open PullCrew on the App Store" });
-	const android = screen.getByRole("button", { name: "Open PullCrew on Google Play" });
+	const ios = await screen.findByRole("button", { name: "Open Orchestrator on the App Store" });
+	const android = screen.getByRole("button", { name: "Open Orchestrator on Google Play" });
 	expect(ios.parentElement).toBe(android.parentElement);
 	expect(ios.parentElement).toHaveClass("bg-(--color-bg-settings-input)");
 	expect(ios.parentElement?.parentElement).toHaveTextContent("Get the app");
@@ -367,9 +367,9 @@ test("store links open the public listings", async () => {
 	const openExternal = vi.spyOn(aoBridge.app, "openExternal").mockResolvedValue(undefined);
 	try {
 		renderMobileSettings();
-		await userEvent.click(await screen.findByRole("button", { name: "Open PullCrew on the App Store" }));
+		await userEvent.click(await screen.findByRole("button", { name: "Open Orchestrator on the App Store" }));
 		expect(openExternal).toHaveBeenLastCalledWith("https://apps.apple.com/app/ao-mobile/id6792552173");
-		await userEvent.click(screen.getByRole("button", { name: "Open PullCrew on Google Play" }));
+		await userEvent.click(screen.getByRole("button", { name: "Open Orchestrator on Google Play" }));
 		expect(openExternal).toHaveBeenLastCalledWith("https://play.google.com/store/apps/details?id=aoagents.dev&pcampaignid=web_share");
 	} finally {
 		openExternal.mockRestore();
@@ -378,14 +378,14 @@ test("store links open the public listings", async () => {
 
 test("shows a square Google Play QR tooltip for Android", async () => {
 	renderMobileSettings();
-	await userEvent.hover(await screen.findByRole("button", { name: "Open PullCrew on Google Play" }));
+	await userEvent.hover(await screen.findByRole("button", { name: "Open Orchestrator on Google Play" }));
 
 	expect(await screen.findByTestId("android-play-qr")).toHaveClass("p-2");
 });
 
 test("shows a QR-only App Store tooltip", async () => {
 	renderMobileSettings();
-	await userEvent.hover(await screen.findByRole("button", { name: "Open PullCrew on the App Store" }));
+	await userEvent.hover(await screen.findByRole("button", { name: "Open Orchestrator on the App Store" }));
 
 	const tooltip = await screen.findByTestId("ios-store-qr");
 	expect(tooltip).not.toHaveTextContent("App Store");

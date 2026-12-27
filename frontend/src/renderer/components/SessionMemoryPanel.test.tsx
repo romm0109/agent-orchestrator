@@ -180,7 +180,7 @@ describe("AppMemoryIndicator", () => {
 		const tight = screen.getByTestId("app-memory-indicator");
 		expect(tight).toHaveAttribute("data-memory-state", "tight");
 		expect(tight).toHaveTextContent("2.0 GB");
-		expect(tight.textContent).not.toMatch(/apps|Orchestrator is only|not Orchestrator/i);
+		expect(tight.textContent).not.toMatch(/apps|PullCrew is only|not PullCrew/i);
 	});
 
 	it("goes grey and falls back to AO's own size where the host cannot be read", () => {
@@ -212,7 +212,7 @@ describe("AppMemoryIndicator", () => {
 		expect(cpu).toHaveTextContent("CPU · 8 cores");
 		expect(cpu).toHaveTextContent("load 0.50");
 		expect(within(cpu).getByTestId("session-cpu-machine")).toHaveTextContent(/Machine CPU\s*40%/);
-		expect(within(cpu).getByTestId("session-cpu-ao")).toHaveTextContent(/Orchestrator CPU\s*20%/);
+		expect(within(cpu).getByTestId("session-cpu-ao")).toHaveTextContent(/PullCrew CPU\s*20%/);
 		// Each graph tops out at the first of 10/25/50/100% that clears its peak.
 		expect(within(within(cpu).getByTestId("session-cpu-machine")).getByTestId("session-cpu-ceiling")).toHaveTextContent("50%");
 		expect(within(within(cpu).getByTestId("session-cpu-ao")).getByTestId("session-cpu-ceiling")).toHaveTextContent("25%");
@@ -347,7 +347,7 @@ describe("AppMemoryIndicator", () => {
 		expect(within(bigRow).getByTestId("session-memory-agent")).toHaveTextContent("claude-code");
 		// A session's type is its role.
 		expect(within(bigRow).getByTestId("session-memory-type")).toHaveTextContent("Worker");
-		expect(within(own).getByTestId("session-memory-type")).toHaveTextContent("Orchestrator");
+		expect(within(own).getByTestId("session-memory-type")).toHaveTextContent("PullCrew");
 		expect(children[1]).not.toHaveTextContent("go test");
 		// Clicking a process line copies nothing and opens nothing.
 		await userEvent.click(children[0]);

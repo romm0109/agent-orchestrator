@@ -44,10 +44,31 @@ function write(file, data) {
 
 const png = async (file, markup, width, height) => write(file, await render(markup, width, height));
 
+async function argb(markup, size) {
+	const image = (await render(markup, size)).toString("base64");
+	const pixels = await page.evaluate(async ([data, side]) => {
+		const picture = new Image();
+		picture.src = `data:image/png;base64,${data}`;
+		await picture.decode();
+		const context = Object.assign(document.createElement("canvas"), { width: side, height: side }).getContext("2d");
+		context.drawImage(picture, 0, 0);
+		return [...context.getImageData(0, 0, side, side).data];
+	}, [image, size]);
+	const out = [...Buffer.from("ARGB")];
+	for (const channel of [3, 0, 1, 2]) {
+		const bytes = pixels.filter((_, index) => index % 4 === channel);
+		for (let at = 0; at < bytes.length; at += 128) {
+			const run = bytes.slice(at, at + 128);
+			out.push(run.length - 1, ...run);
+		}
+	}
+	return Buffer.from(out);
+}
+
 async function icns() {
 	const chunks = [];
-	for (const [type, size] of [["icp4", 16], ["icp5", 32], ["icp6", 64], ["ic07", 128], ["ic08", 256], ["ic09", 512], ["ic10", 1024], ["ic11", 32], ["ic12", 64], ["ic13", 256], ["ic14", 512]]) {
-		const image = await render(macIcon, size);
+	for (const [type, size] of [["ic04", 16], ["ic05", 32], ["ic07", 128], ["ic08", 256], ["ic09", 512], ["ic10", 1024], ["ic11", 32], ["ic12", 64], ["ic13", 256], ["ic14", 512]]) {
+		const image = type === "ic04" || type === "ic05" ? await argb(macIcon, size) : await render(macIcon, size);
 		const header = Buffer.alloc(8);
 		header.write(type, 0, "latin1");
 		header.writeUInt32BE(image.length + 8, 4);

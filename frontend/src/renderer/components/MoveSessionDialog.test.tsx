@@ -566,7 +566,7 @@ it("asks to install the GitHub App on a repository it does not reach, and moves 
 	cloud.startGitHubInstallation.mockReturnValue(new Promise(() => undefined));
 	renderDialog();
 	const user = userEvent.setup();
-	expect(await screen.findByText("PullCrew's GitHub App can't reach acme/other yet. Install the App on acme/other, then move the session. No new repository is created.")).toBeTruthy();
+	expect(await screen.findByText("Orchestrator's GitHub App can't reach acme/other yet. Install the App on acme/other, then move the session. No new repository is created.")).toBeTruthy();
 	expect(screen.queryByRole("button", { name: "Move to cloud" })).toBeNull();
 	await user.click(screen.getByRole("button", { name: "Install the App on acme/other" }));
 	await waitFor(() => expect(cloud.startGitHubInstallation).toHaveBeenCalledWith("org-1", expect.anything()));
@@ -807,7 +807,7 @@ it("keeps recording the move on this computer when that last step fails", async 
 	renderDialog();
 	const user = userEvent.setup();
 	await user.click(await screen.findByRole("button", { name: "Move to cloud" }));
-	expect(await screen.findByText(/Orchestrator keeps trying/)).toBeTruthy();
+	expect(await screen.findByText(/PullCrew keeps trying/)).toBeTruthy();
 	expect(useUnfinishedMoveStore.getState().moves).toEqual([
 		expect.objectContaining({ kind: "complete", sessionId: "app-1", orgId: "org-1", cloudSessionId: "cloud-9" }),
 	]);
@@ -1204,7 +1204,7 @@ describe("moving a Cloud session to this computer", () => {
 		renderHere();
 		const user = userEvent.setup();
 		await user.click(await screen.findByRole("button", { name: "Move to this computer" }));
-		expect(await screen.findByText(/Fix login runs on this computer\. .*Orchestrator keeps trying/)).toBeTruthy();
+		expect(await screen.findByText(/Fix login runs on this computer\. .*PullCrew keeps trying/)).toBeTruthy();
 		expect(useUnfinishedMoveStore.getState().moves).toEqual([expect.objectContaining({ kind: "delete-cloud", orgId: "org-1", cloudSessionId: "cloud-1" })]);
 		await user.click(screen.getByRole("button", { name: "Open session" }));
 		expect(navigate).toHaveBeenCalledWith("app", "local-9");

@@ -6317,7 +6317,7 @@
 	"automations.cloud.turnOnRebinds": "После включения она будет запускаться от вашего имени, с вашим входом {{agent}} в Orchestrator Cloud.",
 	"automations.cloud.error.turnOnNeedsLogin": "После включения она будет запускаться от вашего имени. Сначала войдите в {{agent}} в Orchestrator Cloud.",
 	"automations.cloud.error.agentLoginRequired": "Сначала войдите в {{agent}} в Orchestrator Cloud: автоматизация запускается с этим входом.",
-	"automations.cloud.error.repository_not_accessible": "GitHub App PullCrew не имеет доступа к репозиторию этого проекта, поэтому запуск не сможет отправить свою работу. Дайте приложению доступ в GitHub и сохраните снова.",
+	"automations.cloud.error.repository_not_accessible": "GitHub App Orchestrator не имеет доступа к репозиторию этого проекта, поэтому запуск не сможет отправить свою работу. Дайте приложению доступ в GitHub и сохраните снова.",
 	"automations.cloud.error.repository_unreachable": "Ваш токен GitHub не может отправлять изменения в репозиторий этого проекта, поэтому запуск не сможет отправить свою работу. Используйте токен с правом записи и сохраните снова.",
 	"automations.cloud.error.SANDBOX_QUOTA_EXCEEDED": "Ваше рабочее пространство достигло лимита сессий, поэтому запуск не смог начаться. Удалите сессии или увеличьте лимит и попробуйте снова.",
 	"automations.cloud.error.PLAN_REQUIRED": "Выберите тариф Orchestrator Cloud, прежде чем планировать облачные автоматизации.",

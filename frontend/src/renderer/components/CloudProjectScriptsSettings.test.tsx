@@ -94,7 +94,7 @@ it("says Cleanup does not run for a project on a provider without it", async () 
 	renderScripts();
 	await userEvent.click(await screen.findByRole("tab", { name: "Cleanup" }));
 	// Freestyle is named the Orchestrator VM wherever a person reads it.
-	expect(screen.getByText(/Cleanup runs before Orchestrator deletes a Coder, Orchestrator VM or Docker workspace/)).toBeInTheDocument();
+	expect(screen.getByText(/Cleanup runs before PullCrew deletes a Coder, Orchestrator VM or Docker workspace/)).toBeInTheDocument();
 });
 
 it("reports unsaved edits as dirty without the autosave Saving state, and lists the variables plainly", async () => {

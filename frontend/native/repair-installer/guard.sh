@@ -20,8 +20,8 @@ processes=$(/bin/ps -axo comm=) || fail 'Cannot check running applications.'
 if printf '%s\n' "$processes" | /usr/bin/awk '
   /\/Contents\/MacOS\/agent-orchestrator$/ { found=1 }
   /\/PullCrew[.]app\/Contents\// { found=1 }
-  /\/dev[.]agent-orchestrator[.]desktop[.]ShipIt\/.*\/ShipIt$/ { found=1 }
-  /\/dev[.]agent-orchestrator[.]desktop[.]ShipIt\/ShipIt$/ { found=1 }
+  /\/dev[.]pullcrew[.]desktop[.]ShipIt\/.*\/ShipIt$/ { found=1 }
+  /\/dev[.]pullcrew[.]desktop[.]ShipIt\/ShipIt$/ { found=1 }
   END { exit !found }'; then
   fail 'Quit PullCrew. If its updater is still running, restart your Mac and run this installer before opening PullCrew.'
 fi

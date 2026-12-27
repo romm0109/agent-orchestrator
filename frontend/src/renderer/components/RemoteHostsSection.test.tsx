@@ -60,7 +60,7 @@ it("shows the last saved projects of a host that is offline or connecting", () =
 	expect(screen.getByTestId("project-box-b")).toHaveTextContent("Project B");
 });
 
-const dead: RemoteHost = { hostId: "h_dead", label: "Orchestrator", url: "https://dead.example.test", status: "offline", unreachable: true };
+const dead: RemoteHost = { hostId: "h_dead", label: "PullCrew", url: "https://dead.example.test", status: "offline", unreachable: true };
 
 function renderHosts(hosts: RemoteHost[], onRetry: () => Promise<void> | void = vi.fn()) {
 	const view = render(<SidebarProvider><SidebarMenu><RemoteHostsSection hosts={hosts} workspaces={[]} renderProject={() => null} onRetry={onRetry} /></SidebarMenu></SidebarProvider>);
@@ -84,7 +84,7 @@ it("shows Connecting… for a Retry that fails at once, then says why it failed"
 	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry PullCrew" })); });
 	expect(onRetry).toHaveBeenCalledOnce();
 	// The connect already failed, but the click still visibly registers.
-	const row = screen.getByText("Orchestrator").closest("button")!;
+	const row = screen.getByText("PullCrew").closest("button")!;
 	expect(row).toBeDisabled();
 	expect(row).toHaveAttribute("aria-busy", "true");
 	expect(row).toHaveTextContent("Connecting");
@@ -101,7 +101,7 @@ it("ignores clicks while a Retry is still showing, and recovers when the retry i
 	const onRetry = vi.fn(async () => { throw new Error("boom"); });
 	renderHosts([dead], onRetry);
 	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry PullCrew" })); });
-	await act(async () => { fireEvent.click(screen.getByText("Orchestrator").closest("button")!); });
+	await act(async () => { fireEvent.click(screen.getByText("PullCrew").closest("button")!); });
 	expect(onRetry).toHaveBeenCalledOnce();
 	await act(async () => { await vi.advanceTimersByTimeAsync(RETRY_FEEDBACK_MS); });
 	expect(screen.getByRole("button", { name: "Retry PullCrew" })).toBeEnabled();
@@ -188,7 +188,7 @@ it("still says why when a newer refresh took over the Retry and failed after its
 it("does not say a host that refused this device could not be reached", async () => {
 	vi.useFakeTimers();
 	renderHosts([{ ...dead, unreachable: undefined, failureReason: "unauthorized" }]);
-	await act(async () => { fireEvent.click(screen.getByText("Orchestrator").closest("button")!); });
+	await act(async () => { fireEvent.click(screen.getByText("PullCrew").closest("button")!); });
 	await act(async () => { await vi.advanceTimersByTimeAsync(RETRY_FEEDBACK_MS); });
 	expect(screen.getByTestId("remote-host-failure")).toHaveTextContent(/^The host rejected this device\. Pair again/);
 });

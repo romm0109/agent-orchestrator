@@ -856,13 +856,13 @@ func TestStableLinuxAppPath(t *testing.T) {
 // GLib decodes the string escapes before the quoting rule, so $ needs \\$ and a backslash four.
 func TestDesktopExecPath_QuotesOnlyWhenNeeded(t *testing.T) {
 	for in, want := range map[string]string{
-		"/home/dev/Apps/AO-1.0_x64.AppImage":    "/home/dev/Apps/AO-1.0_x64.AppImage",
-		"/home/dev/My Apps/AO.AppImage":         `"/home/dev/My Apps/AO.AppImage"`,
-		"/home/dev/d$x/AO.AppImage":             `"/home/dev/d\\$x/AO.AppImage"`,
-		`/home/dev/a\b/AO.AppImage`:             `"/home/dev/a\\\\b/AO.AppImage"`,
-		"/home/dev/say \"hi\"/AO.AppImage":      `"/home/dev/say \\"hi\\"/AO.AppImage"`,
-		"/home/dev/`x`/AO.AppImage":             "\"/home/dev/\\\\`x\\\\`/AO.AppImage\"",
-		"/tmp/PullCrew 100%.AppImage": `"/tmp/PullCrew 100%%.AppImage"`,
+		"/home/dev/Apps/AO-1.0_x64.AppImage": "/home/dev/Apps/AO-1.0_x64.AppImage",
+		"/home/dev/My Apps/AO.AppImage":      `"/home/dev/My Apps/AO.AppImage"`,
+		"/home/dev/d$x/AO.AppImage":          `"/home/dev/d\\$x/AO.AppImage"`,
+		`/home/dev/a\b/AO.AppImage`:          `"/home/dev/a\\\\b/AO.AppImage"`,
+		"/home/dev/say \"hi\"/AO.AppImage":   `"/home/dev/say \\"hi\\"/AO.AppImage"`,
+		"/home/dev/`x`/AO.AppImage":          "\"/home/dev/\\\\`x\\\\`/AO.AppImage\"",
+		"/tmp/PullCrew 100%.AppImage":        `"/tmp/PullCrew 100%%.AppImage"`,
 	} {
 		if got := desktopExecPath(in); got != want {
 			t.Errorf("desktopExecPath(%q) = %s, want %s", in, got, want)

@@ -344,7 +344,7 @@ it("checks a folder's repository against the workspace before making it", async 
 	expect(await screen.findByText("acme/alice is already the main repository.")).toBeInTheDocument();
 	await userEvent.clear(name);
 	await userEvent.type(name, "repository");
-	expect(await screen.findByText(/which Orchestrator uses itself/)).toBeInTheDocument();
+	expect(await screen.findByText(/which PullCrew uses itself/)).toBeInTheDocument();
 	await userEvent.clear(name);
 	await userEvent.type(name, "site.git");
 	expect(await screen.findByText(/is not a valid repository name/)).toBeInTheDocument();

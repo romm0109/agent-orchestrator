@@ -6044,7 +6044,7 @@
 	"automations.cloud.turnOnRebinds": "Açtığınızda, Orchestrator Cloud'daki {{agent}} girişinizle sizin adınıza çalışır.",
 	"automations.cloud.error.turnOnNeedsLogin": "Açtığınızda sizin adınıza çalışır. Önce Orchestrator Cloud'da {{agent}} oturumu açın.",
 	"automations.cloud.error.agentLoginRequired": "Önce Orchestrator Cloud'da {{agent}} oturumu açın: otomasyon bu oturumla çalışır.",
-	"automations.cloud.error.repository_not_accessible": "PullCrew'nun GitHub App'i bu projenin deposuna erişemiyor, bu yüzden bir çalışma işini gönderemez. GitHub'da App'e erişim verin, sonra yeniden kaydedin.",
+	"automations.cloud.error.repository_not_accessible": "Orchestrator'nun GitHub App'i bu projenin deposuna erişemiyor, bu yüzden bir çalışma işini gönderemez. GitHub'da App'e erişim verin, sonra yeniden kaydedin.",
 	"automations.cloud.error.repository_unreachable": "GitHub belirteciniz bu projenin deposuna gönderim yapamıyor, bu yüzden bir çalışma işini gönderemez. Yazma erişimi olan bir belirteç kullanın, sonra yeniden kaydedin.",
 	"automations.cloud.error.SANDBOX_QUOTA_EXCEEDED": "Çalışma alanınız oturum sınırına ulaştı, bu yüzden çalıştırma başlayamadı. Oturum silin veya sınırı artırın, sonra yeniden deneyin.",
 	"automations.cloud.error.PLAN_REQUIRED": "Bulut otomasyonlarını zamanlamadan önce bir Orchestrator Cloud planı seçin.",

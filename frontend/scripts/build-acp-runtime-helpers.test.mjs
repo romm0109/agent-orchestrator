@@ -994,7 +994,7 @@ describe("patchClaudeDenyReason", () => {
 		writeFileSync(path, source);
 		patchClaudeDenyReason(path);
 		const ask = new Function(`return ${readFileSync(path, "utf8")}`)();
-		expect(await ask({}, { _meta: { "orchestrator.inc/denyReason": "Blocked by Orchestrator" } }))
+		expect(await ask({}, { _meta: { "orchestrator.inc/denyReason": "Blocked by PullCrew" } }))
 			.toEqual({ behavior: "deny", message: "Blocked by PullCrew", toolUseID: "tool-1" });
 		expect((await ask({}, {})).message).toBe("User refused permission to run tool");
 	});

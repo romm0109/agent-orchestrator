@@ -6216,7 +6216,7 @@
 	"automations.cloud.turnOnRebinds": "En l'activant, elle s'exécutera en votre nom, avec votre connexion {{agent}} dans Orchestrator Cloud.",
 	"automations.cloud.error.turnOnNeedsLogin": "En l'activant, elle s'exécutera en votre nom. Connectez-vous d'abord à {{agent}} dans Orchestrator Cloud.",
 	"automations.cloud.error.agentLoginRequired": "Connectez-vous d'abord à {{agent}} dans Orchestrator Cloud : l'automatisation s'exécute avec cette connexion.",
-	"automations.cloud.error.repository_not_accessible": "La GitHub App de PullCrew n'a pas accès au dépôt de ce projet : une exécution ne pourrait pas pousser son travail. Donnez-lui accès dans GitHub, puis enregistrez à nouveau.",
+	"automations.cloud.error.repository_not_accessible": "La GitHub App de Orchestrator n'a pas accès au dépôt de ce projet : une exécution ne pourrait pas pousser son travail. Donnez-lui accès dans GitHub, puis enregistrez à nouveau.",
 	"automations.cloud.error.repository_unreachable": "Votre jeton GitHub ne peut pas pousser vers le dépôt de ce projet : une exécution ne pourrait pas pousser son travail. Utilisez un jeton avec un accès en écriture, puis enregistrez à nouveau.",
 	"automations.cloud.error.SANDBOX_QUOTA_EXCEEDED": "Votre espace de travail a atteint sa limite de sessions : l'exécution n'a pas pu démarrer. Supprimez des sessions ou augmentez la limite, puis réessayez.",
 	"automations.cloud.error.PLAN_REQUIRED": "Choisissez une offre Orchestrator Cloud avant de planifier des automatisations dans le cloud.",

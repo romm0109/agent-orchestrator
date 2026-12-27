@@ -374,7 +374,7 @@ describe("SettingsDialog", () => {
 		const { unmount } = render(settingsTree({}, client));
 		const nav = await screen.findByRole("navigation", { name: "Settings sections" });
 		expect(await within(nav).findByRole("button", { name: "Pull requests" })).toBeInTheDocument();
-		expect(screen.getByText("PullCrew settings")).toBeInTheDocument();
+		expect(screen.getByText("Orchestrator settings")).toBeInTheDocument();
 		expect(screen.queryByText("Project settings")).toBeNull();
 		unmount();
 
@@ -382,14 +382,14 @@ describe("SettingsDialog", () => {
 		useUiStore.getState().openProjectSettings("cloud-1");
 		render(settingsTree({}, client));
 		expect(await screen.findByTestId("cloud-project-settings")).toHaveTextContent("org-1");
-		expect(await screen.findByText("PullCrew settings")).toBeInTheDocument();
+		expect(await screen.findByText("Orchestrator settings")).toBeInTheDocument();
 	});
 
 	it("shows a Cloud project in V2 as its orchestrator's settings, whatever this desktop's own mode", async () => {
 		cloudProjectsState.data = [{ id: "cloud-1", orgId: "org-1", displayName: "ao-landing", orchestratorMode: "v2", identity: { name: "Nova" } }];
 		useUiStore.getState().openProjectSettings("cloud-1");
 		renderSettingsDialog();
-		expect(await screen.findByText("PullCrew settings")).toBeInTheDocument();
+		expect(await screen.findByText("Orchestrator settings")).toBeInTheDocument();
 		const nav = screen.getByRole("navigation", { name: "Settings sections" });
 		expect(within(nav).getByRole("button", { name: "Pull requests" })).toBeInTheDocument();
 	});

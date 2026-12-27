@@ -25,20 +25,20 @@ const approvedLiterals: Record<string, readonly string[]> = {
 		"my-workspace/", "my-project", "web-app", "main",
 		"https://github.com/owner/repo",
 	],
-	"components/DaemonStartupLoader.tsx": ["Orchestrator"],
+	"components/DaemonStartupLoader.tsx": ["PullCrew"],
 	"components/onboarding/FirstRunOnboarding.tsx": ["https://github.com/owner/repo"],
 	// The app name in the preview window's titlebar, as TitlebarNav shows it.
-	"components/onboarding/OnboardingPreviews.tsx": ["Orchestrator"],
+	"components/onboarding/OnboardingPreviews.tsx": ["PullCrew"],
 	// Technical branch/prefix examples moved with the common settings fields.
 	"components/ProjectSettingsEditor.tsx": ["auto", "ao"],
 	// Key-cap hint beside Cancel.
 	"components/QuitConfirmDialog.tsx": ["Esc"],
 	"components/RemoteDirectoryPicker.tsx": ["/home/you/code"],
 	"components/SessionInspector.tsx": ["PR #"],
-	"components/Sidebar.tsx": ["Orchestrator", "daemon"],
+	"components/Sidebar.tsx": ["PullCrew", "daemon"],
 	// Left sidebar v2 carries the same brand name and hidden daemon-status marker.
-	"components/SidebarV2.tsx": ["Orchestrator", "daemon"],
-	"components/TitlebarNav.tsx": ["Orchestrator"],
+	"components/SidebarV2.tsx": ["PullCrew", "daemon"],
+	"components/TitlebarNav.tsx": ["PullCrew"],
 	"components/WindowTitlebar.tsx": [
 		"Alt+F4",
 		"Ctrl+Z",

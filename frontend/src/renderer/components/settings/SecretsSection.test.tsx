@@ -341,7 +341,7 @@ describe("SecretsSection", () => {
 		renderSection();
 		expect(await screen.findByTestId("secret")).toHaveTextContent("Written to the machine");
 		await user.click(screen.getByRole("button", { name: "Edit DB_PASSWORD" }));
-		expect(await screen.findByRole("note")).toHaveTextContent("The agent and anyone using the session can read this value. AO hides it, best effort, from the chat and terminal output it shows and from the conversation history and work it saves.");
+		expect(await screen.findByRole("note")).toHaveTextContent("The agent and anyone using the session can read this value. PullCrew hides it, best effort, from the chat and terminal output it shows and from the conversation history and work it saves.");
 		await user.click(screen.getByRole("button", { name: "Cancel" }));
 		await user.click(await screen.findByRole("button", { name: "Remove DB_PASSWORD" }));
 		expect(await screen.findByText(/Sessions already running keep the value written to their machine/)).toBeInTheDocument();

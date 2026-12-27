@@ -140,8 +140,8 @@ const plans = {
 		},
 		{
 			agentId: "codewhale", available: false, automatic: false, method: "manual",
-			reason: "AO does not automatically install Codewhale.", documentationUrl: "https://github.com/Hmbown/Codewhale",
-			methods: [{ id: "manual", label: "Manual", available: false, recommended: true, reason: "AO does not automatically install Codewhale.", reinstallAvailable: false }],
+			reason: "PullCrew does not automatically install Codewhale.", documentationUrl: "https://github.com/Hmbown/Codewhale",
+			methods: [{ id: "manual", label: "Manual", available: false, recommended: true, reason: "PullCrew does not automatically install Codewhale.", reinstallAvailable: false }],
 		},
 	],
 };
@@ -407,7 +407,7 @@ describe("HarnessSettingsSection", () => {
 		renderSection();
 		const page = await findAgentRow("gemini");
 		await user.click(await within(page).findByRole("button", { name: "Login" }));
-		expect(await within(page).findByText("AO also gives this key to OpenCode, Pi, which read GEMINI_API_KEY.")).toBeVisible();
+		expect(await within(page).findByText("PullCrew also gives this key to OpenCode, Pi, which read GEMINI_API_KEY.")).toBeVisible();
 		expect(keyLoads).toBe(1);
 
 		await user.type(within(page).getByLabelText("API key"), "sk-gemini");
@@ -438,7 +438,7 @@ describe("HarnessSettingsSection", () => {
 		const user = userEvent.setup();
 		renderSection();
 		const page = await findAgentRow("codex");
-		expect(await within(page).findByText("Saved, ending abcd · Also set outside AO")).toBeVisible();
+		expect(await within(page).findByText("Saved, ending abcd · Also set outside PullCrew")).toBeVisible();
 		await user.click(within(page).getByRole("button", { name: "Remove" }));
 		await user.click(within(page).getByRole("button", { name: "Confirm remove" }));
 		expect(remove).toHaveBeenCalledWith("/api/v1/agents/provider-keys/{name}", { params: { path: { name: "OPENAI_API_KEY" } } });
@@ -3248,7 +3248,7 @@ describe("HarnessSettingsSection", () => {
 		vi.mocked(apiClient.GET).mockImplementation(async (path) => {
 			if (path === "/api/v1/agents/readiness") return { data: catalog } as never;
 			if (path === "/api/v1/agents/installers") return { data: plans } as never;
-			if (path === "/api/v1/agents/install-jobs") return { data: { jobs: [{ target: "codex", status: "interrupted", method: "npm", error: "AO restarted", output: "partial output", expectedDestination: "/Users/test/.npm/bin/codex" }] } } as never;
+			if (path === "/api/v1/agents/install-jobs") return { data: { jobs: [{ target: "codex", status: "interrupted", method: "npm", error: "PullCrew restarted", output: "partial output", expectedDestination: "/Users/test/.npm/bin/codex" }] } } as never;
 			return { data: undefined } as never;
 		});
 		vi.mocked(apiClient.POST).mockImplementation(async (path) => {
@@ -3269,7 +3269,7 @@ describe("HarnessSettingsSection", () => {
 		vi.mocked(apiClient.GET).mockImplementation(async (path) => {
 			if (path === "/api/v1/agents/readiness") return { data: { agents: [agentReadiness("codex", "Codex", { authentication: "unauthorized" })] } } as never;
 			if (path === "/api/v1/agents/installers") return { data: plans } as never;
-			if (path === "/api/v1/agents/install-jobs") return { data: { jobs: [{ target: "codex", status: "interrupted", method: "npm", error: "AO restarted", startedAt: "2026-09-19T00:00:00Z" }] } } as never;
+			if (path === "/api/v1/agents/install-jobs") return { data: { jobs: [{ target: "codex", status: "interrupted", method: "npm", error: "PullCrew restarted", startedAt: "2026-09-19T00:00:00Z" }] } } as never;
 			return { data: undefined } as never;
 		});
 		vi.mocked(apiClient.POST).mockImplementation(async (path) => {
