@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { apiClient, getApiBaseUrl, subscribeApiBaseUrl } from "../../lib/api-client";
 import { aoBridge } from "../../lib/bridge";
 import { cloudCpFetch, useCloudCp } from "../../hooks/useCloudCp";
+import { useRenderTheme } from "../../hooks/useRenderTheme";
 import {
 	clampRenderHeight,
 	cloudRenderTarget,
@@ -18,9 +19,7 @@ import {
 	renderFileName,
 	renderThemeFragment,
 	renderThemeMessage,
-	renderThemesEqual,
 	type RenderDisplayMode,
-	type RenderTheme,
 } from "../../lib/render-frame";
 import { cn } from "../../lib/utils";
 import { useUiStore } from "../../stores/ui-store";
@@ -49,26 +48,6 @@ interface FramePage {
 	 * on its control plane; framed with the same sandbox as the daemon's route.
 	 */
 	remoteUrl?: string;
-}
-
-/** The app theme as handed to renders; follows data-theme and data-style-theme flips on <html>. */
-function useRenderTheme(): RenderTheme {
-	const [theme, setTheme] = useState(readRenderTheme);
-	useEffect(() => {
-		const observer = new MutationObserver(() =>
-			setTheme((current) => {
-				const next = readRenderTheme();
-				return renderThemesEqual(current, next) ? current : next;
-			}),
-		);
-		// Not `style`: only sidebar/zoom geometry writes it, on every animation tick.
-		observer.observe(document.documentElement, {
-			attributes: true,
-			attributeFilter: ["data-theme", "data-style-theme", "class"],
-		});
-		return () => observer.disconnect();
-	}, []);
-	return theme;
 }
 
 /**

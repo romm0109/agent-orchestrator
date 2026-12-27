@@ -356,6 +356,9 @@ import {
 	type TurnDiff,
 	type TurnSettings,
 } from "../../types/conversation";
+import { workerContext } from "../../lib/plugin-ui";
+import { MessagePlugins, PluginChatContext } from "../plugins/MessagePlugins";
+import { PluginPlace } from "../plugins/PluginPlace";
 
 const NO_SKILLS: ChatSkill[] = [];
 
@@ -2591,6 +2594,7 @@ function ChatWorkspaceContent({
 		(agentSwitch?.agents === undefined || agentSwitch.agents.filter((agent) => !agent.unavailable).length > 1);
 	const showSwitchCoachmark = switchPossible && !draftSettings && !terminated && !inspectorScoped;
 	const switchCoachmarkBusy = Boolean(turn) || snapshot.controller.state === "busy";
+	const pluginWorker = useMemo(() => workerContext(session, activeRemoteHostId), [activeRemoteHostId, session]);
 	const composerSettingsSlot = useMemo(
 		() =>
 			draftSettings ?? (
@@ -2599,9 +2603,10 @@ function ChatWorkspaceContent({
 					{/* Shown so the chat reads as itself, but nothing runs its picks until it is restored. */}
 					{terminated && composerSettings ? <div inert className="contents">{composerSettings}</div> : composerSettings}
 					{showSwitchCoachmark ? <AgentSwitchCoachmark sessionId={snapshot.sessionId} busy={switchCoachmarkBusy} /> : null}
+					<PluginPlace context={pluginWorker} name="chat.composer" position="inside-end" />
 				</>
 			),
-		[draftSettings, agentSwitch, stableUsage, compactsAt, meterCompact, meterCompactBlocked, composerSettings, terminated, showSwitchCoachmark, snapshot.sessionId, switchCoachmarkBusy],
+		[draftSettings, agentSwitch, stableUsage, compactsAt, meterCompact, meterCompactBlocked, composerSettings, terminated, showSwitchCoachmark, snapshot.sessionId, switchCoachmarkBusy, pluginWorker],
 	);
 	const composerAddMenuItems = useMemo(
 		() =>
@@ -3080,6 +3085,7 @@ function ChatWorkspaceContent({
 	});
 
 	return (
+ <PluginChatContext.Provider value={pluginWorker}>
  <BotReactions.Provider value={visibleReactions}>
  <BotMessageAction.Provider value={botActionsEnabled ? actOnBotMessage : undefined}>
  <FileAnnotationContext.Provider value={fileAnnotationContext}>
@@ -3409,6 +3415,7 @@ function ChatWorkspaceContent({
 										placement={conversationEmpty ? "below" : "above"}
 										active={!workspaceActiveTabKey && !reviewerActive && !shellActive}
 									/>
+									<PluginPlace className="mb-2" context={pluginWorker} name="chat.composer" position="before" />
 									{importBlock && session ? (
 										<ImportedAgentBlocked agent={session.provider} block={importBlock} />
 									) : session?.mode === "tui" && session.needsResume ? (
@@ -3604,6 +3611,7 @@ function ChatWorkspaceContent({
  </FileAnnotationContext.Provider>
  </BotMessageAction.Provider>
  </BotReactions.Provider>
+ </PluginChatContext.Provider>
 	);
 }
 
@@ -8886,6 +8894,7 @@ const TimelineItem = memo(function TimelineItem({
 	if (item.kind === "message") {
 		if (item.role === "assistant") {
 			return (
+				<MessagePlugins id={item.id} role="agent" show={Boolean(showCopy) && !live}>
 				<CommentTarget finished={!item.streaming && !live} kind="agent_message" sequence={item.sequence} text={item.text}>
 					<AssistantMessage
 						message={item}
@@ -8897,6 +8906,7 @@ const TimelineItem = memo(function TimelineItem({
 						retry={retry}
 					/>
 				</CommentTarget>
+				</MessagePlugins>
 			);
 		}
 		// A continue after a stop reaches the agent as a message, but the user did
@@ -8912,6 +8922,7 @@ const TimelineItem = memo(function TimelineItem({
 			// An edit opened before the chat turned to bubbles waits, draft kept, until it turns back.
 			const editing = !bubbleChat && Boolean(item.turnId && messageEdit?.turnId === item.turnId);
 			const human = (
+				<MessagePlugins id={item.id} role="user" show={!queued && !editing}>
 				<CommentTarget
 					asideId={item.asideId}
 					authorName={item.authorName}
@@ -8949,6 +8960,7 @@ const TimelineItem = memo(function TimelineItem({
 					status={status}
 				/>
 				</CommentTarget>
+				</MessagePlugins>
 			);
 			if (!isOpeningBrief(item) || editing) return human;
 			return (

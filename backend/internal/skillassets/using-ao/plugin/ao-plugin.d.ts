@@ -66,7 +66,7 @@ export interface Places {
 	"sidebar.worker": { position: "inside-end"; context: WorkerContext };
 	"page.header": { position: "inside-end" | "inside-start"; context: UiContext & { page: string } };
 	"board.column": { position: "inside-start" | "inside-end"; context: UiContext & { column: string } };
-	"board.card": { position: "inside-end" | "inside-start"; context: WorkerContext };
+	"board.card": { position: "inside-end"; context: WorkerContext };
 	"worker.header": { position: "inside-end" | "inside-start"; context: WorkerContext };
 	"worker.panel": { position: "inside-end" | "inside-start"; context: WorkerContext };
 	"worker.pr": { position: "inside-end" | "inside-start"; context: WorkerContext & { prUrl: string; prNumber: number } };

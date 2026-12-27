@@ -68,6 +68,8 @@ import { MovedToCloudNote } from "./MovedToCloudNote";
 import { useSessionContentExpired } from "../stores/content-expired-sessions-store";
 import { EASE_OUT, MOTION_S } from "@/lib/motion";
 import { useArtifactCommentsStore } from "../stores/artifact-comments-store";
+import { workerContext } from "../lib/plugin-ui";
+import { PluginPlace } from "./plugins/PluginPlace";
 
 export function toBoardSessionPresentation(
 	session: WorkspaceSession,
@@ -402,6 +404,7 @@ function DesktopSessionCard({
 			footer={
 				<>
 					{footer}
+					{interactive ? <PluginPlace className="px-3.5 pb-3" context={workerContext(session)} name="board.card" position="inside-end" /> : null}
 				</>
 			}
 			interactive={interactive}

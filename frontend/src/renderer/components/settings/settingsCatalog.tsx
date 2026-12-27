@@ -1,5 +1,5 @@
 import { BrowserIcon, type AppIcon } from "../icons";
-import { Activity, Bell, Bot, CircleHelp, Cpu, CreditCard, Keyboard, Mic, KeyRound, Lock, MousePointerClick, Plug, RefreshCw, Server, Settings2, Smartphone, Users } from "@/components/app-icons";
+import { Activity, Bell, Bot, CircleHelp, Cpu, CreditCard, Keyboard, Mic, KeyRound, LayoutGrid, Lock, MousePointerClick, Plug, RefreshCw, Server, Settings2, Smartphone, Users } from "@/components/app-icons";
 import { lazy, type ReactNode } from "react";
 import type { TFunction } from "i18next";
 import type { GlobalSettingsSection, HarnessDiagnosticsRequest } from "../../stores/ui-store";
@@ -22,6 +22,7 @@ import { KeyboardShortcutsContent } from "./KeyboardShortcutsContent";
 import { MobileDevicesSection } from "./MobileDevicesSection";
 import { UseTailscaleSection } from "./UseTailscaleSection";
 import { NotificationsSection } from "./NotificationsSection";
+import { PluginsSection } from "./PluginsSection";
 import { ReportProblemContent } from "./ReportProblemContent";
 import { RemoteHostsSettings } from "./RemoteHostsSettings";
 import { PersonalSecretsSection } from "./PersonalSecretsSection";
@@ -130,6 +131,13 @@ const globalSettingsCatalog: SettingsCatalogItem[] = [
 		label: (t) => t("settings.connectors"),
 		visible: ({ developerMode }) => developerMode === true,
 		render: (_t, titleHidden) => <ConnectorsSection titleHidden={titleHidden} />,
+	},
+	{
+		id: "plugins",
+		icon: LayoutGrid,
+		label: (t) => t("settings.plugins"),
+		pageOnly: true,
+		render: (_t, titleHidden) => <PluginsSection titleHidden={titleHidden} />,
 	},
 	{
 		id: "teams",

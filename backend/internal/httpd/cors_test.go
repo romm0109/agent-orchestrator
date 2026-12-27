@@ -441,6 +441,7 @@ func TestRenderDocumentNavigationBoundary(t *testing.T) {
 		{"GET", "/api/v1/sessions/s1/renders/check", "", 403},
 		{"GET", "/api/v1/sessions/s1/renders/r1/artifact", "", 403},
 		{"GET", "/api/v1/sessions/s1/workspace/file/blob", "", 403},
+		{"GET", "/api/v1/plugins/me.news/ui/pages/p1", "", 403},
 		{"GET", "/api/v1/sessions/s1/renders/r1", "null", 403},
 		{"GET", "/api/v1/sessions/s1/renders/r1", "http://evil.localhost", 403},
 		{"POST", "/api/v1/sessions/s1/media", "", 403},
@@ -464,24 +465,30 @@ func TestRenderDocumentNavigationBoundary(t *testing.T) {
 			}
 		}
 	}
-	// Direct GET/HEAD media loads on loopback hosts remain allowed, while
+	// Direct GET/HEAD media and plugin page loads on loopback hosts remain allowed, while
 	// non-loopback hosts are rejected even on same-origin DNS-rebinding fetches.
 	for _, tc := range []struct {
 		method, host, site string
 		want               int
+		path               string
 	}{
-		{"GET", "127.0.0.1:3001", "none", 204},
-		{"HEAD", "localhost:3001", "cross-site", 204},
-		{"GET", "[::1]:3001", "same-origin", 204},
-		{"GET", "attacker.example:3001", "same-origin", 403},
-		{"GET", "127.0.0.1.evil.example:3001", "same-origin", 403},
+		{"GET", "127.0.0.1:3001", "none", 204, "/api/v1/sessions/s1/media/m1.mp4"},
+		{"HEAD", "localhost:3001", "cross-site", 204, "/api/v1/sessions/s1/media/m1.mp4"},
+		{"GET", "[::1]:3001", "same-origin", 204, "/api/v1/sessions/s1/media/m1.mp4"},
+		{"GET", "attacker.example:3001", "same-origin", 403, "/api/v1/sessions/s1/media/m1.mp4"},
+		{"GET", "127.0.0.1.evil.example:3001", "same-origin", 403, "/api/v1/sessions/s1/media/m1.mp4"},
+		{"GET", "127.0.0.1:3001", "cross-site", 204, "/api/v1/plugins/me.news/ui/pages/p1"},
+		{"GET", "attacker.example:3001", "same-origin", 403, "/api/v1/plugins/me.news/ui/pages/p1"},
+		{"POST", "127.0.0.1:3001", "cross-site", 403, "/api/v1/plugins/me.news/ui/pages/p1"},
+		{"GET", "127.0.0.1:3001", "cross-site", 403, "/api/v1/plugins/ui"},
+		{"POST", "127.0.0.1:3001", "cross-site", 403, "/api/v1/plugins/me.news/ui/act"},
 	} {
-		r := httptest.NewRequest(tc.method, "http://"+tc.host+"/api/v1/sessions/s1/media/m1.mp4", nil)
+		r := httptest.NewRequest(tc.method, "http://"+tc.host+tc.path, nil)
 		r.Header.Set("Sec-Fetch-Site", tc.site)
 		w := httptest.NewRecorder()
 		corsMiddleware([]string{"app://renderer"})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })).ServeHTTP(w, r)
 		if w.Code != tc.want {
-			t.Errorf("%s host=%q site=%s: got %d want %d", tc.method, tc.host, tc.site, w.Code, tc.want)
+			t.Errorf("%s %s host=%q site=%s: got %d want %d", tc.method, tc.path, tc.host, tc.site, w.Code, tc.want)
 		}
 	}
 }

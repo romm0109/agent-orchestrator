@@ -54,6 +54,7 @@ import { noteSettingsNavigation } from "../lib/app-links";
 import { findSettingsTarget, highlightSettingsTarget, SETTINGS_FOCUS_HIGHLIGHT_MS } from "../lib/settings-focus";
 import { useEdgeFade } from "../hooks/useEdgeFade";
 import { SettingsBrowserLinkContext, SettingsBrowserOverlay } from "./settings/SettingsBrowserOverlay";
+import { PluginPlace } from "./plugins/PluginPlace";
 
 function initialProjectSaveState(): ProjectSettingsSaveState {
 	return { phase: "idle" };
@@ -737,7 +738,9 @@ export function SettingsPane() {
 						data-settings-section={entry.activeSection}
 						data-telemetry-surface={entry.telemetrySurface}
 					>
+						<PluginPlace context={entry.remoteHostId ? null : { page: entry.activeSection }} name="settings.page" position="inside-start" />
 						{entry.body()}
+						<PluginPlace context={entry.remoteHostId ? null : { page: entry.activeSection }} name="settings.page" position="inside-end" />
 					</div>
 				</div>
 			))}
