@@ -49,6 +49,8 @@ type DockerController struct {
 }
 
 // Register mounts the Docker setup routes on r.
+//
+//nolint:dupl // a route table is not shared logic
 func (c *DockerController) Register(r chi.Router) {
 	r.Get("/projects/{id}/docker-setup", c.get)
 	r.Post("/projects/{id}/docker-setup/try", c.try)

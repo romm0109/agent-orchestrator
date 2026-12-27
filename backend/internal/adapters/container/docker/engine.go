@@ -356,14 +356,15 @@ func (e *Engine) agentArgs(harness domain.AgentHarness, login string, mounts []m
 	if login != "" {
 		mounts = append(mounts, mount{path: login})
 	}
-	if own, ok := logins[harness]; login == "" {
+	switch own, ok := logins[harness]; {
+	case login == "":
 		// A try-out has no login.
-	} else if ok {
+	case ok:
 		if record, err := e.readLoginRecord(filepath.Base(login)); err == nil {
 			mounts = append(mounts, mount{path: login, target: record.Home})
 		}
 		args = append(args, "-e", own.homeEnv+"="+login)
-	} else {
+	default:
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return nil, errors.Errorf("find the home folder: %w", err)

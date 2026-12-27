@@ -24,7 +24,7 @@ const containerPort = 43117
 
 const (
 	bridgeReadyTimeout = 30 * time.Second
-	bridgeRetryMin     = 100 * time.Millisecond
+	bridgeRetryFirst   = 100 * time.Millisecond
 	bridgeRetryMax     = 10 * time.Second
 )
 
@@ -93,7 +93,7 @@ func (e *Engine) connect(ctx context.Context, container, session string) error {
 }
 
 func (e *Engine) serveBridge(container string, b *bridge) {
-	retry := bridgeRetryMin
+	retry := bridgeRetryFirst
 	for {
 		started := time.Now()
 		err := e.runBridge(container, b)
@@ -104,11 +104,11 @@ func (e *Engine) serveBridge(container string, b *bridge) {
 			e.bridgeMu.Unlock()
 			return
 		}
-		if retry == bridgeRetryMin {
+		if retry == bridgeRetryFirst {
 			e.opts.Log.Warn("container lost its connection to Orchestrator; reconnecting", "container", container, "error", err)
 		}
 		if time.Since(started) > bridgeRetryMax {
-			retry = bridgeRetryMin
+			retry = bridgeRetryFirst
 		}
 		select {
 		case <-e.ctx.Done():
