@@ -807,6 +807,7 @@ tables that carry the model above:
 | `conversations`, `conversation_turns`, `conversation_messages`, `conversation_activities` | Durable Chat history. A worker conversation belongs to its session, an orchestrator narrative to its project |
 | `pr`, `pr_checks`, `pr_comment`, `pr_reviews`, `pr_review_threads` | SCM facts, keyed by PR URL |
 | `notifications` | Durable user notifications |
+| `plugins`, `plugin_values` | What the user approved for each plugin (code hash, uses, projects), and the data plugins save. The code is in `~/.ao/plugins` |
 | `change_log` | CDC feed: `seq`, `project_id`, `session_id`, `event_type`, `payload`, `created_at`. Event types are in `backend/internal/cdc/event.go` |
 
 ### CDC pipeline

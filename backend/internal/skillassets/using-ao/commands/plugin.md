@@ -32,7 +32,8 @@ internet. Do that only when the task needs it, and tell the user.
    ao plugin new <author>.<name>
    ```
 
-   Use small letters, digits and hyphens, such as `rom.worker-news`.
+   Use small letters, digits and hyphens. For the author, use the user's short
+   name or their GitHub name if you know it, otherwise `my`: `my.worker-news`.
 
 2. Edit `plugin.json` and `index.ts` in that folder. Write a `description` that
    tells the user in plain words what it does: they read it before they turn it on.
@@ -51,6 +52,9 @@ internet. Do that only when the task needs it, and tell the user.
    ao plugin test <folder> --event worker.started --data '{"workerId":"w-1","workerName":"Fix login","projectId":"shop"}'
    ```
 
+   Repeat `--data` to send the event several times in a row to the same running
+   plugin. Files your code writes and requests it makes are real, so clean up after.
+
 5. Hand it over. This copies it into Orchestrator, turned off, and tells the user:
 
    ```bash
@@ -58,7 +62,8 @@ internet. Do that only when the task needs it, and tell the user.
    ```
 
 6. Tell the user what it does, what it uses, and that they turn it on by running
-   `ao plugin on <id>` in their own terminal. Then stop. **Turning a plugin on,
+   `ao plugin on <id> --project <id>` (or `--all-projects`) in their own terminal.
+   Naming that command to them is right even where you normally don't mention `ao`. Then stop. **Turning a plugin on,
    turning it off and removing it are the user's steps.** If you run
    `ao plugin on`, it only asks them and exits with 3. Never look for a way around that.
 
@@ -70,7 +75,7 @@ code of a plugin that is on waits until the user approves it.
 
 ```json
 {
-  "id": "rom.worker-news",
+  "id": "my.worker-news",
   "name": "Worker news",
   "description": "Tells you when a worker starts.",
   "version": "1.0.0",
@@ -97,21 +102,33 @@ export default (ao: Ao) => {
 }
 ```
 
-Remember something between events and restarts:
+Remember something between events and restarts. Two events can arrive at the
+same time, so change saved data one event at a time, as `queue` does here:
 
 ```ts
-  ao.on("worker.started", async (event) => {
-    const today = new Date().toISOString().slice(0, 10)
-    const days = (await ao.storage.get<Record<string, number>>("days")) ?? {}
-    days[today] = (days[today] ?? 0) + 1
-    await ao.storage.set("days", days)
-    if (days[today] === 10) await ao.notify({ workerId: event.workerId, title: "10 workers started today" })
+import type { Ao } from "./ao-plugin.d.ts"
+
+const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" })
+
+export default (ao: Ao) => {
+  let queue = Promise.resolve()
+  ao.on("worker.started", (event) => {
+    queue = queue.catch(() => {}).then(async () => {
+      const days = (await ao.storage.get<Record<string, number>>("days")) ?? {}
+      const today = day.format(new Date())
+      days[today] = (days[today] ?? 0) + 1
+      await ao.storage.set("days", days)
+      ao.log(`${today}: ${days[today]} workers started`)
+      if (days[today] === 10) await ao.notify({ workerId: event.workerId, title: "10 workers started today" })
+    })
+    return queue
   })
+}
 ```
 
 ## Rules of the code
 
-- The default export is a function. Orchestrator calls it once, when the plugin starts.
+- The default export is a function, and may be `async`. Orchestrator calls it once, when the plugin starts.
 - `await` every `ao.storage` and `ao.notify` call. An error you don't catch in
   an event function goes to the log. One anywhere else stops the plugin.
 - Import your own files with their full name: `import { x } from "./helper.ts"`.
@@ -120,7 +137,12 @@ Remember something between events and restarts:
 - npm packages are not installed. Use Node's own modules (`node:fs/promises`,
   `fetch`), or bundle a package into a `.js` file in the folder.
 - Never write a password or token into the code.
-- Two events can arrive at the same time. Events that happen while the plugin
+- The clock is the one of the computer Orchestrator runs on. When the user's
+  request depends on the time or the day, name their time zone as above. Your
+  standing instructions may state it; otherwise ask.
+- The user can't look into `ao.storage`. Print what they want to read later with
+  `ao.log` (the log keeps the newest lines) or write it to a file they choose.
+- Events that happen while the plugin
   is off are not sent later.
 - After 3 crashes in 10 minutes Orchestrator pauses the plugin.
 

@@ -31,7 +31,8 @@ func openLog(path string) (*logFile, error) {
 		return nil, errors.Errorf("open plugin log: %w", err)
 	}
 	l := &logFile{path: path}
-	return l, l.open()
+	err := l.open()
+	return l, err
 }
 
 func (l *logFile) open() error {

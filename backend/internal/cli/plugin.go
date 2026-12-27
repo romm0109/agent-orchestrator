@@ -569,8 +569,7 @@ type pluginTestResult struct {
 
 func newPluginTestCommand(ctx *commandContext) *cobra.Command {
 	var asJSON bool
-	var events []string
-	var data string
+	var events, data []string
 	var timeout time.Duration
 	cmd := &cobra.Command{
 		Use:   "test [folder]",
@@ -586,8 +585,13 @@ func newPluginTestCommand(ctx *commandContext) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if data != "" && (len(events) != 1 || !json.Valid([]byte(data))) {
-				return usageError{errors.New("--data needs JSON and exactly one --event")}
+			if len(data) > 0 && len(events) != 1 {
+				return usageError{errors.New("--data needs exactly one --event")}
+			}
+			for _, value := range data {
+				if !json.Valid([]byte(value)) {
+					return usageError{fmt.Errorf("--data %s is not JSON", value)}
+				}
 			}
 			folder, err := pluginhost.ReadFolder(path)
 			if err != nil {
@@ -624,7 +628,7 @@ func newPluginTestCommand(ctx *commandContext) *cobra.Command {
 	}
 	ctx.bindJSON(cmd, &asJSON)
 	cmd.Flags().StringSliceVar(&events, "event", nil, "Send this event; by default every event in uses.events")
-	cmd.Flags().StringVar(&data, "data", "", "The event's data as JSON, instead of the made-up data")
+	cmd.Flags().StringArrayVar(&data, "data", nil, "The event's data as JSON, instead of the made-up data; repeat to send the event again")
 	cmd.Flags().DurationVar(&timeout, "timeout", time.Minute, "How long the plugin may take")
 	return cmd
 }
@@ -724,7 +728,7 @@ func (a *standInApp) Keys(context.Context) ([]string, error) {
 	return keys, nil
 }
 
-func testPlugin(ctx context.Context, runtime pluginRuntimeDTO, dir string, manifest pluginhost.Manifest, events []string, data string) (pluginTestResult, error) {
+func testPlugin(ctx context.Context, runtime pluginRuntimeDTO, dir string, manifest pluginhost.Manifest, events, data []string) (pluginTestResult, error) {
 	app := &standInApp{uses: manifest.Uses, saved: map[string]json.RawMessage{}}
 	sent, err := sendTestEvents(ctx, app, runtime, dir, manifest, events, data)
 	app.mu.Lock()
@@ -736,7 +740,7 @@ func testPlugin(ctx context.Context, runtime pluginRuntimeDTO, dir string, manif
 	return result, err
 }
 
-func sendTestEvents(ctx context.Context, app *standInApp, runtime pluginRuntimeDTO, dir string, manifest pluginhost.Manifest, events []string, data string) ([]string, error) {
+func sendTestEvents(ctx context.Context, app *standInApp, runtime pluginRuntimeDTO, dir string, manifest pluginhost.Manifest, events, data []string) ([]string, error) {
 	sent := []string{}
 	process, err := pluginhost.Start(ctx, pluginhost.Config{
 		Node: runtime.Node, HostDir: runtime.HostDir, Dir: dir, Manifest: manifest, Uses: manifest.Uses, Handle: app.handle, Log: app,
@@ -750,13 +754,18 @@ func sendTestEvents(ctx context.Context, app *standInApp, runtime pluginRuntimeD
 		if !ok || !slices.Contains(manifest.Uses.Events, name) {
 			return sent, fmt.Errorf("%q is not in uses.events in plugin.json", name)
 		}
-		event := spec.Sample
-		if data != "" {
-			event = json.RawMessage(data)
+		samples := []any{spec.Sample}
+		if len(data) > 0 {
+			samples = nil
+			for _, value := range data {
+				samples = append(samples, json.RawMessage(value))
+			}
 		}
-		sent = append(sent, name)
-		if err := process.Call(ctx, "event", map[string]any{"name": name, "event": event}, nil); err != nil {
-			return sent, err
+		for _, sample := range samples {
+			sent = append(sent, name)
+			if err := process.Call(ctx, "event", map[string]any{"name": name, "event": sample}, nil); err != nil {
+				return sent, err
+			}
 		}
 	}
 	return sent, nil

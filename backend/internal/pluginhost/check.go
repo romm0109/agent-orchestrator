@@ -24,7 +24,7 @@ var listensTo = regexp.MustCompile("\\bao\\.on\\(\\s*[\"'`]([^\"'`]+)[\"'`]")
 func Check(ctx context.Context, node, hostDir, dir string, folder Folder) ([]Problem, error) {
 	problems := slices.Clone(folder.Problems)
 	uses := folder.Manifest.Uses
-	var code []string
+	code := make([]string, 0, len(folder.Files))
 	for _, file := range folder.Files {
 		switch extension := path.Ext(file.Name); {
 		case strings.HasSuffix(file.Name, ".d.ts"):

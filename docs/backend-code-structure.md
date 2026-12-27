@@ -32,6 +32,7 @@ graph TD
 | `internal/domain` | IDs, enums, durable fact records, status vocabulary | HTTP DTOs, CLI output, sqlc rows, provider payloads |
 | `internal/ports` | Interfaces that core code consumes and adapters implement, with their config structs | Resource read models, one-off internal interfaces |
 | `internal/service/*` | One package per product resource: use cases, validation, user-facing errors, read models, derived display status | Routing and status codes, process control, raw sqlc rows |
+| `internal/pluginhost` | The folder format of a plugin, the events, actions and places plugins can use, the check, and the Node process that runs one. Used by the daemon and by `ao plugin test` | Approval, restarts, storage (`internal/service/plugin`) |
 | `internal/session_manager` | Multi-step session commands with rollback: spawn, kill, restore, handoff, cleanup | HTTP decoding, list/get read models |
 | `internal/lifecycle` | The only writer of durable session lifecycle facts; agent nudges from PR facts | Display status, PR row writes |
 | `internal/observe/*` | Loops that poll SCM, runtimes, trackers and usage, and report facts | Product decisions |
