@@ -158,6 +158,10 @@ type Service struct {
 	// promptStops are sessions stopped to start again on a new prompt.
 	promptStops map[domain.SessionID]bool
 	otherWriter func(context.Context, domain.SessionRecord, time.Time) (bool, bool)
+	// startWaiting launches a worker the worker limit holds: a person wrote to it.
+	startWaiting func(domain.SessionID)
+	// admitInput asks the worker limit before an automatic turn starts.
+	admitInput func(ctx context.Context, id domain.SessionID, release bool) bool
 
 	runPromptSuggestion   func(context.Context, domain.SessionID, string, string, string) (string, error)
 	promptSuggestionSlots chan struct{}
@@ -2007,6 +2011,9 @@ func (s *Service) Send(
 		}
 		if err == nil && record.HibernatedAt != nil && turn.ID != "" {
 			s.startBackgroundWake(id)
+		}
+		if err == nil && record.ProvisionState.IsProvisioning() && s.startWaiting != nil && msg.Origin != domain.MessageOriginAutomation {
+			s.startWaiting(id)
 		}
 	} else {
 		var controller *Controller
@@ -4152,13 +4159,13 @@ func (s *Service) relayChatTurn(
 			stoppedForOtherWriter = true
 			continue
 		}
-		if record.HibernatedAt != nil {
+		if record.HibernatedAt != nil || record.ProvisionState.IsProvisioning() {
 			turn, err := s.queueWithoutController(ctx, record, msg, false, false)
 			if err == nil {
 				if turn.ID == "" {
 					return s.retriedSendTurn(ctx, id, msg), nil
 				}
-				if !msg.Parked {
+				if !msg.Parked && record.HibernatedAt != nil {
 					s.startBackgroundWake(id)
 				}
 				return turn, nil

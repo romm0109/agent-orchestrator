@@ -6,10 +6,13 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	"github.com/aoagents/agent-orchestrator/backend/internal/procmem"
 )
@@ -191,4 +194,93 @@ func findProcess(t *testing.T, command string) int {
 		}
 	}
 	return 0
+}
+
+func TestReviewerEnvironmentCleanupLeavesTheWorkerAlone(t *testing.T) {
+	ctx := context.Background()
+	worker := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		out, err := runGit(ctx, append([]string{"-C", worker, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	write := func(path, content string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git("init", "--quiet")
+	git("remote", "add", "origin", "https://user:secret@example.com/o/r.git")
+	write(filepath.Join(worker, "app.txt"), "committed")
+	git("add", ".")
+	git("commit", "--quiet", "-m", "init")
+	sha := git("rev-parse", "HEAD")
+	write(filepath.Join(worker, "app.txt"), "worker's unsaved edit")
+	before := git("status", "--porcelain") + git("for-each-ref") + git("worktree", "list")
+
+	l := &agentLauncher{dataDir: t.TempDir(), executable: os.Executable}
+	env, err := l.PrepareEnvironment(ctx, LaunchSpec{
+		LaunchID: "launch-1", ReviewSessionID: "review-1", WorkerID: "mer-1", RunID: "run-1", WorkspacePath: worker, TargetSHA: sha,
+		Capabilities: domain.ReviewerCapabilities{LiveTesting: true},
+	}, domain.PullRequest{}, "")
+	if err != nil {
+		t.Fatalf("PrepareEnvironment: %v", err)
+	}
+	if content, err := os.ReadFile(filepath.Join(env.checkout(), "app.txt")); err != nil || string(content) != "committed" {
+		t.Fatalf("checkout holds %q, %v; want the commit under review", content, err)
+	}
+	if config, err := os.ReadFile(filepath.Join(env.checkout(), ".git", "config")); err != nil || strings.Contains(string(config), "secret") {
+		t.Fatalf("checkout's git config = %s, %v; want no login in it", config, err)
+	}
+	write(filepath.Join(env.checkout(), "app.txt"), "tester's edit")
+	readOnly := filepath.Join(env.checkout(), "modcache", "pkg")
+	if err := os.MkdirAll(readOnly, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(filepath.Join(readOnly, "file"), "")
+	if err := os.Chmod(readOnly, 0o500); err != nil {
+		t.Fatal(err)
+	}
+
+	start := func(dir string, extra ...string) int {
+		t.Helper()
+		cmd := exec.Command("sleep", "600")
+		cmd.Dir, cmd.Env = dir, append(os.Environ(), extra...)
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		waited := make(chan struct{})
+		go func() { _ = cmd.Wait(); close(waited) }()
+		t.Cleanup(func() { _ = cmd.Process.Kill(); <-waited })
+		return cmd.Process.Pid
+	}
+	server := start(t.TempDir(), "AO_RUNTIME_LAUNCH_ID=launch-1")
+	browser := start(env.checkout())
+	workers := start(worker, "AO_RUNTIME_LAUNCH_ID=launch-10")
+
+	environments, err := l.Environments()
+	if err != nil || len(environments) != 1 {
+		t.Fatalf("Environments = %+v, %v; want the one on disk", environments, err)
+	}
+	if err := l.RemoveEnvironment(ctx, environments[0]); err != nil {
+		t.Fatalf("RemoveEnvironment: %v", err)
+	}
+	if processRunning(t, server) || processRunning(t, browser) {
+		t.Fatal("a process the tester started survived the cleanup")
+	}
+	if !processRunning(t, workers) {
+		t.Fatal("the cleanup killed the worker's process")
+	}
+	if _, err := os.Stat(env.root); !os.IsNotExist(err) {
+		t.Fatalf("checkout still on disk: %v", err)
+	}
+	after := git("status", "--porcelain") + git("for-each-ref") + git("worktree", "list")
+	if content, _ := os.ReadFile(filepath.Join(worker, "app.txt")); string(content) != "worker's unsaved edit" || after != before {
+		t.Fatalf("worker's checkout changed: %q\n%s\n%s", content, before, after)
+	}
 }

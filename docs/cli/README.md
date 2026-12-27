@@ -930,7 +930,9 @@ queue. The head check and provider enforcement still apply.
 PR actions are available through `ao pr merge` and
 `ao pr resolve-comments`. Review actions are available through `ao review ls`,
 `ao review trigger` (also `execute` and `restart`), `ao review cancel` (also
-`stop`), and `ao review submit`.
+`stop`), `ao review skip`, `ao review retry`, `ao review release`, and
+`ao review submit`. `ao reviewer` creates and edits custom reviewers; when an
+agent runs it, a global, automatic or broader reviewer waits for the user.
 
 ## Configuration
 

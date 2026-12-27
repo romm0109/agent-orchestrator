@@ -3166,6 +3166,40 @@ export interface paths {
         patch: operations["updateProjectRepo"];
         trace?: never;
     };
+    "/api/v1/projects/{id}/reviewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a project's built-in reviewer and the custom reviewers it owns or can turn on */
+        get: operations["listProjectReviewers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{id}/reviewers/{reviewerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Turn a custom reviewer on or off in a project and set when it runs */
+        put: operations["setProjectReviewer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{id}/routines": {
         parameters: {
             query?: never;
@@ -3741,6 +3775,127 @@ export interface paths {
         put?: never;
         /** Persist a worker report for later orchestrator delivery */
         post: operations["createReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List every custom reviewer */
+        get: operations["listReviewers"];
+        put?: never;
+        /** Create a global or project custom reviewer */
+        post: operations["createReviewer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviewers/{reviewerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a custom reviewer's settings; a running review keeps the old ones */
+        put: operations["updateReviewer"];
+        post?: never;
+        /** Delete a custom reviewer and keep its past reviews */
+        delete: operations["deleteReviewer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviewers/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List which optional permissions each reviewer agent can enforce */
+        get: operations["listReviewerCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviewers/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the reviewer changes agents asked for that wait for the user */
+        get: operations["listReviewerProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviewers/proposals/{proposalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a proposed reviewer change and its state */
+        get: operations["getReviewerProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviewers/proposals/{proposalId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a proposed reviewer change; refused for agents */
+        post: operations["approveReviewerProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviewers/proposals/{proposalId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline a proposed reviewer change; refused for agents */
+        post: operations["declineReviewerProposal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6471,6 +6626,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{sessionId}/reviews/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End a worker's open review rounds now and send it the feedback so far */
+        post: operations["releaseReviewFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{sessionId}/reviews/rerequest": {
         parameters: {
             query?: never;
@@ -6499,6 +6671,40 @@ export interface paths {
         put?: never;
         /** Restore a worker's reviewer terminal session */
         post: operations["restoreReviewSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{sessionId}/reviews/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run reviewers that failed, were skipped or were cancelled again, in a new round */
+        post: operations["retryReviewers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{sessionId}/reviews/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Continue a worker's open review rounds without one reviewer */
+        post: operations["skipReviewer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9003,6 +9209,13 @@ export interface components {
             /** @enum {string} */
             transport: "electron-webcontents-debugger" | "chrome-extension";
         };
+        BuiltInReviewer: {
+            effort?: string;
+            harness: string;
+            /** @enum {string} */
+            mode: "on_demand" | "automatic";
+            model?: string;
+        };
         CancelReviewResponse: {
             reviewerHandleId: string;
             reviews: components["schemas"]["PRReviewState"][];
@@ -9569,6 +9782,13 @@ export interface components {
             availableCount: number;
             /** Format: date-time */
             nearestExpiresAt?: null | string;
+        };
+        CombinedReview: {
+            done: number;
+            missing?: string[];
+            /** @enum {string} */
+            state: "reviewing" | "changes_requested" | "incomplete" | "approved" | "not_reviewed";
+            total: number;
         };
         CommitTransferRequest: {
             destination: components["schemas"]["SessionTransferDestination"];
@@ -10503,6 +10723,8 @@ export interface components {
             updatedAt: string;
             /** @description Web address that opens this session in the Orchestrator app on a computer or phone, or offers to install it. */
             url?: string;
+            /** @description Set while the project's worker limit makes this worker wait: for its start, or for automatic messages to an idle worker. */
+            workerQueue?: components["schemas"]["WorkerQueueStatus"];
             /** @enum {string} */
             workspaceCleanup?: "pending" | "removed" | "preserved_dirty" | "failed" | "not_applicable";
             workspaceCleanupReportOnly?: boolean;
@@ -11108,6 +11330,29 @@ export interface components {
         CreateReportResponse: {
             id: string;
         };
+        CreateReviewerRequest: {
+            /** @description What the reviewer may do beyond reading code. A permission the agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE with the reason; GET /reviewers/capabilities lists them. */
+            capabilities?: components["schemas"]["ReviewerCapabilities"];
+            /** @description Omit for the model's default effort. */
+            effort?: string;
+            /** @enum {string} */
+            harness: "claude-code" | "codex" | "copilot" | "cursor" | "kilocode" | "opencode" | "opencode-v2" | "kiro" | "pi" | "agy" | "devin" | "droid" | "kimi" | "kimchi" | "muse" | "amp" | "aider" | "grok" | "crush" | "auggie" | "cline" | "autohand";
+            /** @description What this reviewer checks. Added to the project's reviewer rules; it cannot loosen the reviewer's restrictions. */
+            instructions?: string;
+            /**
+             * @description When a project's own reviewer runs. Omit for on demand, and for a global reviewer.
+             * @enum {string}
+             */
+            mode?: "on_demand" | "automatic";
+            /** @description Omit for the agent's default model. */
+            model?: string;
+            /** @description Display name, unique among the project's own reviewers or among global ones. */
+            name: string;
+            /** @description Owning project. Omit for a global reviewer any project can turn on. */
+            projectId?: string;
+            /** @description Longest one review may run, 1 to 1440 minutes. Omit for 60. */
+            timeLimitMinutes?: number;
+        };
         DegradedProject: {
             id: string;
             /** @enum {string} */
@@ -11323,6 +11568,7 @@ export interface components {
             handleId?: string;
             harness: string;
             mode: string;
+            profileId?: string;
             reviewId: string;
         };
         DomainSessionInterfaceTransition: {
@@ -11567,6 +11813,12 @@ export interface components {
             disabledModels?: string[];
             /** @enum {string} */
             permissions?: "default" | "accept-edits" | "auto" | "bypass-permissions";
+        };
+        HeldFeedback: {
+            /** @enum {string} */
+            kind: "merge_conflict" | "ci_failure" | "review_finding" | "comment";
+            prUrl: string;
+            text: string;
         };
         HostMoveResponse: {
             move: components["schemas"]["HostMoveStatus"];
@@ -11830,6 +12082,10 @@ export interface components {
             summary: components["schemas"]["WorkspaceSummary"];
             truncated: boolean;
         };
+        ListProjectReviewersResponse: {
+            builtIn: components["schemas"]["BuiltInReviewer"];
+            reviewers: components["schemas"]["ProjectReviewer"][];
+        };
         ListProjectsResponse: {
             projects: components["schemas"]["ProjectSummary"][];
         };
@@ -11841,15 +12097,26 @@ export interface components {
             recordsDeliveredTurn: boolean;
             reports: components["schemas"]["ReportResponse"][];
         };
+        ListReviewerCapabilitiesResponse: {
+            reviewers: components["schemas"]["ReviewerCapabilitySupport"][];
+        };
+        ListReviewerProposalsResponse: {
+            proposals: components["schemas"]["ReviewerProposal"][];
+        };
+        ListReviewersResponse: {
+            reviewers: components["schemas"]["ReviewerProfile"][];
+        };
         ListReviewsResponse: {
             activeReviewers: components["schemas"]["DomainReviewerSurface"][];
             autoReviewDecision?: components["schemas"]["AutoReviewDecision"];
+            heldFeedback: components["schemas"]["HeldFeedback"][];
             /** @enum {string} */
             reviewerActivityState?: "active" | "idle" | "waiting_input" | "blocked" | "exited";
             reviewerHandleId: string;
             reviewerHarness?: string;
             reviewerSurface?: components["schemas"]["DomainReviewerSurface"];
             reviews: components["schemas"]["PRReviewState"][];
+            rounds: components["schemas"]["ReviewRound"][];
             runs: components["schemas"]["ReviewRun"][];
         };
         ListRoutinesResponse: {
@@ -11911,6 +12178,37 @@ export interface components {
             /** @description True only when the tree was read from the requested immutable snapshot. */
             snapshot?: boolean;
             truncated: boolean;
+        };
+        LiveTestFinding: {
+            /** @description What happened. */
+            actual: string;
+            /** @description What should happen. */
+            expected: string;
+            /** @description Line in that file's diff. */
+            line?: number;
+            /** @description Changed file most likely to cause the problem. */
+            path?: string;
+            /**
+             * @description Diff side of the line. Defaults to RIGHT.
+             * @enum {string}
+             */
+            side?: "LEFT" | "RIGHT";
+            /** @description Steps that show the problem. */
+            steps: string[];
+            /** @description The problem in one line. */
+            title: string;
+        };
+        LiveTestReport: {
+            /** @description Why the app could not be tested, when the pull request is not the cause. Fails the review without posting. */
+            environmentFailure?: string;
+            /** @description Problems the pull request causes. Any finding requests changes. */
+            findings?: components["schemas"]["LiveTestFinding"][];
+            /** @description Each thing that was not tested, and why. */
+            notTested?: string[];
+            /** @description What was tested and the conclusion. */
+            summary: string;
+            /** @description Each thing that was tested. */
+            tested?: string[];
         };
         LoadPRDetailsRequest: {
             prUrl: string;
@@ -12198,7 +12496,7 @@ export interface components {
             target: components["schemas"]["NotificationTarget"];
             title: string;
             /** @enum {string} */
-            type: "needs_input" | "ready_to_merge" | "pr_merged" | "pr_closed_unmerged" | "review_completed" | "review_changes_requested" | "orchestrator_message" | "turn_finished";
+            type: "needs_input" | "ready_to_merge" | "pr_merged" | "pr_closed_unmerged" | "review_completed" | "review_changes_requested" | "orchestrator_message" | "turn_finished" | "review_incomplete";
         };
         NotificationTarget: {
             /** @enum {string} */
@@ -12327,6 +12625,8 @@ export interface components {
             url: string;
         };
         PRReviewState: {
+            combined: components["schemas"]["CombinedReview"];
+            customRuns?: components["schemas"]["ReviewRun"][];
             latestRun?: components["schemas"]["ReviewRun"];
             prNumber: number;
             prUrl: string;
@@ -12475,6 +12775,9 @@ export interface components {
                 [key: string]: string;
             };
             identity?: components["schemas"]["OrchestratorIdentity"];
+            liveTestInstructions?: string;
+            maxReviewers?: number;
+            maxWorkers?: number;
             orchestrator?: components["schemas"]["RoleOverride"];
             orchestratorRules?: string;
             orchestratorRulesFile?: string;
@@ -12519,6 +12822,13 @@ export interface components {
         };
         ProjectResponse: {
             project: components["schemas"]["Project"];
+        };
+        ProjectReviewer: {
+            /** @description Whether the project uses this reviewer. A project's own reviewers are always on. */
+            enabled: boolean;
+            /** @enum {string} */
+            mode: "on_demand" | "automatic";
+            reviewer: components["schemas"]["ReviewerProfile"];
         };
         ProjectSummary: {
             autoSpawnPauses?: components["schemas"]["AutoSpawnPause"][];
@@ -13023,11 +13333,31 @@ export interface components {
             session: components["schemas"]["ControllersSessionView"];
             sessionId: string;
         };
+        RetryReviewRequest: {
+            /** @description Retry only on this PR. */
+            prUrl?: string;
+            /** @description Custom reviewer id or name, or default for the built-in reviewer. Omit to retry every reviewer missing from the latest rounds. */
+            reviewer?: string;
+        };
         RetryTurnResponse: {
             providerTurnId?: string;
             /** @enum {string} */
             state?: "queued" | "running" | "completed" | "recovered" | "interrupted" | "failed";
             turnId?: string;
+        };
+        ReviewRound: {
+            /** Format: date-time */
+            deliveredAt?: null | string;
+            /** Format: date-time */
+            endedAt?: null | string;
+            id: string;
+            prUrl: string;
+            reviewers: components["schemas"]["RoundReviewer"][];
+            /** Format: date-time */
+            startedAt: string;
+            /** @enum {string} */
+            status: "open" | "ended";
+            targetSha: string;
         };
         ReviewRun: {
             autoInjectReview: boolean;
@@ -13044,7 +13374,7 @@ export interface components {
             /** Format: date-time */
             endedAt?: null | string;
             /** @enum {string} */
-            failureReason?: "preflight_failed" | "launch_failed" | "never_started" | "exited_during_launch" | "turn_ended_without_submit" | "process_exited" | "timed_out" | "daemon_restarted" | "cancel_unconfirmed";
+            failureReason?: "preflight_failed" | "launch_failed" | "never_started" | "exited_during_launch" | "turn_ended_without_submit" | "process_exited" | "timed_out" | "daemon_restarted" | "cancel_unconfirmed" | "test_environment_failed" | "rate_limited";
             /** Format: date-time */
             firstActivityAt?: null | string;
             githubReviewId: string;
@@ -13053,13 +13383,16 @@ export interface components {
             /** Format: date-time */
             launchingAt?: null | string;
             prUrl: string;
+            profileId?: string;
             reviewId: string;
+            reviewerName?: string;
             sessionId: string;
             /** Format: date-time */
             startedAt?: null | string;
             /** @enum {string} */
             status: "queued" | "launching" | "running" | "cancelling" | "completed" | "failed" | "cancelled" | "superseded";
             targetSha: string;
+            timeLimitMinutes?: number;
             /** @enum {string} */
             triggerSource: "manual" | "agent" | "auto";
             verdict: string;
@@ -13074,6 +13407,95 @@ export interface components {
             review: components["schemas"]["ReviewRun"];
             reviewerHandleId: string;
             reviews: components["schemas"]["ReviewRun"][];
+        };
+        ReviewerCapabilities: {
+            commands?: string[];
+            liveTesting?: boolean;
+            mcp?: boolean;
+            web?: boolean;
+        };
+        ReviewerCapabilityStatus: {
+            /** @description Why the permission is unavailable, for the user. */
+            reason?: string;
+            supported: boolean;
+        };
+        ReviewerCapabilitySupport: {
+            /** @description Run only the listed commands. */
+            commands: components["schemas"]["ReviewerCapabilityStatus"];
+            harness: string;
+            /** @description Run the app and test it with any command and a browser. */
+            liveTesting: components["schemas"]["ReviewerCapabilityStatus"];
+            /** @description Use connected tools. */
+            mcp: components["schemas"]["ReviewerCapabilityStatus"];
+            /** @description Search and open web pages. */
+            web: components["schemas"]["ReviewerCapabilityStatus"];
+        };
+        ReviewerProfile: {
+            /** @description What the reviewer may do beyond reading code. A permission the agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE with the reason; GET /reviewers/capabilities lists them. */
+            capabilities?: components["schemas"]["ReviewerCapabilities"];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Omit for the model's default effort. */
+            effort?: string;
+            /** @enum {string} */
+            harness: "claude-code" | "codex" | "copilot" | "cursor" | "kilocode" | "opencode" | "opencode-v2" | "kiro" | "pi" | "agy" | "devin" | "droid" | "kimi" | "kimchi" | "muse" | "amp" | "aider" | "grok" | "crush" | "auggie" | "cline" | "autohand";
+            id: string;
+            /** @description What this reviewer checks. Added to the project's reviewer rules; it cannot loosen the reviewer's restrictions. */
+            instructions?: string;
+            /** @description Omit for the agent's default model. */
+            model?: string;
+            /** @description Display name, unique among the project's own reviewers or among global ones. */
+            name: string;
+            /** @description Owning project; empty for a global reviewer. */
+            projectId?: string;
+            /** @description Longest one review may run, 1 to 1440 minutes. Omit for 60. */
+            timeLimitMinutes?: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ReviewerProposal: {
+            /** @enum {string} */
+            action: "create" | "update" | "delete" | "project";
+            /** @description The reviewer to save, for create and update. */
+            after?: components["schemas"]["ReviewerProfile"];
+            /** @description The reviewer when the agent asked; absent for create. */
+            before?: components["schemas"]["ReviewerProfile"];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description For a project change: whether the project will use the reviewer. */
+            enabled?: boolean;
+            id: string;
+            /** @enum {string} */
+            mode?: "on_demand" | "automatic";
+            /** @description The asking session's project. */
+            projectId: string;
+            /** @description The reviewer an approved change applied to. */
+            reviewerId?: string;
+            /** @description The session whose agent asked. */
+            sessionId: string;
+            /** @enum {string} */
+            state: "pending" | "approved" | "declined";
+            /** @description The project a create or project change applies to. */
+            targetProjectId?: string;
+        };
+        ReviewerProposalEnvelope: {
+            proposal: components["schemas"]["ReviewerProposal"];
+        };
+        ReviewerSettings: {
+            /** @description What the reviewer may do beyond reading code. A permission the agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE with the reason; GET /reviewers/capabilities lists them. */
+            capabilities?: components["schemas"]["ReviewerCapabilities"];
+            /** @description Omit for the model's default effort. */
+            effort?: string;
+            /** @enum {string} */
+            harness: "claude-code" | "codex" | "copilot" | "cursor" | "kilocode" | "opencode" | "opencode-v2" | "kiro" | "pi" | "agy" | "devin" | "droid" | "kimi" | "kimchi" | "muse" | "amp" | "aider" | "grok" | "crush" | "auggie" | "cline" | "autohand";
+            /** @description What this reviewer checks. Added to the project's reviewer rules; it cannot loosen the reviewer's restrictions. */
+            instructions?: string;
+            /** @description Omit for the agent's default model. */
+            model?: string;
+            /** @description Display name, unique among the project's own reviewers or among global ones. */
+            name: string;
+            /** @description Longest one review may run, 1 to 1440 minutes. Omit for 60. */
+            timeLimitMinutes?: number;
         };
         RoleOverride: {
             agent?: string;
@@ -13104,6 +13526,31 @@ export interface components {
             killed?: boolean;
             ok: boolean;
             sessionId: string;
+        };
+        RoundReviewer: {
+            detail?: string;
+            /** Format: date-time */
+            endedAt?: null | string;
+            harness?: string;
+            id: string;
+            name?: string;
+            profileId?: string;
+            queuePosition?: number;
+            /** Format: date-time */
+            queuedAt: string;
+            /** @enum {string} */
+            reason?: "preflight_failed" | "launch_failed" | "never_started" | "exited_during_launch" | "turn_ended_without_submit" | "process_exited" | "timed_out" | "daemon_restarted" | "cancel_unconfirmed" | "test_environment_failed" | "rate_limited";
+            retries?: number;
+            /** Format: date-time */
+            retryAt?: null | string;
+            runId?: string;
+            /** Format: date-time */
+            startedAt?: null | string;
+            /** @enum {string} */
+            status: "waiting" | "running" | "approved" | "changes_requested" | "failed" | "skipped" | "cancelled";
+            targetSha: string;
+            /** @enum {string} */
+            triggerSource: "manual" | "agent" | "auto";
         };
         RoutineResponse: {
             /**
@@ -13258,6 +13705,8 @@ export interface components {
             terminateOnPrMerge: boolean;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Set while the project's worker limit makes this worker wait: for its start, or for automatic messages to an idle worker. */
+            workerQueue?: components["schemas"]["WorkerQueueStatus"];
             /** @enum {string} */
             workspaceCleanup?: "pending" | "removed" | "preserved_dirty" | "failed" | "not_applicable";
             workspaceCleanupReportOnly?: boolean;
@@ -13914,6 +14363,14 @@ export interface components {
             permissions: "default" | "accept-edits" | "auto" | "bypass-permissions";
             sourceHarness?: string;
         };
+        SetProjectReviewerRequest: {
+            enabled: boolean;
+            /**
+             * @description When the reviewer runs. automatic joins every review round once a worker has been idle for a minute, while the worker session has automatic review on.
+             * @enum {string}
+             */
+            mode?: "on_demand" | "automatic";
+        };
         SetReviewActivityRequest: {
             /** @description Native reviewer session identifier used to resume its transcript. */
             agentSessionId?: string;
@@ -14284,6 +14741,12 @@ export interface components {
             state: string;
             text: string;
         };
+        SkipReviewRequest: {
+            /** @description Skip the reviewer only on this PR. Omit for every open round of the worker. */
+            prUrl?: string;
+            /** @description Custom reviewer id or name, or default for the built-in reviewer. */
+            reviewer: string;
+        };
         SpawnOrchestratorRequest: {
             /** @enum {string} */
             approvalMode?: "default" | "accept-edits" | "auto" | "bypass-permissions";
@@ -14532,6 +14995,8 @@ export interface components {
             body?: string;
             /** @description Id of the GitHub PR review the reviewer posted, if any. */
             githubReviewId?: string;
+            /** @description A live tester's report. Orchestrator posts it to the pull request and derives the verdict. */
+            liveTest?: components["schemas"]["LiveTestReport"];
             /** @description Batched review results recorded by one reviewer CLI command. */
             reviews?: components["schemas"]["SubmitReviewItem"][];
             /** @description Review run id being completed. */
@@ -14678,6 +15143,8 @@ export interface components {
             requesterSessionId?: string;
             /** @description Start a fresh pass for already-reviewed current heads; a different reviewer may run alongside one that is still running. A person's rerun reuses an active pass from the same reviewer; an agent's rerun returns 409 REVIEW_ALREADY_RUNNING instead. */
             rerun?: boolean;
+            /** @description Custom reviewer to run, by id or name. It must be turned on in the session's project, and brings its own agent settings, so it cannot be combined with harness or agentConfig. Omit for the built-in reviewer. */
+            reviewer?: string;
             /**
              * @description Who requested the pass: manual (a person, the default) or agent (an AO session through the CLI).
              * @enum {string}
@@ -14689,9 +15156,12 @@ export interface components {
             autoInjectEnabled: boolean;
             /** @description True when a new review pass was started; false when an existing run for the same commit was reused. */
             created: boolean;
+            /** @description True when the review waits for a place under the project's reviewer limit, or for this reviewer to finish another review. */
+            queued: boolean;
             reviewerHandleId: string;
             reviewerSurface?: components["schemas"]["DomainReviewerSurface"];
             reviews: components["schemas"]["PRReviewState"][];
+            rounds: components["schemas"]["ReviewRound"][];
             runs: components["schemas"]["ReviewRun"][];
         };
         UnavailableChatAgent: {
@@ -15043,6 +15513,16 @@ export interface components {
         };
         WirelessPairingResponse: {
             pairing: components["schemas"]["WirelessPairing"];
+        };
+        WorkerQueueStatus: {
+            /**
+             * @description start: the worker has not launched yet. message: an idle worker has automatic messages waiting.
+             * @enum {string}
+             */
+            kind: "start" | "message";
+            position: number;
+            /** Format: date-time */
+            since: string;
         };
         WorkspaceBranchResponse: {
             checkedOut: boolean;
@@ -27033,6 +27513,148 @@ export interface operations {
             };
         };
     };
+    listProjectReviewers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListProjectReviewersResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    setProjectReviewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+                /** @description Custom reviewer id. */
+                reviewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetProjectReviewerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectReviewer"];
+                };
+            };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerProposalEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     listProjectRoutines: {
         parameters: {
             query?: never;
@@ -29087,6 +29709,564 @@ export interface operations {
             };
         };
     };
+    listReviewers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReviewersResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    createReviewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReviewerRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerProfile"];
+                };
+            };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerProposalEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateReviewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Custom reviewer id. */
+                reviewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewerSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerProfile"];
+                };
+            };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerProposalEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    deleteReviewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Custom reviewer id. */
+                reviewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerProposalEnvelope"];
+                };
+            };
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listReviewerCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReviewerCapabilitiesResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listReviewerProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReviewerProposalsResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getReviewerProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerProposalEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    approveReviewerProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerProposalEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    declineReviewerProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewerProposalEnvelope"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     getReviewerConversation: {
         parameters: {
             query?: {
@@ -29569,7 +30749,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Reviewer session identifier, currently the per-harness review row id. */
+                /** @description Reviewer session identifier, currently the per-reviewer review row id. */
                 reviewSessionID: string;
             };
             cookie?: never;
@@ -40848,6 +42028,56 @@ export interface operations {
             };
         };
     };
+    releaseReviewFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReviewsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     requestRereview: {
         parameters: {
             query?: never;
@@ -40930,6 +42160,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RestoreReviewResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    retryReviewers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RetryReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReviewsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    skipReviewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkipReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReviewsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
                 };
             };
             /** @description Not Found */

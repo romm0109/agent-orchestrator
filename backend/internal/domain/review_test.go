@@ -14,3 +14,19 @@ func TestHasReviewRunMarkerNeedsTheWholeMarker(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewerCapabilitiesRejectCommandsThatCouldRunMore(t *testing.T) {
+	for _, command := range []string{"npm test", "go test ./...", "npm run test:unit -- --run"} {
+		if err := (ReviewerCapabilities{Commands: []string{command}}).Validate(); err != nil {
+			t.Errorf("Validate(%q) = %v, want it accepted", command, err)
+		}
+	}
+	for _, command := range []string{
+		"", " npm test", "npm test && rm -rf x", "npm test; ls", "npm *", "npm test $(id)", "npm test\nls",
+		"git push", "/usr/bin/gh pr merge", "sudo npm test", "env npm test", "NODE_OPTIONS=x npm test",
+	} {
+		if err := (ReviewerCapabilities{Commands: []string{command}}).Validate(); err == nil {
+			t.Errorf("Validate(%q) accepted it", command)
+		}
+	}
+}

@@ -241,7 +241,7 @@ func TestDroppedCINudgeLetsTheSameFailureNudgeAgain(t *testing.T) {
 	}
 	// Chat cancelled the queued nudge (CI went pending), so it never reached
 	// the agent. The same failure coming back must be told again.
-	if err := m.QueuedNudgeDropped(ctx, "w-1", relay.ids[0]); err != nil {
+	if err := m.QueuedNudgeDropped(ctx, "w-1", relay.ids[0], ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.ApplyPRObservation(ctx, "w-1", ciFailingObservation()); err != nil {
@@ -279,7 +279,7 @@ func TestDroppingAnOlderNudgeKeepsTheNewerSignature(t *testing.T) {
 		t.Fatalf("sends = %d, want both signatures nudged", len(relay.ids))
 	}
 	// The older message is dropped after the newer one was sent.
-	if err := m.QueuedNudgeDropped(ctx, "w-1", relay.ids[0]); err != nil {
+	if err := m.QueuedNudgeDropped(ctx, "w-1", relay.ids[0], ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.ApplyPRObservation(ctx, "w-1", newer); err != nil {
@@ -297,7 +297,7 @@ func TestQueuedNudgeDroppedIgnoresCommentAndForeignIDs(t *testing.T) {
 	m.react.attempts[key] = 1
 	m.react.loaded[donePR] = true
 	for _, id := range []string{reviewFeedbackClientID(key, "sig", 0), "review-done:run:0", "", "pr-nudge:bad"} {
-		if err := m.QueuedNudgeDropped(context.Background(), "w-1", id); err != nil {
+		if err := m.QueuedNudgeDropped(context.Background(), "w-1", id, ""); err != nil {
 			t.Fatalf("QueuedNudgeDropped(%q): %v", id, err)
 		}
 	}
@@ -321,7 +321,7 @@ func (r *reentrantMessenger) Send(ctx context.Context, id domain.SessionID, _ st
 		return nil
 	}
 	r.drops++
-	return r.m.QueuedNudgeDropped(ctx, id, r.ids[0])
+	return r.m.QueuedNudgeDropped(ctx, id, r.ids[0], "")
 }
 
 func TestQueuedNudgeDroppedDuringASendDoesNotDeadlock(t *testing.T) {

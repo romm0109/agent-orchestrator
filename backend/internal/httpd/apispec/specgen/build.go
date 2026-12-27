@@ -404,21 +404,40 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	// observe/ownership
 	"OwnershipOwner": "ReportingOwner",
 	// domain
-	"DomainProjectID":                 "ProjectID",
-	"DomainSessionID":                 "SessionID",
-	"DomainIssueID":                   "IssueID",
-	"DomainSession":                   "Session",
-	"DomainSessionProvisionStep":      "SessionProvisionStep",
-	"DomainSessionBranchState":        "SessionBranchState",
-	"DomainSessionStaleBinary":        "SessionStaleBinary",
-	"DomainSessionWait":               "SessionWait",
-	"DomainProjectConfig":             "ProjectConfig",
-	"DomainTrackerIntakeConfig":       "TrackerIntakeConfig",
-	"ControllersTriggerReviewRequest": "TriggerReviewRequest",
-	"DomainContainerReapConfig":       "ContainerReapConfig",
-	"DomainAttributionConfig":         "AttributionConfig",
-	"DomainAgentConfig":               "AgentConfig",
-	"DomainRoleOverride":              "RoleOverride",
+	"DomainProjectID":                          "ProjectID",
+	"DomainSessionID":                          "SessionID",
+	"DomainIssueID":                            "IssueID",
+	"DomainSession":                            "Session",
+	"DomainSessionProvisionStep":               "SessionProvisionStep",
+	"DomainWorkerQueueStatus":                  "WorkerQueueStatus",
+	"DomainSessionBranchState":                 "SessionBranchState",
+	"DomainSessionStaleBinary":                 "SessionStaleBinary",
+	"DomainSessionWait":                        "SessionWait",
+	"DomainProjectConfig":                      "ProjectConfig",
+	"DomainTrackerIntakeConfig":                "TrackerIntakeConfig",
+	"ControllersTriggerReviewRequest":          "TriggerReviewRequest",
+	"ControllersReviewerSettings":              "ReviewerSettings",
+	"ControllersCreateReviewerRequest":         "CreateReviewerRequest",
+	"ControllersReviewerProfileResponse":       "ReviewerProfile",
+	"ControllersListReviewersResponse":         "ListReviewersResponse",
+	"ControllersBuiltInReviewerResponse":       "BuiltInReviewer",
+	"ControllersProjectReviewerResponse":       "ProjectReviewer",
+	"ControllersListProjectReviewersResponse":  "ListProjectReviewersResponse",
+	"ControllersSetProjectReviewerRequest":     "SetProjectReviewerRequest",
+	"ControllersReviewerProposalResponse":      "ReviewerProposal",
+	"ControllersReviewerProposalEnvelope":      "ReviewerProposalEnvelope",
+	"ControllersListReviewerProposalsResponse": "ListReviewerProposalsResponse",
+	"DomainReviewerCapabilities":               "ReviewerCapabilities",
+	"DomainContainerReapConfig":                "ContainerReapConfig",
+	"DomainAttributionConfig":                  "AttributionConfig",
+	"DomainAgentConfig":                        "AgentConfig",
+	"DomainRoleOverride":                       "RoleOverride",
+	"ControllersSkipReviewRequest":             "SkipReviewRequest",
+	"ControllersRetryReviewRequest":            "RetryReviewRequest",
+	"DomainReviewRound":                        "ReviewRound",
+	"DomainRoundReviewer":                      "RoundReviewer",
+	"DomainCombinedReview":                     "CombinedReview",
+	"DomainHeldFeedback":                       "HeldFeedback",
 	// httpd/controllers (wire envelopes)
 	"ControllersListProjectsResponse":                     "ListProjectsResponse",
 	"ControllersProjectResponse":                          "ProjectResponse",
@@ -910,7 +929,13 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersKillReviewResponse":    "KillReviewResponse",
 	"ControllersRestoreReviewResponse": "RestoreReviewResponse",
 	"ControllersSubmitReviewItem":      "SubmitReviewItem",
-	"ControllersSubmitReviewInput":     "SubmitReviewInput",
+
+	"ControllersListReviewerCapabilitiesResponse": "ListReviewerCapabilitiesResponse",
+	"ControllersReviewerCapabilitySupport":        "ReviewerCapabilitySupport",
+	"ControllersReviewerCapabilityStatus":         "ReviewerCapabilityStatus",
+	"DomainLiveTestReport":                        "LiveTestReport",
+	"DomainLiveTestFinding":                       "LiveTestFinding",
+	"ControllersSubmitReviewInput":                "SubmitReviewInput",
 	// domain review entities
 	"DomainReviewRun":                  "ReviewRun",
 	"ReviewPRReviewState":              "PRReviewState",
@@ -1155,6 +1180,7 @@ func operations() []operation {
 	ops = append(ops, automationOperations()...)
 	ops = append(ops, prOperations()...)
 	ops = append(ops, reviewOperations()...)
+	ops = append(ops, reviewerOperations()...)
 	ops = append(ops, notificationOperations()...)
 	ops = append(ops, reportOperations()...)
 	ops = append(ops, followUpOperations()...)
@@ -1408,6 +1434,110 @@ func reportOperations() []operation {
 			{http.StatusCreated, controllers.CreateReportResponse{}},
 			{http.StatusBadRequest, envelope.APIError{}},
 			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}}
+}
+
+func reviewerOperations() []operation {
+	errs := []respUnit{
+		{http.StatusBadRequest, envelope.APIError{}},
+		{http.StatusForbidden, envelope.APIError{}},
+		{http.StatusNotFound, envelope.APIError{}},
+		{http.StatusConflict, envelope.APIError{}},
+		{http.StatusInternalServerError, envelope.APIError{}},
+		{http.StatusNotImplemented, envelope.APIError{}},
+	}
+	return []operation{{
+		method: http.MethodGet, path: "/api/v1/reviewers", id: "listReviewers", tag: "reviews",
+		summary: "List every custom reviewer",
+		resps: []respUnit{
+			{http.StatusOK, controllers.ListReviewersResponse{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}, {
+		method: http.MethodPost, path: "/api/v1/reviewers", id: "createReviewer", tag: "reviews",
+		summary: "Create a global or project custom reviewer",
+		reqBody: controllers.CreateReviewerRequest{},
+		resps:   append([]respUnit{{http.StatusCreated, controllers.ReviewerProfileResponse{}}, {http.StatusAccepted, controllers.ReviewerProposalEnvelope{}}}, errs...),
+	}, {
+		method: http.MethodPut, path: "/api/v1/reviewers/{reviewerId}", id: "updateReviewer", tag: "reviews",
+		summary:    "Replace a custom reviewer's settings; a running review keeps the old ones",
+		pathParams: []any{controllers.ReviewerIDParam{}},
+		reqBody:    controllers.ReviewerSettings{},
+		resps:      append([]respUnit{{http.StatusOK, controllers.ReviewerProfileResponse{}}, {http.StatusAccepted, controllers.ReviewerProposalEnvelope{}}}, errs...),
+	}, {
+		method: http.MethodDelete, path: "/api/v1/reviewers/{reviewerId}", id: "deleteReviewer", tag: "reviews",
+		summary:    "Delete a custom reviewer and keep its past reviews",
+		pathParams: []any{controllers.ReviewerIDParam{}},
+		resps: []respUnit{
+			{http.StatusNoContent, nil},
+			{http.StatusAccepted, controllers.ReviewerProposalEnvelope{}},
+			{http.StatusForbidden, envelope.APIError{}},
+			{http.StatusConflict, envelope.APIError{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}, {
+		method: http.MethodGet, path: "/api/v1/projects/{id}/reviewers", id: "listProjectReviewers", tag: "projects",
+		summary:    "List a project's built-in reviewer and the custom reviewers it owns or can turn on",
+		pathParams: []any{controllers.ProjectIDParam{}},
+		resps: []respUnit{
+			{http.StatusOK, controllers.ListProjectReviewersResponse{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}, {
+		method: http.MethodPut, path: "/api/v1/projects/{id}/reviewers/{reviewerId}", id: "setProjectReviewer", tag: "projects",
+		summary:    "Turn a custom reviewer on or off in a project and set when it runs",
+		pathParams: []any{controllers.ProjectIDParam{}, controllers.ReviewerIDParam{}},
+		reqBody:    controllers.SetProjectReviewerRequest{},
+		resps:      append([]respUnit{{http.StatusOK, controllers.ProjectReviewerResponse{}}, {http.StatusAccepted, controllers.ReviewerProposalEnvelope{}}}, errs...),
+	}, {
+		method: http.MethodGet, path: "/api/v1/reviewers/proposals", id: "listReviewerProposals", tag: "reviews",
+		summary: "List the reviewer changes agents asked for that wait for the user",
+		resps: []respUnit{
+			{http.StatusOK, controllers.ListReviewerProposalsResponse{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}, {
+		method: http.MethodGet, path: "/api/v1/reviewers/proposals/{proposalId}", id: "getReviewerProposal", tag: "reviews",
+		summary:    "Get a proposed reviewer change and its state",
+		pathParams: []any{controllers.ReviewerProposalIDParam{}},
+		resps: []respUnit{
+			{http.StatusOK, controllers.ReviewerProposalEnvelope{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}, {
+		method: http.MethodPost, path: "/api/v1/reviewers/proposals/{proposalId}/approve", id: "approveReviewerProposal", tag: "reviews",
+		summary:    "Make a proposed reviewer change; refused for agents",
+		pathParams: []any{controllers.ReviewerProposalIDParam{}},
+		resps: []respUnit{
+			{http.StatusOK, controllers.ReviewerProposalEnvelope{}},
+			{http.StatusBadRequest, envelope.APIError{}},
+			{http.StatusForbidden, envelope.APIError{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusConflict, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}, {
+		method: http.MethodPost, path: "/api/v1/reviewers/proposals/{proposalId}/decline", id: "declineReviewerProposal", tag: "reviews",
+		summary:    "Decline a proposed reviewer change; refused for agents",
+		pathParams: []any{controllers.ReviewerProposalIDParam{}},
+		resps: []respUnit{
+			{http.StatusOK, controllers.ReviewerProposalEnvelope{}},
+			{http.StatusBadRequest, envelope.APIError{}},
+			{http.StatusForbidden, envelope.APIError{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusConflict, envelope.APIError{}},
 			{http.StatusInternalServerError, envelope.APIError{}},
 			{http.StatusNotImplemented, envelope.APIError{}},
 		},
@@ -4655,6 +4785,44 @@ func reviewOperations() []operation {
 			},
 		},
 		{
+			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/reviews/skip", id: "skipReviewer", tag: "reviews",
+			summary:    "Continue a worker's open review rounds without one reviewer",
+			pathParams: []any{controllers.SessionIDParam{}},
+			reqBody:    controllers.SkipReviewRequest{},
+			resps: []respUnit{
+				{http.StatusOK, controllers.ListReviewsResponse{}},
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusUnprocessableEntity, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/reviews/retry", id: "retryReviewers", tag: "reviews",
+			summary:         "Run reviewers that failed, were skipped or were cancelled again, in a new round",
+			pathParams:      []any{controllers.SessionIDParam{}},
+			reqBody:         controllers.RetryReviewRequest{},
+			optionalReqBody: true,
+			resps: []respUnit{
+				{http.StatusOK, controllers.ListReviewsResponse{}},
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusUnprocessableEntity, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/reviews/release", id: "releaseReviewFeedback", tag: "reviews",
+			summary:    "End a worker's open review rounds now and send it the feedback so far",
+			pathParams: []any{controllers.SessionIDParam{}},
+			resps: []respUnit{
+				{http.StatusOK, controllers.ListReviewsResponse{}},
+				{http.StatusUnprocessableEntity, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
 			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/reviews/kill", id: "killReviewSession", tag: "reviews",
 			summary:    "Archive a worker's reviewer and hide its surface while retaining history",
 			pathParams: []any{controllers.SessionIDParam{}},
@@ -4686,6 +4854,14 @@ func reviewOperations() []operation {
 				{http.StatusBadRequest, envelope.APIError{}},
 				{http.StatusUnprocessableEntity, envelope.APIError{}},
 				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodGet, path: "/api/v1/reviewers/capabilities", id: "listReviewerCapabilities", tag: "reviews",
+			summary: "List which optional permissions each reviewer agent can enforce",
+			resps: []respUnit{
+				{http.StatusOK, controllers.ListReviewerCapabilitiesResponse{}},
 				{http.StatusNotImplemented, envelope.APIError{}},
 			},
 		},

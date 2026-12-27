@@ -83,6 +83,7 @@ import { SessionBackgroundTasks } from "../BackgroundTasks";
 import { HostReconnectingEmpty } from "../HostOfflineStatus";
 import { useConnectorRestartStore, type ReadyConnector } from "../../stores/connector-restart-store";
 import { ChatConnectorsMenu } from "./ChatConnectorsMenu";
+import { ReviewerProposalDock } from "../ReviewerProposalCard";
 import { ConnectorProposalDock, connectorAskIn } from "./ConnectorProposalDock";
 import { SessionRestoreComposerRow, useSessionRestoreInFlight } from "../SessionRestoreComposerRow";
 import type { BackgroundTask } from "../../hooks/useBackgroundTasks";
@@ -1514,6 +1515,7 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 				onResumeAgent={handleResumeAgent}
 				connectorsMenu={connectorsMenu}
 				connectorDock={connectorDock}
+				reviewerDock={<ReviewerProposalDock sessionId={session.id} hostId={hostId} />}
 				goalDock={<ChatGoalBar goal={goal} />}
 				resumingAgent={commands.resumingAgent || (renderSnapshot.controller.state === "hibernated" && controllerBusy)}
 				resumeError={commands.resumeError ?? controllerResumeError}

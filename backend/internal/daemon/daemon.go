@@ -108,6 +108,8 @@ import (
 	projectsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/project"
 	prpreviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/prpreview"
 	reportsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/report"
+	reviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/review"
+	reviewersvc "github.com/aoagents/agent-orchestrator/backend/internal/service/reviewer"
 	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/sessionimport"
 	settingssvc "github.com/aoagents/agent-orchestrator/backend/internal/service/settings"
@@ -1079,6 +1081,9 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	// go together, and Chat feedback parks in the queue for the user's message.
 	lcStack.LCM.SetBatchWindow(2 * time.Second)
 	lcStack.LCM.SetChatQueue(chatSvc)
+	lcStack.LCM.SetInputAdmission(sessMgr.AdmitAutomaticInput)
+	sessMgr.SetWorkerFeedbackFlush(lcStack.LCM.FlushFeedback)
+	chatSvc.SetWorkerLimit(sessMgr.AdmitAutomaticInput, sessMgr.StartWaitingWorker)
 	chatSvc.SetDraftClearedHook(lcStack.LCM.KickFeedback)
 	// Lifecycle reactions deliberately do not hold Session Manager's input
 	// lease: they reach the agent through sessMgr.Send, which leases its own
@@ -1721,6 +1726,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		DesktopWorkspaces:  sessionSvc,
 		PRs:                prActions,
 		Reviews:            reviewSvc,
+		Reviewers:          reviewersvc.New(store, reviewSvc.CapabilitySupport),
 		AutoReview:         autoReview,
 		Notifications:      notifier,
 		Reports:            reportSvc,
@@ -1959,6 +1965,14 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		}
 		done := make(chan struct{})
 		startupReconcileDone = done
+		roundsDone := make(chan struct{})
+		lcStack.reviewRoundsDone = roundsDone
+		go func() {
+			defer sentryobs.RecoverBackground()
+			defer close(roundsDone)
+			<-done
+			<-reviewSvc.StartRounds(ctx, reviewsvc.DefaultRoundInterval)
+		}()
 		go func() {
 			defer sentryobs.RecoverBackground()
 			defer close(done)
@@ -2021,6 +2035,15 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 					chatSvc.RefreshStaleEndpoints(ctx)
 				}
 			}
+		}()
+		go func() {
+			defer sentryobs.RecoverBackground()
+			select {
+			case <-done:
+			case <-ctx.Done():
+				return
+			}
+			sessMgr.RunWorkerQueue(ctx)
 		}()
 		go func() {
 			defer sentryobs.RecoverBackground()
@@ -2168,6 +2191,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	// runs before the cancel: a non-signal exit path would hang otherwise.
 	// stop only cancels workers; deferred stopSignals keeps a second automatic
 	// SIGTERM from terminating the process while installer restoration runs.
+	reviewSvc.FreezeRounds()
 	stop()
 	if usageLimitResumeDone != nil {
 		<-usageLimitResumeDone
@@ -2370,7 +2394,7 @@ func (d reportSemanticDelivery) Submit(ctx context.Context, id domain.SessionID,
 			return delivered, nil
 		}
 	}
-	if errors.Is(err, sessionmanager.ErrComposerBusy) {
+	if errors.Is(err, sessionmanager.ErrComposerBusy) || errors.Is(err, sessionmanager.ErrWorkerLimit) {
 		return "", errors.Errorf("%w: %w", reportsvc.ErrOrchestratorBusy, err)
 	}
 	if errors.Is(err, sessionmanager.ErrPromptSubmissionUnobserved) || (err != nil && strings.Contains(err.Error(), "prompt submission was not observed")) {

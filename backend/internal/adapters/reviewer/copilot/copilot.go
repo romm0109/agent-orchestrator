@@ -66,6 +66,17 @@ func (r *Reviewer) InvalidateBinaryResolution() {
 
 var _ ports.Reviewer = (*Reviewer)(nil)
 var _ ports.ReviewerCanceller = (*Reviewer)(nil)
+var _ ports.ReviewerCapabilityProvider = (*Reviewer)(nil)
+
+// ReviewCapabilitySupport explains why Copilot offers no optional permission.
+func (r *Reviewer) ReviewCapabilitySupport() ports.ReviewerCapabilitySupport {
+	return ports.ReviewerCapabilitySupport{
+		Commands:    ports.ReviewerCapabilityStatus{Reason: "Copilot's rules match only the start of a command, so it can't be held to the exact commands you list."},
+		LiveTesting: ports.ReviewerCapabilityStatus{Reason: "Copilot signs in with your GitHub account, which a live tester must not have."},
+		Web:         ports.ReviewerCapabilityStatus{Reason: "Copilot can open web pages but has no web search Orchestrator can turn on by itself."},
+		MCP:         ports.ReviewerCapabilityStatus{Reason: "Orchestrator hasn't confirmed that Copilot enforces this."},
+	}
+}
 
 // PreLaunch installs only the AO-owned custom-agent profile. Reviewer panes do
 // not use worker lifecycle hooks, so this must not create .github/hooks/ao.json.

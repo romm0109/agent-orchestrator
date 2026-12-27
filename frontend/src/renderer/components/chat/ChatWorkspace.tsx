@@ -662,6 +662,7 @@ export interface ChatWorkspaceProps {
 	onResumeAgent?: () => void | Promise<unknown>;
 	connectorsMenu?: (fullscreenSurface: HTMLElement | null) => ReactNode;
 	connectorDock?: ReactNode;
+	reviewerDock?: ReactNode;
 	goalDock?: ReactNode;
 	resumingAgent?: boolean;
 	resumeError?: string;
@@ -1123,6 +1124,7 @@ function ChatWorkspaceContent({
 	onResumeAgent,
 	connectorsMenu,
 	connectorDock,
+	reviewerDock,
 	goalDock,
 	resumingAgent,
 	resumeError,
@@ -3399,6 +3401,7 @@ function ChatWorkspaceContent({
 											{emptyChatHeading}
 										</h1>
 									) : null}
+									{reviewerDock}
 									{connectorDock}
 									{goalDock}
 									<McpServerBanner

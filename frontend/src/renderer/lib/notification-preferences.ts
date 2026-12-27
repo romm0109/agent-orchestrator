@@ -23,6 +23,7 @@ export const NOTIFICATION_KINDS = [
 	{ id: "agent_failed", types: ["agent_failed"] },
 	{ id: "pr_opened", types: ["pr_opened"] },
 	{ id: "review_completed", types: ["review_completed"] },
+	{ id: "review_incomplete", types: ["review_incomplete"] },
 	{ id: "review_changes", types: ["review_changes_requested", "review_feedback"] },
 	{ id: "ready_to_merge", types: ["ready_to_merge"] },
 	{ id: "merge_requests", types: ["merge_requested", "merge_request_merged", "merge_request_rejected"] },

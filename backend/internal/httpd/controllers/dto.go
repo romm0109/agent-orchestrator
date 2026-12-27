@@ -2333,7 +2333,7 @@ type OrchestratorIDParam struct {
 
 // ReviewSessionIDParam is the {reviewSessionID} path parameter for reviewer-owned routes.
 type ReviewSessionIDParam struct {
-	ID string `path:"reviewSessionID" description:"Reviewer session identifier, currently the per-harness review row id."`
+	ID string `path:"reviewSessionID" description:"Reviewer session identifier, currently the per-reviewer review row id."`
 }
 
 // ReviewIDParam identifies a durable reviewer-owned conversation.
@@ -3242,7 +3242,7 @@ type NotificationResponse struct {
 	SessionID string    `json:"sessionId"`
 	ProjectID string    `json:"projectId"`
 	PRURL     string    `json:"prUrl"`
-	Type      string    `json:"type" enum:"needs_input,ready_to_merge,pr_merged,pr_closed_unmerged,review_completed,review_changes_requested,orchestrator_message,turn_finished"`
+	Type      string    `json:"type" enum:"needs_input,ready_to_merge,pr_merged,pr_closed_unmerged,review_completed,review_changes_requested,orchestrator_message,turn_finished,review_incomplete"`
 	Title     string    `json:"title"`
 	Body      string    `json:"body"`
 	Status    string    `json:"status" enum:"unread,read" description:"Seen state. unread means the user has not seen it yet: opening the notification panel, viewing its session, or AO resolving it reads it."`
@@ -5533,6 +5533,7 @@ func capabilityNames(caps ports.ChatCapabilities) []string {
 type TriggerReviewRequest struct {
 	Harness            domain.ReviewerHarness       `json:"harness,omitempty" enum:"claude-code,codex,copilot,cursor,kilocode,opencode,opencode-v2,kiro,pi,agy,devin,droid,kimi,kimchi,muse,amp,aider,grok,crush,auggie,cline,autohand"`
 	AgentConfig        domain.AgentConfig           `json:"agentConfig,omitempty"`
+	Reviewer           string                       `json:"reviewer,omitempty" description:"Custom reviewer to run, by id or name. It must be turned on in the session's project, and brings its own agent settings, so it cannot be combined with harness or agentConfig. Omit for the built-in reviewer."`
 	InterfaceMode      domain.ReviewerInterfaceMode `json:"interfaceMode,omitempty" enum:"chat,tui"`
 	PRURL              string                       `json:"prUrl,omitempty" description:"Restrict the pass to this pull request, attaching it to the session first if AO does not track it yet (never from another active session). Omit to review every eligible PR on the session."`
 	RequesterSessionID domain.SessionID             `json:"requesterSessionId,omitempty" description:"Agent session that requested the pass and should receive its final outcome."`

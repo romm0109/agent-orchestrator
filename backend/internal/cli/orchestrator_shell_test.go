@@ -78,6 +78,8 @@ var orchestratorSafeFlags = []string{
 	// Setup hooks: the daemon refuses them from a V2 agent (ORCHESTRATOR_ACCESS_USER_ONLY).
 	"orchestrator set-config --post-create", "orchestrator set-config --pre-remove",
 	"project set-config --post-create", "project set-config --pre-remove",
+	// A command a reviewer may run: the daemon saves it from an agent only once the user approves.
+	"reviewer add --command", "reviewer set --command",
 	// A review run's id and text, and the name of an agent.
 	"review submit --run", "review submit --body-json", "spawn --harness",
 }

@@ -35,7 +35,7 @@ func (c *deliveryCheck) check(_ context.Context, _ domain.SessionID, clientMessa
 	return false, "", nil
 }
 
-func (c *deliveryCheck) dropped(_ context.Context, _ domain.SessionID, clientMessageID string) error {
+func (c *deliveryCheck) dropped(_ context.Context, _ domain.SessionID, clientMessageID, _ string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.droppedIDs = append(c.droppedIDs, clientMessageID)

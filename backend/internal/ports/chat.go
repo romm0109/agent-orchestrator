@@ -634,6 +634,9 @@ type MessageDeliveryOptions struct {
 	SenderSessionID string
 	SenderName      string
 	AuthoredByUser  bool
+	// Automatic marks input no person or session sent just now, such as a
+	// scheduled automation prompt.
+	Automatic bool `json:"-"`
 }
 
 // MessageDeliveryState is what AO knows about a message it accepted for a

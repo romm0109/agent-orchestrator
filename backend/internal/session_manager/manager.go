@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -161,6 +162,9 @@ var (
 	// submit both as one prompt (#5711). The API maps it to a retryable 409; the
 	// caller retries once the operator submits or discards their draft.
 	ErrComposerBusy = ports.ErrComposerBusy
+	// ErrWorkerLimit means automatic input for an idle worker has to wait for a
+	// place under its project's worker limit; retry it later.
+	ErrWorkerLimit = errors.New("session: the project's worker limit is reached")
 	// ErrDeliveryUnconfirmed means the prompt was written to the pane, but the
 	// harness never confirmed that the agent became active before the
 	// confirmation budget was exhausted (e.g. trailing Enter absorbed or dropped).
@@ -481,6 +485,7 @@ type Manager struct {
 	chatUsageRoute      ChatUsageRouteRecorder
 	chatRouteMu         sync.Mutex
 	chatRouteSeq        map[domain.SessionID]uint64
+	places              *workerPlaces
 	usageFlusher        UsageFlusher
 	importArchive       ImportArchiveRefresher
 	branchStates        BranchStateRecorder
@@ -1415,6 +1420,7 @@ func New(d Deps) *Manager {
 		logger:                    d.Logger,
 		terminateOnPRMergeDefault: d.TerminateOnPRMerge,
 		workspaceGates:            make(map[domain.ProjectID]*sync.Mutex),
+		places:                    newWorkerPlaces(),
 	}
 	if m.clock == nil {
 		// UTC so spawn-stamped CreatedAt/UpdatedAt match every other session
@@ -1466,6 +1472,7 @@ func New(d Deps) *Manager {
 // materialization fails the still-seed row is deleted outright; a later failure
 // parks the row as terminated and rolls back what was built.
 func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result domain.SessionRecord, promptSize, systemPromptSize int, resultErr error) {
+	var startPlace *workerStartPlace
 	m.noteTaskSpawnActivity()
 	// The Setup-extended budget is a child of ctx that expires just before it,
 	// so a stage killed by that deadline returns while ctx itself is still live.
@@ -1811,8 +1818,23 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		}
 	}
 
+	// A queued worker launches into the row it was given when it began to wait.
+	queued := queuedStartFrom(ctx)
+	hold := false
+	if queued == nil {
+		startPlace, hold, err = m.admitWorkerStart(ctx, cfg, project.Config.MaxWorkers)
+		if err != nil {
+			return domain.SessionRecord{}, 0, 0, errors.Errorf("spawn: %w", err)
+		}
+		defer func() { startPlace.finish(resultErr == nil) }()
+	}
+	if hold {
+		asyncChat = mode == domain.SessionModeChat
+		cfg.Async = asyncChat
+	}
+
 	var prep *taskPreparation
-	if cfg.AutomationRunID == nil && cfg.Branch == "" {
+	if queued == nil && !hold && cfg.AutomationRunID == nil && cfg.Branch == "" {
 		prep = m.claimTaskPreparation(cfg.TaskPreparation, cfg.ProjectID)
 		if prep != nil {
 			if err := m.settleTaskAgent(ctx, prep); err != nil {
@@ -1822,10 +1844,13 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		}
 	}
 	var rec domain.SessionRecord
-	if prep != nil {
+	switch {
+	case queued != nil:
+		rec = *queued
+	case prep != nil:
 		rec = prep.record
-	} else {
-		seed := m.seedRecord(cfg, project.Config, m.clock())
+	default:
+		seed := m.seedRecord(ctx, cfg, project.Config, m.clock())
 		seed.StartedByUser = startedByUser(ctx, cfg)
 		seed.Metadata.Model = resolvedSelection.Model
 		seed.Metadata.Effort = resolvedSelection.Effort
@@ -1840,7 +1865,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		}
 		// Visible from its first row: without this, a view that opens the session
 		// before beginAsyncChatSpawn reads a ready session with no controller.
-		if asyncChat {
+		if asyncChat || hold {
 			seed.ProvisionState = domain.SessionProvisionProvisioning
 		}
 		if cfg.ClientRequestID != "" {
@@ -1871,6 +1896,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		}
 	}
 	id := rec.ID
+	startPlace.bind(id)
 	earlyAccountMatched := m.hasMatchingEarlyAccount(prep, id, cfg.Harness, cfg.AgentAccountID, project.Config.Env)
 	if (m.agentAccounts != nil || cfg.AgentAccountID != "") && !earlyAccountMatched {
 		err := ports.ErrAgentAccountUnknown
@@ -1940,6 +1966,18 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	}
 	promptBytes := len(prompt)
 	systemPromptBytes := len(systemPrompt)
+	if hold {
+		if agentConfig.Model != "" && !explicitModel {
+			cfg.ModelFromSettings = true
+		}
+		if err := m.holdWorkerStart(ctx, cfg, rec, appendAttachmentReferences(prompt, spawnAttachmentRefs(cfg.Attachments))); err != nil {
+			m.cleanupArtifactDir(id)
+			m.rollbackSpawnSeedRowAfterFailure(ctx, id)
+			return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrSpawnCreate, err)
+		}
+		rec, err = m.getRecord(ctx, id)
+		return rec, promptBytes, systemPromptBytes, err
+	}
 	earlyAgent := false
 	var systemPromptFile string
 	if prep != nil {
@@ -1986,7 +2024,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 				return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrWorkspaceCreate, err)
 			}
 		}
-		seed := m.seedRecord(cfg, project.Config, m.clock())
+		seed := m.seedRecord(ctx, cfg, project.Config, m.clock())
 		seed.ID = id
 		seed.StartedByUser = startedByUser(ctx, cfg)
 		seed.Metadata.ArtifactDir = artifactDir
@@ -2065,6 +2103,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 			preparation:       prep,
 			earlyAgent:        earlyAgent,
 			releaseHarness:    releaseHarness,
+			queued:            queued != nil,
 		})
 		if err == nil {
 			releaseHarness = nil // background start now owns the installer guard
@@ -2171,7 +2210,13 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 			m.rollbackSeedSpawnWorkspace(ctx, rec, ws, workspaceProject, false, false)
 			return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrSpawnAttachments, err)
 		}
-		refs, err := m.writeSpawnAttachments(ctx, id, ws.Path, cfg.Attachments)
+		var refs []string
+		if queued != nil {
+			// The files were stored when the worker began to wait.
+			refs, err = spawnAttachmentRefs(cfg.Attachments), m.restoreAttachments(ctx, id, ws)
+		} else {
+			refs, err = m.writeSpawnAttachments(ctx, id, ws.Path, cfg.Attachments)
+		}
 		if err != nil {
 			m.rollbackSeedSpawnWorkspace(ctx, rec, ws, workspaceProject, false, false)
 			return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrSpawnAttachments, err)
@@ -3923,7 +3968,9 @@ func sessionPrefix(project domain.ProjectRecord) string {
 // row when nothing observable has landed yet (seed state) via rollbackSpawn or
 // rollbackSpawnSeedRow.
 func (m *Manager) markSpawnFailedTerminated(ctx context.Context, id domain.SessionID) {
-	_ = m.lcm.MarkTerminated(ctx, id)
+	if queuedStartFrom(ctx) == nil {
+		_ = m.lcm.MarkTerminated(ctx, id)
+	}
 	m.cleanupSystemPromptDir(id)
 }
 
@@ -3950,6 +3997,9 @@ func (m *Manager) markSpawnFailedTerminatedWithoutWorkspace(ctx context.Context,
 // rows still in seed state; if the row has progressed or the delete itself
 // fails, fall back to parking it terminated so a phantom row never looks live.
 func (m *Manager) rollbackSpawnSeedRow(ctx context.Context, id domain.SessionID) {
+	if queuedStartFrom(ctx) != nil {
+		return // a queued worker's row and request stay for a retry
+	}
 	if deleted, err := m.store.DeleteSession(ctx, id); err == nil && deleted {
 		m.forgetSerializedInput(id)
 		m.cleanupSystemPromptDir(id)
@@ -5146,6 +5196,9 @@ func (m *Manager) resumeAgentWithMode(ctx context.Context, id domain.SessionID, 
 		return RestoreResult{}, errors.Errorf("resume agent %s: %w", id, ErrResumeInProgress)
 	}
 	if rec.ProvisionState == domain.SessionProvisionFailed {
+		if result, retried, err := m.retryQueuedStart(ctx, rec); retried || err != nil {
+			return result, err
+		}
 		result, handedOff, err := m.retryFailedChatSpawn(ctx, rec, releaseHarness)
 		if handedOff {
 			releaseHarness = nil
@@ -7189,7 +7242,7 @@ func (m *Manager) SendWithClientMessageID(ctx context.Context, id domain.Session
 // bot owns goes to Chat without being deferred across an interface switch.
 func (m *Manager) SendAutomationPrompt(ctx context.Context, id domain.SessionID, message, clientMessageID, automationName, ownerID string) error {
 	if ownerID == "" {
-		return m.send(ctx, id, message, clientMessageID, ports.MessageDeliveryOptions{InteractionAt: m.clock(), SenderName: automationName})
+		return m.send(ctx, id, message, clientMessageID, ports.MessageDeliveryOptions{InteractionAt: m.clock(), SenderName: automationName, Automatic: true})
 	}
 	if store, ok := m.store.(interfaceTransitionStore); ok {
 		if _, active, err := store.GetActiveSessionInterfaceTransition(ctx, id); err != nil {
@@ -7198,7 +7251,11 @@ func (m *Manager) SendAutomationPrompt(ctx context.Context, id domain.SessionID,
 			return ErrInterfaceTransitionInProgress
 		}
 	}
-	_, handled, err := m.sendChat(ctx, id, message, clientMessageID, ports.MessageDeliveryOptions{InteractionAt: m.clock(), ExpectedOwnerID: ownerID, SenderName: automationName})
+	options := ports.MessageDeliveryOptions{InteractionAt: m.clock(), ExpectedOwnerID: ownerID, SenderName: automationName, Automatic: true}
+	if held, err := m.holdWorkerMessage(ctx, id, message, clientMessageID, options); err != nil || held {
+		return err
+	}
+	_, handled, err := m.sendChat(ctx, id, message, clientMessageID, options)
 	if err != nil {
 		return err
 	}
@@ -7227,6 +7284,9 @@ func (m *Manager) SendSemantic(ctx context.Context, id domain.SessionID, message
 	}
 	if !ok {
 		return "", ErrNotFound
+	}
+	if !m.AdmitAutomaticInput(ctx, id, false) {
+		return "", errors.Errorf("send %s: %w", id, ErrWorkerLimit)
 	}
 	if domain.NormalizeSessionMode(rec.Mode) == domain.SessionModeChat {
 		turnID, handled, sendErr := m.sendChat(ctx, id, message, clientMessageID, ports.MessageDeliveryOptions{})
@@ -7506,6 +7566,11 @@ func (m *Manager) sendWithConfirmationStop(
 	if queued, err := m.queueDuringInterfaceTransition(ctx, id, message, clientMessageID, options); err != nil {
 		return "", errors.Errorf("send %s: interface transition: %w", id, err)
 	} else if queued {
+		return ports.MessageDeliveryQueued, nil
+	}
+	if held, err := m.holdWorkerMessage(ctx, id, message, clientMessageID, options); err != nil {
+		return "", errors.Errorf("send %s: worker limit: %w", id, err)
+	} else if held {
 		return ports.MessageDeliveryQueued, nil
 	}
 	// Chat mode has no pane to type into, so it does not go through the messenger
@@ -8270,12 +8335,31 @@ func seedRecord(cfg ports.SpawnConfig, projectConfig domain.ProjectConfig, now t
 	return seedRecordWithDefault(cfg, projectConfig, nil, now)
 }
 
-func (m *Manager) seedRecord(cfg ports.SpawnConfig, projectConfig domain.ProjectConfig, now time.Time) domain.SessionRecord {
+// projectReviewerStore is optional so stores without custom reviewers work.
+type projectReviewerStore interface {
+	ListProjectReviewers(ctx context.Context, id domain.ProjectID) (map[string]domain.ReviewerMode, error)
+}
+
+func (m *Manager) seedRecord(ctx context.Context, cfg ports.SpawnConfig, projectConfig domain.ProjectConfig, now time.Time) domain.SessionRecord {
 	var globalDefault *bool
 	if m != nil {
 		globalDefault = m.terminateOnPRMergeDefault
+		projectConfig.AutoReview = projectConfig.AutoReview || m.hasAutomaticReviewer(ctx, cfg.ProjectID)
 	}
 	return seedRecordWithDefault(cfg, projectConfig, globalDefault, now)
+}
+
+func (m *Manager) hasAutomaticReviewer(ctx context.Context, id domain.ProjectID) bool {
+	store, ok := m.store.(projectReviewerStore)
+	if !ok || id == "" {
+		return false
+	}
+	modes, err := store.ListProjectReviewers(ctx, id)
+	if err != nil {
+		slog.Default().WarnContext(ctx, "session: list the project's reviewers", "project", id, "err", err)
+		return false
+	}
+	return slices.Contains(slices.Collect(maps.Values(modes)), domain.ReviewerModeAutomatic)
 }
 
 func defaultSessionBranch(id domain.SessionID, kind domain.SessionKind, prefix, branchNamespace string) string {

@@ -47,6 +47,8 @@ Natural-language-to-command mappings for common Orchestrator tasks.
 | Get an independent / adversarial review of a worker's implementation PR | `ao review trigger` (inside the owning worker), or `ao review trigger <worker-session-id>` |
 | Review someone else's PR | Use a normal worker with a `--no-takeover --review` claim and submit the requested provider review directly |
 | Inspect, cancel, or rerun a review | `ao review ls [session-id]`, `ao review cancel [session-id]`, or `ao review trigger [session-id] --rerun` |
+| Stop waiting for one reviewer, or send the held feedback now | `ao review skip [session-id] --reviewer <name>`, or `ao review release [session-id]` |
+| Ask again for reviews that failed | `ao review retry [session-id]` |
 | Configure a project's default branch or model | `ao project set-config <id> --default-branch <branch> --model <model>` |
 | Read or update project rules / instructions (worker or orchestrator) | `ao project get <id> --json`, then `ao project set-config <id> --agent-rules "<text>" --orchestrator-rules "<text>"` |
 | Bring a repository's Conductor scripts, env, or prompt over | Read [commands/conductor.md](commands/conductor.md); then `ao project set-config` |

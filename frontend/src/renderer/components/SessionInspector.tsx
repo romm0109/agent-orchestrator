@@ -21,6 +21,7 @@ import { useSettings } from "../hooks/useSettings";
 import { useOrchestratorV2Cached } from "../hooks/useOrchestratorMode";
 import { DevicePanel, useSessionDeviceOn } from "./DevicePanel";
 import { AppLink } from "./AppLink";
+import { ReviewRounds, RunReviewerMenu } from "./review/ReviewRounds";
 import { buildReviewBlocks, type ReviewComment, type ReviewPRBlock } from "../lib/review-comments";
 import { reviewCommentsWorkerMessage, reviewCommentWorkerMessage } from "../../../../packages/shared/review/review-messages";
 import { ReviewCommentsSection, type ReviewCommentActions } from "./review/ReviewComments";
@@ -158,14 +159,17 @@ import type { MessageKey } from "../i18n";
 import { usesPreviewWorkspaceData as usePreviewData } from "../lib/preview-mode";
 import {
 	openReviewStatesFor,
+	combinedFromStatus,
 	reviewIsRunning,
 	reviewPhase,
 	reviewPhaseRun,
 	reviewRunDisabled,
+	reviewRunIsActive,
 	sessionReviewsQueryOptions,
 	sessionReviewsQueryKey,
 	type PRReviewState,
 	type ReviewRunFacts,
+	type ReviewsResponse,
 } from "../lib/session-reviews";
 import type { CloudCpAOReviewRun, CloudCpProjectRepo, CloudCpSession, CloudCpSessionReviewState, CloudCpPullRequestSummary } from "../lib/cloud-cp";
 import { pullRequestDragProps } from "../lib/reference-drag";
@@ -2837,7 +2841,7 @@ function LocalReviewsSection({
 	const workspaceKey = workspaceQueryKeyForHost(hostId);
 	const reviewsKey = sessionReviewsQueryKey(session.id, hostId);
 	const reviewsEnabled = hasPr || session.autoReviewEnabled === true;
-	const [rerunConfirmation, setRerunConfirmation] = useState<{ ownerKey: string; heads: string } | null>(null);
+	const [rerunConfirmation, setRerunConfirmation] = useState<{ ownerKey: string; heads: string; reviewer?: string } | null>(null);
 	const reviewsQuery = useQuery(
 		sessionReviewsQueryOptions(session, reviewsEnabled, undefined, hostId),
 	);
@@ -2926,7 +2930,7 @@ function LocalReviewsSection({
 		},
 	});
 	const triggerReview = useMutation({
-		mutationFn: async ({ ownerKey, rerun = false }: { ownerKey: string; rerun?: boolean }) => {
+		mutationFn: async ({ ownerKey, rerun = false, reviewer }: { ownerKey: string; rerun?: boolean; reviewer?: string }) => {
 			// Keep agent/model/effort overrides scoped to this pass; the daemon selects the surface.
 			const reviewerConfig = reviewerModel || reviewerMode || reviewerEffort
 				? { ...(reviewerModel ? { model: reviewerModel } : {}), ...(reviewerMode ? { mode: reviewerMode } : {}), ...(reviewerEffort ? { effort: reviewerEffort } : {}) }
@@ -2934,22 +2938,27 @@ function LocalReviewsSection({
 			const selectedHarness = reviewerOverride || undefined;
 			const { data, error, response } = await clientForSessionHost(hostId).POST("/api/v1/sessions/{sessionId}/reviews/trigger", {
 				params: { path: { sessionId: session.id } },
-				body: { ...(selectedHarness ? { harness: selectedHarness } : {}), ...(reviewerConfig ? { agentConfig: reviewerConfig } : {}), ...(rerun ? { rerun: true } : {}) },
+				body: {
+					...(reviewer ? { reviewer } : { ...(selectedHarness ? { harness: selectedHarness } : {}), ...(reviewerConfig ? { agentConfig: reviewerConfig } : {}) }),
+					...(rerun ? { rerun: true } : {}),
+				},
 			});
 			if (error) throw apiErrorException(error, t("inspector.unableStartReview"));
-			return { data, reused: response?.status === 200, rerun, ownerKey, reviewsKey, workspaceKey };
+			return { data, reused: response?.status === 200, rerun, reviewer, ownerKey, reviewsKey, workspaceKey };
 		},
 		onMutate: async () => {
 			await queryClient.cancelQueries({ queryKey: reviewsKey });
 			return { reviewsKey };
 		},
-		onSuccess: ({ data, reused, rerun, ownerKey, reviewsKey: requestReviewsKey, workspaceKey: requestWorkspaceKey }) => {
-			if (data) queryClient.setQueryData(requestReviewsKey, data);
+		onSuccess: ({ data, reused, rerun, reviewer, ownerKey, reviewsKey: requestReviewsKey, workspaceKey: requestWorkspaceKey }) => {
+			if (data) queryClient.setQueryData<ReviewsResponse>(requestReviewsKey, (current) => ({ activeReviewers: [], heldFeedback: [], ...current, ...data }));
 			void queryClient.invalidateQueries({ queryKey: requestReviewsKey });
 			void queryClient.invalidateQueries({ queryKey: requestWorkspaceKey });
 			if (ownerKey !== reviewerOwnerKey) return;
-			const started = data?.reviews?.some((review) => review.status === "running" && review.latestRun);
-			if (!started && reused && !rerun) setRerunConfirmation({ ownerKey, heads: reviewHeads });
+			const started = data?.queued || data?.reviews?.some((review) => reviewer
+				? review.customRuns?.some((run) => run.profileId === reviewer && reviewRunIsActive(run.status))
+				: review.status === "running" && review.latestRun);
+			if (!started && reused && !rerun) setRerunConfirmation({ ownerKey, heads: reviewHeads, reviewer });
 		},
 		onError: (_error, _variables, context) => {
 			void queryClient.invalidateQueries({ queryKey: context?.reviewsKey ?? reviewsKey });
@@ -3159,6 +3168,10 @@ function LocalReviewsSection({
 				autoReviewDecision={reviewsQuery.data?.autoReviewDecision}
 				onKill={() => killReview.mutate()}
 				onTrigger={reviewNow}
+				onRunReviewer={(reviewer) => {
+					if (reviewer) triggerReview.mutate({ ownerKey: reviewerOwnerKey, reviewer });
+					else reviewNow();
+				}}
 				reviewerHandleId={reviewsQuery.data?.reviewerHandleId ?? ""}
 				reviewerSurface={reviewsQuery.data?.reviewerSurface}
 				reviewerActivityState={reviewsQuery.data?.reviewerActivityState}
@@ -3192,10 +3205,17 @@ function LocalReviewsSection({
 				onConfirm={() => {
 					if (rerunConfirmation?.ownerKey !== reviewerOwnerKey || rerunConfirmation.heads !== reviewHeads) return;
 					setRerunConfirmation(null);
-					triggerReview.mutate({ ownerKey: reviewerOwnerKey, rerun: true });
+					triggerReview.mutate({ ownerKey: reviewerOwnerKey, rerun: true, reviewer: rerunConfirmation.reviewer });
 				}}
 			/>
 
+			<ReviewRounds
+				heldFeedback={reviewsQuery.data?.heldFeedback ?? []}
+				hostId={hostId}
+				reviewStates={openReviewStates}
+				rounds={reviewsQuery.data?.rounds ?? []}
+				sessionId={session.id}
+			/>
 			<MergedReviewsSection
 				hostId={hostId}
 				githubPRs={openProviderPRs}
@@ -3545,6 +3565,7 @@ function cloudReviewsToLocal(
 			targetSha: review.targetSha,
 			title: review.title,
 			status: review.status,
+			combined: combinedFromStatus(review.status),
 			latestRun: convert(review.latestRun),
 			previousRun: convert(review.previousRun),
 		})),
@@ -3778,6 +3799,7 @@ function ReviewPanel({
 	reviewerEffort,
 	onReviewerOverrideChange,
 	onTrigger,
+	onRunReviewer,
 	onCancel,
 	onAutoReviewChange,
 	onKill,
@@ -3808,6 +3830,8 @@ function ReviewPanel({
 	reviewerEffort: string;
 	onReviewerOverrideChange: (next: ReviewerHarness | "", config: { model?: string; mode?: string; effort?: string }) => void;
 	onTrigger: () => void;
+	/** Runs one reviewer on its own; no id means the built-in one. Absent for Cloud. */
+	onRunReviewer?: (reviewer?: string) => void;
 	onCancel: () => void;
 	onAutoReviewChange: (enabled: boolean) => void;
 	isAutoReviewSaving: boolean;
@@ -4021,6 +4045,7 @@ function ReviewPanel({
 											: t("inspector.review.reviewNow")}
 								</Button>
 							)}
+							{onRunReviewer ? <RunReviewerMenu disabled={!hasOpenPR || isTriggering || isKilling} hostId={hostId} onRun={onRunReviewer} projectId={session.workspaceId} /> : null}
 							{showMore ? (
 								<DropdownMenu>
 									<DropdownMenuTrigger asChild>
@@ -4059,6 +4084,7 @@ function ReviewPanel({
 						activeHarness={activeReviewerHarness}
 						failed={Boolean(reviewFailure)}
 						hasOpenPR={hasOpenPR}
+						hasVerdict={openReviewStates.some((review) => (review.combined?.state ?? "not_reviewed") !== "not_reviewed")}
 						isCancelling={isCancelling}
 						lastCompleted={lastCompletedRun}
 						notice={notice ?? null}
@@ -4099,6 +4125,7 @@ function ReviewStatusLine({
 	activeHarness,
 	failed,
 	hasOpenPR,
+	hasVerdict,
 	isCancelling,
 	lastCompleted,
 	notice,
@@ -4110,6 +4137,7 @@ function ReviewStatusLine({
 	activeHarness: string;
 	failed: boolean;
 	hasOpenPR: boolean;
+	hasVerdict: boolean;
 	isCancelling: boolean;
 	/** The newest completed pass, which says when the PR was last reviewed. */
 	lastCompleted?: ReviewRunFacts;
@@ -4150,6 +4178,7 @@ function ReviewStatusLine({
 	if (notice) return <p className={cn(lineClass, "text-muted-foreground")} role="status">{notice}</p>;
 	if (failed) return <p className={cn(lineClass, "text-error")} role="status">{t("inspector.review.lastFailed")}</p>;
 	const lastReviewed = lastCompleted;
+	if (!lastReviewed && hasVerdict) return null;
 	if (!lastReviewed) return <p className={cn(lineClass, "text-muted-foreground")}>{t("inspector.review.notReviewedYet")}</p>;
 	return (
 		<p className={cn(lineClass, "text-muted-foreground")}>

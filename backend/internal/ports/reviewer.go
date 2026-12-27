@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 )
 
 // Reviewer is the contract a code-review adapter satisfies. It is deliberately
@@ -118,6 +119,49 @@ type ReviewerPromptReadinessProvider interface {
 	ReviewPromptReadinessHints(ctx context.Context) (PromptReadinessHints, error)
 }
 
+// ReviewerCapabilityStatus says whether a reviewer adapter can enforce one
+// optional permission. Reason explains an unavailable one to the user.
+type ReviewerCapabilityStatus struct {
+	Supported bool
+	Reason    string
+}
+
+// ReviewerCapabilitySupport is an adapter's answer for each optional
+// permission.
+type ReviewerCapabilitySupport struct {
+	Commands    ReviewerCapabilityStatus
+	LiveTesting ReviewerCapabilityStatus
+	Web         ReviewerCapabilityStatus
+	MCP         ReviewerCapabilityStatus
+}
+
+// Check returns why each wanted permission the agent can't enforce is
+// unavailable.
+func (s ReviewerCapabilitySupport) Check(wanted domain.ReviewerCapabilities) error {
+	var errs []error
+	for _, check := range []struct {
+		name   string
+		wanted bool
+		status ReviewerCapabilityStatus
+	}{
+		{"listed commands", len(wanted.Commands) > 0, s.Commands},
+		{"live testing", wanted.LiveTesting, s.LiveTesting},
+		{"web", wanted.Web, s.Web},
+		{"connected tools", wanted.MCP, s.MCP},
+	} {
+		if check.wanted && !check.status.Supported {
+			errs = append(errs, errors.Errorf("%s unavailable: %s", check.name, check.status.Reason))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// ReviewerCapabilityProvider is implemented by reviewer adapters confirmed to
+// enforce at least one optional permission. Every other reviewer offers none.
+type ReviewerCapabilityProvider interface {
+	ReviewCapabilitySupport() ReviewerCapabilitySupport
+}
+
 // ReviewSubmitHeredocDelimiter is the quoted here-document delimiter the review
 // prompt uses to pass review text to the GitHub review POST and to
 // `ao review submit`. Reviewer permission rules match commands ending in it.
@@ -162,8 +206,14 @@ type ReviewInvocation struct {
 	// merges under the reviewer command's own Env for the pane. Adapters that
 	// probe the CLI before launch use it so the probe sees what the pane sees.
 	ProjectEnv map[string]string
-	// WorkspacePath is the worker's checkout the reviewer reads.
+	// WorkspacePath is the checkout the reviewer reads: the worker's, or the
+	// reviewer's own when it runs project code.
 	WorkspacePath string
+	// Capabilities are the optional permissions the adapter must enforce.
+	Capabilities domain.ReviewerCapabilities
+	// ShellEnv must reach the shell commands of a reviewer with its own
+	// checkout, for a CLI that filters its commands' environment.
+	ShellEnv map[string]string
 	// DataDir is AO's owned state root. Reviewer prelaunch hooks may use it for
 	// profile installation but must not write outside AO/workspace boundaries.
 	DataDir string

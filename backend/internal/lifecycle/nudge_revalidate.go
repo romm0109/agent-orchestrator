@@ -78,13 +78,21 @@ func sigTagFromClientID(clientMessageID string) (string, bool) {
 // with another signature was sent for the same key since, that one stands.
 // Review-comment nudges are left alone: their Chat delivery is read back by a
 // deterministic id, which already treats a cancelled message as settled.
-func (m *Manager) QueuedNudgeDropped(ctx context.Context, _ domain.SessionID, clientMessageID string) error {
+//
+// A nudge dropped because a review round opened goes back to the held batch.
+func (m *Manager) QueuedNudgeDropped(ctx context.Context, id domain.SessionID, clientMessageID, text string) error {
 	key, ok := domain.PRNudgeKeyFromClientID(clientMessageID)
 	if !ok {
 		return nil
 	}
 	target, ok := parseNudgeKey(key)
-	if !ok || target.kind == "comment" || m.guard == nil {
+	if !ok || m.guard == nil {
+		return nil
+	}
+	if err := m.takeBackQueued(ctx, id, target, key, text); err != nil {
+		return err
+	}
+	if target.kind == "comment" {
 		return nil
 	}
 	tag, ok := sigTagFromClientID(clientMessageID)
@@ -131,14 +139,14 @@ func legacyReviewFeedbackClientID(key, sig string, attempt int) string {
 
 // nudgeTarget is a reaction key split into what it reacts to.
 type nudgeTarget struct {
-	kind   string // "ci", "merge-conflict", "review" or "comment"
+	kind   string // "ci", "merge-conflict", "review", "comment" or "finding"
 	prURL  string
-	detail string // the review id for "review", the comment id for "comment"
+	detail string // the review id for "review", the comment id for "comment", the run id for "finding"
 }
 
 // parseNudgeKey splits the keys applyPRObservation builds: "ci:<url>",
-// "merge-conflict:<url>", "review:<url>:<review id>" and
-// "comment:<url>:<comment id>". A PR URL contains colons, so the trailing id is
+// "merge-conflict:<url>", "review:<url>:<review id>",
+// "comment:<url>:<comment id>" and "finding:<url>:<run id>". A PR URL contains colons, so the trailing id is
 // split off at the last one.
 func parseNudgeKey(key string) (nudgeTarget, bool) {
 	kind, rest, ok := strings.Cut(key, ":")
@@ -148,7 +156,7 @@ func parseNudgeKey(key string) (nudgeTarget, bool) {
 	switch kind {
 	case "ci", "merge-conflict":
 		return nudgeTarget{kind: kind, prURL: rest}, true
-	case "review", "comment":
+	case "review", "comment", "finding":
 		i := strings.LastIndex(rest, ":")
 		if i <= 0 {
 			return nudgeTarget{}, false
@@ -167,6 +175,18 @@ func (m *Manager) QueuedNudgeStale(ctx context.Context, id domain.SessionID, cli
 	if !ok {
 		return false, "", nil
 	}
+	target, ok := parseNudgeKey(key)
+	if !ok {
+		return false, "", nil
+	}
+	if held, err := m.holdsQueued(ctx, id, key, target.kind); err != nil || held {
+		return held, "a review round holds it until every reviewer is done", err
+	}
+	return m.nudgeStale(ctx, id, key)
+}
+
+// nudgeStale reports whether the nudge behind key no longer applies to id.
+func (m *Manager) nudgeStale(ctx context.Context, id domain.SessionID, key string) (bool, string, error) {
 	target, ok := parseNudgeKey(key)
 	if !ok {
 		return false, "", nil

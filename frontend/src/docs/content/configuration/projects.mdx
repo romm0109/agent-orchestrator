@@ -57,6 +57,7 @@ ao project rm <project-id>
 | `orchestratorRulesFile` | Repository-relative instructions appended to orchestrator instructions. |
 | `reviewerRules` | Standing instructions for native reviewers. See [Reviewer rules](#reviewer-rules). |
 | `reviewerRulesFile` | Repository-relative instructions appended to reviewer instructions, read from the default branch. |
+| `liveTestInstructions` | How a live tester installs, starts, and signs in to the app, and which test accounts to use (16 KB at most). Never put production logins here. Used by custom reviewers with live testing. |
 | `reviewers` | Harness used for Orchestrator review runs, with optional `agentConfig`. Only the first entry runs. |
 | `trackerIntake` | Opt-in, read-only issue intake that can start workers. Also requires `AO_TRACKER_INTAKE=on` in the daemon environment. |
 | `containerReap` | Project-wide opt-out from Orchestrator's session-container cleanup (`{"disabled": true}`). |

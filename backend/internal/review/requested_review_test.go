@@ -3,11 +3,13 @@ package review
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
 const requestedPRURL = "https://github.com/o/r/pull/1"
@@ -510,14 +512,14 @@ func TestListRetiresAPassOnlyOverrideReviewerAfterItsPassEnds(t *testing.T) {
 	if _, err := eng.List(ctx, worker.ID); err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	codex, ok, err := store.GetReviewBySessionAndHarness(ctx, worker.ID, domain.ReviewerCodex)
+	codex, ok, err := store.GetReviewBySessionAndReviewer(ctx, worker.ID, domain.ReviewerKey{Harness: domain.ReviewerCodex})
 	if err != nil || !ok {
 		t.Fatalf("codex review row: ok=%v err=%v", ok, err)
 	}
 	if !codex.IsArchived || codex.ReviewerActivityState != domain.ActivityExited {
 		t.Fatalf("codex row = archived=%v state=%q, want retired", codex.IsArchived, codex.ReviewerActivityState)
 	}
-	claude, _, err := store.GetReviewBySessionAndHarness(ctx, worker.ID, domain.ReviewerClaudeCode)
+	claude, _, err := store.GetReviewBySessionAndReviewer(ctx, worker.ID, domain.ReviewerKey{Harness: domain.ReviewerClaudeCode})
 	if err != nil {
 		t.Fatalf("claude review row: %v", err)
 	}
@@ -534,7 +536,7 @@ func TestListRetiresAPassOnlyOverrideReviewerAfterItsPassEnds(t *testing.T) {
 	if !res.Created || res.ReviewerSurface.Harness != domain.ReviewerCodex || res.ReviewerSurface.ReviewID != codex.ID {
 		t.Fatalf("result = %+v, want a revived codex reviewer surface", res)
 	}
-	revived, _, err := store.GetReviewBySessionAndHarness(ctx, worker.ID, domain.ReviewerCodex)
+	revived, _, err := store.GetReviewBySessionAndReviewer(ctx, worker.ID, domain.ReviewerKey{Harness: domain.ReviewerCodex})
 	if err != nil {
 		t.Fatalf("revived codex review row: %v", err)
 	}
@@ -733,6 +735,117 @@ func TestListRetiredFallbackReportsSelectedHarness(t *testing.T) {
 				if got.ReviewerHarness != domain.ReviewerClaudeCode || got.ReviewerSurface.ReviewID != "" || len(got.ActiveReviewers) != 0 {
 					t.Fatalf("List poll %d = %+v, want configured Claude without a retired surface", poll, got)
 				}
+			}
+		})
+	}
+}
+
+func TestTriggerRefusesPermissionsTheAgentCannotEnforce(t *testing.T) {
+	store := &fakeStore{}
+	launcher := &fakeLauncher{handle: "review-mer-1"}
+	eng := newEngineForTest(store, fakeSessions{rec: liveWorker(), ok: true}, prAt("sha1"), fakeProjects{}, launcher)
+
+	_, err := eng.TriggerWithOptions(context.Background(), "mer-1", TriggerOptions{
+		Source: domain.ReviewTriggerManual, Harness: domain.ReviewerClaudeCode,
+		Profile: &domain.ReviewerProfile{ID: "tester", Name: "Tester", Harness: domain.ReviewerClaudeCode, Capabilities: domain.ReviewerCapabilities{LiveTesting: true}},
+	})
+	if !errors.Is(err, ErrInvalid) {
+		t.Fatalf("err = %v, want ErrInvalid", err)
+	}
+	if launcher.spawned || len(store.runs) != 0 {
+		t.Fatalf("spawned = %v, runs = %+v; want no reviewer and no run", launcher.spawned, store.runs)
+	}
+}
+
+type environmentFakeLauncher struct {
+	*fakeLauncher
+	environments []*Environment
+	stuck        bool
+	stale        []*Environment
+}
+
+func (l *environmentFakeLauncher) CapabilitySupport(domain.ReviewerHarness) ports.ReviewerCapabilitySupport {
+	return ports.ReviewerCapabilitySupport{LiveTesting: ports.ReviewerCapabilityStatus{Supported: true}}
+}
+
+func (l *environmentFakeLauncher) LaunchedCapabilities(context.Context, string, string) domain.ReviewerCapabilities {
+	return domain.ReviewerCapabilities{LiveTesting: true}
+}
+
+func (l *environmentFakeLauncher) PrepareEnvironment(_ context.Context, spec LaunchSpec, _ domain.PullRequest, _ string) (*Environment, error) {
+	root := "stable"
+	if len(l.environments) > 0 {
+		root = "moved"
+	}
+	env := &Environment{root: root, moved: root == "moved", LaunchID: spec.LaunchID, ReviewID: spec.ReviewSessionID, WorkerID: spec.WorkerID, RunID: spec.RunID}
+	l.environments = append(l.environments, env)
+	return env, nil
+}
+
+func (l *environmentFakeLauncher) Environments() ([]*Environment, error) {
+	if l.stale != nil {
+		listed := l.stale
+		l.stale = nil
+		return listed, nil
+	}
+	return slices.Clone(l.environments), nil
+}
+
+func (l *environmentFakeLauncher) RemoveEnvironment(_ context.Context, env *Environment) error {
+	if l.stuck {
+		return errors.New("stuck")
+	}
+	l.environments = slices.DeleteFunc(l.environments, func(other *Environment) bool { return other.root == env.root })
+	return nil
+}
+
+func TestLiveTesterContinuesItsConversationOnlyWhenThatIsSafe(t *testing.T) {
+	const conversation = "conversation-1"
+	tests := []struct {
+		name           string
+		status         domain.ReviewRunStatus
+		edited, stuck  bool
+		head           string
+		wantSession    string
+		wantLastReport string
+	}{
+		{name: "new commit", status: domain.ReviewRunCompleted, head: "sha2", wantSession: conversation, wantLastReport: "report"},
+		{name: "settings edited", status: domain.ReviewRunCompleted, edited: true, head: "sha2"},
+		{name: "last test failed", status: domain.ReviewRunFailed, head: "sha2"},
+		{name: "old checkout cannot be removed", status: domain.ReviewRunCompleted, stuck: true, head: "sha2", wantLastReport: "report"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			last := requestedRun("run-1", domain.ReviewerClaudeCode, tt.status, domain.VerdictApproved, 10)
+			last.ProfileID, last.Body, last.LaunchID = "tester", "report", "launch-1"
+			row := domain.Review{ID: "rev-claude-code", SessionID: "mer-1", Harness: domain.ReviewerClaudeCode, ProfileID: "tester", InterfaceMode: domain.ReviewerInterfaceTUI, ReviewerHandleID: "tester-pane", ReviewerLaunchID: "launch-1", AgentSessionID: conversation}
+			store := &fakeStore{reviews: map[domain.ReviewerHarness]domain.Review{domain.ReviewerClaudeCode: row}, runs: []domain.ReviewRun{last}}
+			previous := &Environment{root: "stable", LaunchID: "launch-1", ReviewID: row.ID, WorkerID: "mer-1", RunID: "run-1"}
+			launcher := &environmentFakeLauncher{fakeLauncher: &fakeLauncher{handle: "tester-pane", alive: true, killOnDestroy: true}, environments: []*Environment{previous}, stuck: tt.stuck}
+			profile := &domain.ReviewerProfile{ID: "tester", Name: "Tester", Harness: domain.ReviewerClaudeCode, Capabilities: domain.ReviewerCapabilities{LiveTesting: true}, UpdatedAt: time.Unix(5, 0).UTC()}
+			if tt.edited {
+				profile.UpdatedAt = time.Unix(20, 0).UTC()
+			}
+			eng := newEngineForTest(store, fakeSessions{rec: liveWorker(), ok: true}, prAt(tt.head), fakeProjects{}, launcher)
+
+			got, err := eng.TriggerWithOptions(context.Background(), "mer-1", TriggerOptions{Source: domain.ReviewTriggerManual, Harness: domain.ReviewerClaudeCode, Profile: profile})
+			if err != nil {
+				t.Fatalf("TriggerWithOptions: %v", err)
+			}
+			spec := launcher.gotSpec
+			if !launcher.spawned || launcher.notified || !spec.Capabilities.LiveTesting || spec.Environment == nil {
+				t.Fatalf("spawned=%v notified=%v spec=%+v; want a new process with its permissions and checkout", launcher.spawned, launcher.notified, spec)
+			}
+			if spec.AgentSessionID != tt.wantSession || spec.LastLiveTest.Body != tt.wantLastReport {
+				t.Fatalf("conversation=%q last report=%q, want %q and %q", spec.AgentSessionID, spec.LastLiveTest.Body, tt.wantSession, tt.wantLastReport)
+			}
+
+			launcher.stale, launcher.stuck = []*Environment{previous}, false
+			if err := eng.sweepEnvironments(context.Background()); err != nil {
+				t.Fatalf("sweepEnvironments: %v", err)
+			}
+			if !slices.ContainsFunc(launcher.environments, func(env *Environment) bool { return env.RunID == got.Run.ID }) {
+				t.Fatal("a sweep that listed the old checkout removed the new one at the same path")
 			}
 		})
 	}

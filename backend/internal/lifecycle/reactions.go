@@ -1221,7 +1221,7 @@ func (m *Manager) sendOnce(ctx context.Context, id domain.SessionID, prURL, key,
 	if err != nil {
 		return sendOnceAccounted, err
 	}
-	if strings.HasPrefix(key, "comment:") || strings.HasPrefix(key, "review:") {
+	if isReviewFeedback(key) {
 		rec, found, err := m.store.GetSession(ctx, id)
 		if err != nil {
 			return sendOnceSuppressed, err
