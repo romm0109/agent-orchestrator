@@ -2,8 +2,8 @@
  * Chat composers that can take files dropped anywhere in the window, not only
  * on the composer itself. The shell's window-level drop listener routes a file
  * drop that nothing else claimed (a terminal, a PR comment box) to the
- * composer nearest the drop point. A session, pull request or artifact dragged
- * onto a chat goes to that chat's composer (see reference-drag).
+ * composer nearest the drop point. A session, pull request, artifact or plugin
+ * list item dragged onto a chat goes to that chat's composer (see reference-drag).
  */
 import type { DraggedReference } from "./reference-drag";
 
@@ -16,9 +16,9 @@ export interface ComposerDropTarget {
 	/** Attaches the files; false when the composer cannot take them right now. */
 	attach: (files: File[]) => boolean;
 	setDragging: (dragging: boolean) => void;
-	/** Whether a dragged session, pull request or artifact can go in this composer now. */
+	/** Whether a dragged reference can go in this composer now. */
 	acceptsReference?: (reference: DraggedReference) => boolean;
-	/** Puts a dropped session, pull request or artifact in the draft, as the `@` menu would. */
+	/** Puts a dropped reference in the draft: a session, pull request or artifact as the `@` menu would, a plugin's item as its text. */
 	addReference?: (reference: DraggedReference) => void;
 	/** Shows what a drop of the reference held over this chat would add; undefined once it leaves or drops. */
 	previewReference?: (reference: DraggedReference | undefined) => void;

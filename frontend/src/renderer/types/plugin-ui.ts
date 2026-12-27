@@ -16,7 +16,7 @@ export type PluginField = {
 
 export type PluginMenuItem = { separator: true } | { separator?: undefined; label: string; icon?: string; danger?: boolean; disabled?: boolean; onClick: PluginCall };
 
-export type PluginListItem = { title: string; detail?: string; icon?: string; badge?: PluginChild; onClick?: PluginCall; actions: PluginChild[] };
+export type PluginListItem = { title: string; detail?: string; icon?: string; badge?: PluginChild; onClick?: PluginCall; drag?: string; actions: PluginChild[] };
 
 export type PluginNode =
 	| { type: "text"; text: string; tone?: PluginTone; size?: "small" | "normal" | "title"; bold?: boolean; code?: boolean }

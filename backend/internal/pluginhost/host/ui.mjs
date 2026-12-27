@@ -20,7 +20,7 @@ const nodes = {
 	row: (children, options = {}) => ({ type: "row", children: list(children), ...options }),
 	column: (children, options = {}) => ({ type: "column", children: list(children), ...options }),
 	card: (options) => ({ type: "card", ...options, children: list(options.children), actions: list(options.actions) }),
-	list: (items) => ({ type: "list", items: list(items).map((item) => ({ ...item, actions: list(item.actions) })) }),
+	list: (items) => ({ type: "list", items: list(items).map((item) => ({ ...item, drag: isEmpty(item.drag) ? undefined : String(item.drag), actions: list(item.actions) })) }),
 	table: ({ columns, rows }) => ({ type: "table", columns, rows }),
 	form: (options) => ({ type: "form", ...options, fields: list(options.fields) }),
 	menu: (label, items, options = {}) => ({ type: "menu", label: String(label), items: list(items).map((item) => (item === "separator" ? { separator: true } : item)), ...options }),

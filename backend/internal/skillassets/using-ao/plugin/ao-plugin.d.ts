@@ -295,6 +295,11 @@ export interface Listed {
 	icon?: IconName;
 	badge?: UiChild;
 	onClick?: () => unknown;
+	/**
+	 * Lets the user drag this item onto a chat. This text then goes in its message box, line breaks
+	 * included, and the user decides whether to send it. A drag can't start inside a dialog or `web`.
+	 */
+	drag?: string;
 	actions?: UiContent;
 }
 export interface MenuItem {

@@ -4077,8 +4077,8 @@ export const ChatComposer = memo(function ChatComposer({
 	/**
 	 * A session, pull request or artifact dragged onto this chat (see
 	 * reference-drag) goes in as the `@` menu puts it: a session or pull
-	 * request as its chip, an artifact as an attached file. A chat does not
-	 * mention its own session.
+	 * request as its chip, an artifact as an attached file. A plugin's item goes
+	 * in as its text. A chat does not mention its own session.
 	 */
 	function acceptsReference(reference: DraggedReference): boolean {
 		// An approval in the composer's place has no draft to put it in.
@@ -4103,7 +4103,8 @@ export const ChatComposer = memo(function ChatComposer({
 			setDroppedArtifacts((rows) => [...rows, reference.row]);
 			return;
 		}
-		editor.current?.insertChip(reference.kind === "session" ? withListedSession(reference) : reference);
+		if (reference.kind === "text") editor.current?.insertPassage(reference.text);
+		else editor.current?.insertChip(reference.kind === "session" ? withListedSession(reference) : reference);
 		editor.current?.focus();
 	}
 
