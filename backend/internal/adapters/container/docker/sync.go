@@ -30,6 +30,7 @@ const (
 type agentSync struct {
 	mu      sync.Mutex
 	file    sync.Mutex
+	finding int
 	pending map[domain.AgentHarness]bool
 	err     string
 }
@@ -45,8 +46,11 @@ func (e *Engine) AgentReport() (ports.DockerAgentReport, error) {
 	e.sync.mu.Lock()
 	defer e.sync.mu.Unlock()
 	agents := slices.SortedFunc(maps.Values(saved), func(a, b ports.DockerAgent) int { return cmp.Compare(a.Agent, b.Agent) })
+	for i := range agents {
+		agents[i].CanSignIn = len(recipes[agents[i].Agent].login) > 0
+	}
 	return ports.DockerAgentReport{
-		Running: len(e.sync.pending) > 0, Pending: slices.Sorted(maps.Keys(e.sync.pending)), Error: e.sync.err, Agents: agents,
+		Running: e.sync.finding > 0 || len(e.sync.pending) > 0, Pending: slices.Sorted(maps.Keys(e.sync.pending)), Error: e.sync.err, Agents: agents,
 	}, nil
 }
 
@@ -80,6 +84,12 @@ func (e *Engine) changeAgents(change func(map[domain.AgentHarness]ports.DockerAg
 	return writePrivate(e.reportFile(), data)
 }
 
+func (e *Engine) addFinding(delta int) {
+	e.sync.mu.Lock()
+	defer e.sync.mu.Unlock()
+	e.sync.finding += delta
+}
+
 func (e *Engine) installedAgents(ctx context.Context) []domain.AgentHarness {
 	var mu sync.Mutex
 	var found []domain.AgentHarness
@@ -111,7 +121,9 @@ func (e *Engine) SyncAgents(ctx context.Context, only []domain.AgentHarness) (po
 	if err := e.Check(ctx); err != nil {
 		return ports.DockerAgentReport{}, err
 	}
+	e.addFinding(1)
 	agents := e.installedAgents(ctx)
+	e.addFinding(-1)
 	if len(only) == 0 {
 		if err := e.changeAgents(func(saved map[domain.AgentHarness]ports.DockerAgent) {
 			maps.DeleteFunc(saved, func(harness domain.AgentHarness, _ ports.DockerAgent) bool { return !slices.Contains(agents, harness) })
@@ -206,9 +218,9 @@ func (e *Engine) tryAgent(ctx context.Context, harness domain.AgentHarness, inte
 		result.State = ports.DockerAgentReady
 		return result
 	}
-	signIn := " Run `ao docker agents login " + string(harness) + "`."
+	signIn := ""
 	if len(kind.login) == 0 {
-		signIn = " Add its API key on this computer, then run `ao docker agents sync` again."
+		signIn = " Add its API key on this computer, then sync again."
 	}
 	own := e.opts.AgentAuth(ctx, harness)
 	switch {
@@ -379,6 +391,9 @@ func (e *Engine) CheckAgent(ctx context.Context, harness domain.AgentHarness, en
 	}
 	if agent.State == ports.DockerAgentReady || agent.State == ports.DockerAgentUnconfirmed {
 		return nil
+	}
+	if agent.State == ports.DockerAgentNeedsSignIn && len(kind.login) > 0 {
+		return errors.Errorf("%w: %s Sign it in under Settings > Docker, or run `ao docker agents login %s`", ports.ErrDockerAgentNotReady, agent.Reason, harness)
 	}
 	return errors.Errorf("%w: %s", ports.ErrDockerAgentNotReady, agent.Reason)
 }

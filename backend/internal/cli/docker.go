@@ -556,6 +556,7 @@ func (s dockerSetupContentDTO) write(out *strings.Builder) {
 type dockerAgent struct {
 	Agent        string    `json:"agent"`
 	State        string    `json:"state"`
+	CanSignIn    bool      `json:"canSignIn,omitempty"`
 	Reason       string    `json:"reason,omitempty"`
 	Version      string    `json:"version,omitempty"`
 	HostPrograms []string  `json:"hostPrograms,omitempty"`
@@ -674,6 +675,9 @@ func (c *commandContext) printDockerAgents(w io.Writer, report dockerAgentsRespo
 		detail := agent.Reason
 		if detail == "" {
 			detail = agent.Version
+		}
+		if agent.State == "needs_sign_in" && agent.CanSignIn {
+			detail += " Run `ao docker agents login " + agent.Agent + "`."
 		}
 		_, _ = fmt.Fprintf(table, "%s\t%s\t%s\n", agent.Agent, dockerAgentStates[agent.State], detail)
 		for _, program := range agent.HostPrograms {

@@ -1737,6 +1737,12 @@ func dockerAgentOperations() []operation {
 			pathParams: []any{controllers.DockerAgentParam{}},
 			resps:      append([]respUnit{{http.StatusOK, controllers.DockerSignInResponse{}}}, failures...),
 		},
+		{
+			method: http.MethodPost, path: "/api/v1/docker/agents/{agent}/sign-in/terminal", id: "openDockerSignInTerminal", tag: "docker",
+			summary:    "Open a terminal that signs an agent in for Docker mode only, then tests it again",
+			pathParams: []any{controllers.DockerAgentParam{}},
+			resps:      append([]respUnit{{http.StatusCreated, controllers.ShellTerminalEnvelope{}}, {http.StatusForbidden, envelope.APIError{}}}, failures...),
+		},
 	}
 }
 

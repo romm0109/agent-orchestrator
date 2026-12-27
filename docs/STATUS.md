@@ -52,11 +52,13 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
   also with several repositories. Containers stop after 15 minutes without work, and
   workers wait and continue by themselves when Docker, the setup or the disk is the
   problem. Copied logins and the setup are not yet tested on
-  macOS. No desktop controls yet. See
+  macOS. The desktop has it all under Settings > Docker, a project's settings, New
+  task and on the worker. See
   [architecture](architecture.md#docker-mode).
 - A per-project worker limit (`maxWorkers`, set with `ao project set-config
   --max-workers`) with a durable queue for the starts and automatic messages it
-  holds. The desktop has no setting for it yet.
+  holds. The desktop only offers the limit that a Docker
+  try-out suggests.
 - One daemon-committed interface per session. TUI sessions retain the established
   native PTY/ConPTY agent runtime; Chat sessions use runtime-less native controllers,
   persist provider conversation identity, and dispatch lifecycle reactions

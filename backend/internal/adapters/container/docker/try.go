@@ -113,8 +113,11 @@ func (e *Engine) Memory(ctx context.Context) int64 {
 }
 
 func (e *Engine) memoryUse(ctx context.Context, session string) int64 {
-	name := e.containerName(session)
-	names, err := e.docker(ctx, "ps", "-q", "--filter", "name=^/"+name)
+	return e.containersMemory(ctx, e.containerName(session))
+}
+
+func (e *Engine) containersMemory(ctx context.Context, prefix string) int64 {
+	names, err := e.docker(ctx, "ps", "-q", "--filter", "name=^/"+prefix)
 	if err != nil || names == "" {
 		return 0
 	}

@@ -1,5 +1,5 @@
 import { BrowserIcon, type AppIcon } from "../icons";
-import { Activity, Bell, Bot, CircleHelp, Cpu, CreditCard, FileSearch, Keyboard, Mic, KeyRound, LayoutGrid, Lock, MousePointerClick, Plug, RefreshCw, Server, Settings2, Smartphone, Users } from "@/components/app-icons";
+import { Activity, Bell, Bot, Box, CircleHelp, Cpu, CreditCard, FileSearch, Keyboard, Mic, KeyRound, LayoutGrid, Lock, MousePointerClick, Plug, RefreshCw, Server, Settings2, Smartphone, Users } from "@/components/app-icons";
 import { lazy, type ReactNode } from "react";
 import type { TFunction } from "i18next";
 import type { GlobalSettingsSection, HarnessDiagnosticsRequest } from "../../stores/ui-store";
@@ -11,6 +11,7 @@ import { BrowserPasswordsSection } from "./BrowserPasswordsSection";
 import { BrowserProfilesSection } from "./BrowserProfilesSection";
 import { OtherComputersSection } from "./OtherComputersSection";
 import { CoderSettingsSection } from "./CoderSettingsSection";
+import { DockerSection } from "./DockerSection";
 import { DictationSection } from "./DictationSection";
 import { ComputeSettingsSection } from "./ComputeSettingsSection";
 import { ComputerUseSection } from "./ComputerUseSection";
@@ -28,6 +29,7 @@ import { RemoteHostsSettings } from "./RemoteHostsSettings";
 import { PersonalSecretsSection } from "./PersonalSecretsSection";
 import { ReviewersSection } from "./ReviewersSection";
 import { SettingsSection } from "./SettingsSection";
+import { dockerModeOffered } from "../../hooks/useDocker";
 import { teamsUnavailable } from "../../hooks/useTeams";
 import { TeamsSection } from "./TeamsSection";
 
@@ -145,6 +147,14 @@ const globalSettingsCatalog: SettingsCatalogItem[] = [
 		label: (t) => t("settings.plugins"),
 		pageOnly: true,
 		render: (_t, titleHidden) => <PluginsSection titleHidden={titleHidden} />,
+	},
+	{
+		id: "docker",
+		icon: Box,
+		label: (t) => t("settings.docker"),
+		visible: () => dockerModeOffered(),
+		pageOnly: true,
+		render: (_t, titleHidden) => <DockerSection titleHidden={titleHidden} />,
 	},
 	{
 		id: "teams",

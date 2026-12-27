@@ -21,6 +21,7 @@ import type { components } from "../../api/schema";
 import { apiClient, apiErrorCode, apiErrorMessage } from "../lib/api-client";
 import { clientForHost } from "../lib/host-clients";
 import { agentAccountProviderFor, type AgentAccountProvider } from "../hooks/useAgentAccounts";
+import { dockerAgentBlocked, dockerModeOffered, useDockerAgents } from "../hooks/useDocker";
 import { useConnectedHosts } from "../hooks/useHostConnection";
 import { useResetStaleProjectTuning } from "../hooks/useResetStaleProjectTuning";
 import { captureRendererEvent } from "../lib/telemetry";
@@ -105,6 +106,8 @@ type AgentModelOption = components["schemas"]["AgentModelInfo"];
 
 const NO_MODELS: AgentModelOption[] = [];
 
+export type TaskPlace = "docker" | "worktree";
+
 type CreateTaskInput = {
 	clientRequestId?: string;
 	projectId: string;
@@ -120,6 +123,8 @@ type CreateTaskInput = {
 	accountId?: string;
 	attachments?: FileAttachmentPayload[];
 	taskPreparation?: string;
+	/** Where a local worker runs, when that is not the project's own choice. */
+	place?: TaskPlace;
 	/** A local Chat task's starting Fast mode and auto-compaction. */
 	fastMode?: boolean;
 	autoCompactWindow?: TurnSettings["autoCompactWindow"];
@@ -302,6 +307,7 @@ export type LaunchReplay = {
 	autoCompactWindow?: TurnSettings["autoCompactWindow"];
 	/** The Cloud endpoint the send ran on; absent when it ran on none. */
 	modelConnectionId?: string;
+	place?: TaskPlace;
 };
 
 /**
@@ -345,7 +351,7 @@ export function useTaskLaunch({ projectId, hostId }: {
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [error, setError] = useState<string | undefined>();
 	const [status, setStatus] = useState<string | undefined>();
-	const [errorAction, setErrorAction] = useState<"install-agent" | "update-agent" | "choose-branch" | "free-cloud-used" | "open-compute" | "top-up" | undefined>();
+	const [errorAction, setErrorAction] = useState<"install-agent" | "update-agent" | "choose-branch" | "use-worktree" | "free-cloud-used" | "open-compute" | "top-up" | undefined>();
 	const [agentUpdate, setAgentUpdate] = useState<{ agent: AgentId; starting: boolean }>();
 	// A late update result must not overwrite a newer launch, agent or project.
 	const composerGeneration = useRef(0);
@@ -368,6 +374,7 @@ export function useTaskLaunch({ projectId, hostId }: {
 		setAccountPicks((current) => (Object.keys(current).length === 0 ? current : {}));
 	}, [hostId]);
 	const [branchDraft, setBranchDraft] = useState("");
+	const [pickedPlace, setPickedPlace] = useState<TaskPlace>();
 	const prevBranchScopeRef = useRef(`${hostId ?? ""}:${projectId ?? ""}`);
 	useEffect(() => {
 		const nextScope = `${hostId ?? ""}:${projectId ?? ""}`;
@@ -376,6 +383,7 @@ export function useTaskLaunch({ projectId, hostId }: {
 		takeOverComposer();
 		setBranchOverride("");
 		setBranchDraft("");
+		setPickedPlace(undefined);
 		setErrorAction(undefined);
 		setStatus(undefined);
 	}, [projectId, hostId]);
@@ -597,6 +605,7 @@ export function useTaskLaunch({ projectId, hostId }: {
 						projectId: input.projectId,
 						brief: input.brief,
 						...(input.branch ? { branch: input.branch } : {}),
+						...(input.place ? { [input.place]: true } : {}),
 						...agentSelectionBody(input),
 						...(wireAttachments ? { attachments: wireAttachments } : {}),
 						...(input.taskPreparation ? { taskPreparation: input.taskPreparation } : {}),
@@ -754,6 +763,17 @@ export function useTaskLaunch({ projectId, hostId }: {
 			}
 		};
 	}, [hostId, prepareProjectId]);
+	const runsHere = !hostId && !isCloudProject && !isStandalone;
+	const dockerAgents = useDockerAgents({ enabled: runsHere }).data?.agents;
+	const projectPlace: TaskPlace = projectQuery.data?.config?.dockerMode ? "docker" : "worktree";
+	const offersDocker = runsHere && dockerModeOffered() && projectQuery.data?.kind !== "scratch" && (projectPlace === "docker" || Boolean(dockerAgents?.length));
+	const place: TaskPlace = offersDocker ? pickedPlace ?? projectPlace : "worktree";
+	const launchPlace = offersDocker && place !== projectPlace ? place : undefined;
+	const choosePlace = (next: TaskPlace) => {
+		setPickedPlace(next);
+		setError(undefined);
+		setErrorAction(undefined);
+	};
 	const agentsQuery = useAgentReadinessQuery(true, hostId);
 	const { settings, error: settingsError } = useSettings(hostId);
 	// The composer preselects the agent and model a spawn would actually use
@@ -1634,6 +1654,7 @@ export function useTaskLaunch({ projectId, hostId }: {
 					accountId: replay.accountId,
 					fastMode: replay.fastMode,
 					autoCompactWindow: replay.autoCompactWindow,
+					place: replay.place,
 				} : {
 					agent: selectedAgent ? (selectedAgent as CreateTaskInput["agent"]) : undefined,
 					model: requestedModel,
@@ -1646,6 +1667,7 @@ export function useTaskLaunch({ projectId, hostId }: {
 					accountId,
 					fastMode: requestedFast,
 					autoCompactWindow: requestedAutoCompact,
+					place: launchPlace,
 				}),
 				attachments: attachmentPayloads.length > 0 ? attachmentPayloads : undefined,
 				taskPreparation: submittedPreparation || undefined,
@@ -1752,6 +1774,8 @@ export function useTaskLaunch({ projectId, hostId }: {
 				} else if (err.code === "AGENT_BINARY_NOT_FOUND") {
 					setErrorAction("install-agent");
 					message = t("newTask.agentNotInstalled", { defaultValue: "This agent is not installed. Open Agents settings to install it, then try again." });
+				} else if (err.code === "DOCKER_AGENT_NOT_READY" || err.code === "DOCKER_NOT_INSTALLED") {
+					setErrorAction("use-worktree");
 				} else if (err.code === "DEFAULT_BRANCH_UNRESOLVED") {
 					message = t("newTask.branchUnresolved", { defaultValue: "Choose a base branch in project settings, then start again." });
 				} else if (err.code === "BRANCH_ALREADY_EXISTS") {
@@ -1791,8 +1815,9 @@ export function useTaskLaunch({ projectId, hostId }: {
 	};
 	// The interface a plain submit asks for; a TUI-only agent cannot open Chat.
 	const submitMode: TaskLaunchOptions["interfaceMode"] = isChatOnlyAgent(selectedAgent) ? "chat" : requiresTuiFallback ? "tui" : undefined;
-	// A branch of the user's own does not use the prepared worktree.
-	const earlyAgentSelection = preparedSessionId && canSubmit && !isSubmitting && !branchOverride
+	// A branch of the user's own and a Docker worker do not use the prepared worktree.
+	const leavesPreparation = Boolean(branchOverride) || place === "docker";
+	const earlyAgentSelection = preparedSessionId && canSubmit && !isSubmitting && !leavesPreparation
 		? JSON.stringify(agentSelectionBody({
 			agent: selectedAgent as CreateTaskInput["agent"],
 			model: requestedModel,
@@ -1809,8 +1834,7 @@ export function useTaskLaunch({ projectId, hostId }: {
 		const timer = window.setTimeout(() => setEarlyAgent(preparedSessionId, JSON.parse(earlyAgentSelection), hostId), EARLY_AGENT_DELAY_MS);
 		return () => window.clearTimeout(timer);
 	}, [earlyAgentSelection, hostId, preparedSessionId]);
-	// A branch override sends without this worktree, so its agent stops.
-	const earlyAgentReleased = Boolean(preparedSessionId && canSubmit && !isSubmitting && branchOverride);
+	const earlyAgentReleased = Boolean(preparedSessionId && canSubmit && !isSubmitting && leavesPreparation);
 	useEffect(() => {
 		if (earlyAgentReleased) setEarlyAgent(preparedSessionId, undefined, hostId);
 	}, [earlyAgentReleased, hostId, preparedSessionId]);
@@ -2016,7 +2040,13 @@ export function useTaskLaunch({ projectId, hostId }: {
 			fastMode: requestedFast,
 			autoCompactWindow: requestedAutoCompact,
 			modelConnectionId: isCloudProject ? endpointConnection?.id : undefined,
+			place: launchPlace,
 		}),
+		place: offersDocker ? {
+			value: place,
+			onChange: choosePlace,
+			blockedAgent: place === "docker" ? dockerAgents?.find((agent) => agent.agent === selectedAgent && dockerAgentBlocked(agent)) : undefined,
+		} : undefined,
 		account: accountProvider && !isCloudProject ? {
 			provider: accountProvider,
 			value: accountId,
@@ -2047,6 +2077,9 @@ export function useTaskLaunch({ projectId, hostId }: {
 		} : errorAction === "top-up" ? {
 			label: t("settings.credits.topUp"),
 			onClick: () => void router.navigate({ to: "/usage", search: { scope: "cloud", view: "aoCloud" }, state: { usageRequest: Date.now() } }),
+		} : errorAction === "use-worktree" ? {
+			label: t("docker.useWorktree"),
+			onClick: () => choosePlace("worktree"),
 		} : errorAction === "choose-branch" ? {
 			label: t("newTask.chooseNewBranch", { defaultValue: "Choose new branch" }),
 			input: {

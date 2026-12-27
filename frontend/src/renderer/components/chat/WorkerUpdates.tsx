@@ -1211,6 +1211,7 @@ function attentionLabelKey(displayStatus: string | undefined) {
 /** Where a spawned worker is now, from its session and its newest report, in the sidebar's marks and words. */
 function workerCardState(session: WorkspaceSession | undefined, report: WorkerUpdate | undefined, t: TFunction): CardState {
 	if (!session) return { glyph: "idle", label: t("session.statusUnavailable") };
+	if (session.docker?.state === "waiting") return { glyph: "idle", label: t(`docker.wait.${session.docker.reason}`) };
 	if (session.workerQueue?.kind === "start") return { glyph: "idle", label: t("workerQueue.position", { position: session.workerQueue.position }) };
 	if (session.provisionState === "provisioning") return { glyph: "working", label: t("chat.subagent.line.starting") };
 	if (session.provisionState === "failed") return { glyph: "attention", label: t("inspector.workersReason.startup_failed") };
@@ -1313,6 +1314,7 @@ function waitingState(session: WorkspaceSession | undefined): WaitingState {
 	if (session?.status === "needs_input" || session?.activity?.state === "waiting_input" || session?.activity?.state === "blocked") {
 		return { label: "Needs input", glyph: "alert" };
 	}
+	if (session?.docker?.state === "waiting") return { label: "Waiting for its container", glyph: "quiet" };
 	if (session?.workerQueue?.kind === "start") return { label: "Waiting in line", glyph: "quiet" };
 	if (session?.provisionState === "provisioning") return { label: "Starting", glyph: "loader" };
 	if (session?.provisionState === "failed") return { label: "Start failed", glyph: "alert" };

@@ -6846,6 +6846,52 @@ paths:
         only
       tags:
       - docker
+  /api/v1/docker/agents/{agent}/sign-in/terminal:
+    post:
+      operationId: openDockerSignInTerminal
+      parameters:
+      - description: Agent, such as claude-code
+        in: path
+        name: agent
+        required: true
+        schema:
+          description: Agent, such as claude-code
+          type: string
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShellTerminalEnvelope'
+          description: Created
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Open a terminal that signs an agent in for Docker mode only, then tests
+        it again
+      tags:
+      - docker
   /api/v1/docker/agents/sync:
     post:
       operationId: syncDockerAgents
@@ -33250,6 +33296,9 @@ components:
           type: string
         roleAgent:
           type: string
+        runsInDocker:
+          description: Whether this worker runs in its own container (Docker mode).
+          type: boolean
         scmStatus:
           enum:
           - pr_open
@@ -35057,6 +35106,8 @@ components:
         clientRequestId:
           maxLength: 128
           type: string
+        docker:
+          type: boolean
         effort:
           maxLength: 64
           type:
@@ -35076,6 +35127,8 @@ components:
           type: string
         taskPreparation:
           type: string
+        worktree:
+          type: boolean
       required:
       - projectId
       - brief
@@ -35482,6 +35535,9 @@ components:
       properties:
         agent:
           type: string
+        canSignIn:
+          description: Whether the agent can be signed in for containers only.
+          type: boolean
         checkedAt:
           format: date-time
           type: string
@@ -35492,6 +35548,12 @@ components:
         reason:
           type: string
         state:
+          enum:
+          - ready
+          - unconfirmed
+          - needs_sign_in
+          - failed
+          - not_possible
           type: string
         version:
           type: string
@@ -39165,6 +39227,10 @@ components:
           type: array
         running:
           type: boolean
+        usedMemoryBytes:
+          description: The memory that the workers' containers use now.
+          format: int64
+          type: integer
       required:
       - installed
       - running
@@ -41864,6 +41930,9 @@ components:
           - cline
           - autohand
           type: string
+        runsInDocker:
+          description: Whether this worker runs in its own container (Docker mode).
+          type: boolean
         scmStatus:
           enum:
           - pr_open

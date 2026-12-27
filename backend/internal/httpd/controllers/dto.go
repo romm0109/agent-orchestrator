@@ -888,7 +888,7 @@ type SpawnSessionRequest struct {
 	// the ordinary task flow.
 	RequestedOutput domain.RequestedOutput `json:"requestedOutput,omitempty" enum:"artifact"`
 	// Docker runs a worker in its own container, with its own clone of the
-	// project. It needs Docker running and the Claude Code or Codex agent.
+	// project. It needs Docker running and an agent that works in containers.
 	Docker bool `json:"docker,omitempty"`
 	// Worktree runs the worker in a worktree although the project's dockerMode is on.
 	Worktree bool `json:"worktree,omitempty"`
@@ -1803,6 +1803,10 @@ type DelegateTaskRequest struct {
 	// TaskPreparation is the opaque worktree token returned while the New Task
 	// dialog is open. Missing or expired tokens fall back to normal creation.
 	TaskPreparation string `json:"taskPreparation,omitempty"`
+	// Docker runs the worker in its own container, whatever the project's dockerMode says.
+	Docker bool `json:"docker,omitempty"`
+	// Worktree runs the worker in a worktree although the project's dockerMode is on.
+	Worktree bool `json:"worktree,omitempty"`
 }
 
 // SetTaskAgentRequest is the body of PUT /api/v1/task-preparations/{token}/agent:

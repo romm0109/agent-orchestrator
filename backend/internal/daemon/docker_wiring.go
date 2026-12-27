@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/url"
+	"os"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/registry"
@@ -16,6 +17,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	"github.com/aoagents/agent-orchestrator/backend/internal/previewserver"
+	shelltermsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/shellterm"
 )
 
 type dockerSetups interface {
@@ -114,5 +116,30 @@ func containerAppOpen(engine *docker.Engine, browser sessionBrowser) func(contex
 			}
 		}
 		return false
+	}
+}
+
+// firstDockerSync prepares the agents when no sync ever ran.
+func firstDockerSync(ctx context.Context, agents ports.DockerAgents, log *slog.Logger) {
+	report, err := agents.AgentReport()
+	if err == nil && (report.Running || len(report.Agents) > 0) {
+		return
+	}
+	if _, err := agents.SyncAgents(ctx, nil); err != nil {
+		log.Warn("prepare the agents for Docker mode", "err", err)
+	}
+}
+
+func dockerSignInTerminal(cfg config.Config, terminals *shelltermsvc.Service) func(context.Context, domain.AgentHarness) (shelltermsvc.ShellTerminal, error) {
+	return func(ctx context.Context, agent domain.AgentHarness) (shelltermsvc.ShellTerminal, error) {
+		ao, err := os.Executable()
+		if err != nil {
+			return shelltermsvc.ShellTerminal{}, errors.Errorf("find the ao program: %w", err)
+		}
+		return terminals.OpenCommandTerminal(ctx, shelltermsvc.OpenCommandTerminalInput{
+			Owner: "docker-sign-in", HideFromList: true, Title: "Sign in for Docker",
+			Argv: []string{ao, "docker", "agents", "login", string(agent)},
+			Env:  map[string]string{"AO_DATA_DIR": cfg.DataDir, "AO_RUN_FILE": cfg.RunFilePath},
+		})
 	}
 }

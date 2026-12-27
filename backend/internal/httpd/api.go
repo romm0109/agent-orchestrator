@@ -141,6 +141,7 @@ type APIDeps struct {
 	PaneTerminals controllers.PaneTerminalService
 	// DockerAgents prepares agents for Docker mode; nil answers 501.
 	DockerAgents ports.DockerAgents
+	DockerSignIn controllers.DockerSignInOpener
 	// Devices serves simulators and emulators to sessions; nil answers 501.
 	Devices                  controllers.DeviceService
 	Storage                  controllers.StorageService
@@ -340,7 +341,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		reviews:       &controllers.ReviewsController{Svc: deps.Reviews, AutoReview: deps.AutoReview},
 		notifications: &controllers.NotificationsController{Svc: deps.Notifications, Stream: deps.NotificationStream},
 		reports:       &controllers.ReportsController{Svc: deps.Reports},
-		docker:        &controllers.DockerController{Svc: deps.DockerSetup, Agents: deps.DockerAgents, HostID: deps.HostID},
+		docker:        &controllers.DockerController{Svc: deps.DockerSetup, Agents: deps.DockerAgents, SignIn: deps.DockerSignIn, HostID: deps.HostID},
 		reviewers:     &controllers.ReviewersController{Svc: deps.Reviewers},
 		followUps:     &controllers.FollowUpsController{Svc: deps.FollowUps},
 		routines:      &controllers.RoutinesController{Svc: deps.Routines, Pauser: routinePauser(deps.Projects)},

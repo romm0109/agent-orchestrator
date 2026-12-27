@@ -289,7 +289,7 @@ func writePrompt(project domain.ProjectRecord, approved bool, change string) str
 	}
 	out.WriteString("2. Write the setup to `/tmp/docker-setup.json`, outside the repository. Include small sample data: enough to sign in and use the main screens. Use the project's own seed command when it has one.\n")
 	out.WriteString("3. Run `ao docker setup try /tmp/docker-setup.json`. It builds and runs everything in a throwaway copy of the default branch. Fix what fails and try again until it passes. Never make it pass by leaving out the app, its data or tests that work elsewhere.\n")
-	out.WriteString("4. Run `ao docker setup propose /tmp/docker-setup.json`, then tell the user what it installs, starts and loads, what the try-out showed, and that `ao docker setup approve " + project.ID + "` approves it. Only the user can.\n\n")
+	out.WriteString("4. Run `ao docker setup propose /tmp/docker-setup.json`, then tell the user what it installs, starts and loads, what the try-out showed, and that they can read and approve it in the project's settings, under Docker mode (or with `ao docker setup approve " + project.ID + "`). Only the user can.\n\n")
 	out.WriteString("Do not change, commit or push project files. If the app cannot run in a container without a change to the project, say which one and stop.")
 	if project.Kind.WithDefault() == domain.ProjectKindWorkspace {
 		out.WriteString("\n\nThis project has several repositories in one folder. Write one setup for all of them: commands start in the main folder, so use `cd <repo> && ...`. Start each app that people use, such as the web app and its API, with one shared set of services.")
