@@ -62,7 +62,7 @@ export async function loadPluginUi(): Promise<void> {
 	const load = ++loads;
 	const { data, error } = await apiClient.GET("/api/v1/plugins/ui").catch((failure: unknown) => ({ data: undefined, error: failure }));
 	if (load !== loads) return;
-	if (error || !data) return;
+	if (error || !data?.plugins) return;
 	setPlugins(data.plugins);
 	redrawPlugin();
 }

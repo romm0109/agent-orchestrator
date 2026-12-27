@@ -18,7 +18,7 @@ export function usePluginWorkflows(sessionId: string, enabled: boolean) {
 		queryFn: async ({ signal }) => {
 			const { data, error } = await apiClient.GET("/api/v1/plugins/workflows", { params: { query: { sessionId } }, signal });
 			if (error || !data) throw apiErrorException(error);
-			return data.workflows;
+			return data.workflows ?? [];
 		},
 	});
 }
