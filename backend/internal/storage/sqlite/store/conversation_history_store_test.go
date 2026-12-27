@@ -2202,6 +2202,35 @@ func TestSettleOrphanedTurnsFailsTurnlessCompaction(t *testing.T) {
 	}
 }
 
+func TestSettleStoppedTurnsKeepsQueuedMessages(t *testing.T) {
+	s, session, conversation := conversationFixture(t)
+	ctx := context.Background()
+	for _, id := range []string{"running", "queued"} {
+		if _, err := s.AppendUserMessage(ctx, conversation, session, "gen-1", domain.ConversationMessage{
+			ID: id + "-message", Text: id, Origin: domain.MessageOriginHuman, ClientMessageID: id + "-client",
+		}, id, histClock); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.BindTurnToProvider(ctx, "running", "provider-turn", histClock); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SettleStoppedTurns(ctx, session, conversation, histClock.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := s.LoadConversationSnapshot(ctx, conversation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	states := map[string]domain.TurnState{}
+	for _, turn := range snapshot.Turns {
+		states[turn.ID] = turn.State
+	}
+	if states["running"] != domain.TurnStateFailed || states["queued"] != domain.TurnStateQueued {
+		t.Fatalf("turns after the container stopped = %v, want the running one failed and the queued one kept", states)
+	}
+}
+
 func TestCleanupOwnedControllerWorkOnlySettlesReboundSessionWork(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
