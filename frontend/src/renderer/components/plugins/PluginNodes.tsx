@@ -342,7 +342,7 @@ function NodeDialog({ node }: { node: NodeOf<"dialog"> }) {
 				{node.label}
 			</Button>
 			<Dialog onOpenChange={setOpen} open={open}>
-				<DialogContent {...(node.description ? {} : { "aria-describedby": undefined })} showCloseButton={false}>
+				<DialogContent className="max-h-11/12" {...(node.description ? {} : { "aria-describedby": undefined })} showCloseButton={false}>
 					<div className="flex flex-col gap-1">
 						<DialogTitle>{node.title}</DialogTitle>
 						{node.description ? <DialogDescription>{node.description}</DialogDescription> : null}

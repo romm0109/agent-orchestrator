@@ -125,7 +125,7 @@ export function ReviewerDialog({ reviewer, projectId, onClose }: {
 
 	return (
 		<Dialog open onOpenChange={(open) => { if (!open && !save.isPending) onClose(); }}>
-			<DialogContent showCloseButton={false} data-reviewer-dialog aria-describedby={undefined}>
+			<DialogContent className="max-h-11/12" showCloseButton={false} data-reviewer-dialog aria-describedby={undefined}>
 				<DialogHeader>
 					<DialogTitle>
 						{reviewer ? t("reviewers.dialog.editTitle", { name: reviewer.name }) : projectId ? t("reviewers.dialog.addProjectTitle") : t("reviewers.dialog.addGlobalTitle")}
@@ -139,7 +139,7 @@ export function ReviewerDialog({ reviewer, projectId, onClose }: {
 						if (ready && !save.isPending) save.mutate();
 					}}
 				>
-					<div className="settings-thin-scrollbar -mx-1 grid max-h-(--size-settings-dialog-max-h) grid-cols-1 content-start gap-4 overflow-y-auto px-1">
+					<div className="settings-thin-scrollbar -mx-1 grid auto-rows-max grid-cols-1 content-start gap-4 overflow-y-auto px-1">
 						<div className="flex flex-col gap-1.5">
 							<Label htmlFor={`${ids}-name`}>{t("reviewers.dialog.name")}</Label>
 							<Input id={`${ids}-name`} autoFocus={!reviewer} maxLength={80} value={name} placeholder={t("reviewers.dialog.namePlaceholder")} onChange={(event) => setName(event.target.value)} />
