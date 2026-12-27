@@ -34,6 +34,7 @@ type PluginService interface {
 	Reload(ctx context.Context, id domain.PluginID) (pluginsvc.Plugin, error)
 	Remove(ctx context.Context, id domain.PluginID) error
 	Logs(ctx context.Context, id domain.PluginID, lines int) (string, error)
+	PluginUIService
 }
 
 // PluginsController serves plugins to this computer only: lanControlBlock
@@ -55,6 +56,7 @@ func (c *PluginsController) Register(r chi.Router) {
 	r.Post("/plugins/{pluginId}/off", c.with(c.userOnly(c.off)))
 	r.Post("/plugins/{pluginId}/reload", c.with(c.reload))
 	r.Get("/plugins/{pluginId}/logs", c.with(c.logs))
+	c.registerUI(r)
 }
 
 func (c *PluginsController) with(next http.HandlerFunc) http.HandlerFunc {

@@ -156,7 +156,7 @@ func FileName(title string) string {
 // Version names the bootstrap this build injects. The render route puts it in
 // the ETag, so a page fetched before a daemon upgrade is not reused after it.
 var Version = func() string {
-	sum := sha256.Sum256([]byte(inject("") + recolorMarker))
+	sum := sha256.Sum256([]byte(inject("", "") + recolorMarker))
 	return hex.EncodeToString(sum[:])[:12]
 }()
 
@@ -174,7 +174,10 @@ const (
 // where it was injected, and ends at the first </script>, because the
 // bootstrap never contains one. It is replaced by the current bootstrap. The
 // same markup anywhere else is the agent's, and stays.
-func Document(stored []byte) []byte {
+func Document(stored []byte) []byte { return DocumentWith(stored, "") }
+
+// DocumentWith is Document with more head markup right after the bootstrap.
+func DocumentWith(stored []byte, head string) []byte {
 	page := string(stored)
 	at := 0
 	if loc := leadingDoctype.FindStringIndex(page); loc != nil {
@@ -188,7 +191,7 @@ func Document(stored []byte) []byte {
 			page = page[:at] + page[at+end+len("</script>"):]
 		}
 	}
-	return []byte(inject(page))
+	return []byte(inject(page, head))
 }
 
 // inject places the theme style and bootstrap script ahead of the page's own
@@ -198,7 +201,7 @@ func Document(stored []byte) []byte {
 // after the bootstrap, with no HTML tokenizer (golang.org/x/net is not a
 // dependency). The viewport meta follows the script, outside the block
 // Document removes, so injecting twice yields the same document.
-func inject(page string) string {
+func inject(page, head string) string {
 	var b strings.Builder
 	b.WriteString(themeStyleOpen + defaultThemeCSS + `</style>`)
 	b.WriteString(`<style>` + baseCSS + `</style>`)
@@ -206,6 +209,7 @@ func inject(page string) string {
 		b.WriteString(recolorMarker)
 	}
 	b.WriteString(`<script>` + bootstrapScript + `</script>`)
+	b.WriteString(head)
 	if !pageViewport.MatchString(page) {
 		b.WriteString(viewportMeta)
 	}

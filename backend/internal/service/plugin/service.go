@@ -95,6 +95,9 @@ type Service struct {
 	running  map[domain.PluginID]*instance
 	closed   bool
 
+	changesMu   sync.Mutex
+	subscribers map[chan domain.PluginChange]struct{}
+
 	ctx    context.Context
 	cancel context.CancelFunc
 	done   sync.WaitGroup
@@ -105,7 +108,8 @@ func New(deps Deps) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Service{
 		deps: deps, hostDir: filepath.Join(deps.RunDir, "host"),
-		actions: map[string]ActionHandler{}, running: map[domain.PluginID]*instance{}, ctx: ctx, cancel: cancel,
+		actions: map[string]ActionHandler{}, running: map[domain.PluginID]*instance{},
+		subscribers: map[chan domain.PluginChange]struct{}{}, ctx: ctx, cancel: cancel,
 	}
 	s.HandleAction(pluginhost.ActionNotify, s.notifyAction)
 	return s
@@ -378,6 +382,7 @@ func (s *Service) Add(ctx context.Context, path string, asker domain.SessionID) 
 	if err := s.sync(ctx, id, false); err != nil {
 		return Plugin{}, err
 	}
+	s.changed(domain.PluginChange{Plugin: id})
 	plugin, err := s.Get(ctx, id)
 	if err != nil {
 		return Plugin{}, err
@@ -579,6 +584,7 @@ func (s *Service) Remove(ctx context.Context, id domain.PluginID) error {
 	if err := os.RemoveAll(s.runDir(id)); err != nil {
 		return errors.Errorf("remove plugin: %w", err)
 	}
+	s.changed(domain.PluginChange{Plugin: id})
 	return nil
 }
 

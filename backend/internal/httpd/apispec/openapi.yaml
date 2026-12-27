@@ -8587,6 +8587,196 @@ paths:
       summary: Restart a plugin from its approved code
       tags:
       - plugins
+  /api/v1/plugins/{pluginId}/ui/act:
+    post:
+      operationId: actOnPluginUI
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginUIActRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginUIActResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Pass a click or input in a part to its plugin
+      tags:
+      - plugins
+  /api/v1/plugins/{pluginId}/ui/pages/{pageId}:
+    get:
+      operationId: getPluginUIPage
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      - description: A web page inside a plugin's part.
+        in: path
+        name: pageId
+        required: true
+        schema:
+          description: A web page inside a plugin's part.
+          type: string
+      responses:
+        "200":
+          content:
+            text/html:
+              schema:
+                type: string
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Read a web page inside a plugin's part, sandboxed
+      tags:
+      - plugins
+  /api/v1/plugins/{pluginId}/ui/render:
+    post:
+      operationId: renderPluginUI
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginUIRenderRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginUIRenderResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Draw copies of a plugin's parts
+      tags:
+      - plugins
   /api/v1/plugins/check:
     post:
       operationId: checkPlugin
@@ -8734,6 +8924,55 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Service Unavailable
       summary: Find what `ao plugin test` needs to run a plugin
+      tags:
+      - plugins
+  /api/v1/plugins/ui:
+    get:
+      operationId: listPluginUI
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginUIsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: List what running plugins add to the desktop app
       tags:
       - plugins
   /api/v1/pr-preview:
@@ -36473,6 +36712,160 @@ components:
           type: boolean
       required:
       - hash
+      type: object
+    PluginUI:
+      properties:
+        allProjects:
+          type: boolean
+        id:
+          type: string
+        name:
+          type: string
+        parts:
+          items:
+            $ref: '#/components/schemas/PluginUIPart'
+          type: array
+        projectIds:
+          items:
+            type: string
+          type: array
+      required:
+      - id
+      - name
+      - allProjects
+      - projectIds
+      - parts
+      type: object
+    PluginUIActRequest:
+      properties:
+        call:
+          format: int64
+          type: integer
+        context:
+          $ref: '#/components/schemas/PluginUIContext'
+        part:
+          type: string
+        value: {}
+      required:
+      - part
+      - context
+      - call
+      type: object
+    PluginUIActResponse:
+      properties:
+        running:
+          type: boolean
+      required:
+      - running
+      type: object
+    PluginUIContext:
+      properties:
+        column:
+          type: string
+        messageId:
+          type: string
+        messageRole:
+          enum:
+          - user
+          - agent
+          type: string
+        page:
+          type: string
+        prNumber:
+          type: integer
+        prUrl:
+          type: string
+        projectId:
+          type: string
+        workerId:
+          type: string
+        workerName:
+          type: string
+      type: object
+    PluginUIPart:
+      properties:
+        icon:
+          type: string
+        id:
+          type: string
+        kind:
+          enum:
+          - place
+          - page
+          - panel
+          - settings
+          type: string
+        near:
+          enum:
+          - sidebar.nav
+          - sidebar.footer
+          - sidebar.project
+          - sidebar.worker
+          - page.header
+          - board.column
+          - board.card
+          - worker.header
+          - worker.panel
+          - worker.pr
+          - chat.message
+          - chat.composer
+          - settings.page
+          type: string
+        position:
+          enum:
+          - before
+          - inside-start
+          - inside-end
+          - after
+          type: string
+        title:
+          type: string
+      required:
+      - id
+      - kind
+      type: object
+    PluginUIRenderRequest:
+      properties:
+        requests:
+          items:
+            $ref: '#/components/schemas/PluginUIRequest'
+          type: array
+      required:
+      - requests
+      type: object
+    PluginUIRenderResponse:
+      properties:
+        results:
+          items:
+            $ref: '#/components/schemas/PluginUIResult'
+          type: array
+      required:
+      - results
+      type: object
+    PluginUIRequest:
+      properties:
+        context:
+          $ref: '#/components/schemas/PluginUIContext'
+        part:
+          type: string
+      required:
+      - part
+      - context
+      type: object
+    PluginUIResult:
+      properties:
+        error:
+          type: string
+        node: {}
+      type: object
+    PluginUIsResponse:
+      properties:
+        plugins:
+          items:
+            $ref: '#/components/schemas/PluginUI'
+          type: array
+      required:
+      - plugins
       type: object
     PluginUses:
       properties:

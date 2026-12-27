@@ -1782,6 +1782,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		Events:             cdcPipe.Broadcaster,
 		TaskChanges:        chatSvc.SubscribeBackgroundTasks,
 		ChatDeltas:         chatSvc.SubscribeChatDeltas,
+		PluginChanges:      pluginSvc.SubscribeChanges,
 		Activity:           hookActivity,
 		PRRefresh:          reviewRefresher,
 		CreatedPRs:         createdPRs,

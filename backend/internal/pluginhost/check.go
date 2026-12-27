@@ -17,7 +17,11 @@ import (
 
 const checkTimeout = 30 * time.Second
 
-var listensTo = regexp.MustCompile("\\bao\\.on\\(\\s*[\"'`]([^\"'`]+)[\"'`]")
+var (
+	listensTo = regexp.MustCompile("\\bao\\.on\\(\\s*[\"'`]([^\"'`]+)[\"'`]")
+	addsNear  = regexp.MustCompile("\\bnear:\\s*[\"'`]([^\"'`]+)[\"'`]")
+	addsWhole = regexp.MustCompile(`\bao\.ui\.(page|panel|settings)\(`)
+)
 
 // Check finds mistakes in a plugin without running it. dir is where the
 // folder's files are.
@@ -42,6 +46,14 @@ func Check(ctx context.Context, node, hostDir, dir string, folder Folder) ([]Pro
 				problems = append(problems, Problem{File: file.Name, Message: fmt.Sprintf("listens to %q, but there is no such event", name)})
 			} else if !slices.Contains(uses.Events, name) {
 				problems = append(problems, Problem{File: file.Name, Message: fmt.Sprintf("listens to %q, which is not in uses.events", name)})
+			}
+		}
+		for _, match := range slices.Concat(addsNear.FindAllSubmatch(file.Data, -1), addsWhole.FindAllSubmatch(file.Data, -1)) {
+			name := string(match[1])
+			if _, known := Place(name); !known {
+				problems = append(problems, Problem{File: file.Name, Message: fmt.Sprintf("adds to %q, but there is no such place", name)})
+			} else if !slices.Contains(uses.UI, name) {
+				problems = append(problems, Problem{File: file.Name, Message: fmt.Sprintf("adds to %q, which is not in uses.ui", name)})
 			}
 		}
 		for _, action := range Actions {

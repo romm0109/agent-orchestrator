@@ -243,7 +243,7 @@ func parseManifest(folder Folder) (Manifest, []Problem) {
 		}
 	}
 	for _, name := range m.Uses.UI {
-		if !slices.Contains(Places, PlaceSpec{Name: name}) {
+		if _, ok := Place(name); !ok {
 			add("this version of Orchestrator has no place %q", name)
 		}
 	}

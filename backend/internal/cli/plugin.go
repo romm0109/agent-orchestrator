@@ -559,8 +559,17 @@ type pluginTestAction struct {
 	Input json.RawMessage `json:"input"`
 }
 
+// pluginTestPart is one part of the plugin's UI, drawn at a made-up spot.
+type pluginTestPart struct {
+	domain.PluginUIPart
+	Context domain.PluginUIContext `json:"context"`
+	Drawn   json.RawMessage        `json:"drawn,omitempty"`
+	Error   string                 `json:"error,omitempty"`
+}
+
 type pluginTestResult struct {
 	Events  []string           `json:"events"`
+	UI      []pluginTestPart   `json:"ui"`
 	Actions []pluginTestAction `json:"actions"`
 	Saved   map[string]any     `json:"saved"`
 	Log     string             `json:"log"`
@@ -575,7 +584,7 @@ func newPluginTestCommand(ctx *commandContext) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "test [folder]",
 		Short: "Run a plugin with made-up events and a stand-in for the app",
-		Long: "Run a plugin with made-up events and a stand-in for the app.\n\n" +
+		Long: "Run a plugin with made-up events and a stand-in for the app, and draw its UI once.\n\n" +
 			"No worker, notification or saved data is touched. The plugin's own code really\n" +
 			"runs, with the permissions of this shell.",
 		Example: `  ao plugin test ./rom.hello
@@ -633,6 +642,17 @@ func printPluginTest(out io.Writer, result *pluginTestResult) {
 	for _, event := range result.Events {
 		_, _ = fmt.Fprintln(out, "Sent event:", event)
 	}
+	for _, part := range result.UI {
+		where := cmp.Or(part.Near, part.Kind)
+		switch {
+		case part.Error != "":
+			_, _ = fmt.Fprintf(out, "UI: %s in %s failed: %s\n", part.ID, where, part.Error)
+		case string(part.Drawn) == "null" || len(part.Drawn) == 0:
+			_, _ = fmt.Fprintf(out, "UI: %s in %s drew nothing\n", part.ID, where)
+		default:
+			_, _ = fmt.Fprintf(out, "UI: %s in %s drew %s\n", part.ID, where, part.Drawn)
+		}
+	}
 	for _, action := range result.Actions {
 		_, _ = fmt.Fprintf(out, "Action: %s %s\n", action.Name, action.Input)
 	}
@@ -660,6 +680,8 @@ type standInApp struct {
 	uses    domain.PluginUses
 	actions []pluginTestAction
 	saved   map[string]json.RawMessage
+	parts   []domain.PluginUIPart
+	drawn   []pluginTestPart
 	log     strings.Builder
 }
 
@@ -670,7 +692,20 @@ func (a *standInApp) Write(data []byte) (int, error) {
 }
 
 func (a *standInApp) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {
-	if method != "action" {
+	switch method {
+	case "action":
+	case "ui.parts":
+		parts, err := pluginhost.ReadParts(a.uses, params)
+		if err != nil {
+			return nil, err
+		}
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.parts = parts
+		return nil, nil
+	case "ui.changed":
+		return nil, nil
+	default:
 		return pluginhost.HandleStorage(ctx, a, method, params)
 	}
 	var call pluginhost.ActionCall
@@ -729,7 +764,7 @@ func testPlugin(ctx context.Context, runtime pluginRuntimeDTO, dir string, manif
 	sent, err := sendTestEvents(ctx, app, runtime, dir, manifest, events, data)
 	app.mu.Lock()
 	defer app.mu.Unlock()
-	result := pluginTestResult{Events: sent, Actions: append([]pluginTestAction{}, app.actions...), Saved: map[string]any{}, Log: app.log.String()}
+	result := pluginTestResult{Events: sent, UI: append([]pluginTestPart{}, app.drawn...), Actions: append([]pluginTestAction{}, app.actions...), Saved: map[string]any{}, Log: app.log.String()}
 	for key, value := range app.saved {
 		result.Saved[key] = value
 	}
@@ -759,5 +794,33 @@ func sendTestEvents(ctx context.Context, app *standInApp, runtime pluginRuntimeD
 			return sent, err
 		}
 	}
-	return sent, nil
+	return sent, app.draw(ctx, process)
+}
+
+// draw draws each part of the plugin once, at its sample spot.
+func (a *standInApp) draw(ctx context.Context, process *pluginhost.Process) error {
+	a.mu.Lock()
+	parts := a.parts
+	a.mu.Unlock()
+	requests := make([]pluginhost.UIRequest, len(parts))
+	for i, part := range parts {
+		requests[i] = pluginhost.UIRequest{Part: part.ID, Context: pluginhost.SampleContext(part)}
+	}
+	var out pluginhost.UIResults
+	if err := process.Call(ctx, "ui.render", map[string]any{"requests": requests}, &out); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	failed := 0
+	for i, result := range out.Results {
+		a.drawn = append(a.drawn, pluginTestPart{PluginUIPart: parts[i], Context: requests[i].Context, Drawn: result.Node, Error: result.Error})
+		if result.Error != "" {
+			failed++
+		}
+	}
+	if failed > 0 {
+		return fmt.Errorf("%d of %d parts could not be drawn", failed, len(parts))
+	}
+	return nil
 }
