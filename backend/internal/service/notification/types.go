@@ -18,6 +18,8 @@ type Target struct {
 	Kind      TargetKind
 	SessionID domain.SessionID
 	PRURL     string
+	// PluginWorkflowID is the plugin workflow it is about, if any.
+	PluginWorkflowID string
 }
 
 // Notification is the dashboard-facing service DTO assembled from a stored row.

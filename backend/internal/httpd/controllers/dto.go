@@ -3234,6 +3234,8 @@ type NotificationTarget struct {
 	Kind      string `json:"kind" enum:"session,pr"`
 	SessionID string `json:"sessionId"`
 	PRURL     string `json:"prUrl,omitempty"`
+	// PluginWorkflowID is the plugin workflow it is about, if any.
+	PluginWorkflowID string `json:"pluginWorkflowId,omitempty"`
 }
 
 // NotificationResponse is one stored notification returned by the API.
@@ -3242,7 +3244,7 @@ type NotificationResponse struct {
 	SessionID string    `json:"sessionId"`
 	ProjectID string    `json:"projectId"`
 	PRURL     string    `json:"prUrl"`
-	Type      string    `json:"type" enum:"needs_input,ready_to_merge,pr_merged,pr_closed_unmerged,review_completed,review_changes_requested,orchestrator_message,turn_finished,review_incomplete"`
+	Type      string    `json:"type" enum:"needs_input,ready_to_merge,pr_merged,pr_closed_unmerged,review_completed,review_changes_requested,orchestrator_message,turn_finished,review_incomplete,plugin_question,plugin_failed"`
 	Title     string    `json:"title"`
 	Body      string    `json:"body"`
 	Status    string    `json:"status" enum:"unread,read" description:"Seen state. unread means the user has not seen it yet: opening the notification panel, viewing its session, or AO resolving it reads it."`
@@ -6643,4 +6645,200 @@ type TaskStatusResponse struct {
 	Phase      string   `json:"phase,omitempty"`
 	TurnID     string   `json:"turnId,omitempty"`
 	Harness    string   `json:"harness,omitempty"`
+}
+
+// PluginUses is what a plugin asks Orchestrator for.
+type PluginUses struct {
+	Events  []string `json:"events"`
+	Actions []string `json:"actions"`
+	UI      []string `json:"ui"`
+}
+
+// PluginView is one user-written plugin.
+type PluginView struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Version     string `json:"version"`
+	State       string `json:"state" enum:"off,starting,on,changed,paused,needs_update,broken"`
+	// Reason explains any state but on, starting and off.
+	Reason string `json:"reason,omitempty"`
+	// Enabled is the user's choice; State says whether the plugin really runs.
+	Enabled      bool               `json:"enabled"`
+	Uses         PluginUses         `json:"uses"`
+	ApprovedUses PluginUses         `json:"approvedUses"`
+	AllProjects  bool               `json:"allProjects"`
+	ProjectIDs   []domain.ProjectID `json:"projectIds"`
+	ReloadOnSave bool               `json:"reloadOnSave"`
+	// Hash identifies the plugin's current code. Turning it on approves this hash.
+	Hash string `json:"hash"`
+	Path string `json:"path"`
+	// Asked says an agent called and the user was asked instead.
+	Asked bool `json:"asked,omitempty"`
+}
+
+// PluginsResponse lists the plugins in the plugins folder.
+type PluginsResponse struct {
+	Plugins []PluginView `json:"plugins"`
+}
+
+// PluginPathRequest names a plugin's folder on this computer.
+type PluginPathRequest struct {
+	Path string `json:"path"`
+}
+
+// PluginProblem is one mistake in a plugin.
+type PluginProblem struct {
+	File    string `json:"file,omitempty"`
+	Message string `json:"message"`
+}
+
+// PluginCheckResponse lists what is wrong with a plugin; empty means it is fine.
+type PluginCheckResponse struct {
+	ID       string          `json:"id"`
+	Problems []PluginProblem `json:"problems"`
+}
+
+// PluginRuntimeResponse says how to run a plugin outside the daemon.
+type PluginRuntimeResponse struct {
+	Node    string `json:"node"`
+	HostDir string `json:"hostDir"`
+}
+
+// PluginTurnOnRequest approves a plugin's code. An agent's call only asks the user.
+type PluginTurnOnRequest struct {
+	Hash         string             `json:"hash"`
+	AllProjects  bool               `json:"allProjects,omitempty"`
+	ProjectIDs   []domain.ProjectID `json:"projectIds,omitempty"`
+	ReloadOnSave bool               `json:"reloadOnSave,omitempty"`
+}
+
+// PluginLogsResponse is the end of a plugin's log.
+type PluginLogsResponse struct {
+	Text string `json:"text"`
+}
+
+// PluginUIView is what one running plugin adds to the desktop app.
+type PluginUIView struct {
+	ID          string                `json:"id"`
+	Name        string                `json:"name"`
+	AllProjects bool                  `json:"allProjects"`
+	ProjectIDs  []domain.ProjectID    `json:"projectIds"`
+	Parts       []domain.PluginUIPart `json:"parts"`
+}
+
+// PluginUIsResponse lists what every running plugin adds to the desktop app.
+type PluginUIsResponse struct {
+	Plugins []PluginUIView `json:"plugins"`
+}
+
+// PluginUIRequest asks for one copy of a part, at one spot on the screen.
+type PluginUIRequest struct {
+	Part    string                 `json:"part"`
+	Context domain.PluginUIContext `json:"context"`
+}
+
+// PluginUIRenderRequest asks a plugin to draw copies of its parts.
+type PluginUIRenderRequest struct {
+	Requests []PluginUIRequest `json:"requests"`
+}
+
+// PluginUIResult is one drawn part. Without a node or an error it shows nothing.
+type PluginUIResult struct {
+	Node  any    `json:"node,omitempty"`
+	Error string `json:"error,omitempty"`
+}
+
+// PluginUIRenderResponse holds the drawn parts in request order.
+type PluginUIRenderResponse struct {
+	Results []PluginUIResult `json:"results"`
+}
+
+// PluginUIActRequest is the user using a control in a part.
+type PluginUIActRequest struct {
+	Part    string                 `json:"part"`
+	Context domain.PluginUIContext `json:"context"`
+	Call    int64                  `json:"call"`
+	Value   any                    `json:"value,omitempty"`
+}
+
+// PluginUIActResponse says whether the plugin is still working on the action.
+type PluginUIActResponse struct {
+	Running bool `json:"running"`
+}
+
+// PluginPageIDParam is the {pageId} path parameter.
+type PluginPageIDParam struct {
+	PageID string `path:"pageId" description:"A web page inside a plugin's part."`
+}
+
+// PluginIDParam is the {pluginId} path parameter.
+type PluginIDParam struct {
+	PluginID string `path:"pluginId" description:"Plugin id, e.g. rom.finish-checks."`
+}
+
+// PluginLogsQuery is the query of GET /plugins/{pluginId}/logs.
+type PluginLogsQuery struct {
+	Lines int `query:"lines,omitempty" minimum:"1" maximum:"20000" description:"How many lines to return; 200 by default."`
+}
+
+// PluginWorkflowsResponse lists what plugins did for a worker, newest first.
+type PluginWorkflowsResponse struct {
+	Workflows []PluginWorkflowView `json:"workflows"`
+}
+
+// PluginWorkflowView is one plugin reacting to one event of a worker.
+type PluginWorkflowView struct {
+	ID         string `json:"id"`
+	PluginID   string `json:"pluginId"`
+	PluginName string `json:"pluginName"`
+	Event      string `json:"event"`
+	State      string `json:"state" enum:"open,passed,sent_back,failed,cancelled"`
+	// Reason says why it failed or was cancelled.
+	Reason    string           `json:"reason,omitempty"`
+	CreatedAt time.Time        `json:"createdAt"`
+	EndedAt   *time.Time       `json:"endedAt,omitempty"`
+	Steps     []PluginStepView `json:"steps"`
+}
+
+// PluginStepView is one step of a plugin workflow.
+type PluginStepView struct {
+	Name  string `json:"name"`
+	Kind  string `json:"kind" description:"The action the step does, or step for the plugin's own code."`
+	State string `json:"state" enum:"running,waiting,done,failed,stopped"`
+	Error string `json:"error,omitempty"`
+	// Command, Output and ExitCode belong to a run step.
+	Command  string `json:"command,omitempty"`
+	Output   string `json:"output,omitempty"`
+	ExitCode int    `json:"exitCode,omitempty"`
+	// CommandFailed says the command ended with an error, which the plugin can handle.
+	CommandFailed bool `json:"commandFailed,omitempty"`
+	// Reviewer, Verdict and Review belong to a review step.
+	Reviewer string `json:"reviewer,omitempty"`
+	Verdict  string `json:"verdict,omitempty" enum:"approved,changes_requested"`
+	Review   string `json:"review,omitempty"`
+	// Question, Options and Answer belong to an ask step.
+	Question string   `json:"question,omitempty"`
+	Options  []string `json:"options,omitempty"`
+	Answer   string   `json:"answer,omitempty"`
+	// Message is what a sendBack or message step tells the worker.
+	Message   string     `json:"message,omitempty"`
+	StartedAt time.Time  `json:"startedAt"`
+	EndedAt   *time.Time `json:"endedAt,omitempty"`
+}
+
+// PluginAnswerRequest answers a question a plugin workflow waits on.
+type PluginAnswerRequest struct {
+	Step   string `json:"step"`
+	Answer string `json:"answer"`
+}
+
+// PluginWorkflowsQuery is the query of GET /plugins/workflows.
+type PluginWorkflowsQuery struct {
+	SessionID string `query:"sessionId" required:"true" description:"The worker's session id."`
+}
+
+// PluginWorkflowIDParam is the {workflowId} path parameter.
+type PluginWorkflowIDParam struct {
+	WorkflowID string `path:"workflowId" description:"Plugin workflow id."`
 }

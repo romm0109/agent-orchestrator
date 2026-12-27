@@ -53,7 +53,7 @@ export function ProfilePage() {
 	const { t } = useTranslation();
 	return (
 		<div className="flex min-h-0 flex-1 flex-col bg-background">
-			<PageTopbar lead={<PageTopbarTitle as="h1" icon={<User className="size-icon-sm" aria-hidden="true" />}>{t("profile.title")}</PageTopbarTitle>} />
+			<PageTopbar plugins={{ page: "profile" }} lead={<PageTopbarTitle as="h1" icon={<User className="size-icon-sm" aria-hidden="true" />}>{t("profile.title")}</PageTopbarTitle>} />
 			<div className="min-h-0 flex-1 overflow-y-auto">
 				<ProfileBody />
 			</div>

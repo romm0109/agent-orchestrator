@@ -82,6 +82,62 @@ func (q *Queries) ListActiveReviewersByProject(ctx context.Context, projectID *d
 	return items, nil
 }
 
+const listCurrentRoundPluginsBySessions = `-- name: ListCurrentRoundPluginsBySessions :many
+SELECT r.session_id, r.pr_url, w.id, w.plugin_id, w.event, w.state, p.released, p.joined_at
+FROM review_round_plugin p
+JOIN review_round r ON r.id = p.round_id
+JOIN plugin_workflows w ON w.id = p.workflow_id
+JOIN pr ON pr.url = r.pr_url
+WHERE r.session_id IN (SELECT CAST(j.value AS TEXT) FROM json_each(?1) AS j)
+  AND pr.head_sha != '' AND (p.target_sha = pr.head_sha OR (w.state = 'open' AND NOT p.released))
+ORDER BY p.joined_at, p.workflow_id
+`
+
+type ListCurrentRoundPluginsBySessionsRow struct {
+	SessionID domain.SessionID
+	PRURL     string
+	ID        string
+	PluginID  string
+	Event     string
+	State     string
+	Released  bool
+	JoinedAt  time.Time
+}
+
+// What each plugin made of a PR's newest commit, oldest first. The newest row
+// per plugin and event decides.
+func (q *Queries) ListCurrentRoundPluginsBySessions(ctx context.Context, sessionIds interface{}) ([]ListCurrentRoundPluginsBySessionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCurrentRoundPluginsBySessions, sessionIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCurrentRoundPluginsBySessionsRow{}
+	for rows.Next() {
+		var i ListCurrentRoundPluginsBySessionsRow
+		if err := rows.Scan(
+			&i.SessionID,
+			&i.PRURL,
+			&i.ID,
+			&i.PluginID,
+			&i.Event,
+			&i.State,
+			&i.Released,
+			&i.JoinedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCurrentRoundReviewersBySessions = `-- name: ListCurrentRoundReviewersBySessions :many
 SELECT entry.id, entry.round_id, entry.session_id, entry.pr_url, entry.profile_id, entry.name, entry.harness, entry.trigger_source, entry.status, entry.reason, entry.detail, entry.target_sha, entry.run_id, entry.retries, entry.retry_at, entry.request, entry.queued_at, entry.started_at, entry.ended_at FROM review_round_reviewer entry
 JOIN pr ON pr.url = entry.pr_url
@@ -122,6 +178,65 @@ func (q *Queries) ListCurrentRoundReviewersBySessions(ctx context.Context, sessi
 			&i.QueuedAt,
 			&i.StartedAt,
 			&i.EndedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReviewRoundPluginsByRounds = `-- name: ListReviewRoundPluginsByRounds :many
+SELECT p.round_id, p.workflow_id, p.name, p.target_sha, p.released, p.joined_at, w.plugin_id, w.event, w.state, w.reason,
+       CAST(COALESCE((SELECT json_extract(st.input, '$.message') FROM plugin_workflow_steps st
+                      WHERE st.workflow_id = w.id AND st.kind = 'sendBack' AND st.state = 'done'
+                      ORDER BY st.position DESC LIMIT 1), '') AS TEXT) AS message
+FROM review_round_plugin p JOIN plugin_workflows w ON w.id = p.workflow_id
+WHERE p.round_id IN (SELECT CAST(j.value AS TEXT) FROM json_each(?1) AS j)
+ORDER BY p.joined_at, p.workflow_id
+`
+
+type ListReviewRoundPluginsByRoundsRow struct {
+	RoundID    string
+	WorkflowID string
+	Name       string
+	TargetSha  string
+	Released   bool
+	JoinedAt   time.Time
+	PluginID   string
+	Event      string
+	State      string
+	Reason     string
+	Message    string
+}
+
+func (q *Queries) ListReviewRoundPluginsByRounds(ctx context.Context, roundIds interface{}) ([]ListReviewRoundPluginsByRoundsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listReviewRoundPluginsByRounds, roundIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListReviewRoundPluginsByRoundsRow{}
+	for rows.Next() {
+		var i ListReviewRoundPluginsByRoundsRow
+		if err := rows.Scan(
+			&i.RoundID,
+			&i.WorkflowID,
+			&i.Name,
+			&i.TargetSha,
+			&i.Released,
+			&i.JoinedAt,
+			&i.PluginID,
+			&i.Event,
+			&i.State,
+			&i.Reason,
+			&i.Message,
 		); err != nil {
 			return nil, err
 		}
@@ -322,6 +437,36 @@ func (q *Queries) SaveReviewRound(ctx context.Context, arg SaveReviewRoundParams
 		arg.StartedAt,
 		arg.EndedAt,
 		arg.DeliveredAt,
+	)
+	return err
+}
+
+const saveReviewRoundPlugin = `-- name: SaveReviewRoundPlugin :exec
+INSERT INTO review_round_plugin (round_id, workflow_id, name, target_sha, released, joined_at)
+VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT (round_id, workflow_id) DO UPDATE SET
+    target_sha = excluded.target_sha,
+    released = excluded.released,
+    joined_at = excluded.joined_at
+`
+
+type SaveReviewRoundPluginParams struct {
+	RoundID    string
+	WorkflowID string
+	Name       string
+	TargetSha  string
+	Released   bool
+	JoinedAt   time.Time
+}
+
+func (q *Queries) SaveReviewRoundPlugin(ctx context.Context, arg SaveReviewRoundPluginParams) error {
+	_, err := q.db.ExecContext(ctx, saveReviewRoundPlugin,
+		arg.RoundID,
+		arg.WorkflowID,
+		arg.Name,
+		arg.TargetSha,
+		arg.Released,
+		arg.JoinedAt,
 	)
 	return err
 }

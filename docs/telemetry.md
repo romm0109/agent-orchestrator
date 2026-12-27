@@ -1365,7 +1365,7 @@ above.
   `inspector_summary`, `inspector_reviews`, `inspector_browser`, `inspector_desktop`,
   `inspector_device`, `inspector_computer_use`, `inspector_files`, `inspector_artifacts`, `inspector_canvas`, `inspector_side_chat`,
   `inspector_subagents`, `inspector_background_tasks`, `inspector_pull_requests`,
-  `inspector_session` (a worker's chat in its orchestrator's right sidebar), `cmdk`,
+  `inspector_plugin` (a tab a plugin adds), `inspector_session` (a worker's chat in its orchestrator's right sidebar), `cmdk`,
   `notifications_panel`, `archive_modal`,
   `model_picker`, `slash_menu`, `mention_menu`, `split_view`, `terminal`,
   `onboarding`, `toast`, or a settings page: `settings_general`,

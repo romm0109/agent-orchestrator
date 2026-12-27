@@ -27,7 +27,7 @@ func TestInjectLandsAfterTheDoctype(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			got := inject(tc.page)
+			got := inject(tc.page, "")
 			if !strings.HasPrefix(got, tc.wantPrefix) {
 				t.Fatalf("prefix = %.160q", got)
 			}
@@ -44,7 +44,7 @@ func TestInjectLandsAfterTheDoctype(t *testing.T) {
 }
 
 func TestInjectKeepsThePagesViewport(t *testing.T) {
-	got := inject(`<!doctype html><meta name="viewport" content="width=500">`)
+	got := inject(`<!doctype html><meta name="viewport" content="width=500">`, "")
 	if n := strings.Count(got, `name="viewport"`); n != 1 {
 		t.Fatalf("viewport metas = %d, want the page's own only", n)
 	}
@@ -85,7 +85,7 @@ func TestInjectedFindEngineIsAClassicScript(t *testing.T) {
 	if !strings.HasPrefix(bootstrapScript, "(function () {") || !strings.HasSuffix(bootstrapScript, "})();") {
 		t.Fatal("find engine would be a global of every rendered page")
 	}
-	if !strings.Contains(inject(""), "<script>"+bootstrapScript+"</script>") {
+	if !strings.Contains(inject("", ""), "<script>"+bootstrapScript+"</script>") {
 		t.Fatal("inject does not serve the combined bootstrap")
 	}
 }
@@ -151,7 +151,7 @@ func TestDocumentIsIdempotent(t *testing.T) {
 			t.Errorf("Document(Document(%.40q)) differs from Document once:\n once=%.300q\ntwice=%.300q", page, once, twice)
 		}
 	}
-	if got := string(Document([]byte("<p>x</p>"))); got != inject("<p>x</p>") {
+	if got := string(Document([]byte("<p>x</p>"))); got != inject("<p>x</p>", "") {
 		t.Errorf("a raw page should only be injected: %.200q", got)
 	}
 }
@@ -225,7 +225,7 @@ func TestInjectMarksAPageWrittenForAWhiteCanvas(t *testing.T) {
 		{"utility class background", `<body class="min-h-screen bg-slate-950"><p style="color:#eee">x</p>`, false},
 		{"handles dark itself", `<style>p{color:#111}@media (prefers-color-scheme: dark){p{color:#eee}}</style>`, false},
 	} {
-		got := inject("<!doctype html>" + tc.page)
+		got := inject("<!doctype html>"+tc.page, "")
 		if has := strings.Contains(got, recolorMarker); has != tc.want {
 			t.Errorf("%s: marked = %v, want %v", tc.name, has, tc.want)
 		}
@@ -234,7 +234,7 @@ func TestInjectMarksAPageWrittenForAWhiteCanvas(t *testing.T) {
 		}
 	}
 	// The marker sits in the block Document replaces, ahead of the bootstrap that reads it.
-	got := inject(`<p style="color:#111">x</p>`)
+	got := inject(`<p style="color:#111">x</p>`, "")
 	if marker, script := strings.Index(got, recolorMarker), strings.Index(got, "<script>"); marker < 0 || marker > script {
 		t.Errorf("marker at %d, want before the bootstrap at %d", marker, script)
 	}

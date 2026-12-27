@@ -73,6 +73,9 @@ import { AgentAvatar } from "./AgentAvatar";
 import { MenuEntries, MenuKitContext, dropdownMenuKit, type MenuEntry } from "./menu-model";
 import { SessionContextMenuItems, useCopyToClipboard } from "./SessionContextMenuItems";
 import { QuickSessionControls } from "./SessionInspector";
+import { PluginWorkflowsSection } from "./plugin-workflows/PluginWorkflowsSection";
+import { PluginPlace } from "./plugins/PluginPlace";
+import { workerContext } from "../lib/plugin-ui";
 import { QuickAccountRow } from "./SessionQuickAccount";
 import { INSPECTOR_SPRING_MS } from "./SessionInspectorRail";
 import { BOARD_ARTIFACT_EXPANDED_LIMIT, BOARD_ARTIFACT_LIMIT } from "./SessionsBoardAdapters";
@@ -233,6 +236,7 @@ export const SessionQuickDetailsPanel = memo(function SessionQuickDetailsPanel({
 	const hostId = hostIdProp ?? session.hostId;
 	// V2 has no Summary tab: the card holds what it had, and has no View all. A bot's card keeps its own.
 	const summaryGone = useOrchestratorV2Cached() && !heading && !botSessions;
+	const pluginContext = summaryGone && !orchestrator ? workerContext(session, hostId) : null;
 	const uiSessionId = sessionUiKey(session.id, hostId);
 	// Capped like the board's cards; each list expands in place.
 	const [prsExpanded, setPrsExpanded] = useState(false);
@@ -668,6 +672,13 @@ export const SessionQuickDetailsPanel = memo(function SessionQuickDetailsPanel({
 					testId="quick-details-link-summary"
 				/>}
 			</div>
+			{pluginContext ? (
+				<div className="flex flex-col gap-2 py-1.5 empty:hidden" data-testid="quick-details-plugins">
+					<PluginPlace className="px-2" context={pluginContext} name="worker.panel" position="inside-start" />
+					<PluginWorkflowsSection session={session} />
+					<PluginPlace className="px-2" context={pluginContext} name="worker.panel" position="inside-end" />
+				</div>
+			) : null}
 			{summaryGone ? <QuickSessionControls frame={QuickControlsDisclosure} hostId={hostId} session={session} /> : null}
 			{botRoutines?.length ? (
 				<>

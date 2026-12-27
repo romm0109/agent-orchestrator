@@ -104,6 +104,7 @@ import (
 	notificationsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/notification"
 	orchestratorevent "github.com/aoagents/agent-orchestrator/backend/internal/service/orchestratorevent"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/panes"
+	pluginsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/plugin"
 	prsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/pr"
 	projectsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/project"
 	prpreviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/prpreview"
@@ -1158,6 +1159,13 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 			mode, err := settingsSvc.LoadOrchestratorMode(ctx)
 			return mode == domain.OrchestratorModeV2, err
 		}})
+	pluginSvc := pluginsvc.New(pluginsvc.Deps{
+		Store: store, Dir: filepath.Join(cfg.StateDir, "plugins"), RunDir: filepath.Join(cfg.DataDir, "plugin-host"),
+		AppVersion: cfg.Telemetry.AppVersion, Node: claudeacp.Node, Notify: notificationWriter.Notify, Log: log,
+		ResolveNotification: notificationWriter.Resolve, Workers: pluginWorkers{store: store, sessions: sessionSvc, manager: sessMgr}, Rounds: reviewSvc,
+	})
+	defer pluginSvc.Close()
+	defer cdcPipe.Broadcaster.Subscribe(pluginSvc.Observe)()
 	unsubscribeSubagents := cdcPipe.Broadcaster.Subscribe(subagents.Observe)
 	subagentsDone := subagents.Start(ctx)
 	healthLoop := orchestratorevent.NewHealthLoop(store, wakeFilter.Handle, settingsSvc.OrchestratorMode, nil, log)
@@ -1781,6 +1789,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		Events:             cdcPipe.Broadcaster,
 		TaskChanges:        chatSvc.SubscribeBackgroundTasks,
 		ChatDeltas:         chatSvc.SubscribeChatDeltas,
+		PluginChanges:      pluginSvc.SubscribeChanges,
 		Activity:           hookActivity,
 		PRRefresh:          reviewRefresher,
 		CreatedPRs:         createdPRs,
@@ -1831,6 +1840,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		PreviewServer:            managedPreview,
 		Devices:                  deviceSvc,
 		Storage:                  deviceSvc,
+		Plugins:                  pluginSvc,
 		SessionCapabilities:      browserAuthority,
 		ShellPreviewCapabilities: shellTermSvc,
 	})
@@ -1950,6 +1960,9 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		steps.done(stepListen)
 		emitStartupSteps(telemetrySink, daemonReadyEvent, steps, daemonReadyTotal)
 		deviceSvc.Start()
+		if err := pluginSvc.Start(); err != nil {
+			log.Error("start plugins", "err", err)
+		}
 		// Agent-readiness warming is advisory and idempotent, and request paths
 		// lazily Ensure on demand. Kick it here, after the listener is live, so its
 		// bounded subprocess probes no longer contend with the synchronous
@@ -2232,6 +2245,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	}
 	codexSwitchCancel()
 	managedPreview.Close()
+	pluginSvc.Close()
 	if err := deviceSvc.Shutdown(); err != nil {
 		log.Error("device support shutdown", "err", err)
 	}
