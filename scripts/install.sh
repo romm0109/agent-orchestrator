@@ -695,7 +695,7 @@ fi
 # Sessions run in git worktrees; the package brings its own Node, not git.
 command -v git >/dev/null 2>&1 || warn "git was not found. PullCrew needs it for projects and worktrees: install git before running ao setup."
 
-printf '\n%sOrchestrator %s is installed.%s\n\n' "$BOLD" "$new_version" "$RESET"
+printf '\n%sPullCrew %s is installed.%s\n\n' "$BOLD" "$new_version" "$RESET"
 printf 'Next, in your repository:\n\n    %s setup\n\n' "$ao_cmd"
 printf 'It starts the daemon, picks your coding agent and registers the project.\n'
 printf 'Then hand it work:  %s task start "<what to do>" --wait\n' "$ao_cmd"
