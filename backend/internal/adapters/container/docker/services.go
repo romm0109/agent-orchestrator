@@ -12,6 +12,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/container/dockerreap"
 	"github.com/aoagents/agent-orchestrator/backend/internal/agentlaunch"
+	"github.com/aoagents/agent-orchestrator/backend/internal/box"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -105,7 +106,7 @@ func (e *Engine) projectEnv(ctx context.Context, clone string) (map[string]strin
 		return nil, errors.Errorf("read the project's variables: %w", err)
 	}
 	for key, value := range project {
-		if !slices.Contains(hostEnv, key) {
+		if !slices.Contains(hostEnv, key) && (!box.DockerReview(sessionOf(clone)) || !slices.Contains(ports.GitLoginEnv, key)) {
 			env[key] = value
 		}
 	}

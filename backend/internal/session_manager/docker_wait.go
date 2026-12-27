@@ -762,7 +762,10 @@ func (m *Manager) dockerKeep(ctx context.Context) (func(domain.SessionID) bool, 
 	for _, rec := range records {
 		live[rec.ID] = !rec.IsTerminated || m.agentOperationRunning(rec.ID)
 	}
-	return func(id domain.SessionID) bool { return live[id] || m.startedSince(ctx, id) }, nil
+	return func(id domain.SessionID) bool {
+		// The end of its review removes a reviewer's container.
+		return live[id] || box.DockerReview(string(id)) && m.usesDocker(id) || m.startedSince(ctx, id)
+	}, nil
 }
 
 // startedSince covers a session made after the list was read.

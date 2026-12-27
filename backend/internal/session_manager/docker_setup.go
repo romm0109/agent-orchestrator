@@ -11,9 +11,24 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
-// dockerTryWorkspace removes the clones and refs that try-outs made.
-type dockerTryWorkspace interface {
-	DiscardDockerTries(ctx context.Context, project domain.ProjectID, sources []string)
+// dockerCloneWorkspace removes the clones and refs of throwaway containers.
+type dockerCloneWorkspace interface {
+	DiscardDockerClones(ctx context.Context, project domain.ProjectID, pattern string, sources []string)
+}
+
+func (m *Manager) discardDockerClones(ctx context.Context, project domain.ProjectRecord, pattern string) error {
+	sources := []string{project.Path}
+	repos, err := m.workspaceReposFor(ctx, project)
+	if err != nil {
+		return errors.Errorf("list the project's repositories: %w", err)
+	}
+	for _, repo := range repos {
+		sources = append(sources, repo.SourcePathUnder(project.Path))
+	}
+	if workspace, ok := m.workspace.(dockerCloneWorkspace); ok {
+		workspace.DiscardDockerClones(ctx, domain.ProjectID(project.ID), pattern, sources)
+	}
+	return nil
 }
 
 // DockerProjectEnv returns the variables a project gives its sessions.
@@ -44,20 +59,9 @@ func (m *Manager) TryDockerSetup(ctx context.Context, projectID domain.ProjectID
 	if !m.docker.Supports(harness) {
 		harness = domain.HarnessClaudeCode
 	}
-	sources := []string{project.Path}
-	repos, err := m.workspaceReposFor(ctx, project)
-	if err != nil {
-		return 0, errors.Errorf("list the project's repositories: %w", err)
+	if err := m.discardDockerClones(ctx, project, box.DockerTryPrefix+"*"); err != nil {
+		return 0, err
 	}
-	for _, repo := range repos {
-		sources = append(sources, repo.SourcePathUnder(project.Path))
-	}
-	discard := func() {
-		if workspace, ok := m.workspace.(dockerTryWorkspace); ok {
-			workspace.DiscardDockerTries(context.WithoutCancel(ctx), projectID, sources)
-		}
-	}
-	discard()
 	if err := m.docker.BeginTry(id, harness, setup); err != nil {
 		return 0, err
 	}
@@ -65,7 +69,9 @@ func (m *Manager) TryDockerSetup(ctx context.Context, projectID domain.ProjectID
 		if endErr := m.docker.EndTry(context.WithoutCancel(ctx), id); endErr != nil {
 			m.logger.Warn("remove a Docker setup's try-out", "projectID", projectID, "error", endErr)
 		}
-		discard()
+		if discardErr := m.discardDockerClones(context.WithoutCancel(ctx), project, box.DockerTryPrefix+"*"); discardErr != nil {
+			m.logger.Warn("remove a Docker setup's try-out", "projectID", projectID, "error", discardErr)
+		}
 	}()
 	ws, _, err := m.createSessionWorkspace(ctx, project, ports.SpawnConfig{ProjectID: projectID, Kind: domain.KindWorker}, id, string(id), nil)
 	if err != nil {

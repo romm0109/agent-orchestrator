@@ -584,3 +584,8 @@ func versionAtLeast(got, minimum string) bool {
 	}
 	return true
 }
+
+// ReviewFolders implements ports.ReviewerFolders.
+func (*Reviewer) ReviewFolders(dataDir, reviewerID string) []string {
+	return []string{reviewgateway.Root(dataDir, reviewerID)}
+}

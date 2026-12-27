@@ -47,6 +47,7 @@ type tryRunner interface {
 	DockerStatus(ctx context.Context) (ports.DockerStatus, error)
 	CleanDocker(ctx context.Context, clean ports.DockerClean) ([]ports.DockerRemovable, error)
 	UseWorktreeInstead(ctx context.Context, id domain.SessionID) error
+	StartDockerReview(ctx context.Context, id domain.SessionID) (ports.ContainerApps, error)
 	TryDockerSetup(ctx context.Context, project domain.ProjectID, id domain.SessionID, setup domain.DockerSetup) (int64, error)
 }
 
@@ -309,6 +310,13 @@ func writePrompt(project domain.ProjectRecord, approved bool, change string) str
 // StartServices starts the services of a worker's container and loads its sample
 // data, or fresh data on a reset.
 func (s *Service) StartServices(ctx context.Context, id domain.SessionID, reset bool) (ports.ContainerApps, error) {
+	if box.DockerReview(string(id)) {
+		started, err := s.deps.Runner.StartDockerReview(ctx, id)
+		if err == nil && started.State == ports.ContainerAppFailed {
+			err = &ports.DockerSetupError{Step: started.Step, Log: started.Log, Err: errors.New(started.Error)}
+		}
+		return started, startError(err)
+	}
 	session, err := s.deps.Sessions.Get(ctx, id)
 	if err != nil {
 		return ports.ContainerApps{}, err
@@ -318,13 +326,17 @@ func (s *Service) StartServices(ctx context.Context, id domain.SessionID, reset 
 		return ports.ContainerApps{}, apierr.Conflict("DOCKER_NOT_USED", "This session does not run in a container", nil)
 	}
 	started, err := s.deps.Engine.StartServices(ctx, root, reset)
+	return started, startError(err)
+}
+
+func startError(err error) error {
 	switch {
 	case errors.Is(err, ports.ErrDockerNoSetup):
-		return started, apierr.Conflict("DOCKER_NO_SETUP", err.Error(), nil)
+		return apierr.Conflict("DOCKER_NO_SETUP", err.Error(), nil)
 	case errors.Is(err, ports.ErrDockerSetupFailed):
-		return started, apierr.Conflict("DOCKER_SETUP_FAILED", err.Error(), nil)
+		return apierr.Conflict("DOCKER_SETUP_FAILED", err.Error(), nil)
 	}
-	return started, dockerError(err)
+	return dockerError(err)
 }
 
 func dockerError(err error) error {

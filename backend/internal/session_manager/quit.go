@@ -73,5 +73,8 @@ func (m *Manager) StopAgentsForQuit(ctx context.Context) error {
 	for err := range errs {
 		failures = append(failures, err)
 	}
+	if err := m.stopReviewContainers(ctx); err != nil {
+		failures = append(failures, errors.Errorf("stop the reviewers' containers for quit: %w", err))
+	}
 	return errors.Join(failures...)
 }

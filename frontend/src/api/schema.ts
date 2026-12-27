@@ -7121,6 +7121,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{sessionId}/reviews/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post the review of a reviewer in a container, which has no GitHub login */
+        post: operations["postReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{sessionId}/reviews/release": {
         parameters: {
             query?: never;
@@ -13504,6 +13521,30 @@ export interface components {
             id: string;
             ok: boolean;
             url: string;
+        };
+        PostReviewComment: {
+            body: string;
+            line: number;
+            path: string;
+            /** @description RIGHT or LEFT. */
+            side?: string;
+        };
+        PostReviewDetail: {
+            body: string;
+            comments?: components["schemas"]["PostReviewComment"][];
+            /** @description The reviewed commit. */
+            commit_id: string;
+            /** @description Always COMMENT. */
+            event: string;
+        };
+        PostReviewInput: {
+            /** @description The GitHub API path of the pull request's reviews, as given to gh. */
+            endpoint: string;
+            /** @description The review as GitHub's API takes it. */
+            review: components["schemas"]["PostReviewDetail"];
+        };
+        PostReviewResponse: {
+            githubReviewId: string;
         };
         PrepareArtifactSnapshotRequest: {
             /** @description The file's path in the session's artifact directory, slash-separated. */
@@ -45197,6 +45238,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KillReviewResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    postReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostReviewInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostReviewResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
                 };
             };
             /** @description Not Found */

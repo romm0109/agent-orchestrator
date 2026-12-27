@@ -585,3 +585,8 @@ func isOAuthEntry(raw json.RawMessage) bool {
 	}
 	return json.Unmarshal(raw, &e) == nil && strings.EqualFold(strings.TrimSpace(e.Type), "oauth")
 }
+
+// ReviewFolders implements ports.ReviewerFolders.
+func (*Reviewer) ReviewFolders(dataDir, reviewerID string) []string {
+	return []string{reviewgateway.Root(dataDir, reviewerID)}
+}

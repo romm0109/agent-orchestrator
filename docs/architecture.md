@@ -1417,6 +1417,19 @@ by default, and nothing below runs without it.
   start time, so a daemon restart does not lose them. Each has a port that Docker
   picks on `127.0.0.1`; `ao container-forward` joins it to the app, also when the app
   listens on loopback only. `previewserver` hands Docker sessions to the engine.
+- **Reviewers.** `internal/review/container.go` gives each reviewer of a Docker
+  worker a container of its own under a `docker-review-` id, never the worker's. It has
+  its own clones: the reviewed repository at the pull request's commit, others where
+  the worker has an open pull request at that commit, the rest at their default
+  branch. It gets a copy of its agent's login, but no Git or GitHub login:
+  `ao review gh` stands in for `gh` and hands the review to
+  `POST /sessions/{id}/reviews/post`, and the daemon posts it only on the pull
+  request and commit of that run. `httpd/review_container.go` refuses every other
+  request from it. A live tester and a reviewer with allowed commands can also start
+  the app, services and sample data with `ao docker services`. The container goes
+  with the review. The conversation is in the agent's login folder, so the reviewer's
+  next review continues it. These reviewers run in a terminal, not as chats, and
+  each reviews one pull request at a time. While Docker is stopped a review waits.
 - **When containers run.** `session_manager/docker_wait.go` holds these rules, and
   `RunDockerWatch` applies them every few seconds. A worker's container starts
   with its agent. After 15 minutes without work it stops the agent, then the

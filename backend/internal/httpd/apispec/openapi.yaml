@@ -22772,6 +22772,63 @@ paths:
       summary: Archive a worker's reviewer and hide its surface while retaining history
       tags:
       - reviews
+  /api/v1/sessions/{sessionId}/reviews/post:
+    post:
+      operationId: postReview
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostReviewInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostReviewResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Unprocessable Entity
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Post the review of a reviewer in a container, which has no GitHub login
+      tags:
+      - reviews
   /api/v1/sessions/{sessionId}/reviews/release:
     post:
       operationId: releaseReviewFeedback
@@ -39207,6 +39264,61 @@ components:
       - id
       - url
       - createdAt
+      type: object
+    PostReviewComment:
+      properties:
+        body:
+          type: string
+        line:
+          type: integer
+        path:
+          type: string
+        side:
+          description: RIGHT or LEFT.
+          type: string
+      required:
+      - path
+      - line
+      - body
+      type: object
+    PostReviewDetail:
+      properties:
+        body:
+          type: string
+        comments:
+          items:
+            $ref: '#/components/schemas/PostReviewComment'
+          type: array
+        commit_id:
+          description: The reviewed commit.
+          type: string
+        event:
+          description: Always COMMENT.
+          type: string
+      required:
+      - event
+      - commit_id
+      - body
+      type: object
+    PostReviewInput:
+      properties:
+        endpoint:
+          description: The GitHub API path of the pull request's reviews, as given
+            to gh.
+          type: string
+        review:
+          $ref: '#/components/schemas/PostReviewDetail'
+          description: The review as GitHub's API takes it.
+      required:
+      - endpoint
+      - review
+      type: object
+    PostReviewResponse:
+      properties:
+        githubReviewId:
+          type: string
+      required:
+      - githubReviewId
       type: object
     PrepareArtifactSnapshotRequest:
       properties:

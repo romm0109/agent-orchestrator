@@ -189,6 +189,7 @@ func (e *Engine) ensure(ctx context.Context, root string) (name string, created 
 	defer e.lock(name)()
 	e.used.Store(session, time.Now())
 	try := e.tryOf(session)
+	review := box.DockerReview(session)
 
 	assets, err := e.syncAssets(ctx)
 	if err != nil {
@@ -196,7 +197,11 @@ func (e *Engine) ensure(ctx context.Context, root string) (name string, created 
 	}
 	login := ""
 	if try == nil {
-		if err := e.syncGitHub(ctx); err != nil {
+		syncLogin := e.syncGitHub
+		if review {
+			syncLogin = func(context.Context) error { return e.writeReviewGitConfig(root) }
+		}
+		if err := syncLogin(ctx); err != nil {
 			return "", false, err
 		}
 		if login, err = e.syncLogin(ctx, session, harness); err != nil {
@@ -235,6 +240,11 @@ func (e *Engine) ensure(ctx context.Context, root string) (name string, created 
 		if image, err = e.ensureSetupImage(ctx, root, image, setup); err != nil {
 			return "", false, err
 		}
+		if e.wantsBrowser(session) {
+			if image, err = e.ensureBrowserImage(ctx, image); err != nil {
+				return "", false, err
+			}
+		}
 		if err := e.ensureNetwork(ctx); err != nil {
 			return "", false, err
 		}
@@ -266,6 +276,11 @@ func (e *Engine) ensure(ctx context.Context, root string) (name string, created 
 	}
 	if err := e.linkAssets(ctx, name, assets); err != nil {
 		return "", false, err
+	}
+	if review {
+		if err := e.blockGitHub(ctx, name); err != nil {
+			return "", false, err
+		}
 	}
 	if try != nil {
 		return name, created, nil
@@ -315,7 +330,11 @@ func (e *Engine) runArgs(name, root, session, image, login string, harness domai
 		{path: skillassets.Dir(data), readOnly: true}, {path: skillassets.BugTriageDir(data), readOnly: true},
 		{path: attribution.HooksDir(data), readOnly: true},
 	}
-	if login != "" {
+	gitHub := login != ""
+	if box.DockerReview(session) {
+		mounts, gitHub = e.reviewMounts(root, session, harness), false
+	}
+	if gitHub {
 		mounts = append(mounts, mount{path: e.gitHubDir(), readOnly: true})
 	}
 	private := make([]mount, 0, len(recipes[harness].sessionDirs))
@@ -329,7 +348,12 @@ func (e *Engine) runArgs(name, root, session, image, login string, harness domai
 		"--label", dataLabel + "=" + e.dataKey(), "--label", loginLabel + "=" + loginName(login),
 		"--network", e.networkName(),
 		"--workdir", root,
-		"-e", "AO_SESSION_ID=" + session, "-e", "AO_RUN_FILE=" + runFile(root),
+		"-e", "AO_RUN_FILE=" + runFile(root),
+	}
+	if box.DockerReview(session) {
+		args = append(args, "-e", "GIT_CONFIG_SYSTEM="+reviewGitConfig(root))
+	} else {
+		args = append(args, "-e", "AO_SESSION_ID="+session, "-e", "AO_GH_TOKEN_FILE="+e.ghTokenFile(), "-e", "GIT_CONFIG_SYSTEM="+e.gitConfigFile())
 	}
 	shared, err := e.agentArgs(harness, login, slices.Concat(mounts, private))
 	if err != nil {
@@ -344,7 +368,7 @@ func (e *Engine) agentArgs(harness domain.AgentHarness, login string, mounts []m
 	args := []string{
 		"--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()), "--security-opt", "no-new-privileges",
 		"--tmpfs", fmt.Sprintf("%s:uid=%d,gid=%d,mode=0700", data, os.Getuid(), os.Getgid()),
-		"-e", "AO_DATA_DIR=" + data, "-e", "AO_GH_TOKEN_FILE=" + e.ghTokenFile(), "-e", "GIT_CONFIG_SYSTEM=" + e.gitConfigFile(),
+		"-e", "AO_DATA_DIR=" + data,
 	}
 	if os.Getuid() == 0 {
 		args = append(args, "-e", "IS_SANDBOX=1")

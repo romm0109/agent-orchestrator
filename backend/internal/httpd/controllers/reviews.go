@@ -10,6 +10,8 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/autoreview"
+	"github.com/aoagents/agent-orchestrator/backend/internal/box"
+	"github.com/aoagents/agent-orchestrator/backend/internal/containerlink"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apispec"
@@ -135,6 +137,33 @@ type SubmitReviewInput struct {
 	LiveTest *domain.LiveTestReport `json:"liveTest,omitempty" description:"A live tester's report. Orchestrator posts it to the pull request and derives the verdict."`
 }
 
+// PostReviewInput is the body of POST /api/v1/sessions/{sessionId}/reviews/post.
+type PostReviewInput struct {
+	Endpoint string           `json:"endpoint" description:"The GitHub API path of the pull request's reviews, as given to gh."`
+	Review   PostReviewDetail `json:"review" description:"The review as GitHub's API takes it."`
+}
+
+// PostReviewDetail is a review in the shape of GitHub's API.
+type PostReviewDetail struct {
+	Event    string              `json:"event" description:"Always COMMENT."`
+	CommitID string              `json:"commit_id" description:"The reviewed commit."`
+	Body     string              `json:"body"`
+	Comments []PostReviewComment `json:"comments,omitempty"`
+}
+
+// PostReviewComment is one inline comment of a review.
+type PostReviewComment struct {
+	Path string `json:"path"`
+	Line int    `json:"line"`
+	Side string `json:"side,omitempty" description:"RIGHT or LEFT."`
+	Body string `json:"body"`
+}
+
+// PostReviewResponse names the posted review.
+type PostReviewResponse struct {
+	GithubReviewID string `json:"githubReviewId"`
+}
+
 // ReviewerCapabilityStatus says whether an agent can enforce one optional
 // reviewer permission.
 type ReviewerCapabilityStatus struct {
@@ -183,6 +212,7 @@ func (c *ReviewsController) Register(r chi.Router) { //nolint:dupl // route tabl
 	r.Post("/sessions/{sessionId}/reviews/restore", c.restore)
 	r.Post("/sessions/{sessionId}/reviews/switch", c.switchReviewer)
 	r.Post("/sessions/{sessionId}/reviews/submit", c.submit)
+	r.Post("/sessions/{sessionId}/reviews/post", c.post)
 }
 
 func (c *ReviewsController) activity(w http.ResponseWriter, r *http.Request) {
@@ -584,6 +614,16 @@ func (c *ReviewsController) submit(w http.ResponseWriter, r *http.Request) {
 			LiveTest:       in.LiveTest,
 		})
 	}
+	reviewer, contained, ok := c.containerReviewer(w, r)
+	if !ok {
+		return
+	}
+	for _, review := range reviews {
+		if contained && review.RunID != reviewer.RunID {
+			writeReviewError(w, r, errors.Errorf("%w: review run %q is not yours", reviewsvc.ErrInvalid, review.RunID))
+			return
+		}
+	}
 	runs, err := c.Svc.SubmitMany(r.Context(), sessionID(r), reviews)
 	if err != nil {
 		writeReviewError(w, r, err)
@@ -594,6 +634,56 @@ func (c *ReviewsController) submit(w http.ResponseWriter, r *http.Request) {
 		first = runs[0]
 	}
 	envelope.WriteJSON(w, http.StatusOK, ReviewRunResponse{Review: first, Reviews: runs})
+}
+
+// containerReviewer finds the reviewer whose container the request came from.
+func (c *ReviewsController) containerReviewer(w http.ResponseWriter, r *http.Request) (reviewer reviewcore.ContainerReviewer, contained, ok bool) {
+	container := containerlink.Session(r.RemoteAddr)
+	if !box.DockerReview(container) {
+		return reviewer, false, true
+	}
+	reviewer, found, err := c.Svc.ContainerReviewer(domain.SessionID(container))
+	if err == nil && !found {
+		err = errors.Errorf("%w: this review has ended", reviewsvc.ErrNotFound)
+	}
+	if err != nil {
+		writeReviewError(w, r, err)
+	}
+	return reviewer, true, err == nil
+}
+
+func (c *ReviewsController) post(w http.ResponseWriter, r *http.Request) {
+	if c.Svc == nil {
+		apispec.NotImplemented(w, r, "POST", "/api/v1/sessions/{sessionId}/reviews/post")
+		return
+	}
+	var in PostReviewInput
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&in); err != nil {
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", "INVALID_BODY", "Invalid request body", nil)
+		return
+	}
+	reviewer, contained, ok := c.containerReviewer(w, r)
+	if !ok {
+		return
+	}
+	if !contained {
+		envelope.WriteAPIError(w, r, http.StatusForbidden, "forbidden", "REVIEW_POST_FORBIDDEN", "Only a reviewer in a container posts its review this way", nil)
+		return
+	}
+	review := reviewsvc.ContainerReview{Endpoint: in.Endpoint, Event: in.Review.Event, CommitSHA: in.Review.CommitID, Body: in.Review.Body}
+	for _, comment := range in.Review.Comments {
+		side := comment.Side
+		if side == "" {
+			side = "RIGHT"
+		}
+		review.Comments = append(review.Comments, ports.SCMReviewComment{Path: comment.Path, Line: comment.Line, Side: side, Body: comment.Body})
+	}
+	id, err := c.Svc.PostContainerReview(r.Context(), reviewer, review)
+	if err != nil {
+		writeReviewError(w, r, err)
+		return
+	}
+	envelope.WriteJSON(w, http.StatusOK, PostReviewResponse{GithubReviewID: id})
 }
 
 func writeReviewError(w http.ResponseWriter, r *http.Request, err error) {
@@ -619,6 +709,8 @@ func writeReviewError(w http.ResponseWriter, r *http.Request, err error) {
 			message = authErr.Guidance
 		}
 		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "REVIEWER_AUTH_REQUIRED", message, nil)
+	case errors.Is(err, ports.ErrDockerUnavailable), errors.Is(err, ports.ErrDockerDiskFull), errors.Is(err, ports.ErrDockerAgentNotReady), errors.Is(err, ports.ErrDockerSetupFailed):
+		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "REVIEWER_CONTAINER_FAILED", err.Error(), nil)
 	default:
 		envelope.CaptureError(r, err)
 		envelope.WriteAPIError(w, r, http.StatusInternalServerError, "internal", "REVIEW_OPERATION_FAILED", "Review operation failed", nil)

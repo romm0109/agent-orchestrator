@@ -252,10 +252,14 @@ func newDockerServicesCommand(ctx *commandContext) *cobra.Command {
 		Short: "Start this worker's services and load its sample data, and wait until they are ready",
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if ctx.fromSession == "" {
+			session, ready := ctx.fromSession, "The services are ready"
+			if session == "" {
+				session, ready = os.Getenv(envDockerReview), "The app and its services are ready"
+			}
+			if session == "" {
 				return usageError{errors.New("run ao docker services inside a session")}
 			}
-			path := "sessions/" + url.PathEscape(ctx.fromSession) + "/docker-services"
+			path := "sessions/" + url.PathEscape(session) + "/docker-services"
 			step := ""
 			for {
 				var out dockerServicesDTO
@@ -266,7 +270,7 @@ func newDockerServicesCommand(ctx *commandContext) *cobra.Command {
 					if ctx.json {
 						return writeJSON(cmd.OutOrStdout(), out)
 					}
-					_, err := fmt.Fprintln(cmd.OutOrStdout(), "The services are ready")
+					_, err := fmt.Fprintln(cmd.OutOrStdout(), ready)
 					return err
 				}
 				reset = false

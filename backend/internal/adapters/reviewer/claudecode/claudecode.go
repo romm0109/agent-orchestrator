@@ -150,7 +150,7 @@ func (r *Reviewer) freshSessionID(ctx context.Context, inv ports.ReviewInvocatio
 		return derived, nil
 	}
 	session := ports.SessionRef{ID: inv.ReviewerID, WorkspacePath: inv.WorkspacePath}
-	taken, err := probe.NativeConversationExists(ctx, session, derived, nil)
+	taken, err := probe.NativeConversationExists(ctx, session, derived, inv.LoginEnv)
 	if err != nil {
 		return "", err
 	}
@@ -181,6 +181,7 @@ func (r *Reviewer) PreLaunch(ctx context.Context, inv ports.ReviewInvocation) er
 		Config:        inv.Config,
 		SessionID:     workeragent.SessionUUID(inv.ReviewerID),
 		WorkspacePath: inv.WorkspacePath,
+		Env:           inv.LoginEnv,
 		// Any explicit mode: the pane pins its mode in flag settings
 		// (pinDefaultMode), so the user's global config must not be marked.
 		Permissions: ports.PermissionModeAuto,
@@ -242,7 +243,7 @@ func (r *Reviewer) restoreSessionID(ctx context.Context, inv ports.ReviewInvocat
 		// unconditionally, so probe that id here too rather than reporting a
 		// resume for a transcript that may never have been created.
 		fallbackID := workeragent.SessionUUID(inv.ReviewerID)
-		exists, err := probe.NativeConversationExists(ctx, session, fallbackID, nil)
+		exists, err := probe.NativeConversationExists(ctx, session, fallbackID, inv.LoginEnv)
 		if err != nil {
 			return "", false, err
 		}
@@ -251,7 +252,7 @@ func (r *Reviewer) restoreSessionID(ctx context.Context, inv ports.ReviewInvocat
 		}
 		return "", false, nil
 	}
-	exists, err := probe.NativeConversationExists(ctx, session, persistedID, nil)
+	exists, err := probe.NativeConversationExists(ctx, session, persistedID, inv.LoginEnv)
 	if err != nil {
 		return "", false, err
 	}
@@ -262,7 +263,7 @@ func (r *Reviewer) restoreSessionID(ctx context.Context, inv ports.ReviewInvocat
 		return "", false, nil
 	}
 	legacyID := workeragent.SessionUUID(persistedID)
-	exists, err = probe.NativeConversationExists(ctx, session, legacyID, nil)
+	exists, err = probe.NativeConversationExists(ctx, session, legacyID, inv.LoginEnv)
 	if err != nil {
 		return "", false, err
 	}

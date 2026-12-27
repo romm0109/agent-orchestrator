@@ -20,7 +20,7 @@ var orchestratorRefusedCommands = []string{
 	"connector connect", "connector disable", "connector disconnect", "connector enable", "connector import",
 	"connector remove", "connector test", "container-bridge", "container-check", "container-exec", "container-forward", "daemon", "dev", "device setup", "docker agents", "docker clean", "docker services", "docker worktree", "hooks", "import", "launch", "login", "logout",
 	"mcp", "opencode-v2-auth", "pane run", "pane send", "plugin add", "plugin check", "plugin new", "plugin off", "plugin on", "plugin reload",
-	"plugin remove", "plugin test", "pty-host", "remote", "remote-host", "review post-github", "serve",
+	"plugin remove", "plugin test", "pty-host", "remote", "remote-host", "review post-github", "review gh", "serve",
 	"service", "setup", "skills", "start", "stop", "token create", "token revoke", "triage", "unreal-provider", "update",
 }
 

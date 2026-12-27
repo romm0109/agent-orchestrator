@@ -18,7 +18,7 @@ var (
 	// ErrDockerWaiting reports a worker that starts by itself later.
 	ErrDockerWaiting = errors.New("this worker waits for its container. It starts by itself")
 	// ErrDockerUnsupported refuses what Docker mode cannot do yet.
-	ErrDockerUnsupported = errors.New("Docker mode runs only workers in a Git project, and cannot fork, move, review or change the agent of one yet")
+	ErrDockerUnsupported = errors.New("Docker mode runs only workers in a Git project, and cannot fork, move or change the agent of one yet")
 	// ErrDockerNoSetup reports that the container has no approved setup to run.
 	ErrDockerNoSetup = errors.New("this worker's container has no approved setup. Write one with `ao docker setup write`; a worker that already runs gets it after a restart")
 	// ErrDockerNoApp reports an app that the setup does not have.
@@ -168,4 +168,43 @@ type DockerAgents interface {
 	SyncAgents(ctx context.Context, only []domain.AgentHarness) (DockerAgentReport, error)
 	AgentReport() (DockerAgentReport, error)
 	SignInCommand(ctx context.Context, harness domain.AgentHarness) ([]string, error)
+}
+
+// DockerReviewSpec is what one reviewer's container is for.
+type DockerReviewSpec struct {
+	// RunsCode gives it the project's setup.
+	RunsCode bool
+	// Browser gives it a browser to test the app in.
+	Browser bool
+	// Folders are the agent's own folders for this reviewer.
+	Folders []string
+}
+
+// DockerReview asks for a container for one review of a Docker mode worker.
+type DockerReview struct {
+	DockerReviewSpec
+	ID        domain.SessionID
+	ProjectID domain.ProjectID
+	Harness   domain.AgentHarness
+	Env       map[string]string
+	// Commits maps a repository's folder in the project, "." for the main one,
+	// to the commits it needs. The first is checked out.
+	Commits map[string][]string
+}
+
+// DockerReviewer is a reviewer's container once it runs.
+type DockerReviewer struct {
+	// Root is the container's own clone.
+	Root string
+	// Env points the reviewer's agent at its login in the container.
+	Env map[string]string
+	// Missing are the wanted commits that the clone does not have.
+	Missing []string
+}
+
+// GitLoginEnv are the variables that can hold a Git, GitHub or GitLab login.
+var GitLoginEnv = []string{
+	"SSH_AUTH_SOCK", "GIT_ASKPASS", "SSH_ASKPASS", "GH_TOKEN", "GH_ENTERPRISE_TOKEN",
+	"GITHUB_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "GITHUB_PAT", "AO_GITHUB_TOKEN", "COPILOT_GITHUB_TOKEN",
+	"GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN", "GLAB_TOKEN", "OAUTH_TOKEN", "AO_GITLAB_TOKEN", "AO_GITLAB_HOST_TOKENS", "CI_JOB_TOKEN",
 }

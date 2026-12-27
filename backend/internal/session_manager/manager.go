@@ -487,6 +487,7 @@ type Manager struct {
 	chatRouteSeq        map[domain.SessionID]uint64
 	places              *workerPlaces
 	dockerWatch         *dockerWatch
+	dockerReviews       dockerReviews
 	usageFlusher        UsageFlusher
 	importArchive       ImportArchiveRefresher
 	branchStates        BranchStateRecorder
@@ -3495,7 +3496,7 @@ func (m *Manager) createSessionWorkspaceAt(ctx context.Context, project domain.P
 				}
 			}
 		}
-		if isDockerTry(id) {
+		if isDockerTry(id) || box.DockerReview(string(id)) {
 			continue
 		}
 		if storeErr := m.store.UpsertSessionWorktree(persistCtx, domain.SessionWorktreeRecord{

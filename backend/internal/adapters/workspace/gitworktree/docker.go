@@ -32,17 +32,17 @@ func (w *Workspace) openDockerRepos(ctx context.Context, session domain.SessionI
 	return errors.Join(errs...)
 }
 
-// DiscardDockerTries removes every clone that a try-out of the project's Docker
-// setup made, and its refs in the project's repositories.
-func (w *Workspace) DiscardDockerTries(ctx context.Context, project domain.ProjectID, sources []string) {
-	clones, _ := filepath.Glob(filepath.Join(w.managedRoot, box.DockerDir, string(project), box.DockerTryPrefix+"*"))
+// DiscardDockerClones removes every throwaway clone of the project whose
+// session name matches pattern, and its refs in the project's repositories.
+func (w *Workspace) DiscardDockerClones(ctx context.Context, project domain.ProjectID, pattern string, sources []string) {
+	clones, _ := filepath.Glob(filepath.Join(w.managedRoot, box.DockerDir, string(project), pattern))
 	for _, clone := range clones {
 		_ = os.RemoveAll(clone)
 		_ = os.RemoveAll(box.DockerState(clone))
 	}
 	for _, source := range sources {
 		refs, err := w.run(ctx, w.binary, "-C", source, "for-each-ref", "--format=%(refname)",
-			walledPinPrefix+box.DockerTryPrefix+"*/*", walledBranchPrefix+box.DockerTryPrefix+"*")
+			walledPinPrefix+pattern+"/*", walledBranchPrefix+pattern)
 		if err != nil {
 			continue
 		}

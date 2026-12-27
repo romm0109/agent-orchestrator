@@ -122,6 +122,11 @@ type LaunchSpec struct {
 	// LastLiveTest is the live tester's last finished review of an earlier
 	// commit; empty means it has to test everything.
 	LastLiveTest domain.ReviewRun
+	// Commits are the commits a Docker mode reviewer's container needs of each
+	// repository; nil for a reviewer that runs on this computer.
+	Commits map[string][]string
+	// Repository is the reviewed repository's folder in the project.
+	Repository string
 
 	ReplaceTerminalHandleID string
 	// DeferInitialMessage starts the reviewer without dispatching its review
@@ -201,6 +206,7 @@ type agentLauncher struct {
 	forceStop  forceStopHooks
 	// reapCompose removes the containers a live tester started.
 	reapCompose func(ctx context.Context, project string) error
+	containers  Containers
 	stops       forceStopState
 	// pending holds review tasks still waiting for their reviewer to become
 	// ready after the launch returned.
@@ -413,6 +419,10 @@ func (l *agentLauncher) invocation(spec LaunchSpec) ports.ReviewInvocation {
 	if spec.Environment != nil {
 		inv.WorkspacePath = spec.Environment.checkout()
 		inv.ShellEnv = spec.Environment.shellEnv()
+		inv.LoginEnv = spec.Environment.containerEnv
+		if file := spec.Environment.containerEnv[EnvRunFile]; file != "" {
+			inv.RunFilePath = file
+		}
 	}
 	return inv
 }
@@ -454,6 +464,9 @@ func (l *agentLauncher) prepareInvocation(ctx context.Context, spec LaunchSpec) 
 		return ports.ReviewInvocation{}, errors.Errorf("reviewer prompt batch and run ids are required")
 	}
 	promptRoot := filepath.Join(l.dataDir, "prompts", string(spec.WorkerID), "reviewer"+reviewerSuffix(spec))
+	if env := spec.Environment; env != nil && env.Container != "" {
+		promptRoot = filepath.Join(l.dataDir, "prompts", string(env.Container), "reviewer")
+	}
 	requestDir := filepath.Join(promptRoot, "requests", spec.BatchID, spec.RunID)
 	if err := os.MkdirAll(requestDir, 0o700); err != nil {
 		return ports.ReviewInvocation{}, errors.Errorf("create reviewer prompt directory: %w", err)
@@ -1261,6 +1274,9 @@ func (l *agentLauncher) runtimeEnv(ctx context.Context, spec LaunchSpec, argv []
 	}
 	sessionmanager.AugmentRuntimePATHForLaunchBinary(ctx, env, argv, exec.LookPath, pinnedDir)
 	if spec.Environment != nil {
+		for key, value := range spec.Environment.containerEnv {
+			env[key] = value
+		}
 		for key, value := range spec.Environment.shellEnv() {
 			env[key] = value
 		}

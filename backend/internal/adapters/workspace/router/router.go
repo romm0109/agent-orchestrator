@@ -71,12 +71,12 @@ func (w *Workspace) FetchDefaultBranch(ctx context.Context, repoPath string, tar
 	return w.git.FetchDefaultBranch(ctx, repoPath, target)
 }
 
-// DiscardDockerTries removes what the try-outs of a project's Docker setup left behind.
-func (w *Workspace) DiscardDockerTries(ctx context.Context, project domain.ProjectID, sources []string) {
+// DiscardDockerClones removes what a project's throwaway containers left behind.
+func (w *Workspace) DiscardDockerClones(ctx context.Context, project domain.ProjectID, pattern string, sources []string) {
 	if git, ok := w.git.(interface {
-		DiscardDockerTries(ctx context.Context, project domain.ProjectID, sources []string)
+		DiscardDockerClones(ctx context.Context, project domain.ProjectID, pattern string, sources []string)
 	}); ok {
-		git.DiscardDockerTries(ctx, project, sources)
+		git.DiscardDockerClones(ctx, project, pattern, sources)
 	}
 }
 
