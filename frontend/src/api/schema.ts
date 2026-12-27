@@ -13059,11 +13059,12 @@ export interface components {
             icon?: string;
             id: string;
             /** @enum {string} */
-            kind: "place" | "page" | "panel" | "settings";
+            kind: "place" | "anywhere" | "floating" | "page" | "panel" | "settings";
             /** @enum {string} */
             near?: "sidebar.nav" | "sidebar.footer" | "sidebar.project" | "sidebar.worker" | "page.header" | "board.column" | "board.card" | "worker.header" | "worker.panel" | "worker.pr" | "chat.message" | "chat.composer" | "settings.page";
             /** @enum {string} */
             position?: "before" | "inside-start" | "inside-end" | "after";
+            selector?: string;
             title?: string;
         };
         PluginUIRenderRequest: {

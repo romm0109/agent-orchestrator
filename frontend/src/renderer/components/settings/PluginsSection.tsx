@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, Loader2, MoreHorizontal, Plug, Plus, RefreshCw, ScrollText, Trash2 } from "@/components/app-icons";
+import { ChevronRight, Loader2, MoreHorizontal, MousePointer2, Plug, Plus, RefreshCw, ScrollText, Trash2 } from "@/components/app-icons";
 import { type Plugin, pluginLogQueryKey, pluginsApi, pluginsQueryKey, usePlugins } from "../../hooks/usePlugins";
 import { useWorkspaceQuery } from "../../hooks/useWorkspaceQuery";
 import { aoBridge } from "../../lib/bridge";
+import { isPluginSelector, pluginAnchorKey, pluginAnchorSpots, wasPluginAnchorFound, watchPluginAnchors } from "../../lib/plugin-anchors";
+import { setPluginPicking } from "../../lib/plugin-picking";
 import { usePluginParts } from "../../lib/plugin-ui";
 import { cn } from "../../lib/utils";
 import { useUiStore } from "../../stores/ui-store";
@@ -25,6 +27,7 @@ export function PluginsSection({ titleHidden }: { titleHidden?: boolean }) {
 	const { t } = useTranslation();
 	const queryClient = useQueryClient();
 	const showToast = useUiStore((state) => state.showGlobalToast);
+	const closeSettings = useUiStore((state) => state.closeSettings);
 	const query = usePlugins();
 	const [turningOn, setTurningOn] = useState<Plugin | null>(null);
 	const [removing, setRemoving] = useState<Plugin | null>(null);
@@ -37,6 +40,10 @@ export function PluginsSection({ titleHidden }: { titleHidden?: boolean }) {
 	});
 	const run = (id: string | undefined, job: () => Promise<unknown>, done?: () => void) =>
 		act.mutate({ id, run: job }, { onSuccess: done, onError: (error) => showToast(error.message, undefined, "error") });
+	const pickPlace = () => {
+		closeSettings();
+		setPluginPicking("pick");
+	};
 	const add = async () => {
 		const path = await aoBridge.app.chooseDirectory({ title: t("settings.plugins.choose") });
 		if (path) run(undefined, () => pluginsApi.add(path));
@@ -52,6 +59,7 @@ export function PluginsSection({ titleHidden }: { titleHidden?: boolean }) {
 				grouped
 				action={(
 					<>
+						{plugins.length > 0 ? <Button onClick={pickPlace} size="sm" type="button" variant="quiet"><MousePointer2 aria-hidden="true" />{t("settings.plugins.pick")}</Button> : null}
 						{plugins.some((plugin) => plugin.enabled) ? <Button onClick={() => setTurningAllOff(true)} size="sm" type="button" variant="quiet">{t("settings.plugins.turnAllOff")}</Button> : null}
 						<Button onClick={() => void add()} size="sm" type="button" variant="ghost"><Plus aria-hidden="true" />{t("settings.plugins.add")}</Button>
 					</>
@@ -123,6 +131,8 @@ function PluginRow({ plugin, busy, onTurnOn, onTurnOff, onReload, onReloadOnSave
 	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
 	const parts = usePluginParts("settings").filter((placed) => placed.plugin.id === plugin.id);
+	useSyncExternalStore(watchPluginAnchors, pluginAnchorSpots);
+	const lost = usePluginParts("anywhere").filter((placed) => placed.plugin.id === plugin.id && !wasPluginAnchorFound(pluginAnchorKey(placed)));
 	const usable = plugin.state !== "broken" && plugin.state !== "needs_update";
 	return (
 		<div data-plugin-row={plugin.id} role="listitem">
@@ -139,6 +149,12 @@ function PluginRow({ plugin, busy, onTurnOn, onTurnOff, onReload, onReloadOnSave
 						{plugin.version ? ` · ${plugin.version}` : null}
 						{plugin.description ? ` · ${plugin.description}` : null}
 						{plugin.reason && plugin.state !== "changed" ? <span className="block">{plugin.reason}</span> : null}
+						{lost.map(({ part }) => (
+							<span className="block" key={part.id}>
+								<span className="text-warning">{t("settings.plugins.lost")}</span>
+								{` · ${part.selector} · ${isPluginSelector(part.selector ?? "") ? t("settings.plugins.lostHint") : t("settings.plugins.lostInvalid")}`}
+							</span>
+						))}
 					</>
 				)}
 			>

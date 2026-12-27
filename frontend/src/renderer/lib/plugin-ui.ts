@@ -165,7 +165,7 @@ export function usePlacedParts(name: PluginPlaceName, position: PluginPlacePosit
 	return useGroup(`${name}:${position}`, projectId);
 }
 
-export function usePluginParts(kind: "page" | "panel" | "settings", projectId?: string) {
+export function usePluginParts(kind: "page" | "panel" | "settings" | "anywhere" | "floating", projectId?: string) {
 	return useGroup(kind, projectId);
 }
 

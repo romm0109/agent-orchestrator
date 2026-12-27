@@ -5,6 +5,7 @@ const MAX_PAGES = 200;
 const MAX_VALUES = 50_000;
 const RENDER_LIMIT_MS = 10_000;
 const REFRESH_GAP_MS = 50;
+const POSITIONS = ["before", "after", "inside-start", "inside-end"];
 const ID = /^[a-z0-9][a-z0-9_-]{0,62}$/i;
 
 const isEmpty = (value) => value === undefined || value === null || typeof value === "boolean";
@@ -91,7 +92,15 @@ export function createUi({ uses, places, call, log }) {
 
 	const ui = Object.freeze({
 		...nodes,
-		add({ id, near, position, render }) {
+		add({ id, near, nearElement, position, render }) {
+			if (nearElement !== undefined) {
+				allowed("anywhere");
+				if (near !== undefined) fail(`part "${id}" takes near or nearElement, not both`);
+				if (typeof nearElement !== "string" || !nearElement.trim()) fail(`part "${id}" needs a CSS selector in nearElement`);
+				const beside = position ?? "after";
+				if (!POSITIONS.includes(beside)) fail(`position is ${POSITIONS.map((name) => `"${name}"`).join(", ")}, not "${beside}"`);
+				return put({ id, kind: "anywhere", selector: nearElement.trim(), position: beside, render });
+			}
 			allowed(near);
 			const place = places.find((candidate) => candidate.name === near && candidate.positions.length > 0);
 			if (!place) fail(`"${near}" is not a place to add to`);
@@ -101,6 +110,7 @@ export function createUi({ uses, places, call, log }) {
 		},
 		page: (part) => whole("page", part),
 		panel: (part) => whole("panel", part),
+		floating: (part) => whole("floating", part),
 		settings({ id = "settings", render }) {
 			allowed("settings");
 			return put({ id, kind: "settings", render });

@@ -157,6 +157,7 @@ import { sessionUiKey } from "../lib/hosts";
 import { openPR } from "../lib/pr-tabs";
 import { stopOwnPointerDown } from "../lib/row-actions-events";
 import { liftSidebarSession } from "../lib/reference-drag";
+import { workerContext } from "../lib/plugin-ui";
 import { PluginPlace } from "./plugins/PluginPlace";
 import { PluginSidebarNav, SidebarProjectPlugins, SidebarWorkerPlugins } from "./plugins/PluginSidebarNav";
 
@@ -3163,6 +3164,7 @@ const SessionRow = memo(function SessionRow({
 						active && "text-foreground",
 					)}
 					data-session-row=""
+					data-plugin-worker={workerContext(session)?.workerId ?? ""}
 				>
 					<NavRowHighlight active={active} />
 					{detailed ? (
@@ -3208,6 +3210,7 @@ const SessionRow = memo(function SessionRow({
 						active && "text-foreground",
 					)}
 					data-session-row=""
+					data-plugin-worker={workerContext(session)?.workerId ?? ""}
 					data-dragging={reorder?.isDragging ? "true" : undefined}
 					data-preview-open={preview.open ? "" : undefined}
 					onFocusCapture={prefetchMenu}

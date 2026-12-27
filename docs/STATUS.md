@@ -34,11 +34,13 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
 - User-written plugins (`ao plugin`): a TypeScript folder in `~/.ao/plugins`
   that runs in its own Node process once the user approved its exact code. It
   hears about workers, pull requests, CI and reviews, and answers with saved
-  workflows: commands, questions, send-backs, messages, new workers and
-  notifications that continue after a full quit. The worker's inspector shows
-  each workflow with its steps, questions and Retry. Plugins also add UI to the
-  desktop app: pages, panel tabs, settings and 13 named places. The user manages
-  plugins in Settings > Plugins or with `ao plugin`.
+  workflows: commands, custom reviewers, questions, send-backs, messages, new
+  workers and notifications that continue after a full quit. A workflow that
+  checks a worker's pull request joins its review round, so the worker still
+  gets one message. The worker's inspector shows each workflow with its steps,
+  questions and Retry. Plugins also add UI to the desktop app: pages, panel
+  tabs, settings, 13 named places, next to any other element, and floating
+  boxes. The user manages plugins in Settings > Plugins or with `ao plugin`.
 - Full session lifecycle over HTTP: list, get, spawn, kill, restore, rename,
   rollback, cleanup, send, activity, PR claim/list. Orchestrator routes
   (list/spawn/get) are wired too.
