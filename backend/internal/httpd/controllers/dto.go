@@ -6643,3 +6643,84 @@ type TaskStatusResponse struct {
 	TurnID     string   `json:"turnId,omitempty"`
 	Harness    string   `json:"harness,omitempty"`
 }
+
+// PluginUses is what a plugin asks Orchestrator for.
+type PluginUses struct {
+	Events  []string `json:"events"`
+	Actions []string `json:"actions"`
+	UI      []string `json:"ui"`
+}
+
+// PluginView is one user-written plugin.
+type PluginView struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Version     string `json:"version"`
+	State       string `json:"state" enum:"off,starting,on,changed,paused,needs_update,broken"`
+	// Reason explains any state but on, starting and off.
+	Reason string `json:"reason,omitempty"`
+	// Enabled is the user's choice; State says whether the plugin really runs.
+	Enabled      bool               `json:"enabled"`
+	Uses         PluginUses         `json:"uses"`
+	ApprovedUses PluginUses         `json:"approvedUses"`
+	AllProjects  bool               `json:"allProjects"`
+	ProjectIDs   []domain.ProjectID `json:"projectIds"`
+	ReloadOnSave bool               `json:"reloadOnSave"`
+	// Hash identifies the plugin's current code. Turning it on approves this hash.
+	Hash string `json:"hash"`
+	Path string `json:"path"`
+	// Asked says an agent called and the user was asked instead.
+	Asked bool `json:"asked,omitempty"`
+}
+
+// PluginsResponse lists the plugins in the plugins folder.
+type PluginsResponse struct {
+	Plugins []PluginView `json:"plugins"`
+}
+
+// PluginPathRequest names a plugin's folder on this computer.
+type PluginPathRequest struct {
+	Path string `json:"path"`
+}
+
+// PluginProblem is one mistake in a plugin.
+type PluginProblem struct {
+	File    string `json:"file,omitempty"`
+	Message string `json:"message"`
+}
+
+// PluginCheckResponse lists what is wrong with a plugin; empty means it is fine.
+type PluginCheckResponse struct {
+	ID       string          `json:"id"`
+	Problems []PluginProblem `json:"problems"`
+}
+
+// PluginRuntimeResponse says how to run a plugin outside the daemon.
+type PluginRuntimeResponse struct {
+	Node    string `json:"node"`
+	HostDir string `json:"hostDir"`
+}
+
+// PluginTurnOnRequest approves a plugin's code. An agent's call only asks the user.
+type PluginTurnOnRequest struct {
+	Hash         string             `json:"hash"`
+	AllProjects  bool               `json:"allProjects,omitempty"`
+	ProjectIDs   []domain.ProjectID `json:"projectIds,omitempty"`
+	ReloadOnSave bool               `json:"reloadOnSave,omitempty"`
+}
+
+// PluginLogsResponse is the end of a plugin's log.
+type PluginLogsResponse struct {
+	Text string `json:"text"`
+}
+
+// PluginIDParam is the {pluginId} path parameter.
+type PluginIDParam struct {
+	PluginID string `path:"pluginId" description:"Plugin id, e.g. rom.finish-checks."`
+}
+
+// PluginLogsQuery is the query of GET /plugins/{pluginId}/logs.
+type PluginLogsQuery struct {
+	Lines int `query:"lines,omitempty" minimum:"1" maximum:"20000" description:"How many lines to return; 200 by default."`
+}

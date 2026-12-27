@@ -8133,6 +8133,609 @@ paths:
       summary: Start a worker task and refine its title in the background
       tags:
       - sessions
+  /api/v1/plugins:
+    get:
+      operationId: listPlugins
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: List the plugins in the plugins folder
+      tags:
+      - plugins
+    post:
+      operationId: addPlugin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginPathRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plugin'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Copy a plugin into the plugins folder, turned off
+      tags:
+      - plugins
+  /api/v1/plugins/{pluginId}:
+    delete:
+      operationId: removePlugin
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Delete a plugin with its data and log
+      tags:
+      - plugins
+    get:
+      operationId: getPlugin
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plugin'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Read one plugin
+      tags:
+      - plugins
+  /api/v1/plugins/{pluginId}/logs:
+    get:
+      operationId: getPluginLogs
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      - description: How many lines to return; 200 by default.
+        in: query
+        name: lines
+        schema:
+          description: How many lines to return; 200 by default.
+          maximum: 20000
+          minimum: 1
+          type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginLogsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Read the end of a plugin's log
+      tags:
+      - plugins
+  /api/v1/plugins/{pluginId}/off:
+    post:
+      operationId: turnOffPlugin
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plugin'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Stop a plugin and keep its data
+      tags:
+      - plugins
+  /api/v1/plugins/{pluginId}/on:
+    post:
+      operationId: turnOnPlugin
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginTurnOnRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plugin'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Approve a plugin's code and run it; an agent's call asks the user instead
+      tags:
+      - plugins
+  /api/v1/plugins/{pluginId}/reload:
+    post:
+      operationId: reloadPlugin
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plugin'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Restart a plugin from its approved code
+      tags:
+      - plugins
+  /api/v1/plugins/check:
+    post:
+      operationId: checkPlugin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginPathRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginCheckResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Find mistakes in a plugin without running it
+      tags:
+      - plugins
+  /api/v1/plugins/off:
+    post:
+      operationId: turnOffPlugins
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Turn off every plugin
+      tags:
+      - plugins
+  /api/v1/plugins/runtime:
+    get:
+      operationId: getPluginRuntime
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginRuntimeResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Find what `ao plugin test` needs to run a plugin
+      tags:
+      - plugins
   /api/v1/pr-preview:
     get:
       operationId: getPRPreview
@@ -35755,6 +36358,150 @@ components:
       required:
       - path
       type: object
+    Plugin:
+      properties:
+        allProjects:
+          type: boolean
+        approvedUses:
+          $ref: '#/components/schemas/PluginUses'
+        asked:
+          type: boolean
+        description:
+          type: string
+        enabled:
+          type: boolean
+        hash:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+        path:
+          type: string
+        projectIds:
+          items:
+            type: string
+          type: array
+        reason:
+          type: string
+        reloadOnSave:
+          type: boolean
+        state:
+          enum:
+          - "off"
+          - starting
+          - "on"
+          - changed
+          - paused
+          - needs_update
+          - broken
+          type: string
+        uses:
+          $ref: '#/components/schemas/PluginUses'
+        version:
+          type: string
+      required:
+      - id
+      - name
+      - version
+      - state
+      - enabled
+      - uses
+      - approvedUses
+      - allProjects
+      - projectIds
+      - reloadOnSave
+      - hash
+      - path
+      type: object
+    PluginCheckResponse:
+      properties:
+        id:
+          type: string
+        problems:
+          items:
+            $ref: '#/components/schemas/PluginProblem'
+          type: array
+      required:
+      - id
+      - problems
+      type: object
+    PluginLogsResponse:
+      properties:
+        text:
+          type: string
+      required:
+      - text
+      type: object
+    PluginPathRequest:
+      properties:
+        path:
+          type: string
+      required:
+      - path
+      type: object
+    PluginProblem:
+      properties:
+        file:
+          type: string
+        message:
+          type: string
+      required:
+      - message
+      type: object
+    PluginRuntimeResponse:
+      properties:
+        hostDir:
+          type: string
+        node:
+          type: string
+      required:
+      - node
+      - hostDir
+      type: object
+    PluginTurnOnRequest:
+      properties:
+        allProjects:
+          type: boolean
+        hash:
+          type: string
+        projectIds:
+          items:
+            type: string
+          type: array
+        reloadOnSave:
+          type: boolean
+      required:
+      - hash
+      type: object
+    PluginUses:
+      properties:
+        actions:
+          items:
+            type: string
+          type: array
+        events:
+          items:
+            type: string
+          type: array
+        ui:
+          items:
+            type: string
+          type: array
+      required:
+      - events
+      - actions
+      - ui
+      type: object
+    PluginsResponse:
+      properties:
+        plugins:
+          items:
+            $ref: '#/components/schemas/Plugin'
+          type: array
+      required:
+      - plugins
+      type: object
     PostPRCommentRequest:
       properties:
         attachments:
@@ -43317,5 +44064,7 @@ tags:
   name: computer-use
 - description: Server-side unfurl of external links for the CSP-locked renderer
   name: link-preview
+- description: User-written plugins on this computer (loopback only)
+  name: plugins
 - description: Local GitHub personal access token storage and repository listing
   name: github

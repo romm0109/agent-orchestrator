@@ -768,6 +768,23 @@ type PRURLAlias struct {
 	CanonicalURL string
 }
 
+type Plugin struct {
+	ID           string
+	Enabled      bool
+	ApprovedHash string
+	ApprovedUses string
+	AllProjects  bool
+	ProjectIds   string
+	ReloadOnSave bool
+	UpdatedAt    time.Time
+}
+
+type PluginValue struct {
+	PluginID string
+	Key      string
+	Value    string
+}
+
 type Project struct {
 	ID               domain.ProjectID
 	Path             string
