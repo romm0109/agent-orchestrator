@@ -19,7 +19,7 @@ pre{background:var(--soft);border-radius:8px;padding:14px 16px;overflow-x:auto;f
 <h1>Docker mode</h1>
 <p class="mut">Draft for approval. 27 December 2026.</p>
 <p>An option to run each worker in its own container: its clone, its agent, and the app it builds. Several workers can then run the same project at once without fighting over ports or databases.</p>
-<nav><a href="#open">Choices to check</a><a href="#today">What changes from today</a><a href="#one">What one worker gets</a><a href="#setup">Setting up a project</a><a href="#agents">Bringing in your agents</a><a href="#logins">Logins</a><a href="#life">When containers run</a><a href="#reviewers">Reviewers</a><a href="#how">How it connects to the app</a><a href="#safety">Safety</a><a href="#cost">What this costs</a><a href="#fail">Failure handling</a><a href="#screens">Screens and commands</a><a href="#build">Build order and checks</a></nav>
+<nav><a href="#open">Choices to check</a><a href="#today">What changes from today</a><a href="#one">What one worker gets</a><a href="#repos">Projects with several repos</a><a href="#setup">Setting up a project</a><a href="#agents">Bringing in your agents</a><a href="#logins">Logins</a><a href="#life">When containers run</a><a href="#reviewers">Reviewers</a><a href="#how">How it connects to the app</a><a href="#safety">Safety</a><a href="#cost">What this costs</a><a href="#fail">Failure handling</a><a href="#screens">Screens and commands</a><a href="#build">Build order and checks</a></nav>
 
 <h2 id="open">Choices to check</h2>
 <p>You decided the main points. These smaller ones are my choices, and are easy to change now:</p><ul><li><b>The app never changes the logins on your computer.</b> It only copies them. See <a href="#logins">Logins</a>.</li>
@@ -44,6 +44,15 @@ pre{background:var(--soft);border-radius:8px;padding:14px 16px;overflow-x:auto;f
 <li><b>Its own address for you.</b> Every worker can use port 3000 inside. Outside, each gets a free port on your computer, and the app's browser opens the right one.</li>
 <li><b>Its own packages.</b> Folders such as <code>node_modules</code> stay inside the container. Mac and Linux need different ones, and it keeps them fast. Your editor won't see them, so autocomplete for packages may be missing in a worker's folder.</li></ul>
 
+
+<h2 id="repos">Projects with several repos</h2>
+<p>The app already supports a project made of a main folder with several repositories inside it. In Docker mode, a worker still gets <b>one container</b>, with a clone of every repository in it:</p>
+<ul><li>The folders are laid out as in your project, so a web app can still find the API next to it.</li>
+<li>The project has one approved setup. It can start several apps, such as the web app and the API, with one shared set of services. Each app gets its own address on your computer.</li>
+<li>The worker opens a separate PR for each repository it changes, as it does today.</li>
+<li>A main folder that isn't on GitHub is cloned from your computer. Work in it stays local.</li>
+<li>A reviewer's container also has every repository. The one under review is at the PR's commit. If the worker also has an open PR in another repository, that one is at its PR's commit, so a live tester tries the changes together. The others are at their default branch.</li></ul>
+<p>Every clone and its packages take disk space, so a project with many repositories starts more slowly and uses more of it.</p>
 
 <h2 id="setup">Setting up a project</h2>
 <p>Docker needs instructions for starting your app. An agent writes them, and you approve them once per project.</p><ol class="flow"><li><b>Turn it on.</b> You switch on Docker mode in project settings.</li>
@@ -143,10 +152,10 @@ pre{background:var(--soft);border-radius:8px;padding:14px 16px;overflow-x:auto;f
 <p>Six tasks, with one draft PR each. Tasks 2 and 3 can run side by side.</p><div class="tw"><table><tr><th>Draft PR</th><th>Starts after</th><th>Done when</th></tr>
 <tr><td>1. One worker in a container</td><td>Approval of this spec</td><td>Claude and Codex each finish a real task in a container on your Mac with a copied login, and open a PR. Their logins still work on both sides after renewal, or we know exactly when they don't. With the mode off, nothing has changed.</td></tr>
 <tr><td>2. All your agents</td><td>Task 1</td><td><code>ao docker agents sync</code> has run on your Mac. Every agent on it does a small task in a container, or shows why it can't.</td></tr>
-<tr><td>3. Project setup, app and data</td><td>Task 1</td><td>An agent writes a setup for a project with a database, and you approve it. Two workers run the app and its tests at the same time without affecting each other.</td></tr>
+<tr><td>3. Project setup, app and data</td><td>Task 1</td><td>An agent writes a setup for a project with a database, and you approve it. Two workers run the app and its tests at the same time without affecting each other. The same works for a project with two repositories, and a worker opens a PR in each.</td></tr>
 <tr><td>4. Start, stop and recover</td><td>Task 3</td><td>Every row in the two tables above, for running and for failures, behaves as written, also after a full quit. No unsaved work is lost.</td></tr>
 <tr><td>5. Screens</td><td>Tasks 2 and 4</td><td>Everything can be done without the command line, in light and dark themes.</td></tr>
-<tr><td>6. Reviewers</td><td>Tasks 3 and 4, and PR 5 merged</td><td>A worker, a code reviewer and a live tester each run in their own container on a real PR. The reviewers have no Git or GitHub login, and the worker gets one message.</td></tr></table></div>
+<tr><td>6. Reviewers</td><td>Tasks 3 and 4, and PR 5 merged</td><td>A worker, a code reviewer and a live tester each run in their own container on a real PR, and on a change that spans two repositories. The reviewers have no Git or GitHub login, and the worker gets one message.</td></tr></table></div>
 <ul><li>PRs open as drafts on your fork only.</li>
 <li>Tasks 1 and 2 need your Mac switched on with Docker running, because the Keychain and your logins are only there. Everything else is built and tested in the cloud first.</li>
 <li>If task 1 shows that copied logins don't hold up, I stop and ask you before building further.</li></ul>
@@ -155,6 +164,5 @@ pre{background:var(--soft);border-radius:8px;padding:14px 16px;overflow-x:auto;f
 <li>Moving a running worker between a worktree and a container.</li>
 <li>iPhone, Android and Mac app testing, and computer use, from inside a container.</li>
 <li>Projects whose tests start their own Docker containers.</li>
-<li>Projects made of several repositories.</li>
 <li>Blocking internet access.</li></ul>
 </main></body></html>
