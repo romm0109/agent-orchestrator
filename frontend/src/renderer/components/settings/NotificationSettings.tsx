@@ -72,6 +72,11 @@ const KIND_COPY: Record<NotificationKindId, { icon: AppIcon; label: MessageKey; 
 		label: "settings.notifications.kind.reviewCompleted",
 		description: "settings.notifications.kind.reviewCompleted.description",
 	},
+	review_incomplete: {
+		icon: CircleAlert,
+		label: "settings.notifications.kind.reviewIncomplete",
+		description: "settings.notifications.kind.reviewIncomplete.description",
+	},
 	review_changes: {
 		icon: MessageSquareDiff,
 		label: "settings.notifications.kind.reviewChanges",

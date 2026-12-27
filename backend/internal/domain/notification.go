@@ -29,6 +29,9 @@ const (
 	// user sent it. Turns started by AO (PR or review feedback), by another
 	// session, or by an automation do not raise it.
 	NotificationTurnFinished NotificationType = "turn_finished"
+	// NotificationReviewIncomplete means a review round ended without some of
+	// its reviews.
+	NotificationReviewIncomplete NotificationType = "review_incomplete"
 )
 
 // notificationTypes is every type the daemon stores and sends. A type added
@@ -36,7 +39,7 @@ const (
 var notificationTypes = []NotificationType{
 	NotificationNeedsInput, NotificationReadyToMerge, NotificationPRMerged, NotificationPRClosedUnmerged,
 	NotificationReviewCompleted, NotificationReviewChangesRequested, NotificationOrchestratorMessage,
-	NotificationTurnFinished,
+	NotificationTurnFinished, NotificationReviewIncomplete,
 }
 
 // NeedsInputBody is a needs_input notification's body when the question is not known.

@@ -33,6 +33,7 @@ import (
 	reviewcore "github.com/aoagents/agent-orchestrator/backend/internal/review"
 	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
 	reviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/review"
+	reviewersvc "github.com/aoagents/agent-orchestrator/backend/internal/service/reviewer"
 	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
 	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
 	"github.com/aoagents/agent-orchestrator/backend/internal/sessionartifacts"
@@ -67,6 +68,7 @@ type lifecycleStack struct {
 	nativeDone       <-chan struct{}
 	artifactsDone    <-chan struct{}
 	autoReviewDone   <-chan struct{}
+	reviewRoundsDone <-chan struct{}
 	reviewDoneDone   <-chan struct{}
 	scmDone          <-chan struct{}
 	trackerDone      <-chan struct{}
@@ -252,6 +254,9 @@ func (l *lifecycleStack) Stop() {
 	if l.autoReviewDone != nil {
 		<-l.autoReviewDone
 	}
+	if l.reviewRoundsDone != nil {
+		<-l.reviewRoundsDone
+	}
 	if l.reviewDoneDone != nil {
 		<-l.reviewDoneDone
 	}
@@ -323,6 +328,11 @@ type sessionLifecycle interface {
 	// ResumeAfterQuit. It runs once at startup, before agents are marked exited.
 	NoteInterruptedWork(ctx context.Context) error
 	ObserveChatVersionSwitch(id domain.SessionID, version, result string)
+	// The project worker limit: who may start now, and the saved queue of the rest.
+	AdmitAutomaticInput(ctx context.Context, id domain.SessionID, release bool) bool
+	StartWaitingWorker(id domain.SessionID)
+	SetWorkerFeedbackFlush(flush func(context.Context, domain.SessionID) error)
+	RunWorkerQueue(ctx context.Context)
 	MarkHarnessUpdated(ctx context.Context, harness domain.AgentHarness, version string, at time.Time) error
 	CountStaleBinarySessions(ctx context.Context) (map[domain.AgentHarness]int64, error)
 	RestoreAll(ctx context.Context) error
@@ -490,8 +500,8 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 	mgr.SetBranchStateRecorder(sessionSvc)
 	// Triggering a review spawns a reviewer over the worker's worktree, resolved
 	// from the reviewer registry (distinct from the worker agent set). The
-	// reviewer posts its review to the PR itself, so the service needs no SCM
-	// writer.
+	// reviewer posts its review to the PR itself, except a live tester: it has
+	// no login, so the service posts for it.
 	if reviewers == nil {
 		if reviewers, err = reviewer.NewResolver(); err != nil {
 			return nil, nil, nil, errors.Errorf("reviewer resolver: %w", err)
@@ -508,6 +518,7 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 		RuleFiles:  gitWS,
 		Launcher: reviewcore.NewLauncher(reviewers, runtime, cfg.DataDir,
 			reviewcore.WithRunFilePath(cfg.RunFilePath),
+			reviewcore.WithComposeReaper(dockerreap.New().ReapComposeProject),
 			reviewcore.WithAgentAuth(reviewerAgentAuth{readiness: agentReadiness}),
 			reviewcore.WithReviewerChat(reviewerChat)),
 
@@ -519,14 +530,16 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 	reviewOpts := []reviewsvc.Option{
 		reviewsvc.WithTelemetry(telemetry),
 		reviewsvc.WithNotificationSink(notifications),
+		reviewsvc.WithCustomReviewers(reviewersvc.New(store, reviewEngine.CapabilitySupport)),
 		reviewsvc.WithCodexAccountOperationGate(codexOperationGate),
 	}
 	if lcm != nil {
-		reviewOpts = append(reviewOpts, reviewsvc.WithReviewDoneNotifier(lcm))
+		reviewOpts = append(reviewOpts, reviewsvc.WithReviewDoneNotifier(lcm), reviewsvc.WithRounds(store, lcm))
 	}
 	if scmProvider != nil {
 		reviewOpts = append(reviewOpts,
 			reviewsvc.WithReviewRequester(scmProvider),
+			reviewsvc.WithReviewPoster(scmProvider),
 			reviewsvc.WithReviewResolver(scmProvider),
 		)
 	}
@@ -869,6 +882,7 @@ var _ sessionmanager.ChatSettler = chatLauncher{}
 var _ sessionmanager.ChatSendHolder = chatLauncher{}
 var _ interface {
 	RunBackgroundTask(context.Context, domain.AgentHarness, ports.ChatStartConfig, string, ...ports.ChatContent) (string, error)
+	ReleaseQueued(context.Context, domain.SessionID) error
 	ArmChatHandoff(context.Context, domain.SessionID, domain.SessionInterfaceTransitionPolicy) error
 	PrepareChatHandoff(context.Context, domain.SessionID, domain.SessionInterfaceTransitionPolicy) error
 	AbortChatHandoff(domain.SessionID)
@@ -876,6 +890,10 @@ var _ interface {
 
 func (c chatLauncher) SupportsChat(harness domain.AgentHarness) bool {
 	return c.svc.SupportsChat(harness)
+}
+
+func (c chatLauncher) ReleaseQueued(ctx context.Context, id domain.SessionID) error {
+	return c.svc.ReleaseQueued(ctx, id)
 }
 
 func (c chatLauncher) PermissionModes(ctx context.Context, harness domain.AgentHarness) ([]ports.PermissionMode, error) {

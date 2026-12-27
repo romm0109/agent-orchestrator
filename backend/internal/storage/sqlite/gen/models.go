@@ -782,6 +782,12 @@ type Project struct {
 	IdentityRevision int64
 }
 
+type ProjectReviewer struct {
+	ProjectID domain.ProjectID
+	ProfileID string
+	Mode      domain.ReviewerMode
+}
+
 type Report struct {
 	ID                     string
 	SessionID              string
@@ -846,6 +852,47 @@ type Review struct {
 	ControllerError        string
 	IsArchived             bool
 	WorkspaceCheckoutRunID string
+	ProfileID              string
+}
+
+type ReviewHeldFeedback struct {
+	SessionID domain.SessionID
+	Items     string
+	UpdatedAt time.Time
+}
+
+type ReviewRound struct {
+	ID          string
+	SessionID   domain.SessionID
+	ProjectID   *domain.ProjectID
+	PRURL       string
+	TargetSha   string
+	Status      domain.ReviewRoundStatus
+	StartedAt   time.Time
+	EndedAt     sql.NullTime
+	DeliveredAt sql.NullTime
+}
+
+type ReviewRoundReviewer struct {
+	ID            string
+	RoundID       string
+	SessionID     domain.SessionID
+	PRURL         string
+	ProfileID     string
+	Name          string
+	Harness       domain.ReviewerHarness
+	TriggerSource domain.ReviewTriggerSource
+	Status        domain.RoundReviewerStatus
+	Reason        domain.ReviewFailureReason
+	Detail        string
+	TargetSha     string
+	RunID         string
+	Retries       int64
+	RetryAt       sql.NullTime
+	Request       string
+	QueuedAt      time.Time
+	StartedAt     sql.NullTime
+	EndedAt       sql.NullTime
 }
 
 type ReviewRun struct {
@@ -878,6 +925,34 @@ type ReviewRun struct {
 	CancelRequestedAt       sql.NullTime
 	EndedAt                 sql.NullTime
 	RequesterSessionID      domain.SessionID
+	ProfileID               string
+	ReviewerName            string
+	TimeLimitMinutes        int64
+}
+
+type ReviewerProfile struct {
+	ID               string
+	ProjectID        *domain.ProjectID
+	Name             string
+	Instructions     string
+	Harness          domain.ReviewerHarness
+	Model            string
+	Effort           string
+	Capabilities     string
+	TimeLimitMinutes int64
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type ReviewerProposal struct {
+	ID         string
+	SessionID  domain.SessionID
+	ProjectID  domain.ProjectID
+	Change     string
+	State      domain.ReviewerProposalState
+	ReviewerID string
+	CreatedAt  time.Time
+	AnsweredAt sql.NullTime
 }
 
 type Session struct {
@@ -1325,6 +1400,16 @@ type UsageSource struct {
 
 type UsageTierRepair struct {
 	UsageSourceID int64
+}
+
+type WorkerQueue struct {
+	ID         int64
+	SessionID  string
+	ProjectID  string
+	Kind       string
+	Payload    string
+	Failed     int64
+	EnqueuedAt time.Time
 }
 
 type WorkerTurn struct {

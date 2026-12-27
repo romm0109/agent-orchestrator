@@ -357,6 +357,7 @@ const reviewState = (
 	status: PRReviewState["status"],
 	overrides: Partial<PRReviewState> = {},
 ): PRReviewState => ({
+	combined: { state: "not_reviewed", done: 0, total: 0 },
 	prNumber,
 	prUrl: `https://github.com/o/r/pull/${prNumber}`,
 	status,

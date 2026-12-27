@@ -242,7 +242,7 @@ func (m *Manager) ResumeAfterQuit(ctx context.Context) error {
 		if entry.IsDir() || m.resumeAfterQuitPath(id) == "" {
 			continue
 		}
-		if info, err := entry.Info(); err == nil && m.markerExpired(info.ModTime()) {
+		if info, err := entry.Info(); err == nil && m.resumeAfterQuitExpired(id, info.ModTime()) {
 			m.logResume("skipped: session not resumed within an hour of this launch, or stopped over a day ago", "sessionID", id, "stoppedAt", info.ModTime())
 			m.clearResumeAfterQuit(id)
 			continue
@@ -289,7 +289,11 @@ func (m *Manager) resumeAfterQuitSession(ctx context.Context, id domain.SessionI
 		// agent is up before anything is typed into it. Only with its own
 		// conversation: without one the agent would start over from its first
 		// prompt, which nobody asked for, so that session is left to a person.
+		if admitted, err := m.admitWorkerResume(ctx, rec); err != nil || !admitted {
+			return err // full: the marker keeps its place for a later sweep
+		}
 		if _, err := m.resumeAgentWithMode(ctx, id, true, nil); err != nil {
+			m.workerResumeFailed(id)
 			if errors.Is(err, ports.ErrNativeHistoryUnavailable) || errors.Is(err, ErrNotResumable) || errors.Is(err, ports.ErrChatUsageLimited) {
 				m.logResume("skipped: interrupted turn not resumed", "sessionID", id, "reason", err)
 				m.clearResumeAfterQuit(id)
@@ -304,6 +308,9 @@ func (m *Manager) resumeAfterQuitSession(ctx context.Context, id domain.SessionI
 		// started the agent, or prompted it since, has taken it over.
 		resumedAt, ok := m.resumedAfterQuitAt(id)
 		if ok && !rec.Metadata.LatestUserPromptAt.After(resumedAt) {
+			if admitted, err := m.admitWorkerResume(ctx, rec); err != nil || !admitted {
+				return err
+			}
 			// An unconfirmed delivery was written to the agent: sending it
 			// again would ask twice.
 			if err := m.Send(ctx, id, resumeAfterQuitMessage, nil); err != nil && !errors.Is(err, ErrDeliveryUnconfirmed) {

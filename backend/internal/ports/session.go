@@ -139,7 +139,7 @@ type SpawnConfig struct {
 	// AwaitSubagent says the caller reads the subagent's result itself.
 	AwaitSubagent bool
 	// Fork makes this spawn a copy of another session. Nil for ordinary spawns.
-	Fork *SpawnFork
+	Fork *SpawnFork `json:"-"`
 	// Walled runs the session inside the sandbox in its own worktree.
 	Walled bool
 	Docker bool
@@ -152,7 +152,7 @@ type SpawnConfig struct {
 	Transfer *SpawnTransfer
 	// BeforeStart, when set, runs once the session has its worktree and artifact
 	// directory, before its agent starts. An Async spawn does not call it.
-	BeforeStart func(ctx context.Context, rec domain.SessionRecord)
+	BeforeStart func(ctx context.Context, rec domain.SessionRecord) `json:"-"`
 	// FastMode and AutoCompactWindow are a Chat session's starting Fast mode
 	// and auto-compaction ("200k", "500k", "1m" or "off"), saved with its new
 	// conversation. They are chat settings, not launch options: a spawn that

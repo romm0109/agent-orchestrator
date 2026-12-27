@@ -38,6 +38,9 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
   or Codex worker with its own clone, container and login copy. Copied logins are
   not yet tested on macOS. No desktop controls yet. See
   [architecture](architecture.md#docker-mode).
+- A per-project worker limit (`maxWorkers`, set with `ao project set-config
+  --max-workers`) with a durable queue for the starts and automatic messages it
+  holds. The desktop has no setting for it yet.
 - One daemon-committed interface per session. TUI sessions retain the established
   native PTY/ConPTY agent runtime; Chat sessions use runtime-less native controllers,
   persist provider conversation identity, and dispatch lifecycle reactions
@@ -106,8 +109,19 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
 - PR action engine wired into the API: `POST /prs/{id}/merge` and
   `/prs/{id}/resolve-comments`.
 - Review routes: `/sessions/{sessionId}/reviews` with its trigger, submit, cancel,
-  kill, restore, rerequest, switch and comment-resolve actions, and the reviewer
+  skip, retry, release, kill, restore, rerequest, switch and comment-resolve actions, and the reviewer
   conversation under `/reviews/{reviewId}/conversation`.
+- Custom reviewers, in Settings, in project settings and over `/reviewers` and
+  `/projects/{id}/reviewers`. They run on demand with
+  `ao review trigger --reviewer`, or automatically like the built-in reviewer.
+  They can be given listed commands, live testing, web and connected tools where
+  `/reviewers/capabilities` says the agent can enforce it. An agent creates and
+  edits them with `ao reviewer`; a global, automatic or broader one waits for the
+  user's answer.
+- Review rounds: reviews wait in a saved queue under the project's
+  `maxReviewers`, a failed one is tried once more, and the worker's CI failures,
+  merge conflicts, findings and PR comments are held and sent as one message when
+  its rounds end. `ao review skip`, `retry` and `release` change an open round.
 - Interactive reviewer adapters: Aider, Agy, Amp, Auggie, Autohand,
   Claude Code, Cline, Codex, GitHub Copilot, Crush, Cursor, Devin, Droid,
   Grok, Kilo Code, Kimchi, Kiro, Kimi, Muse, OpenCode 1 and 2, and Pi.

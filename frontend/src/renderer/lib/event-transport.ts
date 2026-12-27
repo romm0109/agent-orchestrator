@@ -23,6 +23,7 @@ import { probeRemoteSse } from "./remote-sse-probe";
 import { persistLocalChats } from "./local-chat-cache";
 import { persistRemoteCache } from "./remote-chat-cache";
 import { idOnlySessionUpdate as isIdOnlySessionUpdate, sessionUpdateRefreshesChat } from "../../../../packages/shared/chat/conversation-refresh";
+import { reviewersQueryRoot } from "../hooks/useReviewers";
 
 export type EventTransport = {
 	connect: () => () => void;
@@ -664,6 +665,10 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 							decoded.sessionId
 						) {
 							pendingReviewSessions.add(decoded.sessionId);
+						}
+						if (payload?.kind === "reviewers") {
+							invalidate(reviewersQueryRoot);
+							return;
 						}
 						if (payload?.kind === "model_catalog" && typeof payload.agentId === "string" && typeof payload.projectId === "string") {
 							pendingModelCatalogScopes.set(`${payload.agentId}\0${payload.projectId}`, {

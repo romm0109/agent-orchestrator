@@ -57,6 +57,8 @@ func titleForIntent(intent Intent) string {
 		return fmt.Sprintf("Review complete for %s", prLabel(intent))
 	case domain.NotificationReviewChangesRequested:
 		return fmt.Sprintf("Review found changes for %s", prLabel(intent))
+	case domain.NotificationReviewIncomplete:
+		return fmt.Sprintf("Review incomplete for %s", prLabel(intent))
 	case domain.NotificationOrchestratorMessage:
 		return oneLine(cmp.Or(strings.TrimSpace(intent.Title), sessionLabel(intent)))
 	case domain.NotificationTurnFinished:
@@ -93,6 +95,8 @@ func bodyForIntent(intent Intent) string {
 		return "Orchestrator finished reviewing this pull request and approved it."
 	case domain.NotificationReviewChangesRequested:
 		return "Orchestrator finished reviewing this pull request and found changes to address."
+	case domain.NotificationReviewIncomplete:
+		return cmp.Or(strings.TrimSpace(intent.Body), "Some reviews did not finish.")
 	case domain.NotificationOrchestratorMessage:
 		return strings.TrimSpace(intent.Body)
 	case domain.NotificationTurnFinished:

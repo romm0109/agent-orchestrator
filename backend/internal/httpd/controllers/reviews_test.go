@@ -56,6 +56,10 @@ type fakeReviewService struct {
 }
 
 func (*fakeReviewService) RecoverChatReviewers(context.Context) error { return nil }
+func (*fakeReviewService) FreezeRounds()                              {}
+func (*fakeReviewService) StartRounds(context.Context, time.Duration) <-chan struct{} {
+	return nil
+}
 
 func (*fakeReviewService) ReviewerObserver() ports.ReviewerObserver { return nil }
 
@@ -115,6 +119,16 @@ func (f *fakeReviewService) ApplyReviewActivitySignal(_ context.Context, reviewS
 	return f.activityErr
 }
 
+func (f *fakeReviewService) SkipReviewer(context.Context, domain.SessionID, string, string) error {
+	return nil
+}
+
+func (f *fakeReviewService) RetryReviewers(context.Context, domain.SessionID, string, string) error {
+	return nil
+}
+
+func (f *fakeReviewService) ReleaseFeedback(context.Context, domain.SessionID) error { return nil }
+
 func (f *fakeReviewService) Cancel(context.Context, domain.SessionID) (reviewcore.CancelResult, error) {
 	if f.cancelErr != nil {
 		return reviewcore.CancelResult{}, f.cancelErr
@@ -145,6 +159,10 @@ func (f *fakeReviewService) RestoreReviewer(context.Context, domain.SessionID) e
 		f.list.ReviewerHandleID = "review-mer-1"
 	}
 	return nil
+}
+
+func (f *fakeReviewService) CapabilitySupport(domain.ReviewerHarness) ports.ReviewerCapabilitySupport {
+	return ports.ReviewerCapabilitySupport{}
 }
 
 func (f *fakeReviewService) SwitchReviewer(_ context.Context, _ domain.SessionID, harness domain.ReviewerHarness, _ domain.AgentConfig) (reviewcore.SessionReviews, error) {

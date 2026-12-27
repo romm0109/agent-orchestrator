@@ -85,6 +85,27 @@ The daemon starts with Chat hibernation disabled; the desktop synchronizes its D
 
 ---
 
+### Worker limit
+
+`maxWorkers` in a project's config caps how many of its workers start or work at
+once; 0 is unlimited. A worker counts while it is starting or its activity is
+`active`. Idle workers, the orchestrator, reviewers and standalone workers do not
+count, and lowering the limit stops nothing.
+
+What does not fit waits in `worker_queue`, one row per session, oldest first:
+
+- `start`: a new worker. Its session row exists and stays `provisioning`; the row
+  keeps the spawn request, and launching runs `Spawn` again into that session.
+- `message`: automatic input for an idle worker (PR feedback, messages from other
+  sessions and automations, usage-limit retries). A person's message never waits,
+  and one sent to a waiting worker starts it.
+
+Session Manager's `RunWorkerQueue` gives out free places after the startup
+reconcile. Workers a quit stopped mid-task keep their places until they are
+resumed, so they go before anything waiting; one stopped over 24 hours ago does
+not. Forks, sessions moved from another machine and subagents continue existing
+work and are never held.
+
 ### Session background work
 
 Background task reads cover the Chat registry, with unsupported providers reported
@@ -306,6 +327,40 @@ runtime is not torn down until the tree has been captured. Survivors of an
 unconfirmed attempt are carried into the retry, and still killed if a new
 launch takes over the reviewer. Suspend gaps
 are kept for a pending stop's grace as they are for active runs.
+
+A reviewer that may run project code (listed commands or live testing) works in
+its own clone of the commit under review, under
+`<data dir>/reviewer-runtime/live/`, never in the worker's worktree. A live
+tester also gets its own port and browser there and none of the user's Git or
+GitHub logins, so it submits a report and the daemon posts the review. Each
+clone has a manifest naming its run. Every reaper pass, the boot pass included,
+stops whatever still runs from a clone whose run ended and then deletes it
+(`internal/review/environment.go`, `environment_sweep.go`). Processes that left
+the reviewer's tree are found by their launch id or working directory; Windows
+can only find the ones still in the tree. An agent that cannot enforce one of
+these permissions reports why through `GET /api/v1/reviewers/capabilities`, and
+a review that asks for it is refused.
+
+A reviewer with permissions gets a new process for every review, started with
+its current ones, and reopens its last conversation there, so its clone always
+uses the same path. It starts a fresh conversation after its settings changed,
+after a failed review, or when the old one is gone. A live tester's task for a
+new commit carries its last report and the commits since, whether or not the
+conversation reopened, and asks it to recheck those problems and test the
+changes instead of everything (`lastLiveTest`, `prompt_capabilities.go`).
+
+Reviews start through rounds (`internal/service/review/rounds.go`). Every
+trigger puts its reviewers into the PR's open `review_round`, and a tick starts
+waiting ones, oldest first, while the project's `maxReviewers` has a place. The
+tick also reads finished `review_run` rows back into the round, gives a failed
+reviewer its one retry, and ends the round when nobody in it is left to wait
+for. While a session has an open round, the lifecycle manager keeps its feedback
+batch in `review_held_feedback` instead of sending it
+(`internal/lifecycle/review_rounds.go`). After the last round ends it checks
+each item against current PR facts and sends what is left as one message. A quit
+freezes rounds before reviewers stop, so the next daemon settles them. A review
+cut off by a daemon crash goes back to the front of the queue without using its
+retry; one stopped by a complete quit stays cancelled.
 
 ### 4. Change data capture
 
@@ -808,6 +863,7 @@ tables that carry the model above:
 | `conversations`, `conversation_turns`, `conversation_messages`, `conversation_activities` | Durable Chat history. A worker conversation belongs to its session, an orchestrator narrative to its project |
 | `pr`, `pr_checks`, `pr_comment`, `pr_reviews`, `pr_review_threads` | SCM facts, keyed by PR URL |
 | `notifications` | Durable user notifications |
+| `worker_queue` | Worker starts and automatic messages a project's worker limit holds |
 | `change_log` | CDC feed: `seq`, `project_id`, `session_id`, `event_type`, `payload`, `created_at`. Event types are in `backend/internal/cdc/event.go` |
 
 ### CDC pipeline

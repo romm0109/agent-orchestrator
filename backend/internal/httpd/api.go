@@ -85,6 +85,7 @@ type APIDeps struct {
 	Reports            controllers.ReportService
 	FollowUps          controllers.FollowUpService
 	Routines           controllers.RoutineStatusService
+	Reviewers          controllers.ReviewerService
 	NotificationStream controllers.NotificationStream
 	Push               controllers.PushRegistry
 	// Attention records whether the person is at a desktop app; nil answers 501.
@@ -241,6 +242,7 @@ type API struct {
 	reviews       *controllers.ReviewsController
 	notifications *controllers.NotificationsController
 	reports       *controllers.ReportsController
+	reviewers     *controllers.ReviewersController
 	followUps     *controllers.FollowUpsController
 	routines      *controllers.RoutinesController
 	push          *controllers.PushController
@@ -328,6 +330,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		reviews:       &controllers.ReviewsController{Svc: deps.Reviews, AutoReview: deps.AutoReview},
 		notifications: &controllers.NotificationsController{Svc: deps.Notifications, Stream: deps.NotificationStream},
 		reports:       &controllers.ReportsController{Svc: deps.Reports},
+		reviewers:     &controllers.ReviewersController{Svc: deps.Reviewers},
 		followUps:     &controllers.FollowUpsController{Svc: deps.FollowUps},
 		routines:      &controllers.RoutinesController{Svc: deps.Routines, Pauser: routinePauser(deps.Projects)},
 		push:          &controllers.PushController{Registry: deps.Push, Devices: deps.AccessDevices},
@@ -600,6 +603,7 @@ func (a *API) Register(root chi.Router) {
 			a.usage.Register(r)
 			a.prs.Register(r)
 			a.reviews.Register(r)
+			a.reviewers.Register(r)
 			a.notifications.Register(r)
 			a.reports.Register(r)
 			a.followUps.Register(r)

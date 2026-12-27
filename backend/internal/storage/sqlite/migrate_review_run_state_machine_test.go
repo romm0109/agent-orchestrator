@@ -79,3 +79,61 @@ VALUES ('dup', 'rev-1', 'w-1', 'claude-code', 'https://github.com/o/r/pull/1', '
 	}
 	insert("after-final", "s1", "queued", "", "")
 }
+
+func TestReviewerProfilesMigrationKeepsReviewsAcrossRestarts(t *testing.T) {
+	db := openMigratedDatabaseCopy(t, 20261225053208824)
+	at := time.Date(2026, time.December, 26, 12, 0, 0, 0, time.UTC)
+	mustExec(t, db, `INSERT INTO projects (id, path, display_name, registered_at) VALUES ('p', '/tmp/p', 'P', ?);`, at)
+	mustExec(t, db, `
+INSERT INTO sessions (id, project_id, num, harness, activity_last_at, created_at, updated_at)
+VALUES ('w-1', 'p', 1, 'claude-code', ?, ?, ?);`, at, at, at)
+	mustExec(t, db, `
+INSERT INTO review (id, session_id, project_id, harness, reviewer_handle_id, reviewer_launch_id, interface_mode, provider_conversation_id, workspace_checkout_run_id, created_at, updated_at)
+VALUES ('rev-1', 'w-1', 'p', 'claude-code', 'review-w-1', 'launch-7', 'chat', 'conv-1', 'run-1', ?, ?);`, at, at)
+	mustExec(t, db, `
+INSERT INTO review_run (id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at)
+VALUES ('run-1', 'rev-1', 'w-1', 'claude-code', 'https://github.com/o/r/pull/1', 's1', 'running', '', 'notes', ?);`, at)
+	reviewObjects := func() string {
+		t.Helper()
+		var names string
+		if err := db.QueryRow(`
+SELECT group_concat(name, ',') FROM (
+    SELECT name FROM sqlite_master
+    WHERE tbl_name = 'review' AND type IN ('index', 'trigger') AND name NOT LIKE 'sqlite_%' ORDER BY name)`).Scan(&names); err != nil {
+			t.Fatal(err)
+		}
+		return names
+	}
+	before := reviewObjects()
+
+	for range 2 {
+		if err := migrate(db); err != nil {
+			t.Fatal(err)
+		}
+		if after := reviewObjects(); after != before {
+			t.Fatalf("review indexes and triggers = %s, want %s", after, before)
+		}
+		var got string
+		if err := db.QueryRow(`
+SELECT r.reviewer_handle_id || ' ' || r.reviewer_launch_id || ' ' || r.interface_mode || ' ' || r.provider_conversation_id || ' ' || r.workspace_checkout_run_id || ' ' || run.status || ' ' || run.body
+FROM review r JOIN review_run run ON run.review_id = r.id WHERE r.profile_id = '' AND run.profile_id = ''`).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if want := "review-w-1 launch-7 chat conv-1 run-1 running notes"; got != want {
+			t.Fatalf("migrated review = %q, want %q", got, want)
+		}
+	}
+
+	insert := func(id, profile string) error {
+		_, err := db.Exec(`
+INSERT INTO review_run (id, review_id, session_id, harness, profile_id, pr_url, target_sha, status, verdict, body, created_at)
+VALUES (?, 'rev-1', 'w-1', 'claude-code', ?, 'https://github.com/o/r/pull/1', 's1', 'queued', '', '', ?);`, id, profile, at)
+		return err
+	}
+	if err := insert("run-2", "p-1"); err != nil {
+		t.Fatalf("another reviewer on the same agent and commit: %v", err)
+	}
+	if err := insert("run-3", "p-1"); err == nil {
+		t.Fatal("the same reviewer was queued twice on one commit")
+	}
+}

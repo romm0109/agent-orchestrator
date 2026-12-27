@@ -69,7 +69,7 @@ func (m *Manager) PrepareTaskWorkspace(ctx context.Context, project domain.Proje
 	projectID := domain.ProjectID(project.ID)
 	// Chat, because only a chat row can own the agent StartTaskAgent starts;
 	// the send's own mode replaces it.
-	rec := m.seedRecord(ports.SpawnConfig{ProjectID: projectID, Kind: domain.KindWorker, RequestedMode: domain.SessionModeChat}, project.Config, now)
+	rec := m.seedRecord(ctx, ports.SpawnConfig{ProjectID: projectID, Kind: domain.KindWorker, RequestedMode: domain.SessionModeChat}, project.Config, now)
 	rec.IsTaskPreparation = true
 	rec.ProvisionState = domain.SessionProvisionProvisioning
 	rec, err := m.store.CreateSession(ctx, rec)

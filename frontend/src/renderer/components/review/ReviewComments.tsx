@@ -412,7 +412,7 @@ function ReviewersMenu({ actions, block }: { actions: ReviewCommentActions; bloc
 							onSelect={() => void rerequest(reviewer)}
 						>
 							<ReviewerAvatar reviewer={reviewer} />
-							<span className="min-w-0 truncate">{reviewer.orchestrator ? t("inspector.review.orchestrator") : reviewer.id}</span>
+							<span className="min-w-0 truncate">{reviewer.orchestrator ? reviewer.name ?? t("inspector.review.orchestrator") : reviewer.id}</span>
 							<span className={cn("ml-auto inline-flex shrink-0 items-center gap-1.5 text-caption font-medium", failed.has(rowKey) ? "text-error" : verdictTone[status])}>
 								{failed.has(rowKey) ? t("inspector.rereviewRequestFailed") : (
 									<>
@@ -507,7 +507,7 @@ function ReviewCommentRow({
 	}, [expanded]);
 
 	const orchestrator = comment.source === "orchestrator";
-	const name = orchestrator ? t("inspector.review.orchestrator") : comment.author;
+	const name = orchestrator ? comment.reviewerName ?? t("inspector.review.orchestrator") : comment.author;
 	const location = comment.file ? `${comment.file}${comment.line ? `:${comment.line}` : ""}` : "";
 	const shortLocation = comment.file ? `${comment.file.split("/").pop()}${comment.line ? `:${comment.line}` : ""}` : "";
 	const preview = summaryPreview(

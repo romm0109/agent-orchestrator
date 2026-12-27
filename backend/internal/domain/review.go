@@ -15,15 +15,17 @@ import (
 // instead of surfacing a raw storage error after a reviewer may have launched.
 var ErrDuplicateReviewRun = errors.New("domain: review run already exists for session and target sha")
 
-// Review is the per-worker, per-reviewer-harness code-review record. A repeat
-// trigger for the same harness reuses this row; the per-pass facts live on
+// Review is the per-worker, per-reviewer code-review record. A repeat trigger
+// for the same reviewer reuses this row; the per-pass facts live on
 // ReviewRun.
 type Review struct {
 	ID        string          `json:"id"`
 	SessionID SessionID       `json:"sessionId"`
 	ProjectID ProjectID       `json:"projectId"`
 	Harness   ReviewerHarness `json:"harness"`
-	PRURL     string          `json:"prUrl"`
+	// ProfileID names the custom reviewer; empty means the built-in reviewer.
+	ProfileID string `json:"profileId,omitempty"`
+	PRURL     string `json:"prUrl"`
 	// ReviewerHandleID is the runtime handle of the live reviewer pane, reused
 	// across passes and exposed so the UI can attach its terminal.
 	ReviewerHandleID string `json:"reviewerHandleId"`
@@ -64,6 +66,7 @@ type ReviewerSurface struct {
 	Mode            ReviewerInterfaceMode `json:"mode"`
 	ReviewID        string                `json:"reviewId"`
 	Harness         ReviewerHarness       `json:"harness"`
+	ProfileID       string                `json:"profileId,omitempty"`
 	HandleID        string                `json:"handleId,omitempty"`
 	ControllerError string                `json:"controllerError,omitempty"`
 }
@@ -78,6 +81,13 @@ type ReviewRun struct {
 	// legacy/single-run delivery.
 	BatchID string          `json:"batchId"`
 	Harness ReviewerHarness `json:"harness"`
+	// ProfileID names the custom reviewer; empty means the built-in reviewer.
+	ProfileID string `json:"profileId,omitempty"`
+	// ReviewerName is the custom reviewer's name when the pass started, so
+	// history survives a rename or delete.
+	ReviewerName string `json:"reviewerName,omitempty"`
+	// TimeLimitMinutes is the limit the pass started with; 0 means the default.
+	TimeLimitMinutes int `json:"timeLimitMinutes,omitempty"`
 	// RequesterSessionID is the agent to notify when this pass ends.
 	RequesterSessionID SessionID `json:"-"`
 	// TriggerSource records whether this pass was requested by a user, by an
@@ -116,7 +126,7 @@ type ReviewRun struct {
 	WorkerNoticeError       string     `json:"workerNoticeError,omitempty"`
 	WorkerNoticeAttemptedAt *time.Time `json:"workerNoticeAttemptedAt,omitempty"`
 	// FailureReason is set only on failed runs.
-	FailureReason ReviewFailureReason `json:"failureReason,omitempty" enum:"preflight_failed,launch_failed,never_started,exited_during_launch,turn_ended_without_submit,process_exited,timed_out,daemon_restarted,cancel_unconfirmed"`
+	FailureReason ReviewFailureReason `json:"failureReason,omitempty" enum:"preflight_failed,launch_failed,never_started,exited_during_launch,turn_ended_without_submit,process_exited,timed_out,daemon_restarted,cancel_unconfirmed,test_environment_failed,rate_limited"`
 	// CancelledBy is set only on cancelled runs.
 	CancelledBy ReviewCancelledBy `json:"cancelledBy,omitempty" enum:"user,worker_lifecycle"`
 	// LaunchID is the reviewer launch serving this run; only activity carrying
@@ -210,7 +220,7 @@ const (
 )
 
 // ActiveReviewRunStatuses lists the states that hold a review lock for their
-// PR head and reviewer harness.
+// PR head and reviewer.
 var ActiveReviewRunStatuses = []ReviewRunStatus{ReviewRunQueued, ReviewRunLaunching, ReviewRunRunning, ReviewRunCancelling}
 
 // IsActive reports whether the run still has an owner working towards a final
@@ -249,8 +259,8 @@ func (s ReviewRunStatus) ContractStatus() contract.AOReviewRunStatus {
 	}
 }
 
-// ReviewFailureReason is the daemon-assigned reason a run failed. The reviewer
-// never reports one. Clients show one generic message; the code is kept for
+// ReviewFailureReason is the daemon-assigned reason a run failed. A reviewer
+// can cause only test_environment_failed, through its live test report. Clients show one generic message; the code is kept for
 // `ao review ls`, telemetry and auto-review retry decisions.
 type ReviewFailureReason string
 
@@ -266,13 +276,17 @@ const (
 	ReviewFailureTimedOut               ReviewFailureReason = "timed_out"
 	ReviewFailureDaemonRestarted        ReviewFailureReason = "daemon_restarted"
 	ReviewFailureCancelUnconfirmed      ReviewFailureReason = "cancel_unconfirmed"
+	// ReviewFailureTestEnvironmentFailed means a live tester could not test the
+	// app for a reason the pull request did not cause. The run's Body says why.
+	ReviewFailureTestEnvironmentFailed ReviewFailureReason = "test_environment_failed"
+	ReviewFailureRateLimited           ReviewFailureReason = "rate_limited"
 )
 
 // AutoRetryable reports whether auto review may retry a head after a run
-// failed for this reason. A failed preflight needs a person to fix the
-// harness, and an unconfirmed cancel may still have a reviewer working.
+// failed for this reason. A failed preflight or test environment needs a
+// person to fix it, and an unconfirmed cancel may still have a reviewer working.
 func (r ReviewFailureReason) AutoRetryable() bool {
-	return r != ReviewFailurePreflightFailed && r != ReviewFailureCancelUnconfirmed
+	return r != ReviewFailurePreflightFailed && r != ReviewFailureCancelUnconfirmed && r != ReviewFailureTestEnvironmentFailed
 }
 
 // ReviewCancelledBy records who stopped a cancelled run.
@@ -322,6 +336,7 @@ const (
 type CurrentHeadReviewRun struct {
 	SessionID SessionID
 	Harness   ReviewerHarness
+	ProfileID string
 	PRURL     string
 	Status    ReviewRunStatus
 	Verdict   ReviewVerdict
@@ -333,7 +348,7 @@ type CurrentHeadReviewRun struct {
 	// FailedAutoRuns counts every failed auto review pass on this PR head.
 	FailedAutoRuns int
 	// AutoRetryBlocked reports a cancelled pass or a verdict on this PR head for
-	// this harness, either of which stops auto review from retrying the head.
+	// this reviewer, either of which stops auto review from retrying the head.
 	AutoRetryBlocked bool
 }
 

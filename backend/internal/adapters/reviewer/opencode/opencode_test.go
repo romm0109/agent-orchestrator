@@ -184,7 +184,7 @@ func TestMatchReviewerFooterRequiresPromptBox(t *testing.T) {
 }
 
 func TestBuildReviewerConfigLeavesOtherExternalPathsDenied(t *testing.T) {
-	configText, err := buildReviewerConfig("")
+	configText, err := buildReviewerConfig(ports.ReviewInvocation{})
 	if err != nil {
 		t.Fatalf("buildReviewerConfig: %v", err)
 	}
@@ -326,7 +326,7 @@ func TestReviewCancelSendsDoubleEscapeInput(t *testing.T) {
 
 func reviewerConfigBashPolicy(t *testing.T) map[string]string {
 	t.Helper()
-	configText, err := buildReviewerConfig("")
+	configText, err := buildReviewerConfig(ports.ReviewInvocation{})
 	if err != nil {
 		t.Fatalf("buildReviewerConfig: %v", err)
 	}

@@ -11,6 +11,7 @@ import (
 	workeragent "github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/opencode"
 	workeragentv2 "github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/opencodev2"
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/reviewer/agentrestore"
+	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/reviewer/reviewperm"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -43,6 +44,19 @@ var _ ports.Reviewer = (*Reviewer)(nil)
 var _ ports.ReviewerCanceller = (*Reviewer)(nil)
 var _ ports.ReviewerRestorer = (*Reviewer)(nil)
 var _ ports.ReviewerPromptReadinessProvider = (*Reviewer)(nil)
+var _ ports.ReviewerCapabilityProvider = (*Reviewer)(nil)
+
+// ReviewCapabilitySupport reports the permissions OpenCode's permission config
+// enforces.
+func (r *Reviewer) ReviewCapabilitySupport() ports.ReviewerCapabilitySupport {
+	supported := ports.ReviewerCapabilityStatus{Supported: true}
+	return ports.ReviewerCapabilitySupport{
+		Commands:    supported,
+		LiveTesting: supported,
+		Web:         supported,
+		MCP:         ports.ReviewerCapabilityStatus{Reason: "OpenCode names connected tools after each server, so Orchestrator can't allow them as a group."},
+	}
+}
 
 // ReviewCommand launches the reviewer with an inline permission policy that
 // permits inspection and the two reporting commands while denying edits and
@@ -64,21 +78,23 @@ func (r *Reviewer) ReviewCommand(ctx context.Context, inv ports.ReviewInvocation
 	if err != nil {
 		return ports.ReviewCommandSpec{}, err
 	}
-	config, err := buildReviewerConfig(inv.TaskPromptRoot)
+	config, err := buildReviewerConfig(inv)
 	if err != nil {
 		return ports.ReviewCommandSpec{}, err
 	}
-	return ports.ReviewCommandSpec{
-		Argv: argv,
-		Env:  map[string]string{"OPENCODE_CONFIG_CONTENT": config},
-	}, nil
+	env := map[string]string{"OPENCODE_CONFIG_CONTENT": config}
+	if inv.Capabilities.Web {
+		// OpenCode offers its web search tool only with this set.
+		env["OPENCODE_ENABLE_EXA"] = "1"
+	}
+	return ports.ReviewCommandSpec{Argv: argv, Env: env}, nil
 }
 
 // buildReviewerConfig keeps OpenCode read-only while allowing it to read the
 // AO-owned task prompts outside the worker checkout. The exception is scoped
 // to the stable reviewer prompt root so a long-lived process can read future
 // request-scoped tasks; every other external path remains denied.
-func buildReviewerConfig(taskPromptRoot string) (string, error) {
+func buildReviewerConfig(inv ports.ReviewInvocation) (string, error) {
 	permission := map[string]any{
 		"*":    "deny",
 		"read": "allow",
@@ -96,8 +112,13 @@ func buildReviewerConfig(taskPromptRoot string) (string, error) {
 			"printf * | ao review submit *": "allow",
 		},
 	}
-	if taskPromptRoot != "" {
-		promptPattern := filepath.ToSlash(filepath.Join(taskPromptRoot, "**"))
+	reviewperm.Apply(permission, inv.Capabilities)
+	if inv.Capabilities.Web {
+		permission["webfetch"] = "allow"
+		permission["websearch"] = "allow"
+	}
+	if inv.TaskPromptRoot != "" {
+		promptPattern := filepath.ToSlash(filepath.Join(inv.TaskPromptRoot, "**"))
 		permission["external_directory"] = map[string]string{promptPattern: "allow"}
 	}
 	data, err := json.Marshal(map[string]any{"permission": permission})
@@ -123,7 +144,7 @@ func (r *Reviewer) ReviewRestoreCommand(ctx context.Context, inv ports.ReviewInv
 	if err != nil || !ok {
 		return cmd, ok, err
 	}
-	config, err := buildReviewerConfig(inv.TaskPromptRoot)
+	config, err := buildReviewerConfig(inv)
 	if err != nil {
 		return ports.ReviewCommandSpec{}, false, err
 	}

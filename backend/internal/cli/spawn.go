@@ -88,6 +88,15 @@ type spawnedSession struct {
 	ProvisionState string `json:"provisionState,omitempty"`
 	ProvisionError string `json:"provisionError,omitempty"`
 	IsTerminated   bool   `json:"isTerminated,omitempty"`
+	// WorkerQueue is set while the project's worker limit holds the session.
+	WorkerQueue *workerQueueDTO `json:"workerQueue,omitempty"`
+}
+
+// workerQueueDTO mirrors domain.WorkerQueueStatus.
+type workerQueueDTO struct {
+	Kind     string    `json:"kind"`
+	Position int       `json:"position"`
+	Since    time.Time `json:"since"`
 }
 
 type spawnResult struct {
@@ -231,7 +240,8 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 			if strings.TrimSpace(res.Session.ID) == "" {
 				return fmt.Errorf("daemon returned empty session id for spawn")
 			}
-			started, err := ctx.awaitSpawnStart(cmd.Context(), res.Session)
+			// A claim needs the worker's workspace, so it waits for a place too.
+			started, err := ctx.awaitSpawnStart(cmd.Context(), res.Session, opts.claimPR == "")
 			if err != nil {
 				return err
 			}
@@ -284,6 +294,10 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 			if _, err := fmt.Fprintf(out, "spawned session %s %q (%s)%s%s\n", res.Session.ID, displayName, res.Session.Status, claimLabel, promptSize); err != nil {
 				return err
 			}
+			if queue := res.Session.WorkerQueue; queue != nil {
+				_, err := fmt.Fprintf(out, "it waits for a worker place (number %d in line) and starts on its own\n", queue.Position)
+				return err
+			}
 			if opts.claimPR != "" {
 				return writeClaimPRCheckout(out, claim.BranchChanged)
 			}
@@ -333,9 +347,13 @@ var spawnStartPollInterval = 500 * time.Millisecond
 
 // awaitSpawnStart waits until a session the daemon starts in the background is
 // running or has failed. A failed start stays in AO with its reason and a Retry
-// action, so the error names the session rather than removing it.
-func (c *commandContext) awaitSpawnStart(ctx context.Context, sess spawnedSession) (spawnedSession, error) {
+// action, so the error names the session rather than removing it. With
+// returnQueued, a session its project's worker limit holds is returned waiting.
+func (c *commandContext) awaitSpawnStart(ctx context.Context, sess spawnedSession, returnQueued bool) (spawnedSession, error) {
 	for sess.ProvisionState == "provisioning" && !sess.IsTerminated {
+		if returnQueued && sess.WorkerQueue != nil {
+			return sess, nil
+		}
 		select {
 		case <-ctx.Done():
 			return sess, ctx.Err()

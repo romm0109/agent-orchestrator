@@ -78,7 +78,7 @@ func canonicalizeCurrentHeadReviewRuns(prs []domain.PRFacts, runs []domain.Curre
 	}
 
 	out := make([]domain.CurrentHeadReviewRun, 0, len(runs))
-	byCanonicalAndHarness := make(map[string]int, len(runs))
+	byCanonicalAndReviewer := make(map[string]int, len(runs))
 	lastVerdict := make(map[string]domain.CurrentHeadReviewRun, len(runs))
 	inheritedRequest := make(map[string]bool, len(runs))
 	for _, run := range runs {
@@ -86,23 +86,23 @@ func canonicalizeCurrentHeadReviewRuns(prs []domain.PRFacts, runs []domain.Curre
 		if canonicalURL, ok := canonicalByURL[run.PRURL]; ok {
 			normalized.PRURL = canonicalURL
 		}
-		key := normalized.PRURL + "\x00" + string(normalized.Harness)
+		key := normalized.PRURL + "\x00" + string(normalized.Harness) + "\x00" + normalized.ProfileID
 		inheritedRequest[key] = inheritedRequest[key] || normalized.LastVerdictChangesRequested
 		if normalized.Verdict != domain.VerdictNone {
 			if prior, ok := lastVerdict[key]; !ok || currentHeadRunOutranks(normalized, prior) {
 				lastVerdict[key] = normalized
 			}
 		}
-		if idx, ok := byCanonicalAndHarness[key]; ok {
+		if idx, ok := byCanonicalAndReviewer[key]; ok {
 			if currentHeadRunOutranks(normalized, out[idx]) {
 				out[idx] = normalized
 			}
 			continue
 		}
-		byCanonicalAndHarness[key] = len(out)
+		byCanonicalAndReviewer[key] = len(out)
 		out = append(out, normalized)
 	}
-	for key, idx := range byCanonicalAndHarness {
+	for key, idx := range byCanonicalAndReviewer {
 		if verdict, ok := lastVerdict[key]; ok {
 			out[idx].LastVerdictChangesRequested = verdict.Verdict == domain.VerdictChangesRequested
 		} else {

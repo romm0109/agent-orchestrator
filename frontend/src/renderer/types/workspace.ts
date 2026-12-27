@@ -217,6 +217,8 @@ export type WorkspaceSession = {
 	 * what every session created before asynchronous spawn reads as.
 	 */
 	provisionState?: "provisioning" | "ready" | "failed";
+	/** Set while the project's worker limit holds this session back. */
+	workerQueue?: { kind: "start" | "message"; position: number; since: string };
 	/** Why a failed start stopped, in the daemon's words. */
 	provisionError?: string;
 	/**

@@ -152,12 +152,12 @@ func (f *fakeStore) GetReviewBySession(_ context.Context, _ domain.SessionID) (d
 	}
 	return *f.review, true, nil
 }
-func (f *fakeStore) GetReviewBySessionAndHarness(_ context.Context, _ domain.SessionID, harness domain.ReviewerHarness) (domain.Review, bool, error) {
+func (f *fakeStore) GetReviewBySessionAndReviewer(_ context.Context, _ domain.SessionID, reviewer domain.ReviewerKey) (domain.Review, bool, error) {
 	if f.reviews != nil {
-		review, ok := f.reviews[harness]
+		review, ok := f.reviews[reviewer.Harness]
 		return review, ok, nil
 	}
-	if f.review != nil && f.review.Harness == harness {
+	if f.review != nil && f.review.Harness == reviewer.Harness {
 		return *f.review, true, nil
 	}
 	return domain.Review{}, false, nil
@@ -187,17 +187,17 @@ func (f *fakeStore) ClearReviewerHandle(_ context.Context, id domain.SessionID) 
 	}
 	return nil
 }
-func (f *fakeStore) ClearReviewerHandleByHarness(_ context.Context, _ domain.SessionID, harness domain.ReviewerHarness) error {
-	if f.review != nil && f.review.Harness == harness {
+func (f *fakeStore) ClearReviewerHandleByReviewer(_ context.Context, _ domain.SessionID, reviewer domain.ReviewerKey) error {
+	if f.review != nil && f.review.Harness == reviewer.Harness {
 		f.review.ReviewerHandleID = ""
 	}
 	if f.reviews != nil {
-		review, ok := f.reviews[harness]
+		review, ok := f.reviews[reviewer.Harness]
 		if !ok {
 			return nil
 		}
 		review.ReviewerHandleID = ""
-		f.reviews[harness] = review
+		f.reviews[reviewer.Harness] = review
 	}
 	return nil
 }
@@ -308,13 +308,13 @@ func (f *fakeStore) TransitionReviewRun(_ context.Context, id string, from []dom
 	}
 	return false, nil
 }
-func (f *fakeStore) TransitionReviewRunsBySession(_ context.Context, sessionID domain.SessionID, harness *domain.ReviewerHarness, from []domain.ReviewRunStatus, to domain.ReviewRunStatus, patch domain.ReviewRunPatch) ([]string, error) {
+func (f *fakeStore) TransitionReviewRunsBySession(_ context.Context, sessionID domain.SessionID, reviewer *domain.ReviewerKey, from []domain.ReviewRunStatus, to domain.ReviewRunStatus, patch domain.ReviewRunPatch) ([]string, error) {
 	var ids []string
 	for i := range f.runs {
 		if f.runs[i].SessionID != sessionID || !reviewRunStatusIn(f.runs[i].Status, from) {
 			continue
 		}
-		if harness != nil && f.runs[i].Harness != *harness {
+		if reviewer != nil && f.runs[i].Key() != *reviewer {
 			continue
 		}
 		applyReviewRunPatch(&f.runs[i], to, patch)
@@ -360,9 +360,9 @@ func (f *fakeStore) GetReviewRunBySessionPRAndSHA(_ context.Context, sessionID d
 	}
 	return domain.ReviewRun{}, false, nil
 }
-func (f *fakeStore) GetReviewRunBySessionPRSHAAndHarness(_ context.Context, sessionID domain.SessionID, prURL, sha string, harness domain.ReviewerHarness) (domain.ReviewRun, bool, error) {
+func (f *fakeStore) GetReviewRunBySessionPRSHAAndReviewer(_ context.Context, sessionID domain.SessionID, prURL, sha string, reviewer domain.ReviewerKey) (domain.ReviewRun, bool, error) {
 	for i := len(f.runs) - 1; i >= 0; i-- {
-		if f.runs[i].SessionID == sessionID && f.runs[i].PRURL == prURL && f.runs[i].TargetSHA == sha && f.runs[i].Harness == harness {
+		if f.runs[i].SessionID == sessionID && f.runs[i].PRURL == prURL && f.runs[i].TargetSHA == sha && f.runs[i].Harness == reviewer.Harness {
 			return f.runs[i], true, nil
 		}
 	}
@@ -845,9 +845,9 @@ func TestTriggerPersistsChatModeBeforeCreatingReviewerConversation(t *testing.T)
 	if started.Model != "gpt-6-sol" || started.Effort != "high" {
 		t.Fatalf("reviewer Chat config: model=%q effort=%q", started.Model, started.Effort)
 	}
-	review, ok, err := store.GetReviewBySessionAndHarness(ctx, worker.ID, domain.ReviewerCodex)
+	review, ok, err := store.GetReviewBySessionAndReviewer(ctx, worker.ID, domain.ReviewerKey{Harness: domain.ReviewerCodex})
 	if err != nil || !ok {
-		t.Fatalf("GetReviewBySessionAndHarness: ok=%v err=%v", ok, err)
+		t.Fatalf("GetReviewBySessionAndReviewer: ok=%v err=%v", ok, err)
 	}
 	if review.InterfaceMode != domain.ReviewerInterfaceChat {
 		t.Fatalf("interface mode = %q, want chat", review.InterfaceMode)
@@ -1143,7 +1143,7 @@ func TestTriggerClaimsNewLaunchBeforeSpawnHooksWithFencedStore(t *testing.T) {
 	if !res.Created {
 		t.Fatalf("result = %+v, want created review run", res)
 	}
-	got, ok, err := st.GetReviewBySessionAndHarness(ctx, worker.ID, domain.ReviewerClaudeCode)
+	got, ok, err := st.GetReviewBySessionAndReviewer(ctx, worker.ID, domain.ReviewerKey{Harness: domain.ReviewerClaudeCode})
 	if err != nil || !ok {
 		t.Fatalf("get persisted review: ok=%v err=%v", ok, err)
 	}
@@ -1423,7 +1423,7 @@ func TestRestoreReviewerClaimsNewLaunchBeforeRestoreHooksWithFencedStore(t *test
 	if !res.Restored {
 		t.Fatalf("result = %+v, want restored reviewer", res)
 	}
-	got, ok, err := st.GetReviewBySessionAndHarness(ctx, worker.ID, domain.ReviewerCodex)
+	got, ok, err := st.GetReviewBySessionAndReviewer(ctx, worker.ID, domain.ReviewerKey{Harness: domain.ReviewerCodex})
 	if err != nil || !ok {
 		t.Fatalf("get persisted review: ok=%v err=%v", ok, err)
 	}
@@ -3318,7 +3318,7 @@ func TestAutoReviewHeadBlockedCapsFailedAutoRetriesPerHeadAndHarness(t *testing.
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := autoReviewHeadBlocked(tt.runs, prURL, "sha1", harness); got != tt.want {
+			if got := autoReviewHeadBlocked(tt.runs, prURL, "sha1", domain.ReviewerKey{Harness: harness}); got != tt.want {
 				t.Fatalf("autoReviewHeadBlocked() = %v, want %v", got, tt.want)
 			}
 		})

@@ -1148,8 +1148,15 @@ func (*fakeSessionLifecycle) RefreshClaudeInChrome(context.Context) {}
 func (*fakeSessionLifecycle) ClaudeInChromeProgress() domain.ClaudeInChromeProgress {
 	return domain.ClaudeInChromeProgress{}
 }
-func (*fakeSessionLifecycle) RetryVersionMoves(context.Context) error                   { return nil }
-func (*fakeSessionLifecycle) ResumeAfterQuit(context.Context) error                     { return nil }
+func (*fakeSessionLifecycle) RetryVersionMoves(context.Context) error { return nil }
+func (*fakeSessionLifecycle) ResumeAfterQuit(context.Context) error   { return nil }
+func (*fakeSessionLifecycle) AdmitAutomaticInput(context.Context, domain.SessionID, bool) bool {
+	return true
+}
+func (*fakeSessionLifecycle) StartWaitingWorker(domain.SessionID) {}
+func (*fakeSessionLifecycle) SetWorkerFeedbackFlush(func(context.Context, domain.SessionID) error) {
+}
+func (*fakeSessionLifecycle) RunWorkerQueue(context.Context)                            {}
 func (*fakeSessionLifecycle) NoteInterruptedWork(context.Context) error                 { return nil }
 func (*fakeSessionLifecycle) ObserveChatVersionSwitch(domain.SessionID, string, string) {}
 func (*fakeSessionLifecycle) MarkHarnessUpdated(context.Context, domain.AgentHarness, string, time.Time) error {

@@ -139,11 +139,13 @@ type projectConfig struct {
 	OrchestratorRulesFile string               `json:"orchestratorRulesFile,omitempty"`
 	ReviewerRules         string               `json:"reviewerRules,omitempty"`
 	ReviewerRulesFile     string               `json:"reviewerRulesFile,omitempty"`
+	LiveTestInstructions  string               `json:"liveTestInstructions,omitempty"`
 	AgentConfig           agentConfig          `json:"agentConfig,omitempty"`
 	Worker                roleOverride         `json:"worker,omitempty"`
 	Orchestrator          roleOverride         `json:"orchestrator,omitempty"`
 	TrackerIntake         trackerIntakeConfig  `json:"trackerIntake,omitempty"`
 	AutoReview            bool                 `json:"autoReview,omitempty"`
+	MaxReviewers          int                  `json:"maxReviewers,omitempty"`
 	TerminateOnPRMerge    *bool                `json:"terminateOnPrMerge,omitempty"`
 	// The auto-fix defaults for new sessions round-trip so a CLI edit keeps them.
 	AutoInjectCI     *bool `json:"autoInjectCI,omitempty"`
@@ -162,6 +164,7 @@ type projectConfig struct {
 	DoneReports   string                `json:"doneReports,omitempty"`
 	SilentWorkers string                `json:"silentWorkers,omitempty"`
 	Paused        bool                  `json:"paused,omitempty"`
+	MaxWorkers    int                   `json:"maxWorkers,omitempty"`
 	Routines      []routineConfig       `json:"routines,omitempty"`
 	Digest        *digestConfig         `json:"digest,omitempty"`
 	Retention     *retentionConfig      `json:"retention,omitempty"`
@@ -227,6 +230,7 @@ type projectSetConfigOptions struct {
 	orchestratorRulesFile string
 	reviewerRules         string
 	reviewerRulesFile     string
+	liveTestInstructions  string
 	env                   []string
 	symlink               []string
 	postCreate            []string
@@ -240,6 +244,8 @@ type projectSetConfigOptions struct {
 	silentWorkers         string
 	paused                string
 	digest                string
+	maxWorkers            string
+	maxReviewers          string
 	configJSON            string
 	clear                 bool
 	json                  bool
@@ -469,6 +475,7 @@ func newConfigSetCommand(ctx *commandContext, noun, short, long string) *cobra.C
 	f.StringVar(&opts.orchestratorRules, "orchestrator-rules", "", "Project-specific standing instructions for orchestrator sessions")
 	f.StringVar(&opts.orchestratorRulesFile, "orchestrator-rules-file", "", "Repo-relative file containing orchestrator standing instructions")
 	f.StringVar(&opts.reviewerRules, "reviewer-rules", "", "Project-specific standing instructions for native reviewers")
+	f.StringVar(&opts.liveTestInstructions, "live-test-instructions", "", "How a live tester installs, starts and signs in to the app, and which test accounts to use")
 	f.StringVar(&opts.reviewerRulesFile, "reviewer-rules-file", "", "Repo-relative file containing reviewer standing instructions, read from the default branch")
 	f.StringArrayVar(&opts.env, "env", nil, "Env var KEY=VALUE forwarded into sessions (repeatable)")
 	f.StringArrayVar(&opts.symlink, "symlink", nil, "Repo-relative path to symlink into workspaces (repeatable)")
@@ -482,6 +489,8 @@ func newConfigSetCommand(ctx *commandContext, noun, short, long string) *cobra.C
 	f.StringVar(&opts.silentWorkers, "silent-workers", "", "Orchestrator V2: when a worker stops mid-task without reporting: log (default), wake or off")
 	f.StringVar(&opts.doneReports, "done-reports", "", "Orchestrator V2: whether a worker's done report wakes the orchestrator: wake (default) or log")
 	f.StringVar(&opts.paused, "paused", "", "Orchestrator V2: true holds every wake except your own messages until set to false")
+	f.StringVar(&opts.maxWorkers, "max-workers", "", "How many workers may start or work at once; more wait their turn (a number, or unlimited, the default). The orchestrator and reviewers are not counted")
+	f.StringVar(&opts.maxReviewers, "max-reviewers", "", "How many reviews may run at once; more wait their turn (a number, or unlimited, the default). Workers are not counted")
 	f.StringVar(&opts.digest, "digest", "", "Orchestrator V2: on shows the user a \"While you were away\" summary in the chat; off (default) keeps nothing for it")
 	f.StringVar(&opts.configJSON, "config-json", "", "Full config as a JSON object (overrides field flags)")
 	f.BoolVar(&opts.clear, "clear", false, "Clear all config")
@@ -493,9 +502,9 @@ func newConfigSetCommand(ctx *commandContext, noun, short, long string) *cobra.C
 var projectConfigFlags = []string{
 	"canonical-repo-url", "default-branch", "session-prefix", "model", "permission",
 	"worker-agent", "orchestrator-agent", "agent-rules", "agent-rules-file",
-	"orchestrator-rules", "orchestrator-rules-file", "reviewer-rules", "reviewer-rules-file", "env", "symlink", "post-create",
+	"orchestrator-rules", "orchestrator-rules-file", "reviewer-rules", "reviewer-rules-file", "live-test-instructions", "env", "symlink", "post-create",
 	"pre-remove", "tracker-intake", "tracker-repo", "tracker-assignee", "tracker-label", "reviewer",
-	"done-reports", "silent-workers", "paused", "digest",
+	"done-reports", "silent-workers", "paused", "digest", "max-workers", "max-reviewers",
 }
 
 // buildProjectConfig turns the set-config flags into the typed config sent to
@@ -543,6 +552,7 @@ func buildProjectConfig(opts projectSetConfigOptions, changed func(name string) 
 	setIfChanged("orchestrator-rules", &cfg.OrchestratorRules, opts.orchestratorRules)
 	setIfChanged("orchestrator-rules-file", &cfg.OrchestratorRulesFile, opts.orchestratorRulesFile)
 	setIfChanged("reviewer-rules", &cfg.ReviewerRules, opts.reviewerRules)
+	setIfChanged("live-test-instructions", &cfg.LiveTestInstructions, opts.liveTestInstructions)
 	setIfChanged("reviewer-rules-file", &cfg.ReviewerRulesFile, opts.reviewerRulesFile)
 	setIfChanged("tracker-repo", &cfg.TrackerIntake.Repo, opts.trackerRepo)
 	setIfChanged("tracker-assignee", &cfg.TrackerIntake.Assignee, opts.trackerAssignee)
@@ -555,6 +565,28 @@ func buildProjectConfig(opts projectSetConfigOptions, changed func(name string) 
 			return projectConfig{}, usageError{fmt.Errorf("--paused must be true or false, not %q", opts.paused)}
 		}
 		cfg.Paused = paused
+	}
+	if changed("max-workers") {
+		value := strings.ToLower(strings.TrimSpace(opts.maxWorkers))
+		cfg.MaxWorkers = 0
+		if value != "unlimited" {
+			limit, err := strconv.Atoi(value)
+			if err != nil || limit < 1 {
+				return projectConfig{}, usageError{fmt.Errorf("--max-workers must be a number from 1, or unlimited, not %q", opts.maxWorkers)}
+			}
+			cfg.MaxWorkers = limit
+		}
+	}
+	if changed("max-reviewers") {
+		value := strings.ToLower(strings.TrimSpace(opts.maxReviewers))
+		cfg.MaxReviewers = 0
+		if value != "unlimited" {
+			limit, err := strconv.Atoi(value)
+			if err != nil || limit < 1 {
+				return projectConfig{}, usageError{fmt.Errorf("--max-reviewers must be a number from 1, or unlimited, not %q", opts.maxReviewers)}
+			}
+			cfg.MaxReviewers = limit
+		}
 	}
 	if changed("digest") {
 		var on bool

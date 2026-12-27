@@ -2254,6 +2254,7 @@ func (s *Service) sessionsFromRecords(ctx context.Context, filtered []domain.Ses
 	titles := s.storedTerminalTitles(ctx, ids)
 	turnErrors := s.failedLatestTurns(ctx, filtered)
 	subagents := s.subagentActivity(ctx)
+	waiting := s.workerQueue(ctx)
 	out := make([]domain.Session, 0, len(filtered))
 	for _, rec := range filtered {
 		facts, found := cleanupBySession[rec.ID]
@@ -2263,6 +2264,7 @@ func (s *Service) sessionsFromRecords(ctx context.Context, filtered []domain.Ses
 		}
 		sess.TerminalTitle = presentedTerminalTitle(rec, titles[rec.ID])
 		sess.LastTurnError = turnErrors[rec.ID]
+		sess.WorkerQueue = waiting[rec.ID]
 		out = append(out, sess)
 	}
 	if s.statusRecoveryRevision() != recoveryRevision {
@@ -2920,7 +2922,35 @@ func (s *Service) toSession(ctx context.Context, rec domain.SessionRecord) (doma
 	}
 	sess.TerminalTitle = presentedTerminalTitle(rec, s.storedTerminalTitles(ctx, []domain.SessionID{rec.ID})[rec.ID])
 	sess.LastTurnError = s.failedLatestTurns(ctx, []domain.SessionRecord{rec})[rec.ID]
+	if rec.Kind == domain.KindWorker {
+		sess.WorkerQueue = s.workerQueue(ctx)[rec.ID]
+	}
 	return sess, nil
+}
+
+// workerQueue maps each session its project's worker limit holds to its place
+// in line. Best effort, like the other facts read beside the session row.
+func (s *Service) workerQueue(ctx context.Context) map[domain.SessionID]*domain.WorkerQueueStatus {
+	lister, ok := s.store.(interface {
+		ListWorkerQueue(context.Context) ([]domain.WorkerQueueItem, error)
+	})
+	if !ok {
+		return nil
+	}
+	items, err := lister.ListWorkerQueue(ctx)
+	if err != nil {
+		if s.logger != nil {
+			s.logger.Warn("list waiting workers", "err", err)
+		}
+		return nil
+	}
+	out := make(map[domain.SessionID]*domain.WorkerQueueStatus, len(items))
+	position := make(map[domain.ProjectID]int)
+	for _, item := range items {
+		position[item.ProjectID]++
+		out[item.SessionID] = &domain.WorkerQueueStatus{Kind: item.Kind, Position: position[item.ProjectID], Since: item.EnqueuedAt}
+	}
+	return out
 }
 
 type liveSubagentLister interface {
