@@ -108,7 +108,8 @@ func walk(dir string, visit func(name string, entry fs.DirEntry) error) error {
 		if !entry.Type().IsRegular() {
 			return errors.Errorf("%s is a link or a special file; a plugin can hold only ordinary files", rel)
 		}
-		if count++; count > maxFolderFiles {
+		count++
+		if count > maxFolderFiles {
 			return errors.Errorf("the plugin has more than %d files", maxFolderFiles)
 		}
 		return visit(filepath.ToSlash(rel), entry)
