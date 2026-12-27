@@ -808,6 +808,7 @@ tables that carry the model above:
 | `pr`, `pr_checks`, `pr_comment`, `pr_reviews`, `pr_review_threads` | SCM facts, keyed by PR URL |
 | `notifications` | Durable user notifications |
 | `plugins`, `plugin_values` | What the user approved for each plugin (code hash, uses, projects), and the data plugins save. The code is in `~/.ao/plugins` |
+| `plugin_workflows`, `plugin_workflow_steps`, `plugin_seen` | One row per run of a plugin's event function and per step with its input and result, so a run continues after a restart; and what each plugin already heard about |
 | `change_log` | CDC feed: `seq`, `project_id`, `session_id`, `event_type`, `payload`, `created_at`. Event types are in `backend/internal/cdc/event.go` |
 
 ### CDC pipeline

@@ -100,6 +100,7 @@ import type { CloudCpNotification } from "../lib/cloud-cp/types";
 import { ASIDE_REPLY, MENTIONED, sessionRowMetadata } from "../lib/cloud-notifications";
 import { mentionOpenTarget } from "../lib/cloud-mention-open";
 import { EmptyState } from "./EmptyState";
+import { PluginNotificationRetry } from "./plugin-workflows/PluginNotificationRetry";
 import { CloudMentionRuntime, useOpenMention } from "./CloudMentionRuntime";
 import { dismissNotificationToasts, isNotificationToastKey, notificationToastKey, sessionProvider, showNotificationToast } from "../lib/notification-toast";
 
@@ -240,6 +241,11 @@ function useNotificationTargetNavigation() {
 			if (!sessionId) return;
 			recordManualWorkerOpen(sessionId);
 			void captureRendererEvent("ao.notifications.opened", notificationOpenedProperties(notification, "session", channel, hostId === LOCAL_HOST));
+			if (notification.target.pluginWorkflowId && hostId === LOCAL_HOST) {
+				const { setInspectorOpen, setInspectorView } = useUiStore.getState();
+				setInspectorOpen(sessionId, true);
+				setInspectorView(sessionId, "summary");
+			}
 			navigateToSession(notification.projectId, sessionId, hostId);
 		},
 		[navigateToSession],
@@ -1696,6 +1702,7 @@ const NotificationItem = memo(function NotificationItem({
 				{offerRestore && sessionId ? (
 					<NotificationRestore loading={restoring} disabled={restoreDisabled} onRestore={() => onRestore(notification)} />
 				) : null}
+				{local === false || fromCloud ? null : <PluginNotificationRetry className="shrink-0" notification={notification} />}
 				<NotificationRowTrailing
 					clearDisabled={clearDisabled}
 					clearing={clearing}
@@ -1934,6 +1941,7 @@ const LegacyNotificationItem = memo(function LegacyNotificationItem({
 							{copy.body}
 						</p>
 					) : null}
+					{local === false || fromCloud ? null : <PluginNotificationRetry className="mt-1.5" notification={notification} />}
 					{hostLabel || projectName || showSessionMeta || (offerRestore && sessionId) ? (
 						<div className="mt-2 flex min-w-0 flex-col items-start gap-1.5">
 						{hostLabel || projectName || showSessionMeta ? (
@@ -2259,6 +2267,7 @@ function notificationIcon(type: string) {
 		case "orchestrator_message":
 			return MessageSquare;
 		case "needs_input":
+		case "plugin_question":
 			return MessageSquareDot;
 		case "review_feedback":
 		case "review_changes_requested":
@@ -2268,6 +2277,7 @@ function notificationIcon(type: string) {
 		case "ready_to_merge":
 			return GitPullRequestArrow;
 		case "agent_failed":
+		case "plugin_failed":
 			return CircleAlert;
 		case "agent_completed":
 		case "turn_finished":
@@ -2300,10 +2310,12 @@ function notificationIconClass(type: string): string {
 		case "orchestrator_message":
 			return "text-status-working";
 		case "needs_input":
+		case "plugin_question":
 		case "review_feedback":
 		case "review_changes_requested":
 			return "text-warning";
 		case "agent_failed":
+		case "plugin_failed":
 			return "text-error";
 		case "agent_completed":
 		case "turn_finished":

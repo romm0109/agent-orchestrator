@@ -8,14 +8,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
-
-	"github.com/google/uuid"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/pluginhost"
-	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
 // Timings of a running plugin. Variables so tests can shorten them.
@@ -37,6 +35,8 @@ type instance struct {
 	rec    domain.PluginRecord
 	folder pluginhost.Folder
 	log    *logFile
+	// tellMu lets one scan at a time tell the plugin what happened.
+	tellMu sync.Mutex
 	cancel context.CancelFunc
 	done   chan struct{}
 
@@ -85,6 +85,7 @@ func (s *Service) sync(ctx context.Context, id domain.PluginID, restart bool) er
 		<-current.done
 	}
 	if !run {
+		s.cancelPlugin(ctx, id, nil, s.offBecause(rec))
 		return nil
 	}
 	log, err := openLog(s.logPath(id))
@@ -108,6 +109,13 @@ func (s *Service) sync(ctx context.Context, id domain.PluginID, restart bool) er
 	return nil
 }
 
+func (s *Service) offBecause(rec domain.PluginRecord) string {
+	if rec.Enabled {
+		return "the plugin changed"
+	}
+	return "the plugin was turned off"
+}
+
 // supervise keeps one plugin's process running until ctx ends or it crashes
 // too often.
 func (s *Service) supervise(ctx context.Context, inst *instance) {
@@ -123,7 +131,9 @@ func (s *Service) supervise(ctx context.Context, inst *instance) {
 		crashes = append(slices.DeleteFunc(crashes, func(at time.Time) bool { return now.Sub(at) > crashWindow }), now)
 		if len(crashes) >= maxCrashes {
 			inst.log.note("paused after %d crashes", maxCrashes)
-			s.set(inst, StatePaused, fmt.Sprintf("it crashed %d times in %d minutes: %s", maxCrashes, int(crashWindow.Minutes()), firstLine(err)), nil)
+			reason := fmt.Sprintf("crashed %d times in %d minutes: %s", maxCrashes, int(crashWindow.Minutes()), firstLine(err))
+			s.set(inst, StatePaused, "it "+reason, nil)
+			s.failPaused(context.WithoutCancel(ctx), inst, reason)
 			return
 		}
 		s.set(inst, StateStarting, "it crashed: "+firstLine(err), nil)
@@ -162,7 +172,7 @@ func (s *Service) runOnce(ctx context.Context, inst *instance) error {
 	process, err := pluginhost.Start(ctx, pluginhost.Config{
 		Node: node, HostDir: s.hostDir, Dir: code, Manifest: inst.folder.Manifest, Uses: inst.rec.ApprovedUses, Log: inst.log,
 		Handle: func(ctx context.Context, method string, params json.RawMessage) (any, error) {
-			return s.handle(ctx, inst.rec, method, params)
+			return s.handle(ctx, inst, method, params)
 		},
 	})
 	if err != nil {
@@ -172,10 +182,13 @@ func (s *Service) runOnce(ctx context.Context, inst *instance) error {
 	s.set(inst, StateOn, "", process)
 	defer s.set(inst, StateStarting, "", nil)
 	defer process.Stop()
-	return watchProcess(ctx, process)
+	if err := s.resume(ctx, inst); err != nil {
+		return err
+	}
+	return s.watchProcess(ctx, process)
 }
 
-func watchProcess(ctx context.Context, process *pluginhost.Process) error {
+func (s *Service) watchProcess(ctx context.Context, process *pluginhost.Process) error {
 	for {
 		select {
 		case <-ctx.Done():
@@ -190,25 +203,10 @@ func watchProcess(ctx context.Context, process *pluginhost.Process) error {
 		if errors.Is(err, context.DeadlineExceeded) {
 			return errors.Errorf("it did not respond for %s", hangLimit)
 		}
+		if w, quiet := s.quietFlow(process); quiet {
+			return errors.Errorf("its function for %s ran no step for %s", w.Event, hangLimit)
+		}
 	}
-}
-
-func (s *Service) handle(ctx context.Context, rec domain.PluginRecord, method string, params json.RawMessage) (any, error) {
-	if method == "action" {
-		var call pluginhost.ActionCall
-		if err := json.Unmarshal(params, &call); err != nil {
-			return nil, errors.Errorf("read action: %w", err)
-		}
-		if err := pluginhost.Allowed(rec.ApprovedUses, call.Name); err != nil {
-			return nil, err
-		}
-		handler := s.actions[call.Name]
-		if handler == nil {
-			return nil, &pluginhost.CallError{Code: "UNKNOWN_ACTION", Message: fmt.Sprintf("this version of Orchestrator has no action %q", call.Name)}
-		}
-		return handler(ctx, rec, call.Input)
-	}
-	return pluginhost.HandleStorage(ctx, storage{s.deps.Store, rec.ID}, method, params)
 }
 
 type storage struct {
@@ -230,24 +228,6 @@ func (s storage) Delete(ctx context.Context, key string) error {
 }
 
 func (s storage) Keys(ctx context.Context) ([]string, error) { return s.store.PluginKeys(ctx, s.id) }
-
-func (s *Service) notifyAction(ctx context.Context, caller domain.PluginRecord, input json.RawMessage) (any, error) {
-	in, err := pluginhost.ReadNotify(input)
-	if err != nil {
-		return nil, err
-	}
-	session, ok, err := s.deps.Store.GetSession(ctx, in.WorkerID)
-	if err != nil {
-		return nil, err
-	}
-	if !ok || !caller.OnFor(session.ProjectID) {
-		return nil, &pluginhost.CallError{Code: "WORKER_NOT_FOUND", Message: fmt.Sprintf("there is no worker %q in this plugin's projects", in.WorkerID)}
-	}
-	return nil, s.deps.Notify(ctx, ports.NotificationIntent{
-		Type: domain.NotificationOrchestratorMessage, SessionID: session.ID, ProjectID: session.ProjectID, SessionDisplayName: session.DisplayName,
-		SourceKey: "plugin:" + string(caller.ID) + ":notify:" + uuid.NewString(), Title: in.Title, Body: in.Body,
-	})
-}
 
 // watch starts the plugins that are on, then syncs each one whose folder was
 // saved and has settled.

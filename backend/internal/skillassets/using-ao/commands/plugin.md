@@ -2,7 +2,8 @@
 
 A plugin is a small TypeScript program that Orchestrator runs. It adds to the
 app itself: it reacts to what happens there. Write one when the user asks for
-something like "tell me whenever a worker starts".
+something like "tell me whenever a worker starts" or "run the tests when a
+worker finishes, and send it back if they fail".
 
 Use something else when it fits better: `ao automation` or a routine for work
 on a schedule, and a normal change to the repository for the user's own code.
@@ -11,9 +12,24 @@ on a schedule, and a normal change to the repository for the user's own code.
 
 | Kind | Name in `uses` | What it does |
 |---|---|---|
-| Event | `worker.started` | A worker was created. Your function gets `workerId`, `workerName` and `projectId` |
-| Action | `notify` | `ao.notify({ workerId, title, body? })` shows the user a notification that opens the worker |
+| Event | `worker.started` | A worker was created |
+| Event | `worker.finished` | A worker did some work and was then idle for 1 minute. Once each time it stops |
+| Event | `worker.needsInput` | A worker waits for the user |
+| Event | `pr.opened`, `pr.updated`, `pr.merged` | A worker's pull request was opened, got new commits, or was merged |
+| Event | `ci.failed`, `ci.passed` | How the CI checks of its newest commit ended |
+| Event | `review.finished` | One of Orchestrator's reviewers finished: `approved`, `changes_requested` or `failed` |
+| Action | `run` | Runs a shell command in the worker's folder. 30 minutes at most, unless you set `timeoutMinutes` |
+| Action | `ask` | Shows the user a question with up to 6 buttons, on the worker and in their notifications, and waits for the answer |
+| Action | `sendBack` | Sends the worker back to work with a message and ends the workflow |
+| Action | `message` | Sends a message to a worker |
+| Action | `startWorker` | Starts a worker with a prompt |
+| Action | `notify` | Shows the user a notification that opens the worker |
+| Always there | - | `ao.projects()`, `ao.workers()` and `ao.worker(id)` read the projects the plugin is on for, their workers, pull requests and reviews |
 | Always there | - | `ao.storage` saves up to 5 MB of JSON, `ao.log` writes to the plugin's log |
+
+Every event is about one worker and has `workerId`, `workerName` and
+`projectId`; the pull request, CI and review events also have `pr`. A plugin
+can't start a review or add anything to Orchestrator's screens yet.
 
 That is the whole list. [plugin/ao-plugin.d.ts](../plugin/ao-plugin.d.ts) has
 the exact types. If the user wants something that is not on it, say so before
@@ -50,6 +66,16 @@ internet. Do that only when the task needs it, and tell the user.
    ```bash
    ao plugin test <folder>
    ao plugin test <folder> --event worker.started --data '{"workerId":"w-1","workerName":"Fix login","projectId":"shop"}'
+   ```
+
+   It prints each step with its result. Commands and messages are not carried out:
+   `run` answers that the command passed, and `ask` picks the first answer. Try the
+   other ways through your code by naming a step and its result:
+
+   ```bash
+   ao plugin test <folder> --event worker.finished \
+     --result 'Run the tests={"ok":false,"exitCode":1,"output":"1 failed"}' \
+     --result 'Ask the user="Leave it"'
    ```
 
    Repeat `--data` to send the event several times in a row to the same running
@@ -97,10 +123,59 @@ import type { Ao } from "./ao-plugin.d.ts"
 export default (ao: Ao) => {
   ao.on("worker.started", async (event) => {
     if (!event.workerName.toLowerCase().includes("release")) return
-    await ao.notify({ workerId: event.workerId, title: `${event.workerName} started` })
+    await event.notify("Tell the user", { title: `${event.workerName} started` })
   })
 }
 ```
+
+## Workflows
+
+Each call of an event function is a workflow. Orchestrator saves it, shows its
+steps on the worker, and continues it after the app was closed, even while it
+waited for an answer. This one needs `worker.finished`, `run`, `ask` and `sendBack`:
+
+```ts
+import type { Ao } from "./ao-plugin.d.ts"
+
+export default (ao: Ao) => {
+  ao.on("worker.finished", async (event) => {
+    const tests = await event.run("Run the tests", "npm test")
+    if (tests.ok) return
+    const answer = await event.ask("Ask the user", "The tests fail. Send the worker back?", ["Send back", "Leave it"])
+    if (answer === "Send back") await event.sendBack("Send the worker back", `The tests fail. Fix them:\n${tests.output}`)
+  })
+}
+```
+
+- To continue, Orchestrator calls your function again from the top. A step that
+  finished returns its saved result at once. **Code outside a step runs again**,
+  so put requests, file changes, `ao.storage` changes, `Date.now()` and random
+  values that matter in `event.step("Name", async () => …)`. It saves what the
+  function returns, which must be JSON.
+- Give each step its own name, in words the user understands. In a loop, add
+  what makes it different: `Check ${file}`. Names must be the same when the
+  function runs again.
+- Inside an event function use `event.message`, `event.startWorker` and
+  `event.notify`. The same methods on `ao` are not saved and would happen again.
+- If the app closes during a step, a command or `event.step` runs again. A message is never
+  sent twice.
+- A command that fails is a normal result: look at `ok`. A step throws when it
+  can't be done or takes too long, for example because the worker's folder is
+  gone. Catch that only if the workflow can go on without the step.
+- When your function throws, the workflow fails and the user gets one
+  notification with the reason and Retry. Retry keeps the finished steps. The
+  worker hears nothing.
+- A `worker.finished` workflow is cancelled when its worker starts again,
+  because it gets a new one when it stops. So use `sendBack`, not `message`, as
+  the last step that puts that same worker back to work. Any workflow is
+  cancelled when the worker is closed or its pull request is merged, except
+  one for `pr.merged`, and when the plugin is turned off or its code changes.
+- After 5 `sendBack`s in a row to one worker the workflow fails and tells the
+  user. The count starts again when the user writes to the worker.
+- Don't wait in your own code with a timer. 10 minutes with no step running
+  counts as a crash.
+
+## Saved data
 
 Remember something between events and restarts. Two events can arrive at the
 same time, so change saved data one event at a time, as `queue` does here:
@@ -119,7 +194,7 @@ export default (ao: Ao) => {
       days[today] = (days[today] ?? 0) + 1
       await ao.storage.set("days", days)
       ao.log(`${today}: ${days[today]} workers started`)
-      if (days[today] === 10) await ao.notify({ workerId: event.workerId, title: "10 workers started today" })
+      if (days[today] === 10) await event.notify("Tell the user", { title: "10 workers started today" })
     })
     return queue
   })
@@ -129,8 +204,8 @@ export default (ao: Ao) => {
 ## Rules of the code
 
 - The default export is a function, and may be `async`. Orchestrator calls it once, when the plugin starts.
-- `await` every `ao.storage` and `ao.notify` call. An error you don't catch in
-  an event function goes to the log. One anywhere else stops the plugin.
+- `await` every step and every `ao` call. An error you don't catch in an event
+  function fails that workflow and goes to the log. One anywhere else stops the plugin.
 - Import your own files with their full name: `import { x } from "./helper.ts"`.
 - Types are removed, not compiled: no `enum`, `namespace`, parameter properties
   or `.tsx`. Import types with `import type`.
@@ -142,9 +217,10 @@ export default (ao: Ao) => {
   standing instructions may state it; otherwise ask.
 - The user can't look into `ao.storage`. Print what they want to read later with
   `ao.log` (the log keeps the newest lines) or write it to a file they choose.
-- Events that happen while the plugin
-  is off are not sent later.
-- After 3 crashes in 10 minutes Orchestrator pauses the plugin.
+- Events that happen while the plugin is off are not sent later. Events that
+  happen while Orchestrator is closed are sent when it opens.
+- After a crash the plugin starts again and its workflows continue. After 3
+  crashes in 10 minutes Orchestrator pauses it, and its open workflows fail.
 
 ## When a plugin misbehaves
 

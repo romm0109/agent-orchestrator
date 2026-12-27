@@ -466,6 +466,10 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersPluginRuntimeResponse":                    "PluginRuntimeResponse",
 	"ControllersPluginTurnOnRequest":                      "PluginTurnOnRequest",
 	"ControllersPluginLogsResponse":                       "PluginLogsResponse",
+	"ControllersPluginWorkflowsResponse":                  "PluginWorkflowsResponse",
+	"ControllersPluginWorkflowView":                       "PluginWorkflow",
+	"ControllersPluginStepView":                           "PluginStep",
+	"ControllersPluginAnswerRequest":                      "PluginAnswerRequest",
 	"ControllersStorageItem":                              "StorageItem",
 	"ControllersStorageResponse":                          "StorageResponse",
 	"ControllersStorageDeleteRequest":                     "StorageDeleteRequest",
@@ -1900,12 +1904,20 @@ func pluginOperations() []operation {
 		if strings.Contains(path, "{pluginId}") {
 			o.pathParams = []any{controllers.PluginIDParam{}}
 		}
+		if strings.Contains(path, "{workflowId}") {
+			o.pathParams = []any{controllers.PluginWorkflowIDParam{}}
+		}
 		return o
 	}
 	plugin := respUnit{http.StatusOK, controllers.PluginView{}}
 	logs := op(http.MethodGet, "/{pluginId}/logs", "getPluginLogs", "Read the end of a plugin's log", nil, respUnit{http.StatusOK, controllers.PluginLogsResponse{}})
 	logs.pathParams = append(logs.pathParams, controllers.PluginLogsQuery{})
+	workflows := op(http.MethodGet, "/workflows", "listPluginWorkflows", "List what plugins did for a worker, newest first", nil, respUnit{http.StatusOK, controllers.PluginWorkflowsResponse{}})
+	workflows.pathParams = []any{controllers.PluginWorkflowsQuery{}}
 	return []operation{
+		workflows,
+		op(http.MethodPost, "/workflows/{workflowId}/retry", "retryPluginWorkflow", "Run a failed plugin workflow again from its last finished step", nil, respUnit{http.StatusNoContent, nil}),
+		op(http.MethodPost, "/workflows/{workflowId}/answer", "answerPluginWorkflow", "Answer a question a plugin workflow waits on", controllers.PluginAnswerRequest{}, respUnit{http.StatusNoContent, nil}),
 		op(http.MethodGet, "", "listPlugins", "List the plugins in the plugins folder", nil, respUnit{http.StatusOK, controllers.PluginsResponse{}}),
 		op(http.MethodPost, "", "addPlugin", "Copy a plugin into the plugins folder, turned off", controllers.PluginPathRequest{}, plugin),
 		op(http.MethodPost, "/check", "checkPlugin", "Find mistakes in a plugin without running it", controllers.PluginPathRequest{}, respUnit{http.StatusOK, controllers.PluginCheckResponse{}}),

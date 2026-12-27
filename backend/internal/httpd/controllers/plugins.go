@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -34,6 +35,9 @@ type PluginService interface {
 	Reload(ctx context.Context, id domain.PluginID) (pluginsvc.Plugin, error)
 	Remove(ctx context.Context, id domain.PluginID) error
 	Logs(ctx context.Context, id domain.PluginID, lines int) (string, error)
+	Workflows(ctx context.Context, session domain.SessionID) ([]pluginsvc.Workflow, error)
+	Retry(ctx context.Context, workflow string) error
+	Answer(ctx context.Context, workflow, step, answer string) error
 }
 
 // PluginsController serves plugins to this computer only: lanControlBlock
@@ -49,6 +53,9 @@ func (c *PluginsController) Register(r chi.Router) {
 	r.Post("/plugins/check", c.with(c.check))
 	r.Get("/plugins/runtime", c.with(c.runtime))
 	r.Post("/plugins/off", c.with(c.userOnly(c.offAll)))
+	r.Get("/plugins/workflows", c.with(c.workflows))
+	r.Post("/plugins/workflows/{workflowId}/retry", c.with(c.userOnly(c.retryWorkflow)))
+	r.Post("/plugins/workflows/{workflowId}/answer", c.with(c.userOnly(c.answerWorkflow)))
 	r.Get("/plugins/{pluginId}", c.with(c.get))
 	r.Delete("/plugins/{pluginId}", c.with(c.userOnly(c.remove)))
 	r.Post("/plugins/{pluginId}/on", c.with(c.on))
@@ -71,7 +78,7 @@ func (c *PluginsController) userOnly(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if caller.From(r.Context()) != "" {
 			envelope.WriteAPIError(w, r, http.StatusForbidden, "forbidden", "PLUGIN_USER_ONLY",
-				"Only the user can turn off or remove a plugin. Ask them to run this command in their own terminal.", nil)
+				"Only the user can do this with a plugin. Ask them to do it in Orchestrator or in their own terminal.", nil)
 			return
 		}
 		next(w, r)
@@ -223,4 +230,81 @@ func pluginUses(uses domain.PluginUses) PluginUses {
 	return PluginUses{
 		Events: append([]string{}, uses.Events...), Actions: append([]string{}, uses.Actions...), UI: append([]string{}, uses.UI...),
 	}
+}
+
+func (c *PluginsController) workflows(w http.ResponseWriter, r *http.Request) {
+	session := r.URL.Query().Get("sessionId")
+	if session == "" {
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", "SESSION_ID_REQUIRED", "sessionId is required", nil)
+		return
+	}
+	workflows, err := c.Svc.Workflows(r.Context(), domain.SessionID(session))
+	if err != nil {
+		envelope.WriteError(w, r, err)
+		return
+	}
+	out := PluginWorkflowsResponse{Workflows: make([]PluginWorkflowView, 0, len(workflows))}
+	for i := range workflows {
+		out.Workflows = append(out.Workflows, pluginWorkflowView(&workflows[i]))
+	}
+	envelope.WriteJSON(w, http.StatusOK, out)
+}
+
+func (c *PluginsController) retryWorkflow(w http.ResponseWriter, r *http.Request) {
+	if err := c.Svc.Retry(r.Context(), chi.URLParam(r, "workflowId")); err != nil {
+		envelope.WriteError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (c *PluginsController) answerWorkflow(w http.ResponseWriter, r *http.Request) {
+	var req PluginAnswerRequest
+	if !decodeConversationBody(w, r, &req) {
+		return
+	}
+	if err := c.Svc.Answer(r.Context(), chi.URLParam(r, "workflowId"), req.Step, req.Answer); err != nil {
+		envelope.WriteError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func pluginWorkflowView(w *pluginsvc.Workflow) PluginWorkflowView {
+	view := PluginWorkflowView{
+		ID: w.ID, PluginID: string(w.PluginID), PluginName: w.PluginName, Event: w.Event, State: string(w.State), Reason: w.Reason,
+		CreatedAt: w.CreatedAt, EndedAt: timePtr(w.EndedAt), Steps: make([]PluginStepView, 0, len(w.Steps)),
+	}
+	for i := range w.Steps {
+		view.Steps = append(view.Steps, pluginStepView(&w.Steps[i]))
+	}
+	return view
+}
+
+func pluginStepView(step *domain.PluginStep) PluginStepView {
+	view := PluginStepView{
+		Name: step.Name, Kind: step.Kind, State: string(step.State), Error: step.Error, StartedAt: step.StartedAt, EndedAt: timePtr(step.EndedAt),
+	}
+	switch step.Kind {
+	case pluginhost.ActionRun:
+		if in, err := pluginhost.ReadRun(step.Input); err == nil {
+			view.Command = in.Command
+		}
+		var result pluginhost.RunResult
+		if step.State == domain.PluginStepDone && json.Unmarshal(step.Result, &result) == nil {
+			view.Output, view.ExitCode, view.CommandFailed = result.Output, result.ExitCode, !result.OK
+		}
+	case pluginhost.ActionAsk:
+		if in, err := pluginhost.ReadAsk(step.Input); err == nil {
+			view.Question, view.Options = in.Question, in.Options
+		}
+		_ = json.Unmarshal(step.Result, &view.Answer)
+	case pluginhost.ActionSendBack, pluginhost.ActionMessage:
+		var in struct {
+			Message string `json:"message"`
+		}
+		_ = json.Unmarshal(step.Input, &in)
+		view.Message = in.Message
+	}
+	return view
 }

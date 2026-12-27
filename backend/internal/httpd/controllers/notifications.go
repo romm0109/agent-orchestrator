@@ -283,7 +283,7 @@ func notificationResponse(n notificationsvc.Notification) NotificationResponse {
 		Target: NotificationTarget{
 			Kind:      string(n.Target.Kind),
 			SessionID: string(n.Target.SessionID),
-			PRURL:     n.Target.PRURL,
+			PRURL:     n.Target.PRURL, PluginWorkflowID: n.Target.PluginWorkflowID,
 		},
 	}
 }
@@ -308,5 +308,5 @@ func notificationTargetFromRecord(rec domain.NotificationRecord) NotificationTar
 	if rec.PRURL != "" {
 		return NotificationTarget{Kind: "pr", SessionID: string(rec.SessionID), PRURL: rec.PRURL}
 	}
-	return NotificationTarget{Kind: "session", SessionID: string(rec.SessionID)}
+	return NotificationTarget{Kind: "session", SessionID: string(rec.SessionID), PluginWorkflowID: rec.PluginWorkflowID()}
 }

@@ -69,6 +69,12 @@ func (s *Store) DeletePlugin(ctx context.Context, id domain.PluginID) error {
 		if err := q.DeletePluginValues(ctx, string(id)); err != nil {
 			return err
 		}
+		if err := q.DeletePluginWorkflows(ctx, string(id)); err != nil {
+			return err
+		}
+		if err := q.DeletePluginSeen(ctx, string(id)); err != nil {
+			return err
+		}
 		return q.DeletePlugin(ctx, string(id))
 	})
 }

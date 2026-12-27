@@ -779,10 +779,46 @@ type Plugin struct {
 	UpdatedAt    time.Time
 }
 
+type PluginSeen struct {
+	PluginID  string
+	Subject   string
+	Value     string
+	SessionID *domain.SessionID
+}
+
 type PluginValue struct {
 	PluginID string
 	Key      string
 	Value    string
+}
+
+type PluginWorkflow struct {
+	ID        string
+	PluginID  string
+	CodeHash  string
+	SessionID domain.SessionID
+	ProjectID domain.ProjectID
+	Event     string
+	Data      string
+	TurnAt    sql.NullTime
+	State     string
+	Reason    string
+	CreatedAt time.Time
+	RetriedAt sql.NullTime
+	EndedAt   sql.NullTime
+}
+
+type PluginWorkflowStep struct {
+	WorkflowID string
+	Name       string
+	Position   int64
+	Kind       string
+	State      string
+	Input      string
+	Result     string
+	Error      string
+	StartedAt  time.Time
+	EndedAt    sql.NullTime
 }
 
 type Project struct {

@@ -45,9 +45,12 @@ func Check(ctx context.Context, node, hostDir, dir string, folder Folder) ([]Pro
 			}
 		}
 		for _, action := range Actions {
-			called := regexp.MustCompile(`\bao\.` + regexp.QuoteMeta(action.Name) + `\(`).Match(file.Data)
+			called := regexp.MustCompile(`\b(ao|e|event)\.` + regexp.QuoteMeta(action.Name) + `\(`).Match(file.Data)
 			if called && !slices.Contains(uses.Actions, action.Name) {
 				problems = append(problems, Problem{File: file.Name, Message: fmt.Sprintf("calls %q, which is not in uses.actions", action.Name)})
+			}
+			if action.StepOnly && regexp.MustCompile(`\bao\.`+regexp.QuoteMeta(action.Name)+`\(`).Match(file.Data) {
+				problems = append(problems, Problem{File: file.Name, Message: fmt.Sprintf("calls ao.%s, but it exists only on the event: e.%s", action.Name, action.Name)})
 			}
 		}
 	}

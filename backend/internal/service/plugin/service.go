@@ -34,11 +34,39 @@ type Store interface {
 	DeletePluginValue(ctx context.Context, id domain.PluginID, key string) error
 	GetSession(ctx context.Context, id domain.SessionID) (domain.SessionRecord, bool, error)
 	GetProject(ctx context.Context, id string) (domain.ProjectRecord, bool, error)
+	ListPRsBySession(ctx context.Context, id domain.SessionID) ([]domain.PullRequest, error)
+	ListWorkerTurns(ctx context.Context) (map[domain.SessionID]domain.WorkerTurn, error)
+
+	PluginFacts(ctx context.Context) (domain.PluginFacts, error)
+	PluginSeen(ctx context.Context, id domain.PluginID) (map[string]string, error)
+	ResetPluginSeen(ctx context.Context, id domain.PluginID, seen []domain.PluginSeen) error
+	RecordPluginEvent(ctx context.Context, id domain.PluginID, seen domain.PluginSeen, workflow *domain.PluginWorkflow) error
+	GetPluginWorkflow(ctx context.Context, id string) (domain.PluginWorkflow, bool, error)
+	ListOpenPluginWorkflows(ctx context.Context) ([]domain.PluginWorkflow, error)
+	ListPluginWorkflows(ctx context.Context, session domain.SessionID) ([]domain.PluginWorkflow, error)
+	EndPluginWorkflow(ctx context.Context, id string, state domain.PluginWorkflowState, reason string, at time.Time) (bool, error)
+	ReopenPluginWorkflow(ctx context.Context, id, codeHash string, newCode bool, at time.Time) (bool, error)
+	GetPluginStep(ctx context.Context, workflow, name string) (domain.PluginStep, bool, error)
+	StartPluginStep(ctx context.Context, step domain.PluginStep) error
+	EndPluginStep(ctx context.Context, step domain.PluginStep) (bool, error)
+	CountPluginSendBacks(ctx context.Context, workflow domain.PluginWorkflow, since time.Time) (int, error)
 }
 
-// ActionHandler does one action for a plugin. The caller has already checked
-// that the user approved it. The result is sent back to the plugin as JSON.
-type ActionHandler func(ctx context.Context, caller domain.PluginRecord, input json.RawMessage) (any, error)
+// Workers reaches the user's workers and projects.
+type Workers interface {
+	// Send messages a worker under the plugin's name. A message that was handed
+	// over but not confirmed counts as sent.
+	Send(ctx context.Context, id domain.SessionID, message, deliveryID, plugin string) error
+	// Sent reports whether a worker got a message whose sending was cut off, and
+	// if not, whether sending it again can't deliver it twice.
+	Sent(ctx context.Context, worker domain.SessionRecord, deliveryID string) (sent, repeatable bool, err error)
+	// Start starts one worker for a request id, however often it is called.
+	Start(ctx context.Context, in pluginhost.StartWorkerInput, requestID string) (domain.SessionID, error)
+	Projects(ctx context.Context) ([]pluginhost.Project, error)
+	// List returns the open workers of a project, or of all with "".
+	List(ctx context.Context, project domain.ProjectID) ([]pluginhost.Worker, error)
+	Get(ctx context.Context, id domain.SessionID) (pluginhost.Worker, error)
+}
 
 // Deps are what the service needs.
 type Deps struct {
@@ -51,7 +79,10 @@ type Deps struct {
 	// Node finds the Node that ships with the app.
 	Node   func(ctx context.Context) (string, error)
 	Notify func(ctx context.Context, intent ports.NotificationIntent) error
-	Log    *slog.Logger
+	// ResolveNotification closes notifications whose question was settled.
+	ResolveNotification func(ctx context.Context, resolution ports.NotificationResolution) error
+	Workers             Workers
+	Log                 *slog.Logger
 }
 
 // State is what a plugin is doing.
@@ -87,13 +118,17 @@ type Plugin struct {
 type Service struct {
 	deps    Deps
 	hostDir string
-	actions map[string]ActionHandler
 
 	// changeMu lets one change at a time start, stop or replace plugins.
 	changeMu sync.Mutex
 	mu       sync.Mutex
 	running  map[domain.PluginID]*instance
 	closed   bool
+
+	// flowMu guards flows. Take mu first when both are needed.
+	flowMu sync.Mutex
+	flows  map[string]*flow
+	wake   chan struct{}
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -105,15 +140,10 @@ func New(deps Deps) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Service{
 		deps: deps, hostDir: filepath.Join(deps.RunDir, "host"),
-		actions: map[string]ActionHandler{}, running: map[domain.PluginID]*instance{}, ctx: ctx, cancel: cancel,
+		running: map[domain.PluginID]*instance{}, flows: map[string]*flow{}, wake: make(chan struct{}, 1), ctx: ctx, cancel: cancel,
 	}
-	s.HandleAction(pluginhost.ActionNotify, s.notifyAction)
 	return s
 }
-
-// HandleAction sets what does an action listed in pluginhost.Actions. Call it
-// before Start.
-func (s *Service) HandleAction(name string, handler ActionHandler) { s.actions[name] = handler }
 
 // Start runs the plugins that are on and watches their folders for changes.
 func (s *Service) Start() error {
@@ -123,7 +153,11 @@ func (s *Service) Start() error {
 	if err := pluginhost.WriteHost(s.hostDir); err != nil {
 		return err
 	}
+	if err := s.cancelOrphans(s.ctx); err != nil {
+		return err
+	}
 	s.done.Go(func() { s.watch(s.ctx) })
+	s.done.Go(func() { s.scanWorkflows(s.ctx) })
 	return nil
 }
 
@@ -134,28 +168,6 @@ func (s *Service) Close() {
 	s.mu.Unlock()
 	s.cancel()
 	s.done.Wait()
-}
-
-// Emit tells every running plugin that listens to an event and is on for the
-// project. It does not wait for them.
-func (s *Service) Emit(name string, project domain.ProjectID, event any) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.closed {
-		return
-	}
-	for _, inst := range s.running {
-		process := inst.process
-		if process == nil || !slices.Contains(inst.rec.ApprovedUses.Events, name) || !inst.rec.OnFor(project) {
-			continue
-		}
-		s.done.Go(func() {
-			err := process.Call(s.ctx, "event", map[string]any{"name": name, "event": event}, nil)
-			if err != nil && s.ctx.Err() == nil {
-				inst.log.note("%s failed: %v", name, err)
-			}
-		})
-	}
 }
 
 // Call asks a running plugin's host for something.
@@ -454,6 +466,15 @@ func (s *Service) TurnOn(ctx context.Context, id domain.PluginID, approval Appro
 		ID: id, Enabled: true, ApprovedHash: e.folder.Hash, ApprovedUses: e.folder.Manifest.Uses,
 		AllProjects: approval.AllProjects, ProjectIDs: approval.ProjectIDs, ReloadOnSave: approval.ReloadOnSave, UpdatedAt: time.Now().UTC(),
 	}
+	before, _, err := s.deps.Store.GetPlugin(ctx, id)
+	if err != nil {
+		return Plugin{}, err
+	}
+	if !before.Enabled || !sameProjects(before, rec) {
+		if err := s.baseline(ctx, id); err != nil {
+			return Plugin{}, err
+		}
+	}
 	if err := s.deps.Store.PutPlugin(ctx, rec); err != nil {
 		return Plugin{}, err
 	}
@@ -461,6 +482,10 @@ func (s *Service) TurnOn(ctx context.Context, id domain.PluginID, approval Appro
 		return Plugin{}, err
 	}
 	return s.Get(ctx, id)
+}
+
+func sameProjects(a, b domain.PluginRecord) bool {
+	return a.AllProjects == b.AllProjects && (a.AllProjects || slices.Equal(slices.Sorted(slices.Values(a.ProjectIDs)), slices.Sorted(slices.Values(b.ProjectIDs))))
 }
 
 // AskToTurnOn tells the user that an agent wants a plugin turned on.

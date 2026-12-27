@@ -284,5 +284,5 @@ func targetForRecord(rec domain.NotificationRecord) Target {
 	if rec.PRURL != "" {
 		return Target{Kind: TargetPR, SessionID: rec.SessionID, PRURL: rec.PRURL}
 	}
-	return Target{Kind: TargetSession, SessionID: rec.SessionID}
+	return Target{Kind: TargetSession, SessionID: rec.SessionID, PluginWorkflowID: rec.PluginWorkflowID()}
 }

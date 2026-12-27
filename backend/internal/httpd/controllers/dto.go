@@ -3234,6 +3234,8 @@ type NotificationTarget struct {
 	Kind      string `json:"kind" enum:"session,pr"`
 	SessionID string `json:"sessionId"`
 	PRURL     string `json:"prUrl,omitempty"`
+	// PluginWorkflowID is the plugin workflow it is about, if any.
+	PluginWorkflowID string `json:"pluginWorkflowId,omitempty"`
 }
 
 // NotificationResponse is one stored notification returned by the API.
@@ -3242,7 +3244,7 @@ type NotificationResponse struct {
 	SessionID string    `json:"sessionId"`
 	ProjectID string    `json:"projectId"`
 	PRURL     string    `json:"prUrl"`
-	Type      string    `json:"type" enum:"needs_input,ready_to_merge,pr_merged,pr_closed_unmerged,review_completed,review_changes_requested,orchestrator_message,turn_finished"`
+	Type      string    `json:"type" enum:"needs_input,ready_to_merge,pr_merged,pr_closed_unmerged,review_completed,review_changes_requested,orchestrator_message,turn_finished,plugin_question,plugin_failed"`
 	Title     string    `json:"title"`
 	Body      string    `json:"body"`
 	Status    string    `json:"status" enum:"unread,read" description:"Seen state. unread means the user has not seen it yet: opening the notification panel, viewing its session, or AO resolving it reads it."`
@@ -6723,4 +6725,61 @@ type PluginIDParam struct {
 // PluginLogsQuery is the query of GET /plugins/{pluginId}/logs.
 type PluginLogsQuery struct {
 	Lines int `query:"lines,omitempty" minimum:"1" maximum:"20000" description:"How many lines to return; 200 by default."`
+}
+
+// PluginWorkflowsResponse lists what plugins did for a worker, newest first.
+type PluginWorkflowsResponse struct {
+	Workflows []PluginWorkflowView `json:"workflows"`
+}
+
+// PluginWorkflowView is one plugin reacting to one event of a worker.
+type PluginWorkflowView struct {
+	ID         string `json:"id"`
+	PluginID   string `json:"pluginId"`
+	PluginName string `json:"pluginName"`
+	Event      string `json:"event"`
+	State      string `json:"state" enum:"open,passed,sent_back,failed,cancelled"`
+	// Reason says why it failed or was cancelled.
+	Reason    string           `json:"reason,omitempty"`
+	CreatedAt time.Time        `json:"createdAt"`
+	EndedAt   *time.Time       `json:"endedAt,omitempty"`
+	Steps     []PluginStepView `json:"steps"`
+}
+
+// PluginStepView is one step of a plugin workflow.
+type PluginStepView struct {
+	Name  string `json:"name"`
+	Kind  string `json:"kind" description:"The action the step does, or step for the plugin's own code."`
+	State string `json:"state" enum:"running,waiting,done,failed,stopped"`
+	Error string `json:"error,omitempty"`
+	// Command, Output and ExitCode belong to a run step.
+	Command  string `json:"command,omitempty"`
+	Output   string `json:"output,omitempty"`
+	ExitCode int    `json:"exitCode,omitempty"`
+	// CommandFailed says the command ended with an error, which the plugin can handle.
+	CommandFailed bool `json:"commandFailed,omitempty"`
+	// Question, Options and Answer belong to an ask step.
+	Question string   `json:"question,omitempty"`
+	Options  []string `json:"options,omitempty"`
+	Answer   string   `json:"answer,omitempty"`
+	// Message is what a sendBack or message step tells the worker.
+	Message   string     `json:"message,omitempty"`
+	StartedAt time.Time  `json:"startedAt"`
+	EndedAt   *time.Time `json:"endedAt,omitempty"`
+}
+
+// PluginAnswerRequest answers a question a plugin workflow waits on.
+type PluginAnswerRequest struct {
+	Step   string `json:"step"`
+	Answer string `json:"answer"`
+}
+
+// PluginWorkflowsQuery is the query of GET /plugins/workflows.
+type PluginWorkflowsQuery struct {
+	SessionID string `query:"sessionId" required:"true" description:"The worker's session id."`
+}
+
+// PluginWorkflowIDParam is the {workflowId} path parameter.
+type PluginWorkflowIDParam struct {
+	WorkflowID string `path:"workflowId" description:"Plugin workflow id."`
 }

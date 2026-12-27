@@ -22,6 +22,8 @@ type ActionSpec struct {
 	Validate func(input json.RawMessage) error
 	// Sample is what the stand-in app of `ao plugin test` answers.
 	Sample any
+	// StepOnly marks an action that exists only on the event object, as a step.
+	StepOnly bool
 }
 
 // PlaceSpec is one named place where a plugin can add UI.
@@ -29,27 +31,100 @@ type PlaceSpec struct {
 	Name string
 }
 
-// WorkerEvent is the data of the worker events.
+// WorkerEvent is the data every event has.
 type WorkerEvent struct {
 	WorkerID   domain.SessionID `json:"workerId"`
 	WorkerName string           `json:"workerName"`
 	ProjectID  domain.ProjectID `json:"projectId"`
 }
 
-// EventWorkerStarted fires when a worker is created.
-const EventWorkerStarted = "worker.started"
+// PREvent is the data of the pull request and CI events.
+type PREvent struct {
+	WorkerEvent
+	PR PREventPR `json:"pr"`
+}
 
-// ActionNotify shows a notification.
-const ActionNotify = "notify"
+// PREventPR is the pull request an event is about.
+type PREventPR struct {
+	URL     string `json:"url"`
+	Number  int    `json:"number"`
+	Title   string `json:"title"`
+	Branch  string `json:"branch"`
+	HeadSHA string `json:"headSha"`
+}
+
+// ReviewEvent is the data of review.finished.
+type ReviewEvent struct {
+	PREvent
+	Review ReviewEventReview `json:"review"`
+}
+
+// ReviewEventReview is how a review ended.
+type ReviewEventReview struct {
+	// Verdict is approved, changes_requested, or failed when there is no review.
+	Verdict string `json:"verdict"`
+	Body    string `json:"body"`
+}
+
+// The events. All of them are about one worker.
+const (
+	EventWorkerStarted    = "worker.started"
+	EventWorkerFinished   = "worker.finished"
+	EventWorkerNeedsInput = "worker.needsInput"
+	EventPROpened         = "pr.opened"
+	EventPRUpdated        = "pr.updated"
+	EventPRMerged         = "pr.merged"
+	EventCIFailed         = "ci.failed"
+	EventCIPassed         = "ci.passed"
+	EventReviewFinished   = "review.finished"
+)
+
+// The actions.
+const (
+	ActionRun         = "run"
+	ActionAsk         = "ask"
+	ActionSendBack    = "sendBack"
+	ActionMessage     = "message"
+	ActionStartWorker = "startWorker"
+	ActionNotify      = "notify"
+)
+
+var (
+	sampleWorker = WorkerEvent{WorkerID: "sample-1", WorkerName: "Sample worker", ProjectID: "sample"}
+	samplePR     = PREvent{WorkerEvent: sampleWorker, PR: PREventPR{
+		URL: "https://github.com/sample/app/pull/1", Number: 1, Title: "Sample pull request", Branch: "sample", HeadSHA: "0123456789abcdef0123456789abcdef01234567",
+	}}
+	sampleReview = ReviewEvent{PREvent: samplePR, Review: ReviewEventReview{Verdict: "approved", Body: "Looks good."}}
+)
+
+func check[T any](read func(json.RawMessage) (T, error)) func(json.RawMessage) error {
+	return func(input json.RawMessage) error {
+		_, err := read(input)
+		return err
+	}
+}
 
 // Events, Actions and Places are everything this version offers. A plugin that
 // lists anything else in uses is refused.
 var (
 	Events = []EventSpec{
-		{Name: EventWorkerStarted, Sample: WorkerEvent{WorkerID: "sample-1", WorkerName: "Sample worker", ProjectID: "sample"}},
+		{Name: EventWorkerStarted, Sample: sampleWorker},
+		{Name: EventWorkerFinished, Sample: sampleWorker},
+		{Name: EventWorkerNeedsInput, Sample: sampleWorker},
+		{Name: EventPROpened, Sample: samplePR},
+		{Name: EventPRUpdated, Sample: samplePR},
+		{Name: EventPRMerged, Sample: samplePR},
+		{Name: EventCIFailed, Sample: samplePR},
+		{Name: EventCIPassed, Sample: samplePR},
+		{Name: EventReviewFinished, Sample: sampleReview},
 	}
 	Actions = []ActionSpec{
-		{Name: ActionNotify, Validate: func(input json.RawMessage) error { _, err := ReadNotify(input); return err }},
+		{Name: ActionRun, StepOnly: true, Validate: check(ReadRun), Sample: RunResult{OK: true, Output: "Sample output\n"}},
+		{Name: ActionAsk, StepOnly: true, Validate: check(ReadAsk)},
+		{Name: ActionSendBack, StepOnly: true, Validate: check(ReadSendBack)},
+		{Name: ActionMessage, Validate: check(ReadMessage)},
+		{Name: ActionStartWorker, Validate: check(ReadStartWorker), Sample: StartWorkerResult{WorkerID: "sample-2"}},
+		{Name: ActionNotify, Validate: check(ReadNotify)},
 	}
 	Places = []PlaceSpec{}
 )

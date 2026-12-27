@@ -377,3 +377,16 @@ sql:
               import: "github.com/aoagents/agent-orchestrator/backend/internal/domain"
               type: "SessionID"
               pointer: true
+          - column: "plugin_workflows.session_id"
+            go_type:
+              import: "github.com/aoagents/agent-orchestrator/backend/internal/domain"
+              type: "SessionID"
+          - column: "plugin_workflows.project_id"
+            go_type:
+              import: "github.com/aoagents/agent-orchestrator/backend/internal/domain"
+              type: "ProjectID"
+          - column: "plugin_seen.session_id"
+            go_type:
+              import: "github.com/aoagents/agent-orchestrator/backend/internal/domain"
+              type: "SessionID"
+              pointer: true

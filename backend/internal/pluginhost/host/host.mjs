@@ -22,6 +22,67 @@ function call(method, params) {
 
 const action = (name, input) => call("action", { name, input });
 
+const stepMinutes = 30;
+const failures = new WeakMap();
+
+const saved = (value) => (value === undefined ? null : JSON.parse(JSON.stringify(value) ?? "null"));
+
+async function runStep(workflow, name, work, minutes = stepMinutes) {
+	const begun = await call("step.begin", { workflow, name });
+	if (begun.done) return begun.result ?? undefined;
+	let timer;
+	const limit = new Promise((_, reject) => {
+		timer = setTimeout(() => reject(new Error(`it took longer than ${minutes} minutes`)), minutes * 60_000);
+	});
+	let result;
+	try {
+		result = saved(await Promise.race([Promise.resolve().then(work), limit]));
+	} catch (error) {
+		const message = error instanceof Error ? error.message : inspect(error);
+		await call("step.end", { workflow, name, error: message || "it failed" });
+		throw error;
+	} finally {
+		clearTimeout(timer);
+	}
+	await call("step.end", { workflow, name, result });
+	return result ?? undefined;
+}
+
+function createEvent(data, run) {
+	const step = (name, start) => {
+		if (typeof name !== "string" || name.trim() === "") throw new TypeError("a step needs a name as its first argument");
+		if (run.names.has(name)) throw new Error(`the step name "${name}" is used twice`);
+		run.names.add(name);
+		const result = start().catch((error) => {
+			const failure = error instanceof Error ? error : new Error(inspect(error));
+			if (!failures.has(failure)) failures.set(failure, { run, name });
+			throw failure;
+		});
+		run.steps.push(result.then(() => {}, () => {}));
+		return result;
+	};
+	const act = (name, action, input) => step(name, () => call("step", { workflow: run.workflow, name, action, input }));
+	return Object.freeze({
+		...data,
+		step: (name, work, options) => step(name, () => {
+			if (typeof work !== "function") throw new TypeError(`e.step("${name}") needs a function`);
+			return runStep(run.workflow, name, work, options?.timeoutMinutes);
+		}),
+		run: (name, command, options) => act(name, "run", { ...options, command }),
+		ask: (name, question, options) => act(name, "ask", { question, options }),
+		sendBack: (name, message) => act(name, "sendBack", { message }),
+		message: (name, message, options) => act(name, "message", { workerId: options?.workerId ?? data.workerId, message }),
+		startWorker: (name, input) => act(name, "startWorker", { projectId: data.projectId, ...input }),
+		notify: (name, input) => act(name, "notify", { workerId: data.workerId, ...input }),
+	});
+}
+
+process.on("unhandledRejection", (reason) => {
+	const failed = failures.get(reason);
+	if (!failed) throw reason;
+	failed.run.failure ??= reason;
+});
+
 function createAo({ plugin, uses }) {
 	return Object.freeze({
 		plugin: Object.freeze({ id: plugin.id, version: plugin.version }),
@@ -41,6 +102,11 @@ function createAo({ plugin, uses }) {
 			delete: (key) => call("storage.delete", { key }),
 			keys: () => call("storage.keys", {}),
 		}),
+		projects: () => call("read", { what: "projects" }),
+		workers: (filter) => call("read", { what: "workers", projectId: filter?.projectId }),
+		worker: (workerId) => call("read", { what: "worker", workerId }),
+		message: (workerId, message) => action("message", { workerId, message }),
+		startWorker: (input) => action("startWorker", input),
 		notify: (input) => action("notify", input),
 	});
 }
@@ -52,10 +118,20 @@ methods.set("start", async (params) => {
 	await setup(createAo(params));
 });
 
-methods.set("event", async ({ name, event }) => {
-	const results = await Promise.allSettled((handlers.get(name) ?? []).map(async (handler) => handler(event)));
-	const failed = results.filter((result) => result.status === "rejected").map((result) => describe(result.reason));
-	if (failed.length > 0) throw new Error(failed.join("\n"));
+methods.set("event", async ({ name, event, workflow }) => {
+	const run = { workflow, names: new Set(), steps: [], failure: undefined };
+	const given = createEvent(event, run);
+	const results = await Promise.allSettled((handlers.get(name) ?? []).map(async (handler) => handler(given)));
+	for (let waited = 0; waited < run.steps.length; ) {
+		const steps = run.steps.slice(waited);
+		waited = run.steps.length;
+		await Promise.all(steps);
+	}
+	await new Promise(setImmediate);
+	const failure = results.find((result) => result.status === "rejected")?.reason ?? run.failure;
+	if (failure === undefined) return { ok: true };
+	const message = failure instanceof Error ? failure.message : inspect(failure);
+	return { ok: false, step: failures.get(failure)?.name, message, stack: describe(failure) };
 });
 
 methods.set("ping", () => null);

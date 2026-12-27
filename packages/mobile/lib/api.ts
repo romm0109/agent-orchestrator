@@ -1675,7 +1675,9 @@ export type NotificationType =
 	| "review_completed"
 	| "review_changes_requested"
 	| "turn_finished"
-	| "orchestrator_message";
+	| "orchestrator_message"
+	| "plugin_question"
+	| "plugin_failed";
 
 export type NotificationRecord = {
 	id: string;

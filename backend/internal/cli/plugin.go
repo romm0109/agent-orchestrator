@@ -555,8 +555,10 @@ func newPluginRemoveCommand(ctx *commandContext) *cobra.Command {
 }
 
 type pluginTestAction struct {
-	Name  string          `json:"name"`
-	Input json.RawMessage `json:"input"`
+	Step   string          `json:"step,omitempty"`
+	Name   string          `json:"name"`
+	Input  json.RawMessage `json:"input,omitempty"`
+	Result json.RawMessage `json:"result,omitempty"`
 }
 
 type pluginTestResult struct {
@@ -569,15 +571,17 @@ type pluginTestResult struct {
 
 func newPluginTestCommand(ctx *commandContext) *cobra.Command {
 	var asJSON bool
-	var events, data []string
+	var events, data, results []string
 	var timeout time.Duration
 	cmd := &cobra.Command{
 		Use:   "test [folder]",
 		Short: "Run a plugin with made-up events and a stand-in for the app",
 		Long: "Run a plugin with made-up events and a stand-in for the app.\n\n" +
 			"No worker, notification or saved data is touched. The plugin's own code really\n" +
-			"runs, with the permissions of this shell.",
+			"runs, with the permissions of this shell. e.run runs no command and says it\n" +
+			"worked, and e.ask picks the first answer. Set other results with --result.",
 		Example: `  ao plugin test ./rom.hello
+  ao plugin test ./rom.checks --result 'tests={"ok":false,"exitCode":1,"output":"2 failed"}' --result 'look="Send back"'
   ao plugin test ./rom.hello --event worker.started --data '{"workerId":"w-1","workerName":"Fix login","projectId":"app"}'`,
 		Args: atMostOneArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -592,6 +596,14 @@ func newPluginTestCommand(ctx *commandContext) *cobra.Command {
 				if !json.Valid([]byte(value)) {
 					return usageError{fmt.Errorf("--data %s is not JSON", value)}
 				}
+			}
+			given := map[string]json.RawMessage{}
+			for _, value := range results {
+				step, result, _ := strings.Cut(value, "=")
+				if step == "" || !json.Valid([]byte(result)) {
+					return usageError{fmt.Errorf("--result %s is not a step's name, = and JSON", value)}
+				}
+				given[step] = json.RawMessage(result)
 			}
 			folder, err := pluginhost.ReadFolder(path)
 			if err != nil {
@@ -609,7 +621,7 @@ func newPluginTestCommand(ctx *commandContext) *cobra.Command {
 			}
 			testCtx, cancel := context.WithTimeout(cmd.Context(), timeout)
 			defer cancel()
-			result, err := testPlugin(testCtx, runtime, path, folder.Manifest, events, data)
+			result, err := testPlugin(testCtx, runtime, path, folder.Manifest, events, data, given)
 			if err != nil {
 				result.Error = err.Error()
 			}
@@ -629,6 +641,7 @@ func newPluginTestCommand(ctx *commandContext) *cobra.Command {
 	ctx.bindJSON(cmd, &asJSON)
 	cmd.Flags().StringSliceVar(&events, "event", nil, "Send this event; by default every event in uses.events")
 	cmd.Flags().StringArrayVar(&data, "data", nil, "The event's data as JSON, instead of the made-up data; repeat to send the event again")
+	cmd.Flags().StringArrayVar(&results, "result", nil, "What a step returns, as <step name>=<JSON>; repeat for more steps")
 	cmd.Flags().DurationVar(&timeout, "timeout", time.Minute, "How long the plugin may take")
 	return cmd
 }
@@ -638,7 +651,18 @@ func printPluginTest(out io.Writer, result *pluginTestResult) {
 		_, _ = fmt.Fprintln(out, "Sent event:", event)
 	}
 	for _, action := range result.Actions {
-		_, _ = fmt.Fprintf(out, "Action: %s %s\n", action.Name, action.Input)
+		if action.Step == "" {
+			_, _ = fmt.Fprintf(out, "Action: %s %s\n", action.Name, action.Input)
+			continue
+		}
+		line := "Step " + strconv.Quote(action.Step) + ": " + action.Name
+		if len(action.Input) > 0 {
+			line += " " + string(action.Input)
+		}
+		if len(action.Result) > 0 && string(action.Result) != "null" {
+			line += " -> " + string(action.Result)
+		}
+		_, _ = fmt.Fprintln(out, line)
 	}
 	for _, key := range slices.Sorted(func(yield func(string) bool) {
 		for key := range result.Saved {
@@ -664,6 +688,7 @@ type standInApp struct {
 	uses    domain.PluginUses
 	actions []pluginTestAction
 	saved   map[string]json.RawMessage
+	results map[string]json.RawMessage
 	log     strings.Builder
 }
 
@@ -674,26 +699,77 @@ func (a *standInApp) Write(data []byte) (int, error) {
 }
 
 func (a *standInApp) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {
-	if method != "action" {
+	switch method {
+	case "action":
+		var call pluginhost.ActionCall
+		if err := json.Unmarshal(params, &call); err != nil {
+			return nil, err
+		}
+		return a.act("", call.Name, call.Input)
+	case "step", "step.begin", "step.end":
+		call, err := pluginhost.ReadStep(params)
+		if err != nil {
+			return nil, err
+		}
+		result, given := a.results[call.Name]
+		switch {
+		case method == "step":
+			return a.act(call.Name, call.Action, call.Input)
+		case method == "step.end":
+			a.add(pluginTestAction{Step: call.Name, Name: pluginhost.StepCustom, Result: call.Result})
+			return nil, nil
+		case given:
+			a.add(pluginTestAction{Step: call.Name, Name: pluginhost.StepCustom, Result: result})
+		}
+		return pluginhost.StepBegun{Done: given, Result: result}, nil
+	case "read":
+		var call pluginhost.ReadCall
+		if err := json.Unmarshal(params, &call); err != nil {
+			return nil, err
+		}
+		return pluginhost.SampleRead(call)
+	default:
 		return pluginhost.HandleStorage(ctx, a, method, params)
 	}
-	var call pluginhost.ActionCall
-	if err := json.Unmarshal(params, &call); err != nil {
+}
+
+func (a *standInApp) add(action pluginTestAction) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.actions = append(a.actions, action)
+}
+
+func (a *standInApp) act(step, name string, input json.RawMessage) (any, error) {
+	if err := pluginhost.Allowed(a.uses, name); err != nil {
 		return nil, err
 	}
-	if err := pluginhost.Allowed(a.uses, call.Name); err != nil {
-		return nil, err
-	}
-	spec, _ := pluginhost.Action(call.Name)
+	spec, _ := pluginhost.Action(name)
 	if spec.Validate != nil {
-		if err := spec.Validate(call.Input); err != nil {
+		if err := spec.Validate(input); err != nil {
 			return nil, err
 		}
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.actions = append(a.actions, pluginTestAction(call))
-	return spec.Sample, nil
+	result, given := a.results[step]
+	if !given {
+		sample := spec.Sample
+		if name == pluginhost.ActionAsk {
+			in, err := pluginhost.ReadAsk(input)
+			if err != nil {
+				return nil, err
+			}
+			sample = in.Options[0]
+		}
+		var err error
+		if result, err = json.Marshal(sample); err != nil {
+			return nil, err
+		}
+	}
+	action := pluginTestAction{Step: step, Name: name, Input: input}
+	if step != "" {
+		action.Result = result
+	}
+	a.add(action)
+	return result, nil
 }
 
 // Get, Set, Delete and Keys keep the plugin's saved data for one test.
@@ -728,8 +804,8 @@ func (a *standInApp) Keys(context.Context) ([]string, error) {
 	return keys, nil
 }
 
-func testPlugin(ctx context.Context, runtime pluginRuntimeDTO, dir string, manifest pluginhost.Manifest, events, data []string) (pluginTestResult, error) {
-	app := &standInApp{uses: manifest.Uses, saved: map[string]json.RawMessage{}}
+func testPlugin(ctx context.Context, runtime pluginRuntimeDTO, dir string, manifest pluginhost.Manifest, events, data []string, results map[string]json.RawMessage) (pluginTestResult, error) {
+	app := &standInApp{uses: manifest.Uses, saved: map[string]json.RawMessage{}, results: results}
 	sent, err := sendTestEvents(ctx, app, runtime, dir, manifest, events, data)
 	app.mu.Lock()
 	defer app.mu.Unlock()
@@ -763,8 +839,17 @@ func sendTestEvents(ctx context.Context, app *standInApp, runtime pluginRuntimeD
 		}
 		for _, sample := range samples {
 			sent = append(sent, name)
-			if err := process.Call(ctx, "event", map[string]any{"name": name, "event": sample}, nil); err != nil {
+			var outcome pluginhost.EventOutcome
+			if err := process.Call(ctx, "event", pluginhost.EventCall{Name: name, Event: sample, Workflow: "test"}, &outcome); err != nil {
 				return sent, err
+			}
+			if !outcome.OK {
+				_, _ = fmt.Fprintln(app, outcome.Stack)
+				message := outcome.Message
+				if outcome.Step != "" {
+					message = outcome.Step + ": " + message
+				}
+				return sent, errors.New(message)
 			}
 		}
 	}

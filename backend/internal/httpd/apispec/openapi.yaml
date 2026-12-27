@@ -8736,6 +8736,175 @@ paths:
       summary: Find what `ao plugin test` needs to run a plugin
       tags:
       - plugins
+  /api/v1/plugins/workflows:
+    get:
+      operationId: listPluginWorkflows
+      parameters:
+      - description: The worker's session id.
+        in: query
+        name: sessionId
+        required: true
+        schema:
+          description: The worker's session id.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginWorkflowsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: List what plugins did for a worker, newest first
+      tags:
+      - plugins
+  /api/v1/plugins/workflows/{workflowId}/answer:
+    post:
+      operationId: answerPluginWorkflow
+      parameters:
+      - description: Plugin workflow id.
+        in: path
+        name: workflowId
+        required: true
+        schema:
+          description: Plugin workflow id.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginAnswerRequest'
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Answer a question a plugin workflow waits on
+      tags:
+      - plugins
+  /api/v1/plugins/workflows/{workflowId}/retry:
+    post:
+      operationId: retryPluginWorkflow
+      parameters:
+      - description: Plugin workflow id.
+        in: path
+        name: workflowId
+        required: true
+        schema:
+          description: Plugin workflow id.
+          type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Run a failed plugin workflow again from its last finished step
+      tags:
+      - plugins
   /api/v1/pr-preview:
     get:
       operationId: getPRPreview
@@ -35940,6 +36109,8 @@ components:
           - review_changes_requested
           - orchestrator_message
           - turn_finished
+          - plugin_question
+          - plugin_failed
           type: string
       required:
       - id
@@ -35959,6 +36130,8 @@ components:
           enum:
           - session
           - pr
+          type: string
+        pluginWorkflowId:
           type: string
         prUrl:
           type: string
@@ -36414,6 +36587,16 @@ components:
       - hash
       - path
       type: object
+    PluginAnswerRequest:
+      properties:
+        answer:
+          type: string
+        step:
+          type: string
+      required:
+      - step
+      - answer
+      type: object
     PluginCheckResponse:
       properties:
         id:
@@ -36459,6 +36642,55 @@ components:
       - node
       - hostDir
       type: object
+    PluginStep:
+      properties:
+        answer:
+          type: string
+        command:
+          type: string
+        commandFailed:
+          type: boolean
+        endedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        error:
+          type: string
+        exitCode:
+          type: integer
+        kind:
+          description: The action the step does, or step for the plugin's own code.
+          type: string
+        message:
+          type: string
+        name:
+          type: string
+        options:
+          items:
+            type: string
+          type: array
+        output:
+          type: string
+        question:
+          type: string
+        startedAt:
+          format: date-time
+          type: string
+        state:
+          enum:
+          - running
+          - waiting
+          - done
+          - failed
+          - stopped
+          type: string
+      required:
+      - name
+      - kind
+      - state
+      - startedAt
+      type: object
     PluginTurnOnRequest:
       properties:
         allProjects:
@@ -36492,6 +36724,56 @@ components:
       - events
       - actions
       - ui
+      type: object
+    PluginWorkflow:
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        endedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        event:
+          type: string
+        id:
+          type: string
+        pluginId:
+          type: string
+        pluginName:
+          type: string
+        reason:
+          type: string
+        state:
+          enum:
+          - open
+          - passed
+          - sent_back
+          - failed
+          - cancelled
+          type: string
+        steps:
+          items:
+            $ref: '#/components/schemas/PluginStep'
+          type: array
+      required:
+      - id
+      - pluginId
+      - pluginName
+      - event
+      - state
+      - createdAt
+      - steps
+      type: object
+    PluginWorkflowsResponse:
+      properties:
+        workflows:
+          items:
+            $ref: '#/components/schemas/PluginWorkflow'
+          type: array
+      required:
+      - workflows
       type: object
     PluginsResponse:
       properties:
