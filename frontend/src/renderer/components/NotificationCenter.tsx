@@ -69,6 +69,7 @@ import {
 	unreadNotificationsQueryKey,
 } from "../lib/notifications";
 import { useUiStore } from "../stores/ui-store";
+import { useOrchestratorV2Cached } from "../hooks/useOrchestratorMode";
 import { notificationsRevampEnabled } from "../lib/notifications-revamp";
 import { useNotificationBellRing } from "../lib/notification-bell-anchor";
 import { useNotificationPreferencesStore } from "../stores/notification-preferences-store";
@@ -238,6 +239,7 @@ function notificationOpenedProperties(notification: NotificationDTO, target: "se
 
 function useNotificationTargetNavigation() {
 	const navigateToSession = useNavigateToSession();
+	const orchestratorV2 = useOrchestratorV2Cached();
 	const openSession = useCallback(
 		(notification: NotificationDTO, hostId: HostId = LOCAL_HOST, channel: NotificationOpenChannel = "in_app") => {
 			const sessionId = notification.target.sessionId || notification.sessionId;
@@ -245,13 +247,16 @@ function useNotificationTargetNavigation() {
 			recordManualWorkerOpen(sessionId);
 			void captureRendererEvent("ao.notifications.opened", notificationOpenedProperties(notification, "session", channel, hostId === LOCAL_HOST));
 			if (notification.target.pluginWorkflowId && hostId === LOCAL_HOST) {
-				const { setInspectorOpen, setInspectorView } = useUiStore.getState();
-				setInspectorOpen(sessionId, true);
-				setInspectorView(sessionId, "summary");
+				const { setInspectorOpen, setInspectorView, setQuickDetailsOpen } = useUiStore.getState();
+				if (orchestratorV2) setQuickDetailsOpen(true, { closeInspectorSessionId: sessionId });
+				else {
+					setInspectorOpen(sessionId, true);
+					setInspectorView(sessionId, "summary");
+				}
 			}
 			navigateToSession(notification.projectId, sessionId, hostId);
 		},
-		[navigateToSession],
+		[navigateToSession, orchestratorV2],
 	);
 
 	const openPrimary = useCallback(

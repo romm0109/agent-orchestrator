@@ -261,7 +261,7 @@ Orchestrator, not on the phone, and not for Cloud workers or other computers.
 | `sidebar.project`, `sidebar.worker` | `ui.add` | Under each project or worker in the sidebar |
 | `page.header` | `ui.add` | The top bar of pages; `page` says which |
 | `board.column`, `board.card` | `ui.add` | The top or end of each column (`building`, `validating`, `needs_review`, `ready`), and the end of each card |
-| `worker.header`, `worker.panel`, `worker.pr` | `ui.add` | A worker's top bar, its Summary tab, and each of its pull requests |
+| `worker.header`, `worker.panel`, `worker.pr` | `ui.add` | A worker's top bar, its Summary tab (its details card when the sidebar lists orchestrators), and each of its pull requests |
 | `chat.message` | `ui.add` | Under each message of the user, and under each finished answer |
 | `chat.composer` | `ui.add` | Above the message box, or in its bottom row with `position: "inside-end"` |
 | `settings.page` | `ui.add` | The end of each settings page; `page` says which |

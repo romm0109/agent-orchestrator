@@ -115,7 +115,7 @@ function PluginRow({ hostId, plugin, sessionId }: { hostId?: string; plugin: Rou
 	return (
 		<li className="flex min-w-0 flex-col py-1.5">
 			<div className="flex min-h-6 min-w-0 items-center gap-2 text-sm">
-				<Plug aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+				<Plug aria-hidden="true" className="size-icon-md shrink-0 text-muted-foreground" />
 				<span className="min-w-0 flex-1 truncate text-foreground">{plugin.name}</span>
 				<span className={cn("shrink-0 text-xs", status.tone)}>{t(status.label)}</span>
 				{plugin.status === "failed" && !hostId ? (
@@ -144,7 +144,7 @@ export function ReviewRounds({ heldFeedback, hostId, reviewStates, rounds, sessi
 		onSuccess: (data) => queryClient.setQueryData(sessionReviewsQueryKey(sessionId, hostId), data),
 	});
 	const blocks = reviewStates.flatMap((state) => {
-		const round = rounds.find((candidate) => candidate.prUrl === state.prUrl);
+		const round = rounds.findLast((candidate) => candidate.prUrl === state.prUrl);
 		return round && round.reviewers.length + round.plugins.length > 0 ? [{ state, round }] : [];
 	});
 	if (blocks.length === 0 && heldFeedback.length === 0) return null;
