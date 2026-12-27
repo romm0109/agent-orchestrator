@@ -93,6 +93,7 @@ export function StandaloneArchiveView() {
 			data-testid="standalone-archive-view"
 		>
 			<PageTopbar
+				plugins={{ page: "archive" }}
 				lead={
 					<PageTopbarTitle data-testid="standalone-archive-title">
 						{t("standalone.archive.heading", { count: archivedSessions.length })}

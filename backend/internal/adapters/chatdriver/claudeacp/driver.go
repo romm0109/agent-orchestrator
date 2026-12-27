@@ -725,21 +725,11 @@ func resolveRuntime(ctx context.Context) (runtimeLaunch, error) {
 		return runtimeLaunch{command: resolved}, nil
 	}
 
-	runtimeDir := strings.TrimSpace(os.Getenv("AO_ACP_RUNTIME_DIR"))
-	if runtimeDir == "" {
-		runtimeDir = runtimeDirectoryBesideExecutable()
-	}
-	if runtimeDir == "" {
-		return runtimeLaunch{}, errors.New("the Orchestrator ACP runtime is not installed")
-	}
-	node := filepath.Join(runtimeDir, "node", "bin", "node")
-	if runtime.GOOS == "windows" {
-		node = filepath.Join(runtimeDir, "node", "node.exe")
-	}
-	entry := filepath.Join(runtimeDir, "node_modules", "@agentclientprotocol", "claude-agent-acp", "dist", "index.js")
-	if err := requireFile(node, "packaged Node runtime"); err != nil {
+	runtimeDir, node, err := packagedNode()
+	if err != nil {
 		return runtimeLaunch{}, err
 	}
+	entry := filepath.Join(runtimeDir, "node_modules", "@agentclientprotocol", "claude-agent-acp", "dist", "index.js")
 	if err := requireFile(entry, "claude-agent-acp entrypoint"); err != nil {
 		return runtimeLaunch{}, err
 	}
@@ -748,7 +738,7 @@ func resolveRuntime(ctx context.Context) (runtimeLaunch, error) {
 	}
 	// The entry stays in the packaged runtime, so module resolution is
 	// unchanged even when an Intel Mac launches a re-signed copy of Node.
-	node, err := jitCapableNode(ctx, node)
+	node, err = jitCapableNode(ctx, node)
 	if err != nil {
 		return runtimeLaunch{}, err
 	}
@@ -758,6 +748,33 @@ func resolveRuntime(ctx context.Context) (runtimeLaunch, error) {
 		launch.sharedEntry = shared
 	}
 	return launch, nil
+}
+
+func packagedNode() (runtimeDir, node string, err error) {
+	runtimeDir = strings.TrimSpace(os.Getenv("AO_ACP_RUNTIME_DIR"))
+	if runtimeDir == "" {
+		runtimeDir = runtimeDirectoryBesideExecutable()
+	}
+	if runtimeDir == "" {
+		return "", "", errors.New("the Orchestrator ACP runtime is not installed")
+	}
+	node = filepath.Join(runtimeDir, "node", "bin", "node")
+	if runtime.GOOS == "windows" {
+		node = filepath.Join(runtimeDir, "node", "node.exe")
+	}
+	return runtimeDir, node, requireFile(node, "packaged Node runtime")
+}
+
+// Node returns the Node executable that ships with Orchestrator.
+func Node(ctx context.Context) (string, error) {
+	_, node, err := packagedNode()
+	if err != nil {
+		return "", err
+	}
+	if err := requireNodeVersion(ctx, node); err != nil {
+		return "", err
+	}
+	return jitCapableNode(ctx, node)
 }
 
 // SandboxLauncher returns the command that starts a walled session's sandbox.

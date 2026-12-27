@@ -54,6 +54,7 @@ export type GlobalSettingsSection =
 	| "harness"
 	| "connectors"
 	| "reviewers"
+	| "plugins"
 	| "teams"
 	| "notifications"
 	| "apiKeys"
@@ -109,7 +110,7 @@ export type SettingsModal =
 /** Worker detail view toggles — Changes (Git rail) is the default. */
 export type WorkbenchTab = "changes" | "files" | "terminal";
 /** A tab's id: a panel, one pull request's own tab (`pr:<url>`) or one worker session's chat (`session:<id>`), so several can be open at once. */
-export type InspectorView = "summary" | "reviews" | "browser" | "desktop" | "device" | "sideChat" | "subagents" | "files" | "artifacts" | "canvas" | "task" | "pr" | "pullRequests" | "computerUse" | `pr:${string}` | `browser:${string}` | `sideChat:${string}` | `session:${string}`;
+export type InspectorView = "summary" | "reviews" | "browser" | "desktop" | "device" | "sideChat" | "subagents" | "files" | "artifacts" | "canvas" | "task" | "pr" | "pullRequests" | "computerUse" | `pr:${string}` | `browser:${string}` | `sideChat:${string}` | `session:${string}` | `plugin:${string}`;
 
 export function isBrowserInspectorView(view: InspectorView | undefined | null): boolean {
 	return view === "browser" || Boolean(view?.startsWith("browser:"));

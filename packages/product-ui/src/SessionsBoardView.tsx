@@ -140,11 +140,15 @@ export type BoardColumnLabels = {
 	columnAria: (label: string) => string;
 };
 
+/** Anything the app puts above or below a column's cards. */
+export type BoardColumnExtra = (column: KanbanColumn, position: "start" | "end") => ReactNode;
+
 export type SessionsBoardGridViewProps<
 	TSession extends BoardSessionPresentation = BoardSessionPresentation,
 > = {
 	columns: KanbanColumnView[];
 	labels: BoardColumnLabels;
+	renderColumnExtra?: BoardColumnExtra;
 	renderSessionCard: (session: TSession) => ReactNode;
 	sessions: TSession[];
 };
@@ -152,6 +156,7 @@ export type SessionsBoardGridViewProps<
 export function SessionsBoardGridView<TSession extends BoardSessionPresentation>({
 	columns,
 	labels,
+	renderColumnExtra,
 	renderSessionCard,
 	sessions,
 }: SessionsBoardGridViewProps<TSession>) {
@@ -178,6 +183,7 @@ export function SessionsBoardGridView<TSession extends BoardSessionPresentation>
 						column={column}
 						key={column.column}
 						labels={labels}
+						renderColumnExtra={renderColumnExtra}
 						renderSessionCard={renderSessionCard}
 						sessions={byColumn.get(column.column) ?? []}
 					/>
@@ -190,11 +196,13 @@ export function SessionsBoardGridView<TSession extends BoardSessionPresentation>
 function BoardColumnView<TSession extends BoardSessionPresentation>({
 	column,
 	labels,
+	renderColumnExtra,
 	renderSessionCard,
 	sessions,
 }: {
 	column: KanbanColumnView;
 	labels: BoardColumnLabels;
+	renderColumnExtra?: BoardColumnExtra;
 	renderSessionCard: (session: TSession) => ReactNode;
 	sessions: TSession[];
 }) {
@@ -223,9 +231,11 @@ function BoardColumnView<TSession extends BoardSessionPresentation>({
 			</div>
 			<div className="scrollbar-none min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-3" data-telemetry-zone="board.column_body">
 				<div className="flex min-h-full flex-col gap-2.5">
+					{renderColumnExtra?.(column.column, "start")}
 					{ordered.map((session) => (
 						<Fragment key={session.id}>{renderSessionCard(session)}</Fragment>
 					))}
+					{renderColumnExtra?.(column.column, "end")}
 				</div>
 			</div>
 		</section>

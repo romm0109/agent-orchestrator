@@ -70,8 +70,12 @@ func (m *Manager) prepareRoundBatch(ctx context.Context, rec domain.SessionRecor
 	if err := m.dropStaleHeld(ctx, rec.ID); err != nil {
 		return nil, false, err
 	}
+	sentBack := map[string]bool{}
 	for _, round := range rounds {
 		if err := m.addFindings(ctx, store, rec, round); err != nil {
+			return nil, false, err
+		}
+		if err := m.addSendBacks(ctx, rec, round, sentBack); err != nil {
 			return nil, false, err
 		}
 	}
@@ -249,6 +253,27 @@ func (m *Manager) addFindings(ctx context.Context, store reviewRoundStore, rec d
 	return nil
 }
 
+// addSendBacks puts what a round's plugins send rec back with into its batch,
+// once for a workflow that joined the rounds of several PRs. Unlike a reviewer's
+// findings it goes out with auto-inject off: sending back is all it is for.
+func (m *Manager) addSendBacks(ctx context.Context, rec domain.SessionRecord, round domain.ReviewRound, added map[string]bool) error {
+	pr, found, err := m.store.GetPR(ctx, round.PRURL)
+	if err != nil || !found || pr.Merged || pr.Closed {
+		return err
+	}
+	for _, plugin := range round.Plugins {
+		if plugin.Released || plugin.Status != domain.RoundPluginChangesRequested || added[plugin.WorkflowID] {
+			continue
+		}
+		added[plugin.WorkflowID] = true
+		m.addToBatch(rec.ID, round.PRURL, prIdent(pr), pendingNudge{
+			key: plugin.NudgeKey(round.PRURL), sig: "plugin", maxAttempts: reviewMaxNudge,
+			msg: fmt.Sprintf("%s sent your work back.\n\n%s", domain.SanitizeControlChars(plugin.Name), strings.TrimSpace(domain.SanitizeControlChars(plugin.Message))),
+		})
+	}
+	return nil
+}
+
 func prIdent(pr domain.PullRequest) string {
 	if pr.Number > 0 {
 		return fmt.Sprintf("PR #%d", pr.Number)
@@ -414,7 +439,7 @@ func nudgeRank(n pendingNudge) int {
 		return 0
 	case strings.HasPrefix(n.key, "ci:"):
 		return 1
-	case strings.HasPrefix(n.key, "finding:"):
+	case strings.HasPrefix(n.key, "finding:"), strings.HasPrefix(n.key, "plugin:"):
 		return 2
 	default:
 		return 3

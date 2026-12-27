@@ -83,6 +83,10 @@ export function notificationVisual(t: Theme, type: string): NotificationVisual {
 			return { icon: "message-square-dot", color: t.amber, label: "Review changes requested" };
 		case "turn_finished":
 			return { icon: "bell", color: t.green, label: "Replied" };
+		case "plugin_question":
+			return { icon: "message-square-dot", color: t.amber, label: "Plugin question" };
+		case "plugin_failed":
+			return { icon: "bell", color: t.red, label: "Plugin failed" };
 		// An orchestrator speaking for itself: a question it needs answered, or a
 		// routine's result it passes on.
 		case "orchestrator_message":
@@ -111,7 +115,7 @@ export function notificationVisual(t: Theme, type: string): NotificationVisual {
  * Types whose session is the place to answer them. An orchestrator message's
  * session is the orchestrator itself, so a tap opens its chat.
  */
-const OPENS_SESSION: ReadonlySet<string> = new Set(["needs_input", "turn_finished", "orchestrator_message"]);
+const OPENS_SESSION: ReadonlySet<string> = new Set(["needs_input", "turn_finished", "orchestrator_message", "plugin_question", "plugin_failed"]);
 
 /**
  * Where tapping a notification should land. Mirrors the routing PushManager

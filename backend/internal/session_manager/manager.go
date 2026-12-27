@@ -8784,7 +8784,8 @@ func (m *Manager) aoSkillPointer(chat bool) string {
 	dir := filepath.ToSlash(skillassets.Dir(m.dataDir))
 	bugTriageFile := filepath.ToSlash(filepath.Join(skillassets.BugTriageDir(m.dataDir), "SKILL.md"))
 	pointer := "## Using the ao CLI\n\n" +
-		"Guides named `commands/<name>.md` are in `" + dir + "`, never in your workspace. When using `ao`, read only the relevant guide; `SKILL.md` there lists them. To report Orchestrator bugs, read `" + bugTriageFile + "`.\n\n" +
+		"Guides named `commands/<name>.md` are in `" + dir + "`, never in your workspace. When using `ao`, read only the relevant guide; `SKILL.md` there lists them. To report Orchestrator bugs, read `" + bugTriageFile + "`. " +
+		"To add to or automate Orchestrator itself, write a plugin: read `commands/plugin.md` first.\n\n" +
 		m.browserSection()
 	// Device tools are described only once the user turned device support on:
 	// describing tools that refuse every call would steer the agent away from
@@ -8831,7 +8832,8 @@ func (m *Manager) orchestratorV2SkillPointer(chat bool) string {
 	dir := filepath.ToSlash(skillassets.Dir(m.dataDir))
 	pointer := "## Using the ao CLI\n\n" +
 		"Guides named `commands/<name>.md` are in `" + dir + "`, never in your workspace. " +
-		"`orchestrator-v2.md` there lists the commands you coordinate with; use only those, and read only the relevant guide. Don't use the full `SKILL.md` catalog: its other commands are for workers, setup or the user.\n\n" +
+		"`orchestrator-v2.md` there lists the commands you coordinate with; use only those, and read only the relevant guide. Don't use the full `SKILL.md` catalog: its other commands are for workers, setup or the user. " +
+		"To add to or automate Orchestrator itself, spawn a worker to write a plugin, and tell it to read `commands/plugin.md` first.\n\n" +
 		m.browserSection()
 	if !chat {
 		return pointer

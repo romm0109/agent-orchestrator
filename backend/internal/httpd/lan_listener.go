@@ -81,7 +81,7 @@ var lanHookPath = regexp.MustCompile(`^/hooks/[A-Za-z0-9_-]+$`)
 // new chat sessions at /api/v1/settings/computer-use (the user's other
 // computers drive it only through /api/v1/remote-computer-use, which refuses
 // every call until that computer's row is on; see ADR 0009), deleting devices
-// and session files under /api/v1/storage, and personal
+// and session files under /api/v1/storage, plugins under /api/v1/plugins, and personal
 // Codex account-management routes under /api/v1/agents/codex/accounts and
 // /api/v1/agents/codex/account-switches (the harmless read-only Codex model
 // routes stay reachable so mobile can pick a model). Some routes
@@ -113,6 +113,7 @@ var lanControlBlockedPrefixes = []string{
 	"/mcp/side",
 	"/api/v1/connectors/import",
 	"/api/v1/storage",
+	"/api/v1/plugins",
 }
 
 // lanControlBlock returns 404 for any request whose path is, or is nested

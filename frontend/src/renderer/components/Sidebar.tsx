@@ -202,6 +202,9 @@ import { openPR } from "../lib/pr-tabs";
 import { stopOwnPointerDown } from "../lib/row-actions-events";
 import { liftSidebarSession } from "../lib/reference-drag";
 import { RemoteHostsSection } from "./RemoteHostsSection";
+import { workerContext } from "../lib/plugin-ui";
+import { PluginPlace } from "./plugins/PluginPlace";
+import { PluginSidebarNav, SidebarProjectPlugins, SidebarWorkerPlugins } from "./plugins/PluginSidebarNav";
 
 // macOS paints framed chrome: the fixed TitlebarNav cluster carries the
 // sidebar toggle + history arrows above this surface. Windows hangs the sidebar
@@ -1388,6 +1391,7 @@ export const Sidebar = memo(function Sidebar({
 							/>
 						</SidebarMenuItem>
 					) : null}
+					<PluginSidebarNav rail={isCollapsed && collapsible === "rail"} renderRow={(row) => <SidebarTopNavRow {...row} />} />
 				</SidebarMenu>
 				{/* At the collapsed rail the project list is hidden, so in V2 each
 				    orchestrator stays reachable here as its face. Bounded and
@@ -1543,6 +1547,7 @@ export const Sidebar = memo(function Sidebar({
 					data-sidebar-footer-expanded=""
 					className="sidebar-expanded-chrome relative flex w-full min-w-46.5 flex-col"
 				>
+					<PluginPlace className="px-1 pb-1" context={{}} name="sidebar.footer" position="inside-start" />
 					<div className={FOOTER_UPDATES_CLASS}>
 						<CloudSuggestionSidebarBanner tabIndex={isCollapsed ? -1 : 0} />
 						<SidebarUpdateRow
@@ -2589,6 +2594,7 @@ const ProjectItem = memo(function ProjectItem({
 						</div>
 						{/* end outer relative */}
 					</div>
+					<SidebarProjectPlugins project={workspace} />
 					{/* project-sidebar__sessions: indented under the project parent as a
 					    tree: a muted spine drops from the project icon
 					    and branches into each row (see .sidebar-tree in styles.css). The
@@ -3065,6 +3071,7 @@ const SortableSessionRow = memo(function SortableSessionRow({
 				dragHandle={dragHandle}
 				stack={stack}
 			/>
+			<SidebarWorkerPlugins session={session} />
 		</SidebarMenuSubItem>
 	);
 }, (previous, next) => {
@@ -3378,6 +3385,7 @@ const SessionRow = memo(function SessionRow({
 					active && "text-foreground",
 				)}
 				data-session-row=""
+				data-plugin-worker={workerContext(session)?.workerId ?? ""}
 			>
 				<NavRowHighlight active={active} />
 				<SessionStatusDot indicator={indicator} session={session} />
@@ -3421,6 +3429,7 @@ const SessionRow = memo(function SessionRow({
 				active && "text-foreground",
 			)}
 			data-session-row=""
+			data-plugin-worker={workerContext(session)?.workerId ?? ""}
 			data-dragging={isDragging ? "true" : undefined}
 			data-preview-open={preview.open ? "" : undefined}
 			ref={preview.rowRef}
@@ -3579,6 +3588,7 @@ const SessionRow = memo(function SessionRow({
 						{...preview.triggerProps}
 					>
 						{rowBody}
+						<SidebarWorkerPlugins session={session} />
 					</SidebarMenuSubItem>
 				)}
 				</HoverCardTrigger>
