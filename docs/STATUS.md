@@ -31,6 +31,14 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
   trigger-based change-data-capture into `change_log`.
 - CDC poller + broadcaster feeding in-process subscribers and the SSE stream
   at `GET /api/v1/events` (with `Last-Event-ID` replay).
+- User-written plugins (`ao plugin`): a TypeScript folder in `~/.ao/plugins`
+  that runs in its own Node process once the user approved its exact code. It
+  hears about workers, pull requests, CI and reviews, and answers with saved
+  workflows: commands, questions, send-backs, messages, new workers and
+  notifications that continue after a full quit. The worker's inspector shows
+  each workflow with its steps, questions and Retry. Turning a plugin on is a
+  CLI step for now; there is no Settings screen or plugin UI yet, and plugins
+  can't start reviews.
 - Full session lifecycle over HTTP: list, get, spawn, kill, restore, rename,
   rollback, cleanup, send, activity, PR claim/list. Orchestrator routes
   (list/spawn/get) are wired too.

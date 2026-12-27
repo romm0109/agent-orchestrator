@@ -17,6 +17,7 @@ import { sessionReviewsQueryKey } from "./session-reviews";
 import { sessionUsageQueryRoot } from "../hooks/useSessionUsageSummaries";
 import { backgroundTasksQueryRoot, type BackgroundTaskReading } from "../hooks/useBackgroundTasks";
 import { editorHandoffQueryKey, editorHandoffQueryRoot } from "../hooks/useEditorHandoff";
+import { pluginWorkflowsQueryKey, pluginWorkflowsQueryRoot } from "../hooks/usePluginWorkflows";
 import { shellTerminalsQueryKey, shellTerminalsQueryKeyForHost } from "../hooks/useShellTerminals";
 import { baseUrlForHost, connectedHosts, subscribeConnectedHosts } from "./host-clients";
 import { probeRemoteSse } from "./remote-sse-probe";
@@ -495,6 +496,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 					}
 					if (allEventScopedCachesInvalidationPending) {
 						invalidate(["session-reviews"]);
+						invalidate(pluginWorkflowsQueryRoot);
 						invalidate(["session-interface-transition"]);
 						invalidate(["agent-models"]);
 						allEventScopedCachesInvalidationPending = false;
@@ -618,8 +620,13 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 										fromSession?: unknown;
 										toSession?: unknown;
 										projectId?: unknown;
+										pluginWorkflowId?: unknown;
 								  })
 								: undefined;
+						if (typeof payload?.pluginWorkflowId === "string") {
+							void queryClient.invalidateQueries({ queryKey: pluginWorkflowsQueryKey(String(decoded.sessionId)) });
+							return;
+						}
 						if (typeof decoded.sessionId === "string" && decoded.sessionId) prSummarySessions.push(decoded.sessionId);
 						// Tasks of a chat with no readable provider are read again when its session changes.
 						if (decoded.type === "session_updated" && payload?.reviewSurface !== true && typeof decoded.sessionId === "string" && decoded.sessionId
