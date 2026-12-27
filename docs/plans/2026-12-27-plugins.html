@@ -17,12 +17,12 @@ nav{background:var(--soft);padding:14px 20px;border-radius:8px;margin:20px 0;col
 pre{background:var(--soft);border-radius:8px;padding:14px 16px;overflow-x:auto;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
 </style></head><body><main>
 <h1>Plugins</h1>
-<p class="mut">Draft for review. 27 December 2026.</p>
+<p class="mut">Approved spec. 27 December 2026.</p>
 <p>Write small TypeScript plugins that react to what happens in Orchestrator, run the same steps every time, and add to the desktop app anywhere on the screen. Users write the plugins, or ask an agent to. They run on this computer, in this fork of the app.</p>
 <nav><a href="#open">Open questions</a><a href="#today">What changes from today</a><a href="#plugin">What a plugin is</a><a href="#on">Turning a plugin on</a><a href="#agents">Agents that write plugins</a><a href="#run">How plugins run</a><a href="#events">Events and actions</a><a href="#flow">Workflows that always run</a><a href="#ui">Adding to the screen</a><a href="#safety">Safety</a><a href="#fail">Failure handling</a><a href="#screens">Screens and commands</a><a href="#build">Build order and checks</a></nav>
 
 <h2 id="open">Open questions</h2>
-<p>None block the build. These are choices I made for you, so check them while you review:</p>
+<p>None. These choices are part of the approved spec, and can still be changed:</p>
 <ul><li>Plugins can <b>add</b> to the app anywhere, but not hide or change what is already there. See <a href="#ui">Adding to the screen</a>.</li>
 <li>Changed plugin code doesn't run until you approve it again, unless you turn on Reload on save for that plugin. See <a href="#on">Turning a plugin on</a>.</li>
 <li>A workflow can send the same worker back 5 times in a row. Then it stops and tells you.</li>
