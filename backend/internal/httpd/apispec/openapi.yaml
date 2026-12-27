@@ -36791,6 +36791,8 @@ components:
         kind:
           enum:
           - place
+          - anywhere
+          - floating
           - page
           - panel
           - settings
@@ -36817,6 +36819,8 @@ components:
           - inside-start
           - inside-end
           - after
+          type: string
+        selector:
           type: string
         title:
           type: string

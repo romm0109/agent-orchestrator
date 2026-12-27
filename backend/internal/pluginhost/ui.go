@@ -9,8 +9,8 @@ import (
 )
 
 // PlaceSpec is one entry a plugin can list in uses.ui: a named place, or one of
-// the whole surfaces (a page, a panel, a settings section), which have no
-// positions.
+// the other surfaces (a page, a panel, a settings section, next to any element,
+// a floating box), which have no positions.
 type PlaceSpec struct {
 	Name string `json:"name"`
 	// Positions a part can take there. The first is the default.
@@ -18,6 +18,9 @@ type PlaceSpec struct {
 	// Sample is where `ao plugin test` pretends the part is.
 	Sample domain.PluginUIContext `json:"-"`
 }
+
+// maxSelectorBytes caps a CSS selector the app looks for on every change.
+const maxSelectorBytes = 1000
 
 const (
 	before      = "before"
@@ -43,6 +46,8 @@ var Places = []PlaceSpec{
 	{Name: "page", Positions: []string{}},
 	{Name: "panel", Positions: []string{}, Sample: sampleWorker},
 	{Name: "settings", Positions: []string{}},
+	{Name: "anywhere", Positions: []string{}, Sample: sampleWorker},
+	{Name: "floating", Positions: []string{}},
 	{Name: "sidebar.nav", Positions: []string{insideEnd}},
 	{Name: "sidebar.footer", Positions: []string{insideStart}},
 	{Name: "sidebar.project", Positions: []string{insideEnd}, Sample: sampleProject},
@@ -87,6 +92,9 @@ func ReadParts(uses domain.PluginUses, params json.RawMessage) ([]domain.PluginU
 		}
 		if _, known := Place(name); !known || !slices.Contains(uses.UI, name) {
 			return nil, &CallError{Code: "PLACE_NOT_ALLOWED", Message: fmt.Sprintf("%q is not in uses.ui in %s", name, ManifestFile)}
+		}
+		if (part.Kind == "anywhere") != (part.Selector != "") || len(part.Selector) > maxSelectorBytes {
+			return nil, &CallError{Code: "INVALID_INPUT", Message: fmt.Sprintf("part %q needs a selector of at most %d characters", part.ID, maxSelectorBytes)}
 		}
 	}
 	return in.Parts, nil

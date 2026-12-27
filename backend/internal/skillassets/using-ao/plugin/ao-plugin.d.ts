@@ -118,6 +118,13 @@ export interface Part {
 export interface Ui {
 	/** Adds to a named place. It is drawn once for each worker, card, message and so on. Adding the same id again replaces it. */
 	add<Name extends keyof Places>(part: { id: string; near: Name; position?: Places[Name]["position"]; render: Render<Places[Name]["context"]> }): Part;
+	/**
+	 * Adds next to anything a CSS selector finds, once for each. Needs "anywhere" in uses.ui.
+	 * Use a named place when there is one: this part disappears when the app's own layout changes.
+	 */
+	add(part: { id: string; nearElement: string; position?: "after" | "before" | "inside-start" | "inside-end"; render: Render }): Part;
+	/** Adds a box the user can drag, over every page. Needs "floating" in uses.ui. */
+	floating(part: { id: string; title: string; icon?: IconName; render: Render }): Part;
 	/** Adds a page with its own entry in the sidebar. Needs "page" in uses.ui. */
 	page(part: { id: string; title: string; icon?: IconName; render: Render }): Part;
 	/** Adds a tab to the panel beside each worker. Needs "panel" in uses.ui. */

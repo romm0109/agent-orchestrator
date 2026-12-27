@@ -16,9 +16,11 @@ type PluginUIContext struct {
 
 // PluginUIPart is one thing a plugin adds to the screen.
 type PluginUIPart struct {
-	ID       string `json:"id"`
-	Kind     string `json:"kind" enum:"place,page,panel,settings"`
-	Near     string `json:"near,omitempty" enum:"sidebar.nav,sidebar.footer,sidebar.project,sidebar.worker,page.header,board.column,board.card,worker.header,worker.panel,worker.pr,chat.message,chat.composer,settings.page"`
+	ID   string `json:"id"`
+	Kind string `json:"kind" enum:"place,anywhere,floating,page,panel,settings"`
+	Near string `json:"near,omitempty" enum:"sidebar.nav,sidebar.footer,sidebar.project,sidebar.worker,page.header,board.column,board.card,worker.header,worker.panel,worker.pr,chat.message,chat.composer,settings.page"`
+	// Selector is the CSS selector of what a part of kind "anywhere" is next to.
+	Selector string `json:"selector,omitempty"`
 	Position string `json:"position,omitempty" enum:"before,inside-start,inside-end,after"`
 	Title    string `json:"title,omitempty"`
 	Icon     string `json:"icon,omitempty"`

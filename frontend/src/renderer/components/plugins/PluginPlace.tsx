@@ -2,6 +2,7 @@ import { Component, type MouseEvent, type ReactNode, type SyntheticEvent, useMem
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, Plug, Settings2 } from "@/components/app-icons";
 import { type PlacedPart, type PluginContext, type PluginPlaceName, type PluginPlacePosition, turnPluginOff, usePlacedParts, usePluginDrawing, useStableContext } from "../../lib/plugin-ui";
+import { PLUGIN_PICK_PLACE, pluginPlaceCode, usePluginPicking } from "../../lib/plugin-picking";
 import { cn } from "../../lib/utils";
 import { useUiStore } from "../../stores/ui-store";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuTrigger } from "../ui/context-menu";
@@ -19,14 +20,20 @@ export function PluginPlace({ name, position, context, density = "inline", class
 	className?: string;
 }) {
 	const placed = usePlacedParts(name, position, context?.projectId);
-	if (!context || placed.length === 0) return null;
-	return <PlacedParts className={className} context={context} density={density} name={name} placed={placed} />;
+	const picking = usePluginPicking() === "pick";
+	if (!context || (placed.length === 0 && !picking)) return null;
+	return (
+		<>
+			{picking ? <span className="inline-flex max-w-full shrink-0 rounded-sm bg-primary px-1 text-xs text-primary-foreground" data-plugin-added="" {...{ [PLUGIN_PICK_PLACE]: pluginPlaceCode(name, position) }}><span className="truncate">{name}</span></span> : null}
+			{placed.length > 0 ? <PlacedParts className={className} context={context} density={density} name={name} placed={placed} /> : null}
+		</>
+	);
 }
 
 function PlacedParts({ name, placed, context, density, className }: { name: PluginPlaceName; placed: PlacedPart[]; context: PluginContext; density: PluginDensity; className?: string }) {
 	const stable = useStableContext(context);
 	return (
-		<div className={cn("flex min-w-0 max-w-full gap-1.5 empty:hidden", density === "row" ? "flex-col" : "flex-wrap items-center", className)} data-plugin-place={name}>
+		<div className={cn("flex min-w-0 max-w-full gap-1.5 empty:hidden", density === "row" ? "flex-col" : "flex-wrap items-center", className)} data-plugin-added="" data-plugin-place={name}>
 			{placed.map(({ plugin, part }) => (
 				<PluginPartView context={stable} density={density} key={`${plugin.id}/${part.id}`} name={plugin.name} part={part.id} plugin={plugin.id} />
 			))}

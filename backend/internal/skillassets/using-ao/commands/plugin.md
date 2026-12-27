@@ -148,6 +148,8 @@ Orchestrator, not on the phone, and not for Cloud workers or other computers.
 | `chat.message` | `ui.add` | Under each message of the user, and under each finished answer |
 | `chat.composer` | `ui.add` | Above the message box, or in its bottom row with `position: "inside-end"` |
 | `settings.page` | `ui.add` | The end of each settings page; `page` says which |
+| `anywhere` | `ui.add({ id, nearElement, position, render })` | Next to anything else. See [Anywhere else](#anywhere-else) |
+| `floating` | `ui.floating({ id, title, icon, render })` | A small box over every page that the user can drag and collapse |
 
 `render` gets where this copy is (`workerId`, `projectId`, `page` and so on) and
 returns what to show, or `null` for nothing there:
@@ -196,6 +198,34 @@ export default async (ao: Ao) => {
   everything it needs inside `html`, so it also works offline. Use the theme's
   CSS variables. In a card, set `body { background: var(--card) }`.
 - `ao plugin test` draws every part once with made-up workers and prints the result.
+
+### Anywhere else
+
+When no named place fits, `nearElement` takes a CSS selector. The part appears
+next to everything the selector finds, and follows as lists and pages change:
+
+```ts
+ui.add({
+  id: "owner",
+  nearElement: '[data-testid="board-session-card"]',
+  position: "before",
+  render: (c) => c.workerId && ui.text("Ask Sam", { size: "small", tone: "muted" }),
+})
+```
+
+- `position` is `after` (when you leave it out), `before`, `inside-start` or `inside-end`.
+- You can't see the user's screen, so don't guess a selector. These are safe:
+  `[data-session-row]` (a worker in the sidebar), `[data-testid="board-session-card"]`
+  (a card) and `[data-chat-message-id]` (a chat message). For anything else, ask the
+  user to open **Settings > Plugins > Pick a place** (it shows once a plugin is
+  added), click the thing, and paste the copied line here. It is a
+  named place when there is one.
+- `render` gets `workerId`, `projectId`, `messageId` and `page` when the app
+  knows them, so check before you use one.
+- A named place keeps working after updates. A selector can stop finding
+  anything; then the part is gone and Settings > Plugins says "Can't find its place".
+- Plugins can't add to a browser page, a terminal, an agent's own page, the
+  window's buttons, another plugin's part, or a Cloud or remote worker.
 
 ## Rules of the code
 

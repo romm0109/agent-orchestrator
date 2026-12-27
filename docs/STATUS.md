@@ -34,8 +34,8 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
 - User-written plugins (`ao plugin`): a TypeScript folder in `~/.ao/plugins`
   that runs in its own Node process once the user approved its exact code. This
   version has one event (`worker.started`), one action (`notify`), storage, a log
-  and UI in the desktop app: pages, panel tabs, settings and 13 named places. The
-  user manages plugins in Settings > Plugins or with `ao plugin`.
+  and UI in the desktop app: pages, panel tabs, settings, 13 named places, next to any other
+  element, and floating boxes. The user manages plugins in Settings > Plugins or with `ao plugin`.
 - Full session lifecycle over HTTP: list, get, spawn, kill, restore, rename,
   rollback, cleanup, send, activity, PR claim/list. Orchestrator routes
   (list/spawn/get) are wired too.
