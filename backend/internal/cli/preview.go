@@ -37,7 +37,13 @@ type previewServerStatusDTO struct {
 	Port          int       `json:"port,omitempty"`
 	StartedAt     time.Time `json:"startedAt,omitempty"`
 	Error         string    `json:"error,omitempty"`
-	Logs          []string  `json:"logs"`
+	Step          string    `json:"step,omitempty"`
+	Apps          []struct {
+		Name  string `json:"name"`
+		State string `json:"state"`
+		URL   string `json:"url,omitempty"`
+	} `json:"apps,omitempty"`
+	Logs []string `json:"logs"`
 }
 
 func newPreviewCommand(ctx *commandContext) *cobra.Command {
@@ -94,6 +100,16 @@ func newPreviewCommand(ctx *commandContext) *cobra.Command {
 				configuration = args[0]
 			}
 			status, err := ctx.startPreviewServer(cmd.Context(), configuration)
+			step := ""
+			for err == nil && status.State == "starting" && len(status.Apps) > 0 {
+				if status.Step != step {
+					step = status.Step
+					_, _ = fmt.Fprintln(cmd.ErrOrStderr(), step)
+				}
+				if err = waitDocker(cmd.Context()); err == nil {
+					status, err = ctx.previewServerStatus(cmd.Context())
+				}
+			}
 			if err != nil {
 				return err
 			}
@@ -250,6 +266,18 @@ func writePreviewServerStatus(out io.Writer, status previewServerStatusDTO, json
 	}
 	if _, err := fmt.Fprintln(out, summary); err != nil {
 		return err
+	}
+	if status.Step != "" {
+		if _, err := fmt.Fprintln(out, status.Step); err != nil {
+			return err
+		}
+	}
+	if len(status.Apps) > 1 {
+		for _, app := range status.Apps {
+			if _, err := fmt.Fprintln(out, app.Name, app.State, app.URL); err != nil {
+				return err
+			}
+		}
 	}
 	if status.Error != "" {
 		if _, err := fmt.Fprintln(out, "Error:", status.Error); err != nil {

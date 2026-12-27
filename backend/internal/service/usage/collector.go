@@ -78,6 +78,7 @@ type SourceRoots struct {
 	ClaudeProjects      string
 	CodexSessions       string
 	CodexArchived       string
+	DockerLogins        string
 	KimiHome            string
 	PiSessions          string
 	PiAgentSessions     string
@@ -127,6 +128,7 @@ func DefaultSourceRoots(ctx context.Context, dataDir string) (SourceRoots, error
 		ClaudeProjects:      filepath.Join(claudeHome, "projects"),
 		CodexSessions:       filepath.Join(codexHome, "sessions"),
 		CodexArchived:       filepath.Join(codexHome, "archived_sessions"),
+		DockerLogins:        filepath.Join(dataDir, "docker", "logins"),
 		KimiHome:            filepath.Join(dataDir, "kimi"),
 		PiSessions:          filepath.Join(dataDir, "pi", "sessions"),
 		PiAgentSessions:     filepath.Join(piFamilyAgentDir(home, "PI_CODING_AGENT_DIR", ".pi", "agent"), "sessions"),
@@ -1563,7 +1565,7 @@ func (c *Collector) reconcileBinding(ctx context.Context, binding domain.UsageBi
 	if binding.Harness == domain.HarnessCodex &&
 		binding.LastErrorCode == domain.UsageErrorSourceDiscoveryPending &&
 		targetState == domain.UsageBindingActive &&
-		!pathWithinRoot(ctx, path, c.roots.CodexSessions) {
+		!pathWithinRoots(ctx, path, c.codexSessionRoots()) {
 		lastErrorCode = domain.UsageErrorSourceDiscoveryPending
 	}
 	targetState, lastErrorCode, err = c.preserveCodexBudgetState(
@@ -2832,12 +2834,28 @@ func (c *Collector) validateSourceAttribution(
 	return nil
 }
 
+func (c *Collector) claudeProjectRoots() []string {
+	return append([]string{c.roots.ClaudeProjects}, c.dockerRoots("projects")...)
+}
+
+func (c *Collector) codexSessionRoots() []string {
+	return append([]string{c.roots.CodexSessions}, c.dockerRoots("sessions")...)
+}
+
+func (c *Collector) dockerRoots(folder string) []string {
+	if c.roots.DockerLogins == "" {
+		return nil
+	}
+	roots, _ := filepath.Glob(filepath.Join(c.roots.DockerLogins, "*", folder))
+	return roots
+}
+
 func (c *Collector) allowedRoots(harness domain.AgentHarness) []string {
 	switch harness {
 	case domain.HarnessClaudeCode:
-		return []string{c.roots.ClaudeProjects}
+		return c.claudeProjectRoots()
 	case domain.HarnessCodex:
-		return []string{c.roots.CodexSessions, c.roots.CodexArchived}
+		return append(c.codexSessionRoots(), c.roots.CodexArchived)
 	case domain.HarnessKimi:
 		return []string{c.roots.KimiHome}
 	case domain.HarnessPi, domain.HarnessOMP, domain.HarnessKimchi, domain.HarnessPrimeAgent, domain.HarnessDeepSeek:
@@ -2902,7 +2920,11 @@ func (c *Collector) codexDiscoveryStillPending(ctx context.Context, event, hookP
 	if strings.TrimSpace(discoveredPath) == "" {
 		return true
 	}
-	return event == "session-start" && !pathWithinRoot(ctx, discoveredPath, c.roots.CodexSessions)
+	return event == "session-start" && !pathWithinRoots(ctx, discoveredPath, c.codexSessionRoots())
+}
+
+func pathWithinRoots(ctx context.Context, path string, roots []string) bool {
+	return slices.ContainsFunc(roots, func(root string) bool { return pathWithinRoot(ctx, path, root) })
 }
 
 func pathWithinRoot(ctx context.Context, path, root string) bool {
@@ -2939,15 +2961,19 @@ func (c *Collector) discoverPath(ctx context.Context, harness domain.AgentHarnes
 		// Claude keeps the transcript in the workspace's project directory. Checking
 		// that file first avoids reading every project directory.
 		if resolved, err := filepath.EvalSymlinks(workspace); workspace != "" && err == nil {
-			path := filepath.Join(c.roots.ClaudeProjects, claudeProjectDirName(resolved), nativeID+".jsonl")
-			if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
-				return path, nil
+			for _, root := range c.claudeProjectRoots() {
+				path := filepath.Join(root, claudeProjectDirName(resolved), nativeID+".jsonl")
+				if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+					return path, nil
+				}
 			}
 		}
 		if direct {
 			return "", nil
 		}
-		patterns = []string{filepath.Join(c.roots.ClaudeProjects, "*", nativeID+".jsonl")}
+		for _, root := range c.claudeProjectRoots() {
+			patterns = append(patterns, filepath.Join(root, "*", nativeID+".jsonl"))
+		}
 	case domain.HarnessCodex:
 		return c.discoverCodexPath(ctx, nativeID, "")
 	case domain.HarnessKimi:
@@ -3353,9 +3379,9 @@ func (c *Collector) discoverCodexPath(ctx context.Context, nativeID, parentID st
 	if !nativeUsageIDPattern.MatchString(nativeID) {
 		return "", nil
 	}
-	patterns := []string{
-		filepath.Join(c.roots.CodexSessions, "*", "*", "*", "*"+nativeID+"*.jsonl"),
-		filepath.Join(c.roots.CodexArchived, "*"+nativeID+"*.jsonl"),
+	patterns := []string{filepath.Join(c.roots.CodexArchived, "*"+nativeID+"*.jsonl")}
+	for _, root := range c.codexSessionRoots() {
+		patterns = append(patterns, filepath.Join(root, "*", "*", "*", "*"+nativeID+"*.jsonl"))
 	}
 	type candidate struct {
 		path string

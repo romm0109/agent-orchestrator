@@ -1136,7 +1136,7 @@ func (m *Manager) preflightInterfaceTarget(
 // unauthorized in the exact launch environment. An inconclusive probe passes.
 func (m *Manager) preflightLaunchAuth(ctx context.Context, agent ports.Agent, rec domain.SessionRecord, env map[string]string) error {
 	validator, ok := agent.(ports.AgentLaunchAuthValidator)
-	if !ok {
+	if !ok || m.usesDocker(rec.ID) {
 		return nil
 	}
 	status, authErr := validator.ValidateLaunchAuth(ctx, rec.Metadata.WorkspacePath, env)

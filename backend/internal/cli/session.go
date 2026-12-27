@@ -111,6 +111,8 @@ type sessionDTO struct {
 	LastTurnError string `json:"lastTurnError,omitempty"`
 	// WorkerQueue is set while the project's worker limit holds the session.
 	WorkerQueue *workerQueueDTO `json:"workerQueue,omitempty"`
+	// Docker is set while the container of a Docker worker does not run.
+	Docker *dockerWaitDTO `json:"docker,omitempty"`
 }
 
 type sessionArtifactDTO struct {
@@ -273,6 +275,7 @@ type sessionListEntry struct {
 	ProvisionError string          `json:"provisionError,omitempty"`
 	LastTurnError  string          `json:"lastTurnError,omitempty"`
 	WorkerQueue    *workerQueueDTO `json:"workerQueue,omitempty"`
+	Docker         *dockerWaitDTO  `json:"docker,omitempty"`
 }
 
 type sessionListPR struct {
@@ -1472,6 +1475,7 @@ func sessionListEntries(sessions []sessionDTO, summaries map[string][]sessionPRS
 			ProvisionError: sess.ProvisionError,
 			LastTurnError:  sess.LastTurnError,
 			WorkerQueue:    sess.WorkerQueue,
+			Docker:         sess.Docker,
 		})
 	}
 	return entries
@@ -1629,6 +1633,9 @@ func sessionActivityLabel(sess sessionDTO) string {
 	if sess.ProvisionState == "failed" {
 		return "start failed"
 	}
+	if sess.Docker.waiting() && !sess.IsTerminated {
+		return "waiting (" + sess.Docker.Reason + ")"
+	}
 	if sess.WorkerQueue != nil && !sess.IsTerminated && sess.Activity.State == "idle" {
 		return fmt.Sprintf("waiting (%d)", sess.WorkerQueue.Position)
 	}
@@ -1702,6 +1709,10 @@ func writeSessionDetails(cmd *cobra.Command, sess sessionDTO, report *sessionRep
 		}
 		waiting = fmt.Sprintf("for a worker place %s, number %d in line", what, queue.Position)
 	}
+	container := ""
+	if sess.Docker != nil {
+		container = strings.TrimSuffix(fmt.Sprintf("%s (%s): %s", sess.Docker.State, sess.Docker.Reason, sess.Docker.Message), ": ")
+	}
 	fields := [][2]string{
 		{"id", sess.ID},
 		{"project", sess.ProjectID},
@@ -1710,6 +1721,7 @@ func writeSessionDetails(cmd *cobra.Command, sess sessionDTO, report *sessionRep
 		{"status", sess.Status},
 		{"activity", sess.Activity.State},
 		{"waiting", waiting},
+		{"container", container},
 		{"start failed", startFailure},
 		{"last turn failed", readableTurnError(sess.LastTurnError)},
 		{"harness", sess.Harness},

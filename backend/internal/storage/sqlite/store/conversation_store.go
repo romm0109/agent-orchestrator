@@ -2178,6 +2178,30 @@ func (s *Store) SettleOrphanedTurns(ctx context.Context, session domain.SessionI
 	return nil
 }
 
+// SettleStoppedTurns ends what a provider left running when its container stopped. Queued messages stay for its next start.
+func (s *Store) SettleStoppedTurns(ctx context.Context, session domain.SessionID, conversationID string, now time.Time) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	return s.inTx(ctx, "settle the turns of a stopped container", func(q *gen.Queries) error {
+		if err := q.FailOrphanedConversationActivities(ctx, gen.FailOrphanedConversationActivitiesParams{
+			UpdatedAt: now, HandledBySessionID: session,
+		}); err != nil {
+			return errors.Errorf("settle orphaned activities for %s: %w", session, err)
+		}
+		if err := q.SettleOrphanedConversationTurns(ctx, gen.SettleOrphanedConversationTurnsParams{
+			CompletedAt: sql.NullTime{Time: now, Valid: true}, HandledBySessionID: session, HeldConversationID: conversationID,
+		}); err != nil {
+			return errors.Errorf("settle orphaned turns for %s: %w", session, err)
+		}
+		if err := q.FailPendingConversationRequestsForSession(ctx, gen.FailPendingConversationRequestsForSessionParams{
+			UpdatedAt: now, TargetConversationID: conversationID, HandledBySessionID: session,
+		}); err != nil {
+			return errors.Errorf("fail pending requests for %s: %w", session, err)
+		}
+		return nil
+	})
+}
+
 // The failure records the hold. Inferring one from history here would undo a
 // release or inherit the previous provider's failure after a switch.
 func heldQueueForSettlement(ctx context.Context, q *gen.Queries, conversationID string, now time.Time) (string, error) {

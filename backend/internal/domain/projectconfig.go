@@ -144,6 +144,9 @@ type ProjectConfig struct {
 	// 0 is no limit. The orchestrator and reviewers are not counted.
 	MaxWorkers int `json:"maxWorkers,omitempty"`
 
+	// DockerMode starts each new worker in its own container unless its task asks for a worktree. Off by default.
+	DockerMode bool `json:"dockerMode,omitempty"`
+
 	// Routines wake a V2 orchestrator on a schedule.
 	Routines []OrchestratorRoutine `json:"routines,omitempty"`
 

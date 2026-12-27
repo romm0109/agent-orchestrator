@@ -160,15 +160,19 @@ func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func()) ports.Cha
 			if walled {
 				probeDir = os.TempDir()
 			}
+			docker := box.DockerRoot(cfg.WorkspacePath) != ""
 			authStarted := time.Now()
-			if err := validateClaudeLaunchAuth(ctx, plugin, probeDir, cfg.Env, log); err != nil {
-				return acpdriver.Launch{}, err
+			// Claude Code on this computer must not renew the login its containers share.
+			if !docker {
+				if err := validateClaudeLaunchAuth(ctx, plugin, probeDir, cfg.Env, log); err != nil {
+					return acpdriver.Launch{}, err
+				}
 			}
 			authDuration := time.Since(authStarted)
 			var models []ports.AgentModelInfo
 			configuredOnly := false
 			modelsStarted := time.Now()
-			if _, preserve := claudeACPModelConfig(cfg.Env); !preserve {
+			if _, preserve := claudeACPModelConfig(cfg.Env); !preserve && !docker {
 				var modelErr error
 				modelCtx, cancel := context.WithTimeout(ctx, agentcreds.DefaultTimeout)
 				models, modelErr = claudecode.ProviderModels(modelCtx, claudeBinary, probeDir, cfg.Env)
@@ -194,7 +198,7 @@ func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func()) ports.Cha
 				selected = models[0].ID
 			}
 			env := claudeACPLaunchEnv(cfg.Env, claudeBinary, selected, models)
-			share := !walled && runtimeLaunch.sharedEntry != "" && sharesClaudeHost(cfg, env)
+			share := !walled && !docker && runtimeLaunch.sharedEntry != "" && sharesClaudeHost(cfg, env)
 			if share {
 				runtimeLaunch.args = []string{runtimeLaunch.sharedEntry}
 			}
@@ -787,6 +791,12 @@ func SandboxLauncher(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	return []string{launch.command, script}, nil
+}
+
+// RuntimeDir returns the folder of the packaged runtime.
+func RuntimeDir(ctx context.Context) (string, error) {
+	launch, err := resolveRuntime(ctx)
+	return launch.dir, err
 }
 
 func runtimeDirectoryBesideExecutable() string {

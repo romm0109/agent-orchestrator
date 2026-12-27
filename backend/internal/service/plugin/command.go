@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/box"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/pluginhost"
@@ -90,6 +91,13 @@ func (s *Service) runCommand(ctx context.Context, id domain.SessionID, in plugin
 	runCtx, cancel := context.WithTimeout(ctx, in.Limit())
 	defer cancel()
 	cmd := shellCommand(runCtx, in.Command)
+	if box.DockerRoot(dir) != "" {
+		argv, err := box.Enter(runCtx, dir, cmd.Args, env)
+		if err != nil {
+			return result, &pluginhost.CallError{Code: "COMMAND_NOT_STARTED", Message: "the worker's container could not start: " + err.Error()}
+		}
+		cmd = aoprocess.CommandContext(runCtx, argv[0], argv[1:]...)
+	}
 	aoprocess.ConfigureTreeCancellation(cmd)
 	cmd.WaitDelay = commandCleanup
 	cmd.Dir, cmd.Env = dir, env

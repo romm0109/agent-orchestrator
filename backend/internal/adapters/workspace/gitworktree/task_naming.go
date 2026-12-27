@@ -32,7 +32,7 @@ func (w *Workspace) RenameTaskBranch(ctx context.Context, info ports.WorkspacePr
 		if err != nil {
 			return info, err
 		}
-		if box.Root(repo.Path) != "" {
+		if box.PrivateRepo(repo.Path) != "" && len(repos) == 1 {
 			walledProject, err = w.repoPath(info.Root.ProjectID)
 			if err != nil {
 				return info, err
@@ -177,8 +177,8 @@ func (w *Workspace) moveBranches(ctx context.Context, moves []branchMove) (int, 
 	defer cancel()
 	for i, mv := range moves {
 		dir := mv.path
-		if root := box.Root(dir); root != "" {
-			dir = box.Repo(root)
+		if private := box.PrivateRepo(dir); private != "" {
+			dir = private
 		}
 		if _, err := w.run(ctx, w.binary, "-C", dir, "branch", "-m", "--", mv.from, mv.to); err != nil {
 			return i, err

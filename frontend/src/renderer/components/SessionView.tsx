@@ -34,6 +34,7 @@ import { cloudFileAnnotationOpen, fileAnnotationRange } from "../lib/file-annota
 import { BrowserPanelView, useBrowserAnnotationQueue } from "./BrowserPanel";
 import { CenterPane } from "./CenterPane";
 import { WorkerQueueNotice } from "./WorkerQueueNotice";
+import { DockerNotice } from "./DockerWorker";
 import { MoveBanner, Row as BannerRow } from "./MoveBanner";
 import { CloudMark } from "./CloudMark";
 import { AgentAvatar } from "./AgentAvatar";
@@ -3956,6 +3957,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 						<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden" data-slot="session-panel-body">
 						{session ? <MoveBanner session={session} /> : null}
 						<WorkerQueueNotice session={session} />
+						<DockerNotice session={session} />
 						{session?.cloudOrigin && sessionIsActive(session) ? (
 							<BannerRow icon={<CloudMark />} title={t(session.cloudOrigin.walled ? "session.cloudOrigin.walled" : "session.cloudOrigin.full", { project: session.cloudOrigin.projectName })}>
 								<Button size="sm" variant="secondary" onClick={() => terminateSession.mutate(session)}>{t("remote.stopSession")}</Button>

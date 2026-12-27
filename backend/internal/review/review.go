@@ -460,6 +460,9 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 	if box.Root(worker.Metadata.WorkspacePath) != "" {
 		return TriggerResult{}, errors.Errorf("%w: %w", ErrInvalid, ports.ErrWalledUnsupported)
 	}
+	if box.DockerRoot(worker.Metadata.WorkspacePath) != "" {
+		return TriggerResult{}, errors.Errorf("%w: %w", ErrInvalid, ports.ErrDockerUnsupported)
+	}
 
 	trackedPRs, err := e.prs.ListPRsBySession(ctx, workerID)
 	if err != nil {

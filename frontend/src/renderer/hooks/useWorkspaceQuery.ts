@@ -159,6 +159,8 @@ export function toWorkspaceSession(
 		statusReadiness,
 		provisionState: session.provisionState,
 		workerQueue: session.workerQueue,
+		runsInDocker: session.runsInDocker,
+		docker: session.docker,
 		...(typeof session.workspacePublished === "boolean" ? { workspacePublished: session.workspacePublished } : {}),
 		provisionError: session.provisionError || undefined,
 		provisionSteps: session.provisionSteps?.map((step) => ({
@@ -296,6 +298,8 @@ export function toLocalWorkspaceSession(
 		displayStatus: session.displayStatus || undefined,
 		provisionState: session.provisionState,
 		workerQueue: session.workerQueue,
+		runsInDocker: session.runsInDocker,
+		docker: session.docker,
 		...(typeof session.workspacePublished === "boolean" ? { workspacePublished: session.workspacePublished } : {}),
 		provisionError: session.provisionError || undefined,
 		provisionSteps: session.provisionSteps?.map((step) => ({

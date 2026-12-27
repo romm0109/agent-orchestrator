@@ -414,6 +414,10 @@ func newRootCommand(deps Deps) (*cobra.Command, *commandContext) {
 	root.AddCommand(newHooksCommand(ctx))
 	root.AddCommand(newAgentProcessCommand(ctx))
 	root.AddCommand(newChatHostCommand())
+	root.AddCommand(newContainerExecCommand())
+	root.AddCommand(newContainerBridgeCommand())
+	root.AddCommand(newContainerForwardCommand())
+	root.AddCommand(newContainerCheckCommand())
 	root.AddCommand(newUnrealProviderCommand())
 	root.AddCommand(newChatBridgeCommand())
 	root.AddCommand(newLaunchCommand(ctx))
@@ -430,6 +434,7 @@ func newRootCommand(deps Deps) (*cobra.Command, *commandContext) {
 	root.AddCommand(newPRCommand(ctx))
 	root.AddCommand(newReviewCommand(ctx))
 	root.AddCommand(newReviewerCommand(ctx))
+	root.AddCommand(newDockerCommand(ctx))
 	root.AddCommand(newAutomationCommand(ctx))
 	root.AddCommand(newConnectorCommand(ctx))
 	root.AddCommand(newSearchCommand(ctx))
@@ -481,7 +486,7 @@ func shouldEmitCLIInvocation(cmd *cobra.Command) bool {
 	// "ao completion"/"ao help" are shell setup and self-documentation.
 	// "ao pty-host", "ao browser-host", "ao agent-process", and "ao mcp" are internal runtime
 	// processes. None reflect user activity.
-	case "ao triage", "ao daemon", "ao start", "ao serve", "ao completion", "ao help", "ao pty-host", "ao chat-host", "ao browser-host", "ao unreal-provider", "ao chat-bridge", "ao codex-login", "ao claude-login", "ao opencode-v2-auth", "ao agent-process", "ao agent-process supervise", "ao mcp":
+	case "ao triage", "ao daemon", "ao start", "ao serve", "ao completion", "ao help", "ao pty-host", "ao chat-host", "ao container-exec", "ao container-bridge", "ao container-forward", "ao container-check", "ao browser-host", "ao unreal-provider", "ao chat-bridge", "ao codex-login", "ao claude-login", "ao opencode-v2-auth", "ao agent-process", "ao agent-process supervise", "ao mcp":
 		return false
 	default:
 		return true

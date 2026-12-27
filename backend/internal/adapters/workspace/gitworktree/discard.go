@@ -49,9 +49,9 @@ func (w *Workspace) discard(path string) (string, bool) {
 	base := filepath.Base(path)
 	for i := range 100 {
 		candidate := filepath.Join(root, fmt.Sprintf("%s-%d-%d", base, time.Now().UnixNano(), i))
-		if box.Root(path) != "" {
-			// Still in the wall, for the git status that runs after the move.
-			parent := filepath.Join(w.managedRoot, box.Dir, fmt.Sprintf("%s-%d-%d", discardedDirName, time.Now().UnixNano(), i))
+		if kind := privateDir(path); kind != "" {
+			// Still in the wall or among the Docker clones, for the git status that runs after the move.
+			parent := filepath.Join(w.managedRoot, kind, fmt.Sprintf("%s-%d-%d", discardedDirName, time.Now().UnixNano(), i))
 			if err := os.MkdirAll(parent, 0o750); err != nil {
 				return "", false
 			}
@@ -85,9 +85,19 @@ func (w *Workspace) undiscard(discarded, path string) {
 	removeWalledTrash(discarded)
 }
 
-// removeWalledTrash removes the emptied folder that held a discarded walled worktree.
+func privateDir(path string) string {
+	switch {
+	case box.Root(path) != "":
+		return box.Dir
+	case box.DockerRoot(path) != "":
+		return box.DockerDir
+	}
+	return ""
+}
+
+// removeWalledTrash removes the emptied folder that held a discarded walled or Docker worktree.
 func removeWalledTrash(discarded string) {
-	if box.Root(discarded) != "" {
+	if privateDir(discarded) != "" {
 		_ = os.Remove(filepath.Dir(discarded))
 	}
 }
@@ -112,9 +122,11 @@ func (w *Workspace) removeInBackground(path string) {
 // A daemon that exits (or is killed) mid-removal would otherwise leak the
 // directory forever: nothing else ever looks at this path again.
 func (w *Workspace) sweepDiscarded() {
-	walled, _ := filepath.Glob(filepath.Join(w.managedRoot, box.Dir, discardedDirName+"-*"))
-	for _, path := range walled {
-		w.removeInBackground(path)
+	for _, kind := range []string{box.Dir, box.DockerDir} {
+		private, _ := filepath.Glob(filepath.Join(w.managedRoot, kind, discardedDirName+"-*"))
+		for _, path := range private {
+			w.removeInBackground(path)
+		}
 	}
 	entries, err := os.ReadDir(w.discardedRoot())
 	if err != nil {

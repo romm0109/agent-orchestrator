@@ -34,6 +34,7 @@ boundaries.
 - [Observation loops](#observation-loops)
 - [HTTP layer](#http-layer)
 - [Terminal multiplexing](#terminal-multiplexing)
+- [Docker mode](#docker-mode)
 - [Browser runtime bridge](#browser-runtime-bridge)
 
 ---
@@ -1352,6 +1353,103 @@ sequenceDiagram
     WS->>Mux: Detach
     Mux->>Runtime: Close attachment stream
 ```
+
+## Docker mode
+
+`ao spawn --docker` gives one worker its own container, and
+`dockerMode` in a project's config makes that its new workers' default. It is off
+by default, and nothing below runs without it.
+
+- **Clone.** The worker's files are in
+  `<data dir>/worktrees/.orchestrator-docker/<project>/<session>`, a checkout of a
+  repository of its own in `.orchestrator-docker-state/<session>/repos`. The
+  container mounts both at the same paths, so paths mean the same on both sides.
+  Files that a project links into worktrees are copied instead. Removal follows
+  the worktree rules: a clone with uncommitted changes stays. Its commits stay in
+  the session's repository even after the clone is removed.
+- **Where programs run.** The path is the switch. `box.Enter` turns the command of
+  any program started inside a Docker clone (agent, terminal, setup or plugin command) into
+  `ao container-exec`, which enters the container. The daemon's own git runs on
+  the computer, with hooks and `core.fsmonitor` off for these clones.
+- **Agents.** `recipes` in `internal/adapters/container/docker/agents.go` says for
+  each agent how its Linux version is installed, which settings and login files it
+  needs, and which folders of the data dir it uses. `ao docker agents sync`
+  (`sync.go`) builds each installed agent's image, copies those files, starts the
+  agent in a container that is then removed, and saves the result in
+  `<data dir>/docker/agents.json`. The first project that turns Docker mode on
+  starts the first sync. `POST /docker/agents/{agent}/sign-in/terminal` opens a
+  hidden terminal that runs `ao docker agents login`. A spawn is refused with
+  `DOCKER_AGENT_NOT_READY` and the reason when the agent is not ready.
+- **Engine.** `internal/adapters/container/docker` builds one image per agent
+  version, starts and removes containers, and copies logins. Session Manager
+  reaches it through its `DockerEngine` interface.
+- **Logins.** `logins.go` keeps one copy per agent account in
+  `<data dir>/docker/logins`, shared by every container of that account. Before a
+  container starts, the computer's login replaces the copy only when it changed
+  and is newer. Orchestrator never writes the computer's own login. The GitHub
+  token is copied too; SSH keys never are, and git uses HTTPS. Claude Code and
+  Codex have one configuration folder; every other agent gets a home folder with
+  only its own files (`homes.go`), mounted where the user's home is so that paths
+  in settings stay valid. Containers can write to these copies, so the daemon
+  writes them through `os.Root` and never follows a link out of them. On macOS,
+  `keychain.go` reads the logins that agents keep in the Keychain and writes them
+  in the file that the Linux version reads.
+- **Reaching the daemon.** `internal/containerlink` carries HTTP/2 over the pipes
+  of a `docker exec` command. `ao` in the container connects to the container's
+  own loopback port 43117, and the daemon opens no other listener. The link
+  reconnects after a daemon restart.
+- **Project setup.** `domain.DockerSetup` says what to install and how to run the
+  project's apps, services, sample data and tests. `internal/service/dockersetup`
+  keeps the approved and the proposed one in the `docker_setup` table. Containers
+  run only the approved one, and the approve route refuses agents and every request
+  that arrives over a container's link. Unknown fields are refused, so a setup
+  cannot ask for a mount, a privilege or Docker.
+- **Try-out.** Session Manager makes a clone like a new worker's under a
+  `docker-try-` id. The engine runs the whole setup in it without logins or a link
+  to the daemon, then removes everything.
+- **Setup in a container.** Packages and tools become an image on top of the
+  agent's. A container keeps the version it was made with, in
+  `.orchestrator-docker-state/<session>/setup.json`, until it is next started.
+  `folders` are volumes over the clone.
+- **Services** are containers that share the worker's network, so they answer at
+  its `localhost`. Their data is in volumes of that session, and so is the mark
+  that the sample data is loaded. They start with the apps or `ao docker services`,
+  never with the worker.
+- **Apps** run in the worker's container and are found again by process id and
+  start time, so a daemon restart does not lose them. Each has a port that Docker
+  picks on `127.0.0.1`; `ao container-forward` joins it to the app, also when the app
+  listens on loopback only. `previewserver` hands Docker sessions to the engine.
+- **When containers run.** `session_manager/docker_wait.go` holds these rules, and
+  `RunDockerWatch` applies them every few seconds. A worker's container starts
+  with its agent. After 15 minutes without work it stops the agent, then the
+  container and its services, unless the browser panel shows one of the worker's
+  apps or something else started in it lately. The next
+  message, or any program started in the clone, starts it again. A full quit stops
+  the containers too. The session keeps its conversation, clone and data.
+- **Waiting.** A worker whose container cannot run gets a row in `docker_wait`:
+  `docker` (Docker is not running), `setup` (the approved setup does not build),
+  `disk` (under 5 GB free), `memory` (its agent ran out of memory) or `idle`. The
+  row also says how the worker continues. Every start of a Docker worker goes
+  through the durable worker queue, so a waiting one starts by itself, also after
+  a restart of the daemon. Messages stay queued until then. Orchestrator tries to
+  open the Docker app once, and sends one `docker_waiting` notification for each
+  outage or broken setup, not one per worker. A worker never moves to a worktree
+  by itself: `POST /sessions/{id}/docker-worktree` does that, for the user only and
+  only before its first start. The session's `docker` field is made from the row
+  at read time.
+- **When Docker stops.** A container that is gone is a fact only when Docker
+  answers. When it does not, workers are shown as waiting and nothing ends them.
+  A turn that was cut off is continued afterwards, as after a quit.
+- **Clean-up.** Closing a worker removes its container and data. Hourly, and when
+  Docker comes back, the daemon removes those of sessions it no longer knows, only
+  with its own data-folder label. `ao docker clean` also removes unused images, old
+  Linux copies of Orchestrator and, with `--logins`, the copied credentials. Agents
+  keep conversations in the same folder, so only the credential file goes. No
+  clean-up touches a clone.
+- **Network.** All containers are on one bridge network where containers cannot
+  reach each other.
+- **Codex's sandbox** cannot start in a container, so the container replaces it.
+  Codex's read-only mode still asks before edits and commands it does not trust.
 
 ## Browser runtime bridge
 

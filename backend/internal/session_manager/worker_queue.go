@@ -167,13 +167,13 @@ func (m *Manager) grantWorkerPlace(id domain.SessionID, project domain.ProjectID
 	m.places.grants[id] = &workerGrant{project: project, at: now, until: now.Add(grace), inFlight: grace == 0}
 }
 
-func projectHasWaiting(ctx context.Context, store workerQueueStore, project domain.ProjectID) (bool, error) {
+func (m *Manager) projectHasWaiting(ctx context.Context, store workerQueueStore, project domain.ProjectID) (bool, error) {
 	items, err := store.ListWorkerQueue(ctx)
 	if err != nil {
 		return false, err
 	}
 	for _, item := range items {
-		if item.ProjectID == project {
+		if item.ProjectID == project && !m.dockerStartHeld(ctx, item.SessionID) {
 			return true, nil
 		}
 	}
@@ -182,7 +182,7 @@ func projectHasWaiting(ctx context.Context, store workerQueueStore, project doma
 
 // workerPlaceOpen requires places.mu. New work goes after everything waiting and after pending resumes.
 func (m *Manager) workerPlaceOpen(ctx context.Context, store workerQueueStore, project domain.ProjectID, limit int) (bool, error) {
-	if waiting, err := projectHasWaiting(ctx, store, project); err != nil || waiting {
+	if waiting, err := m.projectHasWaiting(ctx, store, project); err != nil || waiting {
 		return false, err
 	}
 	free, busy, err := m.freeWorkerPlaces(ctx, store, project, limit)
@@ -198,16 +198,18 @@ type workerStartPlace struct {
 	id      domain.SessionID
 }
 
+// canQueueStart is false for starts that continue existing work.
+func (m *Manager) canQueueStart(cfg ports.SpawnConfig) bool {
+	_, ok := m.store.(workerQueueStore)
+	return ok && cfg.Kind == domain.KindWorker && cfg.ProjectID != "" && cfg.Fork == nil && cfg.Transfer == nil && cfg.BeforeStart == nil
+}
+
 // admitWorkerStart returns a nil place with hold false when no limit applies.
 func (m *Manager) admitWorkerStart(ctx context.Context, cfg ports.SpawnConfig, limit int) (place *workerStartPlace, hold bool, err error) {
-	// These continue existing work.
-	if limit <= 0 || cfg.Kind != domain.KindWorker || cfg.ProjectID == "" || cfg.Fork != nil || cfg.Transfer != nil || cfg.BeforeStart != nil {
+	if limit <= 0 || !m.canQueueStart(cfg) {
 		return nil, false, nil
 	}
-	store, ok := m.store.(workerQueueStore)
-	if !ok {
-		return nil, false, nil
-	}
+	store, _ := m.store.(workerQueueStore)
 	m.places.mu.Lock()
 	defer m.places.mu.Unlock()
 	open, err := m.workerPlaceOpen(ctx, store, cfg.ProjectID, limit)
@@ -294,7 +296,7 @@ func (m *Manager) holdWorkerStart(ctx context.Context, cfg ports.SpawnConfig, re
 	}); err != nil {
 		return err
 	}
-	m.logger.Info("worker limit reached; the new worker waits", "sessionID", rec.ID, "project", rec.ProjectID)
+	m.logger.Info("the new worker's start is queued", "sessionID", rec.ID, "project", rec.ProjectID)
 	m.wakeWorkerQueue()
 	return nil
 }
@@ -551,6 +553,9 @@ func (m *Manager) claimQueuedPlace(ctx context.Context, store workerQueueStore, 
 	if err != nil || !found {
 		return false, err
 	}
+	if item.Kind == domain.WorkerQueueStart && m.dockerStartHeld(ctx, item.SessionID) {
+		return false, nil
+	}
 	m.places.mu.Lock()
 	defer m.places.mu.Unlock()
 	if grant := m.places.grants[item.SessionID]; grant != nil && grant.inFlight {
@@ -654,6 +659,9 @@ func (m *Manager) settleQueuedStart(ctx context.Context, rec domain.SessionRecor
 		return
 	}
 	ready := state == domain.SessionProvisionReady
+	if ready && m.usesDocker(rec.ID) {
+		m.endDockerWait(ctx, rec.ID)
+	}
 	_, limit, limitErr := m.workerLimit(ctx, rec.ProjectID)
 	m.places.mu.Lock()
 	defer m.places.mu.Unlock()

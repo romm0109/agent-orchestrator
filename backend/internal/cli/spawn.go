@@ -43,6 +43,8 @@ type spawnOptions struct {
 	review           bool
 	skipAgentCheck   bool
 	temporaryBrowser bool
+	docker           bool
+	worktree         bool
 	json             bool
 	trackerProvider  string
 	// removedRepo catches the removed --repo flag, so using it is a clear
@@ -72,6 +74,8 @@ type spawnRequest struct {
 	DisplayNameExplicit bool   `json:"displayNameExplicit,omitempty"`
 	TerminateOnPRMerge  *bool  `json:"terminateOnPrMerge,omitempty"`
 	BrowserTemporary    bool   `json:"browserTemporary,omitempty"`
+	Docker              bool   `json:"docker,omitempty"`
+	Worktree            bool   `json:"worktree,omitempty"`
 	// Async publishes a Chat session as starting, with its prompt queued, before
 	// the worktree and agent are up, as the desktop's new task does. The CLI
 	// then waits for the start to settle so failures still reach the caller.
@@ -88,6 +92,7 @@ type spawnedSession struct {
 	IsTerminated   bool   `json:"isTerminated,omitempty"`
 	// WorkerQueue is set while the project's worker limit holds the session.
 	WorkerQueue *workerQueueDTO `json:"workerQueue,omitempty"`
+	Docker      *dockerWaitDTO  `json:"docker,omitempty"`
 }
 
 // workerQueueDTO mirrors domain.WorkerQueueStatus.
@@ -228,6 +233,8 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 				DisplayName:         name,
 				DisplayNameExplicit: true,
 				BrowserTemporary:    opts.temporaryBrowser,
+				Docker:              opts.docker,
+				Worktree:            opts.worktree,
 				Async:               !opts.standalone,
 			}
 			var res spawnResult
@@ -291,6 +298,10 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 			if _, err := fmt.Fprintf(out, "spawned session %s %q (%s)%s%s\n", res.Session.ID, displayName, res.Session.Status, claimLabel, promptSize); err != nil {
 				return err
 			}
+			if res.Session.Docker.waiting() {
+				_, err := fmt.Fprintf(out, "it waits: %s\n", res.Session.Docker.Message)
+				return err
+			}
 			if queue := res.Session.WorkerQueue; queue != nil {
 				_, err := fmt.Fprintf(out, "it waits for a worker place (number %d in line) and starts on its own\n", queue.Position)
 				return err
@@ -332,6 +343,9 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 	f.StringVar(&opts.claimPR, "claim-pr", "", "Claim PR ownership metadata only for the spawned session; does not check out the PR branch")
 	f.BoolVar(&opts.noTakeover, "no-takeover", false, "Refuse if another active session owns the claimed PR (requires --claim-pr)")
 	f.BoolVar(&opts.review, "review", false, "Claim the PR to review it, not work on it: start with automatic CI and review-comment fixing and native auto-review off; implies --no-takeover (requires --claim-pr)")
+	f.BoolVar(&opts.docker, "docker", false, "Run the worker in its own Docker container, with its own clone of the project and a copy of the agent's settings and login. Prepare agents with ao docker agents sync")
+	f.BoolVar(&opts.worktree, "worktree", false, "Run the worker in a worktree on this computer, in a project that uses Docker mode")
+	cmd.MarkFlagsMutuallyExclusive("docker", "worktree")
 	f.BoolVar(&opts.temporaryBrowser, "temporary-browser", false, "Start the session's browser signed out and separate from every other session; its data is cleared when the session ends")
 	f.BoolVar(&opts.skipAgentCheck, "skip-agent-check", false, "Skip CLI readiness warnings (the daemon still validates launch readiness)")
 	ctx.bindJSON(cmd, &opts.json)
@@ -347,7 +361,7 @@ var spawnStartPollInterval = 500 * time.Millisecond
 // returnQueued, a session its project's worker limit holds is returned waiting.
 func (c *commandContext) awaitSpawnStart(ctx context.Context, sess spawnedSession, returnQueued bool) (spawnedSession, error) {
 	for sess.ProvisionState == "provisioning" && !sess.IsTerminated {
-		if returnQueued && sess.WorkerQueue != nil {
+		if returnQueued && (sess.WorkerQueue != nil || sess.Docker.waiting()) {
 			return sess, nil
 		}
 		select {

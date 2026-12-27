@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/box"
 	"github.com/aoagents/agent-orchestrator/backend/internal/cdc"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/pluginhost"
@@ -463,5 +464,31 @@ func TestCrashContinuesFromLastSavedStep(t *testing.T) {
 	waitForWorkflow(t, s, worker.ID, "asks after the crash", at(2, domain.PluginStepWaiting))
 	if data, _ := os.ReadFile(filepath.Join(worker.Metadata.WorkspacePath, "runs")); strings.Count(string(data), "run") != 1 {
 		t.Fatalf("a finished step ran again: %q", data)
+	}
+}
+
+func TestCommandForADockerWorkerNeverRunsOutsideItsContainer(t *testing.T) {
+	w := newWorld(t)
+	s := w.start(t)
+	worker := w.addWorker(t, "Fix login")
+	worker.Metadata.WorkspacePath = filepath.Join(t.TempDir(), box.DockerDir, "app", string(worker.ID))
+	if err := errors.Join(os.MkdirAll(worker.Metadata.WorkspacePath, 0o750), w.store.UpdateSession(t.Context(), worker)); err != nil {
+		t.Fatal(err)
+	}
+	box.UseDocker(func(context.Context, string, string, []string, []string) ([]string, error) {
+		return []string{"/bin/echo", "in the container"}, nil
+	})
+	in := pluginhost.RunInput{Command: "touch escaped", TimeoutMinutes: 1}
+	if result, err := s.runCommand(t.Context(), worker.ID, in); err != nil || result.Output != "in the container\n" {
+		t.Errorf("result = %+v, %v", result, err)
+	}
+	box.UseDocker(func(context.Context, string, string, []string, []string) ([]string, error) {
+		return nil, ports.ErrDockerUnavailable
+	})
+	if _, err := s.runCommand(t.Context(), worker.ID, in); err == nil {
+		t.Error("the command ran without its container")
+	}
+	if _, err := os.Stat(filepath.Join(worker.Metadata.WorkspacePath, "escaped")); err == nil {
+		t.Error("the command ran on the computer")
 	}
 }

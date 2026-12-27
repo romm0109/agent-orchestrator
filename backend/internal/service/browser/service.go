@@ -5,6 +5,7 @@ package browser
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"strings"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
@@ -54,6 +55,8 @@ type Service struct {
 
 	remote RemoteBrowser
 	lender Lender
+
+	containerURL func(ctx context.Context, session domain.SessionID, address string) string
 }
 
 // New creates a browser service.
@@ -70,6 +73,12 @@ func (s *Service) UseChrome(chrome runtime, targets *TargetStore, log *slog.Logg
 	s.chrome = chrome
 	s.targets = targets
 	s.log = log
+}
+
+// UseContainerURL opens an address of a Docker mode worker at the one it has on
+// this computer.
+func (s *Service) UseContainerURL(translate func(ctx context.Context, session domain.SessionID, address string) string) {
+	s.containerURL = translate
 }
 
 // UseLender runs this computer's browser steps on a lending Mac while its
@@ -138,6 +147,10 @@ func (s *Service) Execute(
 	if action == "target" {
 		result, err := s.target(sessionID, args)
 		return result, action, err
+	}
+	if address, ok := args["url"].(string); ok && s.containerURL != nil && (action == "open" || action == "tab-new") {
+		args = maps.Clone(args)
+		args["url"] = s.containerURL(ctx, sessionID, address)
 	}
 	if mac, on := s.lent(); on {
 		if _, ok := credentialActions[action]; ok {

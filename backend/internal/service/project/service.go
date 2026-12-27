@@ -96,19 +96,21 @@ type autoSpawnPauser interface {
 
 // Service implements project registration and lookup use-cases for controllers.
 type Service struct {
-	store          Store
-	sessions       SessionTeardowner
-	clock          func() time.Time
-	telemetry      ports.EventSink
-	milestones     ports.InstallMilestones
-	defaultHarness domain.AgentHarness
-	preferredAgent func(context.Context) domain.AgentHarness
-	logger         *slog.Logger
-	githubRepos    ports.GitHubRepositoryResolver
-	dataDir        string
-	projectFiles   FilesWriter
-	supportsChat   func(domain.AgentHarness) bool
-	mode           func(context.Context) (domain.OrchestratorMode, error)
+	store           Store
+	sessions        SessionTeardowner
+	clock           func() time.Time
+	telemetry       ports.EventSink
+	milestones      ports.InstallMilestones
+	defaultHarness  domain.AgentHarness
+	preferredAgent  func(context.Context) domain.AgentHarness
+	logger          *slog.Logger
+	githubRepos     ports.GitHubRepositoryResolver
+	dataDir         string
+	projectFiles    FilesWriter
+	supportsChat    func(domain.AgentHarness) bool
+	dockerInstalled func() error
+	dockerTurnedOn  func()
+	mode            func(context.Context) (domain.OrchestratorMode, error)
 	// addMu serialises the whole body of Add. Workspace registration performs
 	// filesystem mutations (git init, .gitignore writes, commits) that are not
 	// covered by the store's own writeMu, so path/id conflict checks plus the
@@ -982,6 +984,12 @@ func (m *Service) UpdateSettings(ctx context.Context, id domain.ProjectID, in Up
 	return m.projectFromRow(ctx, row), nil
 }
 
+// SetDockerCheck keeps Docker mode off on a computer without Docker.
+func (m *Service) SetDockerCheck(installed func() error) { m.dockerInstalled = installed }
+
+// SetDockerTurnedOn is called after Docker mode was turned on for a project.
+func (m *Service) SetDockerTurnedOn(turnedOn func()) { m.dockerTurnedOn = turnedOn }
+
 // SetConfig replaces the project's stored config. The typed config is validated
 // here so a bad value is rejected when set rather than surfacing at spawn.
 func (m *Service) SetConfig(ctx context.Context, id domain.ProjectID, in SetConfigInput) (Project, error) {
@@ -1015,6 +1023,11 @@ func (m *Service) SetConfig(ctx context.Context, id domain.ProjectID, in SetConf
 	if err := m.refuseAgentAccessChange(ctx, row.ID, in.Config); err != nil {
 		return Project{}, err
 	}
+	if in.Config.DockerMode && !row.Config.DockerMode && m.dockerInstalled != nil {
+		if err := m.dockerInstalled(); err != nil {
+			return Project{}, apierr.Conflict("DOCKER_NOT_INSTALLED", err.Error(), map[string]any{"installUrl": ports.DockerInstallURL})
+		}
+	}
 	updated, err := m.store.ReplaceProjectConfigAt(ctx, row.ID, in.BaseRevision, in.Config)
 	if errors.Is(err, domain.ErrProjectConfigChanged) {
 		return Project{}, apierr.Conflict("PROJECT_CONFIG_CHANGED", "The config changed since it was read; read it again and retry", nil)
@@ -1024,6 +1037,9 @@ func (m *Service) SetConfig(ctx context.Context, id domain.ProjectID, in SetConf
 	}
 	if !updated {
 		return Project{}, apierr.NotFound("PROJECT_NOT_FOUND", "Unknown project")
+	}
+	if in.Config.DockerMode && !row.Config.DockerMode && m.dockerTurnedOn != nil {
+		m.dockerTurnedOn()
 	}
 	fresh, ok, err := m.store.GetProject(ctx, row.ID)
 	if err != nil || !ok {

@@ -20,6 +20,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/chatdriver/codexappserver/codexproto"
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/chatdriver/commanddetail"
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/chatdriver/localshell"
+	"github.com/aoagents/agent-orchestrator/backend/internal/box"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -611,6 +612,10 @@ func (c *conversation) SendTurn(ctx context.Context, msg ports.ChatUserMessage) 
 		params["clientUserMessageId"] = msg.ClientMessageID
 	}
 	applyTurnSettings(params, msg.Settings, c.readOnly, c.noFileEdits, c.disableNetwork)
+	if msg.Settings.Approval != "" && box.DockerRoot(c.workspace) != "" && !c.readOnly && !c.noFileEdits {
+		policy, sandbox := containerApproval(approvalSettings(msg.Settings.Approval))
+		params["approvalPolicy"], params["sandboxPolicy"] = policy, turnSandboxPolicy(sandbox)
+	}
 	if msg.Settings.Approval != "" {
 		c.mu.Lock()
 		c.turnMode = msg.Settings.Approval

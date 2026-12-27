@@ -518,8 +518,11 @@ func (m *Manager) failAsyncChatSpawn(ctx context.Context, id domain.SessionID, c
 	// Started after the lookup so recovery keeps its full rollback budget.
 	cleanupCtx, cancel := spawnRollbackContext(ctx)
 	defer cancel()
-	captureBackgroundFaultFor(cleanupCtx, cause, "chat_spawn", "", agent)
 	m.stopChatBestEffort(cleanupCtx, id)
+	if m.holdDockerStart(cleanupCtx, id, cause) {
+		return
+	}
+	captureBackgroundFaultFor(cleanupCtx, cause, "chat_spawn", "", agent)
 	// A failed Setup step already explains itself; the spawn stage prefix is noise.
 	message := cause.Error()
 	var setupErr *SetupStepError

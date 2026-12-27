@@ -887,6 +887,11 @@ type SpawnSessionRequest struct {
 	// write a file in its artifact directory instead of opening a PR. Omitted is
 	// the ordinary task flow.
 	RequestedOutput domain.RequestedOutput `json:"requestedOutput,omitempty" enum:"artifact"`
+	// Docker runs a worker in its own container, with its own clone of the
+	// project. It needs Docker running and an agent that works in containers.
+	Docker bool `json:"docker,omitempty"`
+	// Worktree runs the worker in a worktree although the project's dockerMode is on.
+	Worktree bool `json:"worktree,omitempty"`
 	// BrowserTemporary opens the session's browser signed out, separate from every
 	// other session, and cleared when the session ends. A profile the user picks
 	// for the session still wins.
@@ -1408,6 +1413,18 @@ type PreviewServerStatusResponse struct {
 	StartedAt     time.Time        `json:"startedAt,omitempty"`
 	Error         string           `json:"error,omitempty"`
 	Logs          []string         `json:"logs"`
+	// Step says what the start of a Docker mode worker's apps is doing.
+	Step string `json:"step,omitempty"`
+	// Apps lists each app of a Docker mode worker, with its own address.
+	Apps []PreviewServerApp `json:"apps,omitempty"`
+}
+
+// PreviewServerApp is one app in a Docker mode worker's container.
+type PreviewServerApp struct {
+	Name       string `json:"name"`
+	State      string `json:"state" enum:"stopped,starting,ready,failed"`
+	TargetKind string `json:"targetKind" enum:"app,api"`
+	URL        string `json:"url,omitempty"`
 }
 
 // BrowserStatusQuery selects the session whose logical browser is inspected.
@@ -1786,6 +1803,10 @@ type DelegateTaskRequest struct {
 	// TaskPreparation is the opaque worktree token returned while the New Task
 	// dialog is open. Missing or expired tokens fall back to normal creation.
 	TaskPreparation string `json:"taskPreparation,omitempty"`
+	// Docker runs the worker in its own container, whatever the project's dockerMode says.
+	Docker bool `json:"docker,omitempty"`
+	// Worktree runs the worker in a worktree although the project's dockerMode is on.
+	Worktree bool `json:"worktree,omitempty"`
 }
 
 // SetTaskAgentRequest is the body of PUT /api/v1/task-preparations/{token}/agent:
@@ -3244,7 +3265,7 @@ type NotificationResponse struct {
 	SessionID string    `json:"sessionId"`
 	ProjectID string    `json:"projectId"`
 	PRURL     string    `json:"prUrl"`
-	Type      string    `json:"type" enum:"needs_input,ready_to_merge,pr_merged,pr_closed_unmerged,review_completed,review_changes_requested,orchestrator_message,turn_finished,review_incomplete,plugin_question,plugin_failed"`
+	Type      string    `json:"type" enum:"needs_input,ready_to_merge,pr_merged,pr_closed_unmerged,review_completed,review_changes_requested,orchestrator_message,turn_finished,review_incomplete,docker_waiting,plugin_question,plugin_failed"`
 	Title     string    `json:"title"`
 	Body      string    `json:"body"`
 	Status    string    `json:"status" enum:"unread,read" description:"Seen state. unread means the user has not seen it yet: opening the notification panel, viewing its session, or AO resolving it reads it."`
@@ -6645,6 +6666,29 @@ type TaskStatusResponse struct {
 	Phase      string   `json:"phase,omitempty"`
 	TurnID     string   `json:"turnId,omitempty"`
 	Harness    string   `json:"harness,omitempty"`
+}
+
+// SyncDockerAgentsRequest is the body of POST /docker/agents/sync.
+type SyncDockerAgentsRequest struct {
+	Agents []domain.AgentHarness `json:"agents,omitempty" description:"Only these agents; every installed agent when empty."`
+}
+
+// DockerAgentsResponse is the last report of the agents in Docker mode.
+type DockerAgentsResponse struct {
+	Running bool                  `json:"running"`
+	Pending []domain.AgentHarness `json:"pending" nullable:"false" description:"Agents a running sync has not finished."`
+	Error   string                `json:"error,omitempty"`
+	Agents  []ports.DockerAgent   `json:"agents" nullable:"false"`
+}
+
+// DockerAgentParam names the agent of a Docker mode route.
+type DockerAgentParam struct {
+	Agent string `path:"agent" description:"Agent, such as claude-code"`
+}
+
+// DockerSignInResponse is the command that signs an agent in for containers.
+type DockerSignInResponse struct {
+	Command []string `json:"command" nullable:"false"`
 }
 
 // PluginUses is what a plugin asks Orchestrator for.

@@ -6781,6 +6781,266 @@ paths:
       summary: Stream 16 kHz mono float32 audio to local dictation over WebSocket
       tags:
       - dictation
+  /api/v1/docker/agents:
+    get:
+      operationId: listDockerAgents
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerAgentsResponse'
+          description: OK
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Report which agents of this computer work in Docker mode
+      tags:
+      - docker
+  /api/v1/docker/agents/{agent}/sign-in:
+    post:
+      operationId: signInDockerAgent
+      parameters:
+      - description: Agent, such as claude-code
+        in: path
+        name: agent
+        required: true
+        schema:
+          description: Agent, such as claude-code
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerSignInResponse'
+          description: OK
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Return the terminal command that signs an agent in for Docker mode
+        only
+      tags:
+      - docker
+  /api/v1/docker/agents/{agent}/sign-in/terminal:
+    post:
+      operationId: openDockerSignInTerminal
+      parameters:
+      - description: Agent, such as claude-code
+        in: path
+        name: agent
+        required: true
+        schema:
+          description: Agent, such as claude-code
+          type: string
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShellTerminalEnvelope'
+          description: Created
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Open a terminal that signs an agent in for Docker mode only, then tests
+        it again
+      tags:
+      - docker
+  /api/v1/docker/agents/sync:
+    post:
+      operationId: syncDockerAgents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncDockerAgentsRequest'
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerAgentsResponse'
+          description: Accepted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Install, copy and test the agents of this computer for Docker mode,
+        in the background
+      tags:
+      - docker
+  /api/v1/docker/clean:
+    post:
+      operationId: cleanDocker
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ControllersCleanDockerRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ControllersCleanDockerResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Remove containers, data, images and copies that no worker uses
+      tags:
+      - system
+  /api/v1/docker/status:
+    get:
+      operationId: getDockerStatus
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortsDockerStatus'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Show whether Docker runs, the containers of workers, the free disk
+        space and what a clean-up can remove
+      tags:
+      - system
   /api/v1/endpoints:
     get:
       operationId: getEndpoints
@@ -9401,6 +9661,380 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Internal Server Error
       summary: Replace a project's per-project config
+      tags:
+      - projects
+  /api/v1/projects/{id}/docker-setup:
+    get:
+      operationId: getDockerSetup
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerSetupResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Get a project's approved and proposed Docker setup and its last try-out
+      tags:
+      - projects
+  /api/v1/projects/{id}/docker-setup/approve:
+    post:
+      operationId: approveDockerSetup
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DockerSetupAnswerRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerSetupResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Let the project's workers run the proposed setup; refused for agents
+      tags:
+      - projects
+  /api/v1/projects/{id}/docker-setup/decline:
+    post:
+      operationId: declineDockerSetup
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DockerSetupAnswerRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerSetupResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Drop the proposed setup; refused for agents
+      tags:
+      - projects
+  /api/v1/projects/{id}/docker-setup/propose:
+    post:
+      operationId: proposeDockerSetup
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DockerSetupRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerSetupResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Save a setup that waits for the user's approval
+      tags:
+      - projects
+  /api/v1/projects/{id}/docker-setup/try:
+    post:
+      operationId: tryDockerSetup
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DockerSetupRequest'
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerTry'
+          description: Accepted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Start a try-out of a setup in a throwaway container; read the setup
+        for its result
+      tags:
+      - projects
+  /api/v1/projects/{id}/docker-setup/write:
+    post:
+      operationId: writeDockerSetup
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WriteDockerSetupRequest'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Start a Docker mode worker that writes the project's setup, or changes
+        the approved one
       tags:
       - projects
   /api/v1/projects/{id}/follow-ups:
@@ -18459,6 +19093,127 @@ paths:
       summary: Capture the session's device screen as a PNG
       tags:
       - devices
+  /api/v1/sessions/{sessionId}/docker-services:
+    post:
+      operationId: startDockerServices
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartDockerServicesRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerServicesResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Start the services of a Docker mode worker and load its sample data
+      tags:
+      - sessions
+  /api/v1/sessions/{sessionId}/docker-worktree:
+    post:
+      operationId: startDockerWorkerInWorktree
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Start a Docker mode worker that waits for its container in a worktree
+        instead; refused for agents
+      tags:
+      - sessions
   /api/v1/sessions/{sessionId}/exit-agent:
     post:
       operationId: exitAgent
@@ -27822,6 +28577,20 @@ components:
       - proposal
       - connector
       type: object
+    ApprovedDockerSetup:
+      properties:
+        approvedAt:
+          format: date-time
+          type: string
+        digest:
+          type: string
+        setup:
+          $ref: '#/components/schemas/DockerSetup'
+      required:
+      - setup
+      - digest
+      - approvedAt
+      type: object
     ArtifactFileResponse:
       properties:
         fileFingerprint:
@@ -31287,6 +32056,26 @@ components:
       - progress
       - overrides
       type: object
+    ControllersCleanDockerRequest:
+      properties:
+        images:
+          description: Also remove recent images that no worker uses; the next worker
+            builds them again.
+          type: boolean
+        logins:
+          description: Also remove copied logins that no running container uses. A
+            worker copies its login again when it starts.
+          type: boolean
+      type: object
+    ControllersCleanDockerResponse:
+      properties:
+        removed:
+          items:
+            $ref: '#/components/schemas/PortsDockerRemovable'
+          type: array
+      required:
+      - removed
+      type: object
     ControllersCodexMarketplaceDTO:
       properties:
         displayName:
@@ -32354,6 +33143,11 @@ components:
           - Closed without merge
           - Terminated
           type: string
+        docker:
+          $ref: '#/components/schemas/DomainDockerStatus'
+          description: 'Set while a Docker mode worker''s container does not run:
+            why, and whether the worker starts by itself. Its agent then reads as
+            idle, not as exited.'
         effort:
           type: string
         harness:
@@ -32502,6 +33296,9 @@ components:
           type: string
         roleAgent:
           type: string
+        runsInDocker:
+          description: Whether this worker runs in its own container (Docker mode).
+          type: boolean
         scmStatus:
           enum:
           - pr_open
@@ -34309,6 +35106,8 @@ components:
         clientRequestId:
           maxLength: 128
           type: string
+        docker:
+          type: boolean
         effort:
           maxLength: 64
           type:
@@ -34328,6 +35127,8 @@ components:
           type: string
         taskPreparation:
           type: string
+        worktree:
+          type: boolean
       required:
       - projectId
       - brief
@@ -34730,6 +35531,249 @@ components:
       - compute
       - loaded
       type: object
+    DockerAgent:
+      properties:
+        agent:
+          type: string
+        canSignIn:
+          description: Whether the agent can be signed in for containers only.
+          type: boolean
+        checkedAt:
+          format: date-time
+          type: string
+        hostPrograms:
+          items:
+            type: string
+          type: array
+        reason:
+          type: string
+        state:
+          enum:
+          - ready
+          - unconfirmed
+          - needs_sign_in
+          - failed
+          - not_possible
+          type: string
+        version:
+          type: string
+      required:
+      - agent
+      - state
+      - checkedAt
+      type: object
+    DockerAgentsResponse:
+      properties:
+        agents:
+          items:
+            $ref: '#/components/schemas/DockerAgent'
+          type: array
+        error:
+          type: string
+        pending:
+          description: Agents a running sync has not finished.
+          items:
+            type: string
+          type: array
+        running:
+          type: boolean
+      required:
+      - running
+      - pending
+      - agents
+      type: object
+    DockerApp:
+      properties:
+        kind:
+          description: An api does not open in the browser panel.
+          enum:
+          - app
+          - api
+          type: string
+        name:
+          type: string
+        path:
+          type: string
+        port:
+          type: integer
+        readySeconds:
+          type: integer
+        run:
+          type: string
+      required:
+      - name
+      - run
+      - port
+      type: object
+    DockerService:
+      properties:
+        command:
+          items:
+            type: string
+          type: array
+        data:
+          description: Folders with data to keep, besides those the image names.
+          items:
+            type: string
+          type: array
+        env:
+          additionalProperties:
+            type: string
+          type: object
+        image:
+          type: string
+        name:
+          type: string
+        port:
+          description: The port that answers once the service is ready.
+          type: integer
+        ready:
+          description: A command in the service's container that succeeds once it
+            is ready.
+          type: string
+      required:
+      - name
+      - image
+      type: object
+    DockerServicesResponse:
+      properties:
+        ready:
+          description: False while the start goes on; send the request again to wait
+            for it.
+          type: boolean
+        step:
+          type: string
+      required:
+      - ready
+      type: object
+    DockerSetup:
+      properties:
+        apps:
+          items:
+            $ref: '#/components/schemas/DockerApp'
+          type: array
+        data:
+          description: Commands that load the sample data once the services run.
+          items:
+            type: string
+          type: array
+        env:
+          additionalProperties:
+            type: string
+          description: Variables for everything in the container. A value can use
+            another one, such as $PATH.
+          type: object
+        folders:
+          description: Folders kept inside the container, such as node_modules.
+          items:
+            type: string
+          type: array
+        install:
+          description: Commands that install tools as root while the image is built,
+            without the project's files.
+          items:
+            type: string
+          type: array
+        packages:
+          description: Debian packages to install.
+          items:
+            type: string
+          type: array
+        prepare:
+          description: Commands that install the project's packages in each worker.
+          items:
+            type: string
+          type: array
+        services:
+          items:
+            $ref: '#/components/schemas/DockerService'
+          type: array
+        test:
+          description: Commands that run the tests.
+          items:
+            type: string
+          type: array
+        version:
+          type: integer
+      required:
+      - version
+      type: object
+    DockerSetupAnswerRequest:
+      properties:
+        digest:
+          type: string
+      required:
+      - digest
+      type: object
+    DockerSetupRequest:
+      properties:
+        setup:
+          description: A Docker setup. Fields that are not part of its format are
+            refused.
+      required:
+      - setup
+      type: object
+    DockerSetupResponse:
+      properties:
+        approved:
+          $ref: '#/components/schemas/ApprovedDockerSetup'
+        enabled:
+          description: Whether new workers of the project start in containers.
+          type: boolean
+        proposed:
+          $ref: '#/components/schemas/ProposedDockerSetup'
+        suggestedWorkers:
+          description: How many workers fit in Docker's memory, when the project has
+            no limit.
+          type: integer
+        try:
+          $ref: '#/components/schemas/DockerTry'
+          description: The running or last try-out. Its digest names the setup it
+            tried.
+      required:
+      - enabled
+      type: object
+    DockerSignInResponse:
+      properties:
+        command:
+          items:
+            type: string
+          type: array
+      required:
+      - command
+      type: object
+    DockerTry:
+      properties:
+        digest:
+          type: string
+        error:
+          type: string
+        finishedAt:
+          format: date-time
+          type: string
+        log:
+          type: string
+        memoryBytes:
+          description: The most memory the container and its services used.
+          format: int64
+          type: integer
+        startedAt:
+          format: date-time
+          type: string
+        state:
+          enum:
+          - running
+          - passed
+          - failed
+          type: string
+        step:
+          description: What it is doing, or where it failed.
+          type: string
+      required:
+      - digest
+      - state
+      - startedAt
+      type: object
     DomainActivity:
       properties:
         lastActivityAt:
@@ -34773,6 +35817,36 @@ components:
       properties:
         enabled:
           type: boolean
+      type: object
+    DomainDockerStatus:
+      properties:
+        message:
+          type: string
+        reason:
+          description: 'docker: Docker is not running. setup: the project''s Docker
+            setup no longer builds. disk: the disk is nearly full. memory: the container
+            ran out of memory. idle: the worker had nothing to do.'
+          enum:
+          - docker
+          - setup
+          - disk
+          - memory
+          - idle
+          type: string
+        since:
+          format: date-time
+          type: string
+        state:
+          description: 'waiting: the worker starts by itself once the reason is gone.
+            stopped: it starts on its next message.'
+          enum:
+          - waiting
+          - stopped
+          type: string
+      required:
+      - state
+      - reason
+      - since
       type: object
     DomainRetentionConfig:
       properties:
@@ -37242,6 +38316,7 @@ components:
           - orchestrator_message
           - turn_finished
           - review_incomplete
+          - docker_waiting
           - plugin_question
           - plugin_failed
           type: string
@@ -38091,6 +39166,78 @@ components:
       required:
       - plugins
       type: object
+    PortsDockerContainer:
+      properties:
+        sessionId:
+          type: string
+        state:
+          type: string
+      required:
+      - sessionId
+      - state
+      type: object
+    PortsDockerRemovable:
+      properties:
+        bytes:
+          format: int64
+          type: integer
+        count:
+          type: integer
+        kind:
+          description: 'leftovers: containers and data of workers that are gone. images:
+            images that no worker uses. runtimes: old copies of Orchestrator for containers.
+            logins: copied logins that no running container uses.'
+          enum:
+          - leftovers
+          - images
+          - runtimes
+          - logins
+          type: string
+      required:
+      - kind
+      - count
+      type: object
+    PortsDockerStatus:
+      properties:
+        containers:
+          items:
+            $ref: '#/components/schemas/PortsDockerContainer'
+          type: array
+        diskLow:
+          description: Whether too little space is free to start a new container.
+          type: boolean
+        error:
+          type: string
+        freeBytes:
+          description: The free space of the disk that Docker mode uses.
+          format: int64
+          type: integer
+        installUrl:
+          description: Set when Docker is not installed.
+          type: string
+        installed:
+          type: boolean
+        memoryBytes:
+          description: The memory that Docker can use.
+          format: int64
+          type: integer
+        removable:
+          items:
+            $ref: '#/components/schemas/PortsDockerRemovable'
+          type: array
+        running:
+          type: boolean
+        usedMemoryBytes:
+          description: The memory that the workers' containers use now.
+          format: int64
+          type: integer
+      required:
+      - installed
+      - running
+      - diskLow
+      - containers
+      - removable
+      type: object
     PostPRCommentRequest:
       properties:
         attachments:
@@ -38182,8 +39329,35 @@ components:
       required:
       - button
       type: object
+    PreviewServerApp:
+      properties:
+        name:
+          type: string
+        state:
+          enum:
+          - stopped
+          - starting
+          - ready
+          - failed
+          type: string
+        targetKind:
+          enum:
+          - app
+          - api
+          type: string
+        url:
+          type: string
+      required:
+      - name
+      - state
+      - targetKind
+      type: object
     PreviewServerStatusResponse:
       properties:
+        apps:
+          items:
+            $ref: '#/components/schemas/PreviewServerApp'
+          type: array
         configuration:
           type: string
         error:
@@ -38206,6 +39380,8 @@ components:
           - ready
           - stopping
           - failed
+          type: string
+        step:
           type: string
         targetKind:
           enum:
@@ -38334,6 +39510,8 @@ components:
           type: string
         digest:
           $ref: '#/components/schemas/DomainDigestConfig'
+        dockerMode:
+          type: boolean
         doneReports:
           type: string
         env:
@@ -38544,6 +39722,23 @@ components:
       - sourceTurnId
       - providerTurnId
       - activityId
+      type: object
+    ProposedDockerSetup:
+      properties:
+        digest:
+          type: string
+        proposedAt:
+          format: date-time
+          type: string
+        sessionId:
+          description: The session whose agent proposed it.
+          type: string
+        setup:
+          $ref: '#/components/schemas/DockerSetup'
+      required:
+      - setup
+      - digest
+      - proposedAt
       type: object
     ProviderKey:
       properties:
@@ -40627,6 +41822,11 @@ components:
           - Closed without merge
           - Terminated
           type: string
+        docker:
+          $ref: '#/components/schemas/DomainDockerStatus'
+          description: 'Set while a Docker mode worker''s container does not run:
+            why, and whether the worker starts by itself. Its agent then reads as
+            idle, not as exited.'
         harness:
           type: string
         hibernatedAt:
@@ -40730,6 +41930,9 @@ components:
           - cline
           - autohand
           type: string
+        runsInDocker:
+          description: Whether this worker runs in its own container (Docker mode).
+          type: boolean
         scmStatus:
           enum:
           - pr_open
@@ -43443,6 +44646,8 @@ components:
           type: string
         displayNameExplicit:
           type: boolean
+        docker:
+          type: boolean
         effort:
           maxLength: 32
           type: string
@@ -43540,6 +44745,8 @@ components:
           - github
           - gitlab
           type: string
+        worktree:
+          type: boolean
       type: object
     SpawnSessionResponse:
       properties:
@@ -43729,6 +44936,12 @@ components:
       required:
       - targetAccountId
       - idempotencyKey
+      type: object
+    StartDockerServicesRequest:
+      properties:
+        reset:
+          description: Delete the data first, so the sample data is loaded again.
+          type: boolean
       type: object
     StartHostMoveRequest:
       properties:
@@ -44056,6 +45269,14 @@ components:
           type: string
       required:
       - path
+      type: object
+    SyncDockerAgentsRequest:
+      properties:
+        agents:
+          description: Only these agents; every installed agent when empty.
+          items:
+            type: string
+          type: array
       type: object
     SyncShareLinksRequest:
       properties:
@@ -46096,6 +47317,15 @@ components:
       required:
       - kind
       - rangeMode
+      type: object
+    WriteDockerSetupRequest:
+      properties:
+        change:
+          description: What to change in the approved setup.
+          type: string
+        harness:
+          description: Omit for the project's worker agent.
+          type: string
       type: object
 tags:
 - description: Supported and locally runnable agent adapters

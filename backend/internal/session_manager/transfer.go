@@ -395,6 +395,8 @@ func transferable(rec domain.SessionRecord, project domain.ProjectRecord) error 
 		return errors.Errorf("%w: only single-repository projects can move", ErrTransferUnsupported)
 	case box.Root(rec.Metadata.WorkspacePath) != "":
 		return errors.Errorf("%w: a session walled off from this computer's files cannot move", ErrTransferUnsupported)
+	case box.DockerRoot(rec.Metadata.WorkspacePath) != "":
+		return errors.Errorf("%w: a Docker mode session cannot move yet", ErrTransferUnsupported)
 	case rec.Metadata.Branch == "" || rec.Metadata.WorkspacePath == "":
 		return errors.Errorf("%w: the session has no worktree branch", ErrTransferUnsupported)
 	}

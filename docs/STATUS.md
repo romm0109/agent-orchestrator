@@ -44,9 +44,21 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
 - Full session lifecycle over HTTP: list, get, spawn, kill, restore, rename,
   rollback, cleanup, send, activity, PR claim/list. Orchestrator routes
   (list/spawn/get) are wired too.
+- Docker mode for one worker (`ao spawn --docker`, off by default): a worker
+  with its own clone, container and copy of the agent's settings and login.
+  `ao docker agents sync` prepares the agents on the computer. A project can turn
+  it on for all new workers (`dockerMode`) and have an agent write a setup that the
+  user approves, which gives each worker its own apps, services and sample data,
+  also with several repositories. Containers stop after 15 minutes without work, and
+  workers wait and continue by themselves when Docker, the setup or the disk is the
+  problem. Copied logins and the setup are not yet tested on
+  macOS. The desktop has it all under Settings > Docker, a project's settings, New
+  task and on the worker. See
+  [architecture](architecture.md#docker-mode).
 - A per-project worker limit (`maxWorkers`, set with `ao project set-config
   --max-workers`) with a durable queue for the starts and automatic messages it
-  holds. The desktop has no setting for it yet.
+  holds. The desktop only offers the limit that a Docker
+  try-out suggests.
 - One daemon-committed interface per session. TUI sessions retain the established
   native PTY/ConPTY agent runtime; Chat sessions use runtime-less native controllers,
   persist provider conversation identity, and dispatch lifecycle reactions

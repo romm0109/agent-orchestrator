@@ -32,6 +32,9 @@ const (
 	// NotificationReviewIncomplete means a review round ended without some of
 	// its reviews.
 	NotificationReviewIncomplete NotificationType = "review_incomplete"
+	// NotificationDockerWaiting means a Docker worker cannot run until the user
+	// does something: start Docker, fix the setup, or free disk space or memory.
+	NotificationDockerWaiting NotificationType = "docker_waiting"
 	// NotificationPluginQuestion is a question a plugin asks the user about a worker.
 	NotificationPluginQuestion NotificationType = "plugin_question"
 	// NotificationPluginFailed means a plugin failed on a worker, or was paused.
@@ -43,7 +46,7 @@ const (
 var notificationTypes = []NotificationType{
 	NotificationNeedsInput, NotificationReadyToMerge, NotificationPRMerged, NotificationPRClosedUnmerged,
 	NotificationReviewCompleted, NotificationReviewChangesRequested, NotificationOrchestratorMessage,
-	NotificationTurnFinished, NotificationReviewIncomplete, NotificationPluginQuestion, NotificationPluginFailed,
+	NotificationTurnFinished, NotificationReviewIncomplete, NotificationDockerWaiting, NotificationPluginQuestion, NotificationPluginFailed,
 }
 
 // NeedsInputBody is a needs_input notification's body when the question is not known.

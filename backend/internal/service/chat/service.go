@@ -159,7 +159,8 @@ type Service struct {
 	promptStops map[domain.SessionID]bool
 	otherWriter func(context.Context, domain.SessionRecord, time.Time) (bool, bool)
 	// startWaiting launches a worker the worker limit holds: a person wrote to it.
-	startWaiting func(domain.SessionID)
+	startWaiting     func(domain.SessionID)
+	stoppedContainer func(context.Context, domain.SessionID) bool
 	// admitInput asks the worker limit before an automatic turn starts.
 	admitInput func(ctx context.Context, id domain.SessionID, release bool) bool
 

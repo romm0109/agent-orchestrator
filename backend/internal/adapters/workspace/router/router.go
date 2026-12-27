@@ -71,6 +71,15 @@ func (w *Workspace) FetchDefaultBranch(ctx context.Context, repoPath string, tar
 	return w.git.FetchDefaultBranch(ctx, repoPath, target)
 }
 
+// DiscardDockerTries removes what the try-outs of a project's Docker setup left behind.
+func (w *Workspace) DiscardDockerTries(ctx context.Context, project domain.ProjectID, sources []string) {
+	if git, ok := w.git.(interface {
+		DiscardDockerTries(ctx context.Context, project domain.ProjectID, sources []string)
+	}); ok {
+		git.DiscardDockerTries(ctx, project, sources)
+	}
+}
+
 // RenameTaskBranch delegates task branch naming to the Git adapter.
 func (w *Workspace) RenameTaskBranch(ctx context.Context, info ports.WorkspaceProjectInfo, branch string) (ports.WorkspaceProjectInfo, error) {
 	namer, ok := w.git.(ports.WorkspaceTaskNamer)

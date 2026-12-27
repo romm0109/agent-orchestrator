@@ -63,6 +63,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { someoneElseWorking, type SessionPerson } from "../lib/session-people";
 import { SessionPeopleStack } from "./SessionPeople";
 import { SessionOwnerTag } from "./SessionOwnerTag";
+import { DockerLabel } from "./DockerWorker";
 import { MovedHereNote } from "./MovedHereNote";
 import { MovedToCloudNote } from "./MovedToCloudNote";
 import { useSessionContentExpired } from "../stores/content-expired-sessions-store";
@@ -75,6 +76,14 @@ export function toBoardSessionPresentation(
 	session: WorkspaceSession,
 	issue = trackerIssueLink(session.issueId),
 ): BoardSessionPresentation {
+	const dockerStatus = session.docker?.state === "waiting"
+		? {
+				className: "text-status-idle",
+				indicatorClassName: "bg-status-idle",
+				label: appI18n.t(`docker.wait.${session.docker.reason}`),
+				tone: "var(--color-status-idle)",
+			}
+		: undefined;
 	const queuedStatus = session.workerQueue?.kind === "start"
 		? {
 				className: "text-status-idle",
@@ -120,7 +129,7 @@ export function toBoardSessionPresentation(
 		provider: session.provider,
 		status: session.status,
 		statusReadiness: session.statusReadiness,
-		statusPresentation: queuedStatus ?? provisioningStatus ?? failedStartStatus ?? importStatus,
+		statusPresentation: dockerStatus ?? queuedStatus ?? provisioningStatus ?? failedStartStatus ?? importStatus,
 		title: session.title,
 		trackerIssue: issue,
 		updatedAt: session.updatedAt,
@@ -449,7 +458,7 @@ function DesktopSessionCard({
 				url: prBrowserUrl(pr),
 			}))}
 			renderAvatar={(provider) => <AgentAvatar provider={provider} />}
-			tag={session.cloud?.requestedBy ? <SessionOwnerTag session={session} /> : undefined}
+			tag={session.cloud?.requestedBy ? <SessionOwnerTag session={session} /> : session.runsInDocker ? <DockerLabel session={session} /> : undefined}
 			session={
 				hideTerminatedStatus
 					? hideTerminatedCardStatus(toBoardSessionPresentation(session, issue))

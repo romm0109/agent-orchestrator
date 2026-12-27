@@ -25,6 +25,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/box"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	aoprocess "github.com/aoagents/agent-orchestrator/backend/internal/process"
 	"github.com/aoagents/agent-orchestrator/backend/internal/processalive"
@@ -457,6 +458,11 @@ func ConnectOrStart(ctx context.Context, cfg Config) (*Transport, error) {
 	if share {
 		return connectPool(ctx, cfg)
 	}
+	argv, err := box.Enter(ctx, cfg.Workdir, cfg.Argv, cfg.Env)
+	if err != nil {
+		return nil, hostStartError{err: err}
+	}
+	cfg.Argv = argv
 	if err := spawnDetached(ctx, cfg); err != nil {
 		return nil, hostStartError{err: err}
 	}

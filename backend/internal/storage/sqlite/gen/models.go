@@ -521,6 +521,25 @@ type DeviceAgentAccountIdentity struct {
 	Color     sql.NullString
 }
 
+type DockerSetup struct {
+	ProjectID  string
+	Approved   sql.NullString
+	ApprovedAt sql.NullTime
+	Proposed   sql.NullString
+	ProposedBy string
+	ProposedAt sql.NullTime
+	Tried      sql.NullString
+}
+
+type DockerWait struct {
+	SessionID string
+	Reason    string
+	Detail    string
+	Setup     string
+	Resume    string
+	Since     time.Time
+}
+
 type KeptArtifact struct {
 	ID            string
 	SessionID     string

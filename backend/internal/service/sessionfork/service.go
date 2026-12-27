@@ -43,6 +43,7 @@ const (
 	// git repository, which its snapshot never recorded.
 	CodeTurnHasRepository = "FORK_TURN_HAS_REPOSITORY"
 	CodeWalled            = "FORK_WALLED"
+	CodeDocker            = "FORK_DOCKER"
 )
 
 var refusalMessages = map[string]string{
@@ -60,6 +61,7 @@ var refusalMessages = map[string]string{
 	CodeWorkspaceUnmanaged: "This session's folder can't be copied.",
 	CodeTurnHasRepository:  "This turn's files include a git repository, so it can be forked only from its latest turn.",
 	CodeWalled:             "A session a Cloud agent started walled off can't be forked.",
+	CodeDocker:             "A Docker mode session can't be forked yet.",
 }
 
 // ErrDisabled means session forks are turned off for this service.
@@ -535,6 +537,9 @@ func (s *Service) plan(ctx context.Context, sourceID domain.SessionID, turnID st
 	}
 	if box.Root(rec.Metadata.WorkspacePath) != "" {
 		return forkPlan{}, refuse(CodeWalled)
+	}
+	if box.DockerRoot(rec.Metadata.WorkspacePath) != "" {
+		return forkPlan{}, refuse(CodeDocker)
 	}
 	// A standalone agent, or a legacy Scratch project's session, works in a
 	// plain folder with no git repository.

@@ -62,7 +62,7 @@ func (m *Manager) StopAgentsForQuit(ctx context.Context) error {
 					stopErr = nil
 				}
 			}
-			if err := errors.Join(shellErr, reviewErr, stopErr); err != nil {
+			if err := errors.Join(shellErr, reviewErr, stopErr, m.stopContainerForQuit(ctx, rec)); err != nil {
 				errs <- errors.Errorf("stop agent %s for quit: %w", rec.ID, err)
 			}
 		})

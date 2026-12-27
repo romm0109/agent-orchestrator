@@ -41,6 +41,8 @@ type DelegateTaskInput struct {
 	AccountID         string
 	Attachments       []ports.SpawnAttachment
 	TaskPreparation   domain.TaskPreparationToken
+	Docker            bool
+	Worktree          bool
 	ClientRequestID   string
 	ClientRequestHash string
 	// FastMode and AutoCompactWindow are a Chat worker's starting choices.
@@ -155,6 +157,7 @@ func (s *Service) DelegateTask(ctx context.Context, in DelegateTaskInput) (Deleg
 	spawnCfg.NameFromPrompt = (prompt != "" || len(in.Attachments) > 0) && in.Branch == "" && project.Kind.WithDefault() != domain.ProjectKindScratch
 	spawnCfg.Attachments = in.Attachments
 	spawnCfg.TaskPreparation = in.TaskPreparation
+	spawnCfg.Docker, spawnCfg.Worktree = in.Docker, in.Worktree
 	// This is the desktop's new-task path: there is a UI waiting to navigate
 	// to the session. A Chat worker answers as soon as it is addressable and
 	// finishes starting in the background.
