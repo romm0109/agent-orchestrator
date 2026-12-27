@@ -297,6 +297,7 @@ var safeErrorCodes = map[string]struct{}{
 	"DEVICE_DELETE_FAILED":                {},
 	"DEVICE_PAIRING":                      {},
 	"DEVICE_UNPAIR_FAILED":                {},
+	"DOCKER_UNAVAILABLE":                  {},
 	"EVENT_CURSOR_FAILED":                 {},
 	"HOST_UPDATE_FAILED":                  {},
 	"LINK_PREVIEW_FETCH_FAILED":           {},

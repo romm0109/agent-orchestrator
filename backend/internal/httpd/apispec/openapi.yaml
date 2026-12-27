@@ -6781,6 +6781,115 @@ paths:
       summary: Stream 16 kHz mono float32 audio to local dictation over WebSocket
       tags:
       - dictation
+  /api/v1/docker/agents:
+    get:
+      operationId: listDockerAgents
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerAgentsResponse'
+          description: OK
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Report which agents of this computer work in Docker mode
+      tags:
+      - docker
+  /api/v1/docker/agents/{agent}/sign-in:
+    post:
+      operationId: signInDockerAgent
+      parameters:
+      - description: Agent, such as claude-code
+        in: path
+        name: agent
+        required: true
+        schema:
+          description: Agent, such as claude-code
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerSignInResponse'
+          description: OK
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Return the terminal command that signs an agent in for Docker mode
+        only
+      tags:
+      - docker
+  /api/v1/docker/agents/sync:
+    post:
+      operationId: syncDockerAgents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncDockerAgentsRequest'
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerAgentsResponse'
+          description: Accepted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Install, copy and test the agents of this computer for Docker mode,
+        in the background
+      tags:
+      - docker
   /api/v1/docker/clean:
     post:
       operationId: cleanDocker
@@ -34358,6 +34467,48 @@ components:
       - compute
       - loaded
       type: object
+    DockerAgent:
+      properties:
+        agent:
+          type: string
+        checkedAt:
+          format: date-time
+          type: string
+        hostPrograms:
+          items:
+            type: string
+          type: array
+        reason:
+          type: string
+        state:
+          type: string
+        version:
+          type: string
+      required:
+      - agent
+      - state
+      - checkedAt
+      type: object
+    DockerAgentsResponse:
+      properties:
+        agents:
+          items:
+            $ref: '#/components/schemas/DockerAgent'
+          type: array
+        error:
+          type: string
+        pending:
+          description: Agents a running sync has not finished.
+          items:
+            type: string
+          type: array
+        running:
+          type: boolean
+      required:
+      - running
+      - pending
+      - agents
+      type: object
     DockerApp:
       properties:
         kind:
@@ -34508,6 +34659,15 @@ components:
             tried.
       required:
       - enabled
+      type: object
+    DockerSignInResponse:
+      properties:
+        command:
+          items:
+            type: string
+          type: array
+      required:
+      - command
       type: object
     DockerTry:
       properties:
@@ -43568,6 +43728,14 @@ components:
           type: string
       required:
       - path
+      type: object
+    SyncDockerAgentsRequest:
+      properties:
+        agents:
+          description: Only these agents; every installed agent when empty.
+          items:
+            type: string
+          type: array
       type: object
     SyncShareLinksRequest:
       properties:

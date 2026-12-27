@@ -347,7 +347,16 @@ func (e *Engine) unusedLogins(ctx context.Context) ([]string, error) {
 	if len(used) == 0 {
 		paths = append(paths, e.ghTokenFile())
 	}
+	files := map[domain.AgentHarness][]string{}
+	for harness, kind := range recipes {
+		for _, login := range kind.logins {
+			files[harness] = append(files[harness], copiedPath(login))
+		}
+	}
 	for harness, kind := range logins {
+		files[harness] = []string{kind.file}
+	}
+	for harness, names := range files {
 		copies, err := e.entries(e.loginsDir(), func(name string) bool {
 			return strings.HasPrefix(name, string(harness)+"-") && !strings.HasSuffix(name, ".json") && !slices.Contains(used, name)
 		})
@@ -355,7 +364,9 @@ func (e *Engine) unusedLogins(ctx context.Context) ([]string, error) {
 			return nil, err
 		}
 		for _, dir := range copies {
-			paths = append(paths, filepath.Join(dir, kind.file))
+			for _, name := range names {
+				paths = append(paths, filepath.Join(dir, name))
+			}
 		}
 	}
 	return slices.DeleteFunc(paths, func(path string) bool {

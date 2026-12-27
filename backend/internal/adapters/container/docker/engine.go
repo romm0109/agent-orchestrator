@@ -23,6 +23,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/container/dockerreap"
 	"github.com/aoagents/agent-orchestrator/backend/internal/attribution"
 	"github.com/aoagents/agent-orchestrator/backend/internal/box"
+	"github.com/aoagents/agent-orchestrator/backend/internal/containerlink"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -42,11 +43,6 @@ const (
 	probeTimeout = 15 * time.Second
 )
 
-var agentPackages = map[domain.AgentHarness]string{
-	domain.HarnessClaudeCode: "@anthropic-ai/claude-code",
-	domain.HarnessCodex:      "@openai/codex",
-}
-
 // Options is what the engine needs from the daemon.
 type Options struct {
 	DataDir    string
@@ -54,6 +50,8 @@ type Options struct {
 	Executable func() (string, error)
 	// The image gets the version of the user's own agent.
 	AgentBinary func(context.Context, domain.AgentHarness) (string, error)
+	// AgentAuth is whether the user's own agent is signed in.
+	AgentAuth   func(context.Context, domain.AgentHarness) ports.AgentAuthStatus
 	GitHubToken func(context.Context) (string, error)
 	ACPRuntime  func(context.Context) (string, error)
 	// Setup returns the project's approved setup, or nil.
@@ -76,12 +74,15 @@ type Engine struct {
 	appsMu   sync.Mutex
 	starts   map[string]*appStart
 	used     sync.Map
+	sync     agentSync
 }
 
 // New returns an engine whose connections to containers end with ctx.
 func New(ctx context.Context, opts Options) *Engine {
 	return &Engine{opts: opts, ctx: ctx, bridges: map[string]*bridge{}, starts: map[string]*appStart{}}
 }
+
+func (*Engine) goos() string { return runtime.GOOS }
 
 func (e *Engine) root() string { return filepath.Join(e.opts.DataDir, "docker") }
 
@@ -121,7 +122,11 @@ func (e *Engine) dockerInput(ctx context.Context, stdin []byte, args ...string) 
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
-		err = errors.Errorf("docker %s: %w: %s", args[0], err, tail(stderr.String(), 800))
+		detail := tail(stderr.String(), 800)
+		if args[0] == "build" {
+			detail = buildFailure(stderr.String())
+		}
+		err = errors.Errorf("docker %s: %w: %s", args[0], err, detail)
 		switch output := strings.ToLower(stderr.String()); {
 		case strings.Contains(output, "cannot connect to the docker daemon"), strings.Contains(output, "failed to connect to the docker api"), strings.Contains(output, "error during connect"):
 			return "", errors.Errorf("%w: %w", ports.ErrDockerUnavailable, err)
@@ -233,7 +238,7 @@ func (e *Engine) ensure(ctx context.Context, root string) (name string, created 
 		if err := e.ensureNetwork(ctx); err != nil {
 			return "", false, err
 		}
-		args, err := e.runArgs(name, root, session, image, login)
+		args, err := e.runArgs(name, root, session, image, login, harness)
 		if err != nil {
 			return "", false, err
 		}
@@ -280,7 +285,7 @@ func (e *Engine) Remove(ctx context.Context, session domain.SessionID) error {
 }
 
 // Supports reports whether harness can run in a container.
-func (*Engine) Supports(harness domain.AgentHarness) bool { return agentPackages[harness] != "" }
+func (*Engine) Supports(harness domain.AgentHarness) bool { return recipes[harness].supported() }
 
 // ContainerURL is how a container reaches one of the daemon's own URLs.
 func (e *Engine) ContainerURL(url string) string {
@@ -295,10 +300,11 @@ func (e *Engine) ContainerURL(url string) string {
 
 type mount struct {
 	path     string
+	target   string
 	readOnly bool
 }
 
-func (e *Engine) runArgs(name, root, session, image, login string) ([]string, error) {
+func (e *Engine) runArgs(name, root, session, image, login string, harness domain.AgentHarness) ([]string, error) {
 	data := e.opts.DataDir
 	mounts := []mount{
 		{path: root}, {path: box.DockerRepos(root)},
@@ -308,40 +314,88 @@ func (e *Engine) runArgs(name, root, session, image, login string) ([]string, er
 		{path: filepath.Join(data, "attachments", session), readOnly: true},
 		{path: skillassets.Dir(data), readOnly: true}, {path: skillassets.BugTriageDir(data), readOnly: true},
 		{path: attribution.HooksDir(data), readOnly: true},
-		{path: e.assetsDir(), readOnly: true},
 	}
 	if login != "" {
-		mounts = append(mounts, mount{path: login}, mount{path: e.gitHubDir(), readOnly: true})
+		mounts = append(mounts, mount{path: e.gitHubDir(), readOnly: true})
 	}
-	owner := fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid())
+	private := make([]mount, 0, len(recipes[harness].sessionDirs))
+	for _, dir := range recipes[harness].sessionDirs {
+		own := strings.NewReplacer("<session>", session, "<session-hex>", hex.EncodeToString([]byte(session))).Replace(strings.TrimPrefix(dir, dataPrefix))
+		private = append(private, mount{path: filepath.Join(data, filepath.FromSlash(own))})
+	}
 	args := []string{
 		"run", "-d", "--init", "--name", name, "--hostname", session,
 		"--label", dockerreap.SessionLabel + "=" + session,
 		"--label", dataLabel + "=" + e.dataKey(), "--label", loginLabel + "=" + loginName(login),
 		"--network", e.networkName(),
-		"--user", owner, "--security-opt", "no-new-privileges",
-		"--tmpfs", fmt.Sprintf("%s:uid=%d,gid=%d,mode=0700", data, os.Getuid(), os.Getgid()),
 		"--workdir", root,
-		"-e", "AO_SESSION_ID=" + session, "-e", "AO_DATA_DIR=" + data, "-e", "AO_RUN_FILE=" + runFile(root),
-		"-e", "AO_GH_TOKEN_FILE=" + e.ghTokenFile(), "-e", "GIT_CONFIG_SYSTEM=" + e.gitConfigFile(),
+		"-e", "AO_SESSION_ID=" + session, "-e", "AO_RUN_FILE=" + runFile(root),
+	}
+	shared, err := e.agentArgs(harness, login, slices.Concat(mounts, private))
+	if err != nil {
+		return nil, err
+	}
+	return slices.Concat(args, shared, []string{image, "sleep", "infinity"}), nil
+}
+
+// agentArgs are what every container of an agent needs, with or without a session.
+func (e *Engine) agentArgs(harness domain.AgentHarness, login string, mounts []mount) ([]string, error) {
+	data, kind := e.opts.DataDir, recipes[harness]
+	args := []string{
+		"--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()), "--security-opt", "no-new-privileges",
+		"--tmpfs", fmt.Sprintf("%s:uid=%d,gid=%d,mode=0700", data, os.Getuid(), os.Getgid()),
+		"-e", "AO_DATA_DIR=" + data, "-e", "AO_GH_TOKEN_FILE=" + e.ghTokenFile(), "-e", "GIT_CONFIG_SYSTEM=" + e.gitConfigFile(),
 	}
 	if os.Getuid() == 0 {
 		args = append(args, "-e", "IS_SANDBOX=1")
 	}
+	for _, entry := range kind.env {
+		args = append(args, "-e", entry)
+	}
+	mounts = append(mounts, mount{path: e.assetsDir(), readOnly: true})
+	if login != "" {
+		mounts = append(mounts, mount{path: login})
+	}
+	if own, ok := logins[harness]; login == "" {
+		// A try-out has no login.
+	} else if ok {
+		if record, err := e.readLoginRecord(filepath.Base(login)); err == nil {
+			mounts = append(mounts, mount{path: login, target: record.Home})
+		}
+		args = append(args, "-e", own.homeEnv+"="+login)
+	} else {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil, errors.Errorf("find the home folder: %w", err)
+		}
+		args = append(args, "-e", "HOME="+home, "-e", "XDG_CACHE_HOME=/home/agent/.cache")
+		mounts = append(mounts, mount{path: login, target: home})
+		for _, rel := range slices.Concat(kind.settings, kind.logins, []string{dataPrefix + "chat-bridge/" + string(harness)}) {
+			if own, ok := strings.CutPrefix(rel, dataPrefix); ok && !slices.ContainsFunc(kind.settings, func(parent string) bool {
+				rest, inside := within(rel, parent)
+				return inside && rest != ""
+			}) {
+				mounts = append(mounts, mount{path: filepath.Join(login, copiedPath(rel)), target: filepath.Join(data, own)})
+			}
+		}
+	}
 	for _, m := range mounts {
-		if strings.Contains(m.path, ",") {
+		if m.target == "" {
+			m.target = m.path
+		}
+		if strings.Contains(m.path+m.target, ",") {
 			return nil, errors.Errorf("Docker cannot share a folder with a comma in its name: %s", m.path)
 		}
 		if err := os.MkdirAll(m.path, 0o700); err != nil {
 			return nil, errors.Errorf("create shared folder: %w", err)
 		}
-		value := "type=bind,source=" + m.path + ",target=" + m.path
+		value := "type=bind,source=" + m.path + ",target=" + m.target
 		if m.readOnly {
 			value += ",readonly"
 		}
 		args = append(args, "--mount", value)
 	}
-	return append(args, image, "sleep", "infinity"), nil
+	return args, nil
 }
 
 func loginName(login string) string {
@@ -352,19 +406,26 @@ func loginName(login string) string {
 }
 
 func (e *Engine) ensureImage(ctx context.Context, harness domain.AgentHarness) (string, error) {
-	pkg := agentPackages[harness] + "@" + e.agentVersion(ctx, harness)
+	kind := recipes[harness]
+	version := e.agentVersion(ctx, harness)
+	install := kind.steps(version)
+	node := kind.node
+	if node == "" {
+		node = defaultNode
+	}
 	uid, gid := strconv.Itoa(os.Getuid()), strconv.Itoa(os.Getgid())
-	image := "ao-agent-" + string(harness) + ":" + digest(string(dockerfile), pkg, uid, gid, ghVersion)
+	image := "ao-agent-" + string(harness) + ":" + digest(string(dockerfile), install, node, uid, gid, ghVersion)
 	defer e.lock(image)()
 	if found, err := e.docker(ctx, "images", "-q", image); err != nil {
 		return "", err
 	} else if found != "" {
 		return image, nil
 	}
-	e.opts.Log.Info("building Docker mode image", "image", image, "package", pkg)
+	e.opts.Log.Info("building Docker mode image", "image", image, "agent", harness, "version", version)
 	_, err := e.dockerInput(ctx, dockerfile, "build", "--tag", image,
 		"--label", dataLabel+"="+e.dataKey(),
-		"--build-arg", "AGENT_PACKAGE="+pkg, "--build-arg", "AGENT_UID="+uid, "--build-arg", "AGENT_GID="+gid,
+		"--build-arg", "NODE_VERSION="+node, "--build-arg", "AGENT_INSTALL="+install,
+		"--build-arg", "AGENT_UID="+uid, "--build-arg", "AGENT_GID="+gid,
 		"--build-arg", "GH_VERSION="+ghVersion, "-")
 	if err != nil {
 		return "", errors.Errorf("build the agent's image: %w", err)
@@ -372,23 +433,39 @@ func (e *Engine) ensureImage(ctx context.Context, harness domain.AgentHarness) (
 	return image, nil
 }
 
-var versionPattern = regexp.MustCompile(`\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?`)
+// buildFailure keeps the failed step's own output from what BuildKit prints.
+func buildFailure(output string) string {
+	_, step, found := strings.Cut(output, "\n > [")
+	if !found {
+		return tail(output, 800)
+	}
+	step, _, _ = strings.Cut(step, "\n------")
+	if start := buildTime.FindStringIndex(step); start != nil {
+		step = step[start[0]:]
+	}
+	return tail(buildTime.ReplaceAllString(step, ""), 800)
+}
+
+var buildTime = regexp.MustCompile(`(?m)^\d+\.\d+ `)
 
 func (e *Engine) agentVersion(ctx context.Context, harness domain.AgentHarness) string {
+	if recipes[harness].command == "ao" {
+		return ""
+	}
 	binary, err := e.opts.AgentBinary(ctx, harness)
 	if err != nil {
-		return "latest"
+		return ""
 	}
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
-	out, err := aoprocess.CommandContext(ctx, binary, "--version").Output()
-	if err != nil {
-		return "latest"
+	for _, argument := range []string{"--version", "version"} {
+		if out, err := aoprocess.CommandContext(ctx, binary, argument).Output(); err == nil {
+			if version := containerlink.Version(string(out)); version != "" {
+				return version
+			}
+		}
 	}
-	if version := versionPattern.FindString(string(out)); version != "" {
-		return version
-	}
-	return "latest"
+	return ""
 }
 
 // Enter is the box.EnterContainer of this engine.
@@ -399,6 +476,7 @@ func (e *Engine) Enter(ctx context.Context, root, dir string, argv, env []string
 			values[key] = value
 		}
 	}
+	harness := domain.AgentHarness(box.DockerAgent(e.opts.DataDir, filepath.Base(root)))
 	name, created, err := e.ensure(ctx, root)
 	if err != nil {
 		return nil, err
@@ -419,7 +497,7 @@ func (e *Engine) Enter(ctx context.Context, root, dir string, argv, env []string
 		return nil, err
 	}
 	args := []string{executable, "container-exec", "--docker", binary, "--container", name, "--dir", dir}
-	for _, key := range containerEnv(values, os.Environ()) {
+	for _, key := range containerEnv(values, os.Environ(), recipes[harness]) {
 		args = append(args, "--env", key)
 	}
 	urls, err := e.appURLs(ctx, name, sessionOf(root))
@@ -429,7 +507,8 @@ func (e *Engine) Enter(ctx context.Context, root, dir string, argv, env []string
 	for key, value := range urls {
 		args = append(args, "--env", key+"="+value)
 	}
-	return append(append(args, "--"), containerArgv(argv)...), nil
+	own, _ := e.opts.AgentBinary(ctx, harness)
+	return append(append(args, "--"), containerArgv(argv, executable, own, recipes[harness].command)...), nil
 }
 
 var hostEnv = []string{
@@ -440,20 +519,27 @@ var hostEnv = []string{
 
 var agentEnvPrefixes = []string{"AO_", "ANTHROPIC_", "OPENAI_", "CODEX_", "CLAUDE_CODE_USE_", "CLAUDE_CODE_OAUTH_TOKEN"}
 
+// These would point an agent back at this computer's own folders.
+var folderEnv = []string{"XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"}
+
 // Other users of the computer can read a command line, so only names go on it.
-func containerEnv(values map[string]string, daemon []string) []string {
+func containerEnv(values map[string]string, daemon []string, kind recipe) []string {
 	inherited := map[string]string{}
 	for _, entry := range daemon {
 		key, value, _ := strings.Cut(entry, "=")
 		inherited[key] = value
 	}
 	keys := []string{"TERM", "COLORTERM"}
+	// Some agents get a home of their own for each worker.
+	if kind.usesHome() && values["HOME"] != "" && values["HOME"] != inherited["HOME"] {
+		keys = append(keys, "HOME")
+	}
 	for key, value := range values {
-		if slices.Contains(hostEnv, key) || slices.Contains(keys, key) || strings.HasPrefix(key, "DYLD_") || strings.HasPrefix(key, "LD_") {
+		if slices.Contains(hostEnv, key) || slices.Contains(folderEnv, key) || slices.Contains(keys, key) || strings.HasPrefix(key, "DYLD_") || strings.HasPrefix(key, "LD_") {
 			continue
 		}
 		own, ok := inherited[key]
-		if !ok || own != value || slices.ContainsFunc(agentEnvPrefixes, func(prefix string) bool { return strings.HasPrefix(key, prefix) }) {
+		if !ok || own != value || slices.Contains(kind.keys, key) || slices.ContainsFunc(agentEnvPrefixes, func(prefix string) bool { return strings.HasPrefix(key, prefix) }) {
 			keys = append(keys, key)
 		}
 	}
@@ -467,17 +553,26 @@ func containerEnv(values map[string]string, daemon []string) []string {
 var containerPrograms = []string{"node", "claude", "codex"}
 
 // The image has its own copy of each program.
-func containerArgv(argv []string) []string {
+func containerArgv(argv []string, executable, own, command string) []string {
 	mapped := slices.Clone(argv)
 	for i, arg := range mapped {
+		if own != "" && i > 1 && mapped[i-1] == "-c" && mapped[i-2] == "sh" {
+			mapped[i] = strings.ReplaceAll(arg, own, "/usr/local/bin/"+command)
+			continue
+		}
 		if !filepath.IsAbs(arg) {
 			continue
 		}
 		switch base := filepath.Base(arg); {
+		case arg == executable:
+		case arg == own:
+			mapped[i] = "/usr/local/bin/" + command
 		case slices.Contains(containerPrograms, base):
 			mapped[i] = base
 		case i == 0 && slices.Contains([]string{"zsh", "bash", "fish"}, base):
 			mapped[i] = "bash"
+		case i == 0:
+			mapped[i] = base
 		}
 	}
 	return mapped

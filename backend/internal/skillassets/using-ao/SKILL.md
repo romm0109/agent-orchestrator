@@ -51,6 +51,7 @@ trigger: "Using the `ao` CLI, setting up Orchestrator for a user, importing exis
 | `setup` | Start the daemon, check the agent and GitHub, and register the project in one command; optionally start a first task | Setting up Orchestrator for a user | [commands/setup.md](commands/setup.md) |
 | `status` | Show daemon status | Verifying the daemon is up and healthy | [commands/status.md](commands/status.md) |
 | `triage` | Collect diagnostics and draft a problem report, even offline | Reporting a bug | [commands/triage.md](commands/triage.md) |
+| `docker` | Prepare this computer's agents for Docker mode and show which are ready | Before `ao spawn --docker`, or when it refuses an agent | [commands/spawn.md](commands/spawn.md#docker-mode) |
 | `doctor` | Run local health checks | Diagnosing Orchestrator setup problems | [commands/doctor.md](commands/doctor.md) |
 | `import` | Import projects from a legacy Orchestrator install | Migrating from the old flat-file store | [commands/import.md](commands/import.md) |
 | `version` | Print version information | Checking installed version | - |

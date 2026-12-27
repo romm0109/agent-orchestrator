@@ -1346,7 +1346,7 @@ sequenceDiagram
 
 ## Docker mode
 
-`ao spawn --docker` gives one Claude Code or Codex worker its own container, and
+`ao spawn --docker` gives one worker its own container, and
 `dockerMode` in a project's config makes that its new workers' default. It is off
 by default, and nothing below runs without it.
 
@@ -1361,6 +1361,13 @@ by default, and nothing below runs without it.
   any program started inside a Docker clone (agent, terminal, setup command) into
   `ao container-exec`, which enters the container. The daemon's own git runs on
   the computer, with hooks and `core.fsmonitor` off for these clones.
+- **Agents.** `recipes` in `internal/adapters/container/docker/agents.go` says for
+  each agent how its Linux version is installed, which settings and login files it
+  needs, and which folders of the data dir it uses. `ao docker agents sync`
+  (`sync.go`) builds each installed agent's image, copies those files, starts the
+  agent in a container that is then removed, and saves the result in
+  `<data dir>/docker/agents.json`. A spawn is refused with
+  `DOCKER_AGENT_NOT_READY` and the reason when the agent is not ready.
 - **Engine.** `internal/adapters/container/docker` builds one image per agent
   version, starts and removes containers, and copies logins. Session Manager
   reaches it through its `DockerEngine` interface.
@@ -1368,7 +1375,13 @@ by default, and nothing below runs without it.
   `<data dir>/docker/logins`, shared by every container of that account. Before a
   container starts, the computer's login replaces the copy only when it changed
   and is newer. Orchestrator never writes the computer's own login. The GitHub
-  token is copied too; SSH keys never are, and git uses HTTPS.
+  token is copied too; SSH keys never are, and git uses HTTPS. Claude Code and
+  Codex have one configuration folder; every other agent gets a home folder with
+  only its own files (`homes.go`), mounted where the user's home is so that paths
+  in settings stay valid. Containers can write to these copies, so the daemon
+  writes them through `os.Root` and never follows a link out of them. On macOS,
+  `keychain.go` reads the logins that agents keep in the Keychain and writes them
+  in the file that the Linux version reads.
 - **Reaching the daemon.** `internal/containerlink` carries HTTP/2 over the pipes
   of a `docker exec` command. `ao` in the container connects to the container's
   own loopback port 43117, and the daemon opens no other listener. The link

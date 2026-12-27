@@ -12,7 +12,6 @@ import (
 
 // DockerEngine runs the containers of Docker mode sessions.
 type DockerEngine interface {
-	Supports(harness domain.AgentHarness) bool
 	Check(ctx context.Context) error
 	Installed() error
 	Open(ctx context.Context) error
@@ -25,6 +24,8 @@ type DockerEngine interface {
 	RemoveLeftovers(ctx context.Context, keep func(domain.SessionID) bool) (int, error)
 	Status(ctx context.Context, keep func(domain.SessionID) bool) (ports.DockerStatus, error)
 	Clean(ctx context.Context, clean ports.DockerClean, keep func(domain.SessionID) bool) ([]ports.DockerRemovable, error)
+	Supports(harness domain.AgentHarness) bool
+	CheckAgent(ctx context.Context, harness domain.AgentHarness, env map[string]string) error
 	Prepare(ctx context.Context, root string) error
 	Remove(ctx context.Context, session domain.SessionID) error
 	ContainerURL(url string) string
@@ -39,6 +40,19 @@ type DockerEngine interface {
 
 // SetDocker installs the engine for Docker mode sessions.
 func (m *Manager) SetDocker(engine DockerEngine) { m.docker = engine }
+
+func (m *Manager) checkDockerAgent(ctx context.Context, cfg ports.SpawnConfig, projectEnv map[string]string) error {
+	if err := m.docker.Check(ctx); err != nil {
+		return err
+	}
+	// The report is about the computer's own login, not an account of Orchestrator.
+	if accounts, ok := m.agentAccounts.(codexAccountHomes); ok {
+		if home, err := accounts.AccountHome(ctx, cfg.Harness, cfg.AgentAccountID); err == nil && home != "" {
+			return nil
+		}
+	}
+	return m.docker.CheckAgent(ctx, cfg.Harness, projectEnv)
+}
 
 func (m *Manager) usesDocker(id domain.SessionID) bool {
 	return box.DockerAgent(m.dataDir, string(id)) != ""

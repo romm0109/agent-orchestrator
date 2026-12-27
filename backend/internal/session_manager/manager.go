@@ -1659,11 +1659,11 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	}
 	cfg.Docker = cfg.Docker || projectUsesDocker(cfg, project)
 	if cfg.Docker {
-		if cfg.Walled || cfg.Kind != domain.KindWorker || projectKind == domain.ProjectKindScratch || cfg.Fork != nil || m.docker == nil || !m.docker.Supports(cfg.Harness) {
+		if cfg.Walled || cfg.Kind != domain.KindWorker || projectKind == domain.ProjectKindScratch || cfg.Fork != nil || m.docker == nil {
 			return domain.SessionRecord{}, 0, 0, errors.Errorf("spawn: %w", ports.ErrDockerUnsupported)
 		}
-		check := m.docker.Check
-		if queuedStartFrom(ctx) == nil && m.canQueueStart(cfg) {
+		check := func(ctx context.Context) error { return m.checkDockerAgent(ctx, cfg, project.Config.Env) }
+		if queuedStartFrom(ctx) == nil && m.canQueueStart(cfg) && m.docker.Check(ctx) != nil {
 			check = func(context.Context) error { return m.docker.Installed() }
 		}
 		if err := check(ctx); err != nil {

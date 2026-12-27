@@ -2621,6 +2621,8 @@ func mapSessionError(err error) error {
 		var failed *ports.DockerSetupError
 		errors.As(err, &failed)
 		return apierr.Conflict("DOCKER_SETUP_FAILED", failed.Error(), nil)
+	case errors.Is(err, ports.ErrDockerAgentNotReady):
+		return apierr.Conflict("DOCKER_AGENT_NOT_READY", strings.TrimPrefix(err.Error(), "spawn: "), nil)
 	case errors.Is(err, ports.ErrDockerUnavailable):
 		return apierr.Conflict("DOCKER_UNAVAILABLE", ports.ErrDockerUnavailable.Error(), nil)
 	case errors.Is(err, ports.ErrWalledUnsupported):

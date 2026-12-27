@@ -343,7 +343,7 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 	f.StringVar(&opts.claimPR, "claim-pr", "", "Claim PR ownership metadata only for the spawned session; does not check out the PR branch")
 	f.BoolVar(&opts.noTakeover, "no-takeover", false, "Refuse if another active session owns the claimed PR (requires --claim-pr)")
 	f.BoolVar(&opts.review, "review", false, "Claim the PR to review it, not work on it: start with automatic CI and review-comment fixing and native auto-review off; implies --no-takeover (requires --claim-pr)")
-	f.BoolVar(&opts.docker, "docker", false, "Run the worker in its own Docker container, with its own clone of the project and a copy of the agent's login (Claude Code and Codex only)")
+	f.BoolVar(&opts.docker, "docker", false, "Run the worker in its own Docker container, with its own clone of the project and a copy of the agent's settings and login. Prepare agents with ao docker agents sync")
 	f.BoolVar(&opts.worktree, "worktree", false, "Run the worker in a worktree on this computer, in a project that uses Docker mode")
 	cmd.MarkFlagsMutuallyExclusive("docker", "worktree")
 	f.BoolVar(&opts.temporaryBrowser, "temporary-browser", false, "Start the session's browser signed out and separate from every other session; its data is cleared when the session ends")

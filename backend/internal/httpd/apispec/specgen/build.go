@@ -483,6 +483,10 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersBrowserRemoteCommandResponse":             "BrowserRemoteCommandResponse",
 	"ControllersBrowserStatusResponse":                    "BrowserStatusResponse",
 	"ControllersDevicePlatformStatus":                     "DevicePlatformStatus",
+	"ControllersSyncDockerAgentsRequest":                  "SyncDockerAgentsRequest",
+	"ControllersDockerAgentsResponse":                     "DockerAgentsResponse",
+	"ControllersDockerSignInResponse":                     "DockerSignInResponse",
+	"PortsDockerAgent":                                    "DockerAgent",
 	"ControllersDeviceSummary":                            "DeviceSummary",
 	"ControllersDeviceAgentControl":                       "DeviceAgentControl",
 	"ControllersDeviceLease":                              "DeviceLease",
@@ -1219,6 +1223,7 @@ func operations() []operation {
 	ops = append(ops, connectorOperations()...)
 	ops = append(ops, systemOperations()...)
 	ops = append(ops, computerUseOperations()...)
+	ops = append(ops, dockerAgentOperations()...)
 	ops = append(ops, dictationOperations()...)
 	ops = append(ops, remoteComputerUseOperations()...)
 	ops = append(ops, identityOperations()...)
@@ -1675,6 +1680,35 @@ func systemOperations() []operation {
 				{http.StatusInternalServerError, envelope.APIError{}},
 				{http.StatusNotImplemented, envelope.APIError{}},
 			},
+		},
+	}
+}
+
+func dockerAgentOperations() []operation {
+	failures := []respUnit{
+		{http.StatusConflict, envelope.APIError{}},
+		{http.StatusInternalServerError, envelope.APIError{}},
+		{http.StatusNotImplemented, envelope.APIError{}},
+	}
+	return []operation{
+		{
+			method: http.MethodGet, path: "/api/v1/docker/agents", id: "listDockerAgents", tag: "docker",
+			summary: "Report which agents of this computer work in Docker mode",
+			resps:   append([]respUnit{{http.StatusOK, controllers.DockerAgentsResponse{}}}, failures[1:]...),
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/docker/agents/sync", id: "syncDockerAgents", tag: "docker",
+			summary: "Install, copy and test the agents of this computer for Docker mode, in the background",
+			reqBody: controllers.SyncDockerAgentsRequest{},
+			resps: append([]respUnit{
+				{http.StatusAccepted, controllers.DockerAgentsResponse{}}, {http.StatusBadRequest, envelope.APIError{}},
+			}, failures...),
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/docker/agents/{agent}/sign-in", id: "signInDockerAgent", tag: "docker",
+			summary:    "Return the terminal command that signs an agent in for Docker mode only",
+			pathParams: []any{controllers.DockerAgentParam{}},
+			resps:      append([]respUnit{{http.StatusOK, controllers.DockerSignInResponse{}}}, failures...),
 		},
 	}
 }
