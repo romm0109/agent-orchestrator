@@ -18,8 +18,8 @@ pre{background:var(--soft);border-radius:8px;padding:14px 16px;overflow-x:auto;f
 </style></head><body><main>
 <h1>Plugins</h1>
 <p class="mut">Draft for review. 27 December 2026.</p>
-<p>Write small TypeScript plugins that react to what happens in Orchestrator, run the same steps every time, and add to the desktop app anywhere on the screen. Users write the plugins. They run on this computer, in this fork of the app.</p>
-<nav><a href="#open">Open questions</a><a href="#today">What changes from today</a><a href="#plugin">What a plugin is</a><a href="#on">Turning a plugin on</a><a href="#run">How plugins run</a><a href="#events">Events and actions</a><a href="#flow">Workflows that always run</a><a href="#ui">Adding to the screen</a><a href="#safety">Safety</a><a href="#fail">Failure handling</a><a href="#screens">Screens and commands</a><a href="#build">Build order and checks</a></nav>
+<p>Write small TypeScript plugins that react to what happens in Orchestrator, run the same steps every time, and add to the desktop app anywhere on the screen. Users write the plugins, or ask an agent to. They run on this computer, in this fork of the app.</p>
+<nav><a href="#open">Open questions</a><a href="#today">What changes from today</a><a href="#plugin">What a plugin is</a><a href="#on">Turning a plugin on</a><a href="#agents">Agents that write plugins</a><a href="#run">How plugins run</a><a href="#events">Events and actions</a><a href="#flow">Workflows that always run</a><a href="#ui">Adding to the screen</a><a href="#safety">Safety</a><a href="#fail">Failure handling</a><a href="#screens">Screens and commands</a><a href="#build">Build order and checks</a></nav>
 
 <h2 id="open">Open questions</h2>
 <p>None block the build. These are choices I made for you, so check them while you review:</p>
@@ -83,8 +83,29 @@ export default (ao: Ao) =&gt; {
 <li>Turning it on shows what it uses and a reminder that it runs with your access to this computer. You then choose all projects or specific ones.</li>
 <li>The app remembers the exact code you approved. If any file changes, the plugin stops and shows <b>Changed</b> until you approve it again. Open workflows of that plugin are cancelled.</li>
 <li><b>Reload on save</b> skips that step while you are writing a plugin. It is set per plugin and is off by default. If the plugin starts using something new, you are still asked.</li>
-<li>You can ask an agent to write a plugin. It can create the folder, but turning it on is your step.</li>
+<li>An agent can write a plugin for you, but turning it on is your step. See <a href="#agents">Agents that write plugins</a>.</li>
 <li><b>Turn off all plugins</b> is in Settings and as <code>ao plugin off --all</code>, in case one gets in the way.</li></ul>
+
+<h2 id="agents">Agents that write plugins</h2>
+<p>You can ask any worker or orchestrator in the app, for example "make me a plugin that runs the tests when a worker finishes". You don't have to explain how plugins work.</p>
+<h3>How they know</h3>
+<ul><li><b>One line in every new session.</b> The app already gives each agent standing instructions that point to its <code>ao</code> guides. This adds: "To add to or automate Orchestrator itself, write a plugin. Read <code>commands/plugin.md</code> first."</li>
+<li><b>The full guide, only when needed.</b> It covers every event, action, place and screen part, with the TypeScript types and working examples. It sits with the existing <code>ao</code> guides, so it doesn't use up context in other work.</li>
+<li><b>Always the right version.</b> The app rewrites its guides each time it starts, so the guide matches the installed version.</li>
+<li><b>Orchestrators</b> have a shorter command list of their own. It gets the same line, and tells them to start a worker to write the plugin.</li></ul>
+<h3>What the agent does</h3>
+<ol class="flow"><li><b>Create.</b> <code>ao plugin new</code> makes a starter in the session's own files, outside your repository.</li>
+<li><b>Write and check.</b> <code>ao plugin check</code> finds mistakes without running the plugin. <code>ao plugin test</code> runs it with a made-up event and a stand-in for the app, so no real worker, PR or screen is touched. The plugin's own code still runs, under the agent's normal permissions.</li>
+<li><b>Hand over.</b> <code>ao plugin add</code> gives it to the app, turned off. This also works for agents that can't write outside their own folder.</li>
+<li><b>You decide.</b> You get a notification with what the plugin does and uses. When an agent runs <code>ao plugin on</code>, it asks you instead of turning the plugin on.</li></ol>
+<p>To change a plugin later, ask again. The agent edits a copy and adds it, and you approve the new code.</p>
+<h3>Which agents</h3>
+<div class="tw"><table><tr><th>Agents</th><th>How the line reaches them</th></tr>
+<tr><td>Most of them, including Claude Code, Codex, Cursor, OpenCode, Copilot and Pi</td><td>In the instructions the app gives them at the start.</td></tr>
+<tr><td>Gemini, Antigravity, Devin, OpenHands, Open Interpreter</td><td>In a terminal, the app adds its instructions through the agent's hooks.</td></tr>
+<tr><td>Perplexity</td><td>As a skill file in its folder, so it may not always read it.</td></tr>
+<tr><td>Aider</td><td>As a file it reads at the start. It may need you to add the guide and run the commands for it.</td></tr></table></div>
+<p>I found a route in the code for all 46 agents in the app's list, but haven't tried them. Task 1 tests each kind of route. If an agent can't use the guide, you can still name it in your message.</p>
 
 <h2 id="run">How plugins run</h2>
 <ul><li>Each plugin that is on runs as its own process, started by the daemon, the app's background service. A plugin that crashes or hangs can't take the app or your workers down.</li>
@@ -175,17 +196,18 @@ export default (ao: Ao) =&gt; {
 <h2 id="screens">Screens and commands</h2>
 <ul><li><b>Settings, Plugins:</b> every plugin with its state, version, what it uses, projects, log, and Turn on, Reload, Turn off and Remove.</li>
 <li><b>On a worker:</b> each workflow with its steps, output, and any question waiting for you. Questions also appear in your notifications.</li>
-<li><b>Command line:</b> <code>ao plugin new</code>, <code>check</code>, <code>list</code>, <code>on</code>, <code>off</code>, <code>reload</code> and <code>logs</code>.</li></ul>
+<li><b>Command line:</b> <code>ao plugin new</code>, <code>check</code>, <code>test</code>, <code>add</code>, <code>list</code>, <code>on</code>, <code>off</code>, <code>reload</code> and <code>logs</code>.</li></ul>
 
 <h2 id="build">Build order and checks</h2>
 <p>Five tasks, with one draft PR each. Tasks 2 and 3 run together once task 1 is ready. Only task 5 needs PR 5 to be merged.</p>
 <div class="tw"><table><tr><th>Draft PR</th><th>Starts after</th><th>Done when</th></tr>
-<tr><td>1. Plugin runner</td><td>Approval of this spec</td><td>A starter plugin can be created, turned on and reloaded. Changed code doesn't run without approval, an unlisted action is refused, and a crashing plugin doesn't affect the app.</td></tr>
+<tr><td>1. Plugin runner</td><td>Approval of this spec</td><td>A starter plugin can be created, turned on and reloaded. Changed code doesn't run without approval, an unlisted action is refused, and a crashing plugin doesn't affect the app. An agent asked in plain words writes a plugin that passes <code>check</code>, tested on every kind of route above.</td></tr>
 <tr><td>2. Events and saved workflows</td><td>Task 1</td><td>A workflow with a command, a question and a send-back survives a complete quit at every step, without repeating finished steps or messages. Every failure row above behaves as listed.</td></tr>
 <tr><td>3. Pages, panels and named places</td><td>Task 1</td><td>A plugin adds a page, a panel, a settings section and a button in every named place, in light and dark themes. Settings, Plugins works without the command line.</td></tr>
 <tr><td>4. Anywhere on the screen</td><td>Task 3</td><td>A plugin adds a part beside any element and a floating box. It stays in place while lists change and pages switch, and the app isn't noticeably slower with 50 added parts. Pick a place works.</td></tr>
-<tr><td>5. Review rounds and the first workflow</td><td>Tasks 2 and 3, and PR 5 merged</td><td>The example above runs on a real PR: tests, then the Security reviewer, then your OK, and the worker gets one message. A short guide to writing plugins is included.</td></tr></table></div>
+<tr><td>5. Review rounds and the first workflow</td><td>Tasks 2 and 3, and PR 5 merged</td><td>The example above runs on a real PR: tests, then the Security reviewer, then your OK, and the worker gets one message.</td></tr></table></div>
 <ul><li>PRs open as drafts on your fork only.</li>
+<li>The guide for agents and people arrives in task 1. Each later task adds its own part, so the guide never describes something that isn't there yet.</li>
 <li>The plugin code stays in its own folders, with small connection points in the existing app. This keeps updates from the official repository easier to merge.</li>
 <li><code>docs/stack.md</code> currently says to avoid a full plugin framework until there is a need for one. Task 1 updates it.</li>
 <li>Until task 5, plugin workflows don't join review rounds, so a worker with both could get two messages.</li></ul>
