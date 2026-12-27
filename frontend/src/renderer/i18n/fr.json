@@ -8172,5 +8172,7 @@
 	"workerQueue.message": "Les retours pour ce worker partent dès qu'une place se libère. Vos messages passent tout de suite.",
 	"workerQueue.change": "Modifier la limite",
 	"settings.notifications.kind.reviewIncomplete": "Revue incomplète",
-	"settings.notifications.kind.reviewIncomplete.description": "Un relecteur a échoué, il manque donc une revue."
+	"settings.notifications.kind.reviewIncomplete.description": "Un relecteur a échoué, il manque donc une revue.",
+	"settings.notifications.kind.dockerWaiting": "Docker a besoin de vous",
+	"settings.notifications.kind.dockerWaiting.description": "Un worker attend Docker, la configuration du projet ou de l'espace disque, ou a manqué de mémoire."
 }

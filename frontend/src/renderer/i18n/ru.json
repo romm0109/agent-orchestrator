@@ -8439,5 +8439,7 @@
 	"workerQueue.message": "Отзывы этому воркеру уйдут, когда освободится место. Ваши сообщения доходят сразу.",
 	"workerQueue.change": "Изменить лимит",
 	"settings.notifications.kind.reviewIncomplete": "Ревью неполное",
-	"settings.notifications.kind.reviewIncomplete.description": "Ревьюер не справился, поэтому одного ревью нет."
+	"settings.notifications.kind.reviewIncomplete.description": "Ревьюер не справился, поэтому одного ревью нет.",
+	"settings.notifications.kind.dockerWaiting": "Docker требует внимания",
+	"settings.notifications.kind.dockerWaiting.description": "Воркер ждёт Docker, настройку проекта или место на диске, либо ему не хватило памяти."
 }

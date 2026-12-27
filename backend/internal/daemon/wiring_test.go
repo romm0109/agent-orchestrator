@@ -1138,6 +1138,26 @@ func (*fakeSessionLifecycle) SetDocker(sessionmanager.DockerEngine) {}
 func (*fakeSessionLifecycle) DockerProjectEnv(context.Context, domain.ProjectID) (map[string]string, error) {
 	return nil, nil
 }
+func (*fakeSessionLifecycle) SetDockerHooks(sessionmanager.DockerHooks) {}
+
+func (*fakeSessionLifecycle) RunDockerWatch(context.Context) {}
+
+func (*fakeSessionLifecycle) DockerContainerStopped(context.Context, domain.SessionID) bool {
+	return false
+}
+
+func (*fakeSessionLifecycle) DockerStatus(context.Context) (ports.DockerStatus, error) {
+	return ports.DockerStatus{}, nil
+}
+
+func (*fakeSessionLifecycle) CleanDocker(context.Context, ports.DockerClean) ([]ports.DockerRemovable, error) {
+	return nil, nil
+}
+
+func (*fakeSessionLifecycle) UseWorktreeInstead(context.Context, domain.SessionID) error {
+	return nil
+}
+
 func (*fakeSessionLifecycle) TryDockerSetup(context.Context, domain.ProjectID, domain.SessionID, domain.DockerSetup) (int64, error) {
 	return 0, nil
 }

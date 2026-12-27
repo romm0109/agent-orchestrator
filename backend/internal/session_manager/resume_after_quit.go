@@ -24,7 +24,7 @@ import (
 
 // resumeAfterQuitMessage is what an agent the quit cut off is told once it is
 // running again.
-const resumeAfterQuitMessage = "Orchestrator restarted while you were working, which stopped your last turn before it finished. Pick up where you left off."
+const resumeAfterQuitMessage = "Orchestrator or Docker restarted while you were working, which stopped your last turn before it finished. Pick up where you left off."
 
 // resumeAfterQuitFor bounds how long a launch keeps trying a session's resume
 // or start: an agent that has not come back by then is left for a person
@@ -293,6 +293,14 @@ func (m *Manager) resumeAfterQuitSession(ctx context.Context, id domain.SessionI
 			return err // full: the marker keeps its place for a later sweep
 		}
 		if _, err := m.resumeAgentWithMode(ctx, id, true, nil); err != nil {
+			if errors.Is(err, ports.ErrDockerWaiting) {
+				if err := m.continueWithDocker(ctx, id); err != nil {
+					return err
+				}
+				m.logResume("interrupted turn waits for Docker", "sessionID", id)
+				m.clearResumeAfterQuit(id)
+				return nil
+			}
 			m.workerResumeFailed(id)
 			if errors.Is(err, ports.ErrNativeHistoryUnavailable) || errors.Is(err, ErrNotResumable) || errors.Is(err, ports.ErrChatUsageLimited) {
 				m.logResume("skipped: interrupted turn not resumed", "sessionID", id, "reason", err)

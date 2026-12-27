@@ -7877,5 +7877,7 @@
 	"workerQueue.message": "Feedback for this worker is sent when a place is free. A message from you goes through now.",
 	"workerQueue.change": "Change limit",
 	"settings.notifications.kind.reviewIncomplete": "Review incomplete",
-	"settings.notifications.kind.reviewIncomplete.description": "A reviewer failed, so a review is missing."
+	"settings.notifications.kind.reviewIncomplete.description": "A reviewer failed, so a review is missing.",
+	"settings.notifications.kind.dockerWaiting": "Docker needs you",
+	"settings.notifications.kind.dockerWaiting.description": "A worker waits for Docker, the project's setup or disk space, or ran out of memory."
 }

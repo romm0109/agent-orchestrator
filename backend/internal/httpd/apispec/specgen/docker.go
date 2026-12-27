@@ -6,6 +6,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/controllers"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/envelope"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
 // dockerOperations declares how a project's Docker setup is written, tried and approved.
@@ -62,5 +63,19 @@ func dockerOperations() []operation {
 		pathParams: []any{controllers.SessionIDParam{}},
 		reqBody:    controllers.StartDockerServicesRequest{},
 		resps:      resps(http.StatusOK, controllers.DockerServicesResponse{}),
+	}, {
+		method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/docker-worktree", id: "startDockerWorkerInWorktree", tag: "sessions",
+		summary:    "Start a Docker mode worker that waits for its container in a worktree instead; refused for agents",
+		pathParams: []any{controllers.SessionIDParam{}},
+		resps:      resps(http.StatusOK, controllers.SessionResponse{}),
+	}, {
+		method: http.MethodGet, path: "/api/v1/docker/status", id: "getDockerStatus", tag: "system",
+		summary: "Show whether Docker runs, the containers of workers, the free disk space and what a clean-up can remove",
+		resps:   resps(http.StatusOK, ports.DockerStatus{}),
+	}, {
+		method: http.MethodPost, path: "/api/v1/docker/clean", id: "cleanDocker", tag: "system",
+		summary: "Remove containers, data, images and copies that no worker uses",
+		reqBody: controllers.CleanDockerRequest{},
+		resps:   resps(http.StatusOK, controllers.CleanDockerResponse{}),
 	}}
 }

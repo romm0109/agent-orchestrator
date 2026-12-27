@@ -104,6 +104,18 @@ func DockerAgent(dataDir, session string) string {
 	return strings.TrimSpace(string(agent))
 }
 
+// DockerSessions returns the sessions that run in containers, with the archived ones that kept their clone.
+func DockerSessions(dataDir string) []string {
+	files, _ := filepath.Glob(dockerAgentFile(dataDir, "*"))
+	sessions := make([]string, 0, len(files))
+	for _, file := range files {
+		if session := filepath.Base(filepath.Dir(file)); !strings.HasPrefix(session, DockerTryPrefix) {
+			sessions = append(sessions, session)
+		}
+	}
+	return sessions
+}
+
 // Enter returns an argv outside every Docker session as it is.
 func Enter(ctx context.Context, dir string, argv, env []string) ([]string, error) {
 	root := DockerRoot(dir)

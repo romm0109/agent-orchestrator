@@ -92,6 +92,7 @@ type spawnedSession struct {
 	IsTerminated   bool   `json:"isTerminated,omitempty"`
 	// WorkerQueue is set while the project's worker limit holds the session.
 	WorkerQueue *workerQueueDTO `json:"workerQueue,omitempty"`
+	Docker      *dockerWaitDTO  `json:"docker,omitempty"`
 }
 
 // workerQueueDTO mirrors domain.WorkerQueueStatus.
@@ -297,6 +298,10 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 			if _, err := fmt.Fprintf(out, "spawned session %s %q (%s)%s%s\n", res.Session.ID, displayName, res.Session.Status, claimLabel, promptSize); err != nil {
 				return err
 			}
+			if res.Session.Docker.waiting() {
+				_, err := fmt.Fprintf(out, "it waits: %s\n", res.Session.Docker.Message)
+				return err
+			}
 			if queue := res.Session.WorkerQueue; queue != nil {
 				_, err := fmt.Fprintf(out, "it waits for a worker place (number %d in line) and starts on its own\n", queue.Position)
 				return err
@@ -356,7 +361,7 @@ var spawnStartPollInterval = 500 * time.Millisecond
 // returnQueued, a session its project's worker limit holds is returned waiting.
 func (c *commandContext) awaitSpawnStart(ctx context.Context, sess spawnedSession, returnQueued bool) (spawnedSession, error) {
 	for sess.ProvisionState == "provisioning" && !sess.IsTerminated {
-		if returnQueued && sess.WorkerQueue != nil {
+		if returnQueued && (sess.WorkerQueue != nil || sess.Docker.waiting()) {
 			return sess, nil
 		}
 		select {

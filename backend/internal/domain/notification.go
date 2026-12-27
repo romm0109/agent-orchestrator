@@ -32,6 +32,9 @@ const (
 	// NotificationReviewIncomplete means a review round ended without some of
 	// its reviews.
 	NotificationReviewIncomplete NotificationType = "review_incomplete"
+	// NotificationDockerWaiting means a Docker worker cannot run until the user
+	// does something: start Docker, fix the setup, or free disk space or memory.
+	NotificationDockerWaiting NotificationType = "docker_waiting"
 )
 
 // notificationTypes is every type the daemon stores and sends. A type added
@@ -39,7 +42,7 @@ const (
 var notificationTypes = []NotificationType{
 	NotificationNeedsInput, NotificationReadyToMerge, NotificationPRMerged, NotificationPRClosedUnmerged,
 	NotificationReviewCompleted, NotificationReviewChangesRequested, NotificationOrchestratorMessage,
-	NotificationTurnFinished, NotificationReviewIncomplete,
+	NotificationTurnFinished, NotificationReviewIncomplete, NotificationDockerWaiting,
 }
 
 // NeedsInputBody is a needs_input notification's body when the question is not known.

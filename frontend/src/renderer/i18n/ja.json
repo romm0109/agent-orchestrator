@@ -7897,5 +7897,7 @@
 	"workerQueue.message": "空きができると、このワーカーへのフィードバックが送信されます。あなたのメッセージはすぐに届きます。",
 	"workerQueue.change": "上限を変更",
 	"settings.notifications.kind.reviewIncomplete": "レビュー未完了",
-	"settings.notifications.kind.reviewIncomplete.description": "レビュアーが失敗し、レビューが不足しています。"
+	"settings.notifications.kind.reviewIncomplete.description": "レビュアーが失敗し、レビューが不足しています。",
+	"settings.notifications.kind.dockerWaiting": "Docker の対応が必要",
+	"settings.notifications.kind.dockerWaiting.description": "ワーカーが Docker、プロジェクトの設定、ディスク容量を待っているか、メモリ不足になりました。"
 }

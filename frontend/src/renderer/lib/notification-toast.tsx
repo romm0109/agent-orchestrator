@@ -87,6 +87,7 @@ function notificationTone(type: string): "info" | "success" | "error" {
 		case "agent_failed":
 		case "pr_closed_unmerged":
 		case "review_incomplete":
+		case "docker_waiting":
 			return "error";
 		case "ready_to_merge":
 		case "review_completed":
@@ -108,6 +109,7 @@ export function notificationMarker(type: string): ToastMarker {
 		case "review_changes_requested":
 		case "agent_failed":
 		case "review_incomplete":
+		case "docker_waiting":
 			return "attention";
 		case "ready_to_merge":
 		case "pr_opened":

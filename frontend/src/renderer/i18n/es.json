@@ -8172,5 +8172,7 @@
 	"workerQueue.message": "Los comentarios para este worker se envían cuando haya un hueco. Tus mensajes se envían ya.",
 	"workerQueue.change": "Cambiar límite",
 	"settings.notifications.kind.reviewIncomplete": "Revisión incompleta",
-	"settings.notifications.kind.reviewIncomplete.description": "Un revisor falló y falta una revisión."
+	"settings.notifications.kind.reviewIncomplete.description": "Un revisor falló y falta una revisión.",
+	"settings.notifications.kind.dockerWaiting": "Docker te necesita",
+	"settings.notifications.kind.dockerWaiting.description": "Un worker espera a Docker, la configuración del proyecto o espacio en disco, o se quedó sin memoria."
 }

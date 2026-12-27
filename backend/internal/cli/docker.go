@@ -14,6 +14,37 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// dockerWaitDTO mirrors domain.DockerStatus.
+type dockerWaitDTO struct {
+	State   string    `json:"state"`
+	Reason  string    `json:"reason"`
+	Message string    `json:"message"`
+	Since   time.Time `json:"since"`
+}
+
+func (d *dockerWaitDTO) waiting() bool { return d != nil && d.State == "waiting" }
+
+type dockerRemovableDTO struct {
+	Kind  string `json:"kind"`
+	Count int    `json:"count"`
+	Bytes int64  `json:"bytes,omitempty"`
+}
+
+type dockerStatusDTO struct {
+	Installed   bool   `json:"installed"`
+	Running     bool   `json:"running"`
+	Error       string `json:"error,omitempty"`
+	InstallURL  string `json:"installUrl,omitempty"`
+	MemoryBytes int64  `json:"memoryBytes,omitempty"`
+	FreeBytes   int64  `json:"freeBytes,omitempty"`
+	DiskLow     bool   `json:"diskLow"`
+	Containers  []struct {
+		SessionID string `json:"sessionId"`
+		State     string `json:"state"`
+	} `json:"containers"`
+	Removable []dockerRemovableDTO `json:"removable"`
+}
+
 const dockerPoll = 2 * time.Second
 
 type dockerSetupContentDTO struct {
@@ -71,7 +102,7 @@ func newDockerCommand(ctx *commandContext) *cobra.Command {
 and sample data. Turn it on with "ao project set-config <project> --docker on",
 or for one worker with "ao spawn --docker".`,
 	}
-	cmd.AddCommand(newDockerSetupCommand(ctx), newDockerServicesCommand(ctx))
+	cmd.AddCommand(newDockerSetupCommand(ctx), newDockerServicesCommand(ctx), newDockerStatusCommand(ctx), newDockerCleanCommand(ctx), newDockerWorktreeCommand(ctx))
 	return cmd
 }
 
@@ -243,6 +274,129 @@ func newDockerServicesCommand(ctx *commandContext) *cobra.Command {
 	})
 	cmd.Flags().BoolVar(&reset, "reset", false, "Delete this worker's data first, so the sample data is loaded again")
 	return cmd
+}
+
+func newDockerStatusCommand(ctx *commandContext) *cobra.Command {
+	return markJSON(&cobra.Command{
+		Use:   "status",
+		Short: "Show whether Docker runs, the workers' containers, the free disk space and what can be removed",
+		Args:  noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			var status dockerStatusDTO
+			if err := ctx.getJSON(cmd.Context(), "docker/status", &status); err != nil {
+				return err
+			}
+			if ctx.json {
+				return writeJSON(cmd.OutOrStdout(), status)
+			}
+			return writeDockerStatus(cmd.OutOrStdout(), status)
+		},
+	})
+}
+
+func newDockerCleanCommand(ctx *commandContext) *cobra.Command {
+	var images, logins bool
+	cmd := markJSON(&cobra.Command{
+		Use:   "clean",
+		Short: "Remove containers, data, images and copies that no worker uses",
+		Long: `Remove the containers and data of workers that are gone, images that no worker
+used for a while, and old copies of Orchestrator for containers. Workers, their
+clones and their data stay.`,
+		Args: noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			var out struct {
+				Removed []dockerRemovableDTO `json:"removed"`
+			}
+			if err := ctx.postJSON(cmd.Context(), "docker/clean", map[string]bool{"images": images, "logins": logins}, &out); err != nil {
+				return err
+			}
+			if ctx.json {
+				return writeJSON(cmd.OutOrStdout(), out)
+			}
+			if len(out.Removed) == 0 {
+				_, err := fmt.Fprintln(cmd.OutOrStdout(), "Nothing to remove")
+				return err
+			}
+			return writeDockerRemovable(cmd.OutOrStdout(), "Removed ", out.Removed)
+		},
+	})
+	cmd.Flags().BoolVar(&images, "all", false, "Also remove recent images that no worker uses; the next worker builds them again")
+	cmd.Flags().BoolVar(&logins, "logins", false, "Also remove copied logins that no running container uses")
+	return cmd
+}
+
+func newDockerWorktreeCommand(ctx *commandContext) *cobra.Command {
+	return markJSON(&cobra.Command{
+		Use:   "worktree <session>",
+		Short: "Start a worker that waits for its container in a worktree instead (only the user can)",
+		Args:  usageArgs(cobra.ExactArgs(1)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if ctx.fromSession != "" {
+				return exitError{code: exitNeedsInput, err: fmt.Errorf("only the user can move a Docker worker to a worktree: ask them to run ao docker worktree %s", args[0])}
+			}
+			var out struct {
+				Session spawnedSession `json:"session"`
+			}
+			if err := ctx.postJSON(cmd.Context(), "sessions/"+url.PathEscape(args[0])+"/docker-worktree", nil, &out); err != nil {
+				return err
+			}
+			if ctx.json {
+				return writeJSON(cmd.OutOrStdout(), out)
+			}
+			_, err := fmt.Fprintf(cmd.OutOrStdout(), "%s starts in a worktree\n", out.Session.ID)
+			return err
+		},
+	})
+}
+
+func dockerSize(bytes int64) string { return fmt.Sprintf("%.1f GB", float64(bytes)/(1<<30)) }
+
+func writeDockerRemovable(out io.Writer, prefix string, removable []dockerRemovableDTO) error {
+	names := map[string]string{
+		"leftovers": "containers and data of workers that are gone", "images": "unused images",
+		"runtimes": "old copies of Orchestrator", "logins": "copied logins that no running container uses",
+	}
+	for _, item := range removable {
+		text := fmt.Sprintf("%s%d %s", prefix, item.Count, names[item.Kind])
+		if item.Bytes > 0 {
+			text += ", " + dockerSize(item.Bytes)
+		}
+		if _, err := fmt.Fprintln(out, text); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeDockerStatus(out io.Writer, status dockerStatusDTO) error {
+	var text strings.Builder
+	switch {
+	case !status.Installed:
+		fmt.Fprintf(&text, "Docker is not installed. Get it from %s\n", status.InstallURL)
+	case !status.Running:
+		fmt.Fprintf(&text, "Docker is not running: %s\n", status.Error)
+	default:
+		fmt.Fprintf(&text, "Docker is running, with %s of memory\n", dockerSize(status.MemoryBytes))
+	}
+	if status.FreeBytes > 0 {
+		fmt.Fprintf(&text, "%s of disk space is free\n", dockerSize(status.FreeBytes))
+	}
+	if status.DiskLow {
+		text.WriteString("That is too little to start a new container\n")
+	}
+	for _, container := range status.Containers {
+		fmt.Fprintf(&text, "%s: %s\n", container.SessionID, container.State)
+	}
+	if _, err := io.WriteString(out, text.String()); err != nil {
+		return err
+	}
+	if len(status.Removable) == 0 {
+		return nil
+	}
+	if _, err := fmt.Fprintln(out, "ao docker clean can remove (images with --all, logins with --logins):"); err != nil {
+		return err
+	}
+	return writeDockerRemovable(out, "  ", status.Removable)
 }
 
 func waitDocker(ctx context.Context) error {

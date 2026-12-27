@@ -8172,5 +8172,7 @@
 	"workerQueue.message": "O feedback para este worker é enviado quando houver vaga. Suas mensagens passam na hora.",
 	"workerQueue.change": "Alterar limite",
 	"settings.notifications.kind.reviewIncomplete": "Revisão incompleta",
-	"settings.notifications.kind.reviewIncomplete.description": "Um revisor falhou, então falta uma revisão."
+	"settings.notifications.kind.reviewIncomplete.description": "Um revisor falhou, então falta uma revisão.",
+	"settings.notifications.kind.dockerWaiting": "O Docker precisa de você",
+	"settings.notifications.kind.dockerWaiting.description": "Um worker aguarda o Docker, a configuração do projeto ou espaço em disco, ou ficou sem memória."
 }

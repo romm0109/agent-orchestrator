@@ -486,6 +486,7 @@ type Manager struct {
 	chatRouteMu         sync.Mutex
 	chatRouteSeq        map[domain.SessionID]uint64
 	places              *workerPlaces
+	dockerWatch         *dockerWatch
 	usageFlusher        UsageFlusher
 	importArchive       ImportArchiveRefresher
 	branchStates        BranchStateRecorder
@@ -1422,6 +1423,7 @@ func New(d Deps) *Manager {
 		terminateOnPRMergeDefault: d.TerminateOnPRMerge,
 		workspaceGates:            make(map[domain.ProjectID]*sync.Mutex),
 		places:                    newWorkerPlaces(),
+		dockerWatch:               newDockerWatch(),
 	}
 	if m.clock == nil {
 		// UTC so spawn-stamped CreatedAt/UpdatedAt match every other session
@@ -1660,7 +1662,11 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		if cfg.Walled || cfg.Kind != domain.KindWorker || projectKind == domain.ProjectKindScratch || cfg.Fork != nil || m.docker == nil || !m.docker.Supports(cfg.Harness) {
 			return domain.SessionRecord{}, 0, 0, errors.Errorf("spawn: %w", ports.ErrDockerUnsupported)
 		}
-		if err := m.docker.Check(ctx); err != nil {
+		check := m.docker.Check
+		if queuedStartFrom(ctx) == nil && m.canQueueStart(cfg) {
+			check = func(context.Context) error { return m.docker.Installed() }
+		}
+		if err := check(ctx); err != nil {
 			return domain.SessionRecord{}, 0, 0, errors.Errorf("spawn: %w", err)
 		}
 		cfg.TaskPreparation = ""
@@ -1838,6 +1844,8 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 			return domain.SessionRecord{}, 0, 0, errors.Errorf("spawn: %w", err)
 		}
 		defer func() { startPlace.finish(resultErr == nil) }()
+		// The saved request outlives a container that cannot start yet.
+		hold = hold || cfg.Docker && m.canQueueStart(cfg)
 	}
 	if hold {
 		asyncChat = mode == domain.SessionModeChat
@@ -4255,6 +4263,13 @@ func (m *Manager) kill(ctx context.Context, id domain.SessionID, cleanup killCle
 	if err := m.EndSubagents(ctx, id); err != nil {
 		return KillResult{}, errors.Errorf("kill %s: end subagents: %w", id, err)
 	}
+	if m.docker != nil && m.usesDocker(id) {
+		defer func() {
+			if releaseOperation != nil {
+				m.removeContainer(ctx, id)
+			}
+		}()
+	}
 	m.stopPreviewBestEffort(ctx, id)
 	m.destroyBrowserBestEffort(ctx, id)
 	ws := workspaceInfo(rec)
@@ -4345,6 +4360,9 @@ func (m *Manager) kill(ctx context.Context, id domain.SessionID, cleanup killCle
 				releaseOperation = nil
 				m.runInBackground(func() {
 					defer releaseOp()
+					if m.docker != nil && m.usesDocker(id) {
+						defer m.removeContainer(m.backgroundContext, id)
+					}
 					_, refusal := m.cleanupOne(m.backgroundContext, rec, ws)
 					if !refusal.refused() && workspaceProject {
 						if err := m.recordTermination(m.backgroundContext, id, true); err != nil {
@@ -4922,6 +4940,9 @@ func (m *Manager) exitAgent(ctx context.Context, id domain.SessionID, stopTurn, 
 	if !cancelRestart {
 		return exited, nil
 	}
+	m.dockerWatch.mu.Lock()
+	delete(m.dockerWatch.seen, id)
+	m.dockerWatch.mu.Unlock()
 	if err := m.cancelRestart(id); err != nil {
 		return exited, errors.Errorf("exit agent %s: cancel restart: %w", id, err)
 	}
@@ -5157,6 +5178,7 @@ type ChatUsageLimitMover interface {
 // retries, including update stops that have no stale-binary failure marker.
 func (m *Manager) resumeAgentWithMode(ctx context.Context, id domain.SessionID, requireNativeHistory bool, releaseHarness func(), expectedMoves ...domain.SessionVersionMove) (result RestoreResult, err error) {
 	defer func() { m.logRelaunchFailure("resume agent", id, err) }()
+	defer func() { err = m.settleDockerResume(ctx, id, err) }()
 	defer func() {
 		if releaseHarness != nil {
 			releaseHarness()
@@ -5285,6 +5307,11 @@ func (m *Manager) resumeAgentWithMode(ctx context.Context, id domain.SessionID, 
 			m.logger.Warn("resume agent: reconcile live agent activity failed", "sessionID", rec.ID, "error", err)
 		}
 		return RestoreResult{}, errors.Errorf("resume agent %s: %w", id, ErrAgentNotExited)
+	}
+	if m.docker != nil && m.usesDocker(id) {
+		if err := m.docker.Check(ctx); err != nil {
+			return RestoreResult{}, errors.Errorf("resume agent %s: %w", id, err)
+		}
 	}
 	if rec.HibernatedAt != nil {
 		store, ok := m.store.(interface {
@@ -7599,6 +7626,11 @@ func (m *Manager) sendWithConfirmationStop(
 	}
 	if held, err := m.holdWorkerMessage(ctx, id, message, clientMessageID, options); err != nil {
 		return "", errors.Errorf("send %s: worker limit: %w", id, err)
+	} else if held {
+		return ports.MessageDeliveryQueued, nil
+	}
+	if held, err := m.holdDockerMessage(ctx, id, message, clientMessageID, options); err != nil {
+		return "", errors.Errorf("send %s: start its container: %w", id, err)
 	} else if held {
 		return ports.MessageDeliveryQueued, nil
 	}

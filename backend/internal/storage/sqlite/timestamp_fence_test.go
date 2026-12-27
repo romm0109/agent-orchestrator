@@ -150,7 +150,8 @@ func TestTimestampRepairTriggerInventory(t *testing.T) {
 	// state changes. Their tables postdate the legacy encodings too.
 	// docker_setup_cdc_* only write change_log rows, and docker_setup_forget_removed_project fires only on an
 	// archived_at that turns from NULL, which repair never does. docker_setup postdates the legacy encodings.
-	const reviewed = "9698bc63a95148ce52974e24ab0977ec8a53faaa539a0858edcbfccad83b7220"
+	// docker_wait_cdc_* only write change_log rows. docker_wait postdates the legacy encodings.
+	const reviewed = "68b4f1ecc0ffab5c94388b73ae234b11ed31e2a346b16b7a26895591deaea1c9"
 	if got := fmt.Sprintf("%x", hash.Sum(nil)); got != reviewed {
 		t.Fatalf("timestamp trigger inventory changed; review preservation logic before updating fingerprint: %s", got)
 	}

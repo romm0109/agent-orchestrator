@@ -28,6 +28,9 @@ type DockerSetupService interface {
 	Approve(ctx context.Context, id domain.ProjectID, digest string) (dockersetup.Status, error)
 	Decline(ctx context.Context, id domain.ProjectID, digest string) (dockersetup.Status, error)
 	Write(ctx context.Context, id domain.ProjectID, harness domain.AgentHarness, change string) (domain.Session, error)
+	Usage(ctx context.Context) (ports.DockerStatus, error)
+	Clean(ctx context.Context, clean ports.DockerClean) ([]ports.DockerRemovable, error)
+	UseWorktree(ctx context.Context, id domain.SessionID) (domain.Session, error)
 	StartServices(ctx context.Context, id domain.SessionID, reset bool) (ports.ContainerApps, error)
 }
 
@@ -46,6 +49,9 @@ func (c *DockerController) Register(r chi.Router) {
 	r.Post("/projects/{id}/docker-setup/decline", c.decline)
 	r.Post("/projects/{id}/docker-setup/write", c.write)
 	r.Post("/sessions/{sessionId}/docker-services", c.services)
+	r.Post("/sessions/{sessionId}/docker-worktree", c.worktree)
+	r.Get("/docker/status", c.status)
+	r.Post("/docker/clean", c.clean)
 }
 
 // DockerSetupRequest carries a setup to try or propose.
@@ -67,6 +73,17 @@ type WriteDockerSetupRequest struct {
 // StartDockerServicesRequest starts the services of a worker's container.
 type StartDockerServicesRequest struct {
 	Reset bool `json:"reset,omitempty" description:"Delete the data first, so the sample data is loaded again."`
+}
+
+// CleanDockerRequest says what to remove besides leftovers, old images and old copies of Orchestrator.
+type CleanDockerRequest struct {
+	Images bool `json:"images,omitempty" description:"Also remove recent images that no worker uses; the next worker builds them again."`
+	Logins bool `json:"logins,omitempty" description:"Also remove copied logins that no running container uses. A worker copies its login again when it starts."`
+}
+
+// CleanDockerResponse says what was removed.
+type CleanDockerResponse struct {
+	Removed []ports.DockerRemovable `json:"removed"`
 }
 
 // DockerServicesResponse says how the start of the services went.
@@ -203,6 +220,51 @@ func (c *DockerController) write(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	envelope.WriteJSON(w, http.StatusCreated, SessionResponse{Session: sessionView(r, c.HostID, session)})
+}
+
+func (c *DockerController) status(w http.ResponseWriter, r *http.Request) {
+	if !c.ready(w, r, nil) {
+		return
+	}
+	status, err := c.Svc.Usage(r.Context())
+	if err != nil {
+		envelope.WriteError(w, r, err)
+		return
+	}
+	envelope.WriteJSON(w, http.StatusOK, status)
+}
+
+func (c *DockerController) clean(w http.ResponseWriter, r *http.Request) {
+	var in CleanDockerRequest
+	if !c.ready(w, r, &in) {
+		return
+	}
+	if containerlink.FromContainer(r.RemoteAddr) {
+		envelope.WriteAPIError(w, r, http.StatusForbidden, "forbidden", "DOCKER_CLEAN_FROM_CONTAINER", "A worker in a container cannot clean up Docker on this computer", nil)
+		return
+	}
+	removed, err := c.Svc.Clean(r.Context(), ports.DockerClean{Images: in.Images, Logins: in.Logins})
+	if err != nil {
+		envelope.WriteError(w, r, err)
+		return
+	}
+	envelope.WriteJSON(w, http.StatusOK, CleanDockerResponse{Removed: removed})
+}
+
+func (c *DockerController) worktree(w http.ResponseWriter, r *http.Request) {
+	if !c.ready(w, r, nil) {
+		return
+	}
+	if caller.From(r.Context()) != "" || containerlink.FromContainer(r.RemoteAddr) {
+		envelope.WriteAPIError(w, r, http.StatusForbidden, "forbidden", "DOCKER_WORKTREE_USER_ONLY", "Only the user can start a Docker mode worker in a worktree instead", nil)
+		return
+	}
+	session, err := c.Svc.UseWorktree(r.Context(), sessionID(r))
+	if err != nil {
+		envelope.WriteError(w, r, err)
+		return
+	}
+	envelope.WriteJSON(w, http.StatusOK, SessionResponse{Session: sessionView(r, c.HostID, session)})
 }
 
 func (c *DockerController) services(w http.ResponseWriter, r *http.Request) {

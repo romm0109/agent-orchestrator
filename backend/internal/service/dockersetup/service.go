@@ -17,6 +17,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
 )
 
 const (
@@ -43,6 +44,9 @@ type engine interface {
 }
 
 type tryRunner interface {
+	DockerStatus(ctx context.Context) (ports.DockerStatus, error)
+	CleanDocker(ctx context.Context, clean ports.DockerClean) ([]ports.DockerRemovable, error)
+	UseWorktreeInstead(ctx context.Context, id domain.SessionID) error
 	TryDockerSetup(ctx context.Context, project domain.ProjectID, id domain.SessionID, setup domain.DockerSetup) (int64, error)
 }
 
@@ -122,6 +126,26 @@ func (s *Service) Get(ctx context.Context, id domain.ProjectID) (Status, error) 
 		}
 	}
 	return status, nil
+}
+
+// Usage reports what Docker mode uses on this computer.
+func (s *Service) Usage(ctx context.Context) (ports.DockerStatus, error) {
+	status, err := s.deps.Runner.DockerStatus(ctx)
+	return status, dockerError(err)
+}
+
+// Clean removes what no worker uses any more.
+func (s *Service) Clean(ctx context.Context, clean ports.DockerClean) ([]ports.DockerRemovable, error) {
+	removed, err := s.deps.Runner.CleanDocker(ctx, clean)
+	return removed, dockerError(err)
+}
+
+// UseWorktree starts a worker that waits for its container in a worktree instead.
+func (s *Service) UseWorktree(ctx context.Context, id domain.SessionID) (domain.Session, error) {
+	if err := s.deps.Runner.UseWorktreeInstead(ctx, id); err != nil {
+		return domain.Session{}, dockerError(err)
+	}
+	return s.deps.Sessions.Get(ctx, id)
 }
 
 func parse(data []byte) (domain.DockerSetup, error) {
@@ -300,5 +324,23 @@ func (s *Service) StartServices(ctx context.Context, id domain.SessionID, reset 
 	case errors.Is(err, ports.ErrDockerSetupFailed):
 		return started, apierr.Conflict("DOCKER_SETUP_FAILED", err.Error(), nil)
 	}
-	return started, err
+	return started, dockerError(err)
+}
+
+func dockerError(err error) error {
+	switch {
+	case errors.Is(err, sessionmanager.ErrNoDockerStart):
+		return apierr.Conflict("DOCKER_NOT_WAITING", sessionmanager.ErrNoDockerStart.Error(), nil)
+	case errors.Is(err, sessionmanager.ErrNotFound):
+		return apierr.NotFound("SESSION_NOT_FOUND", "Unknown session")
+	case errors.Is(err, ports.ErrDockerUnsupported):
+		return apierr.Conflict("DOCKER_UNSUPPORTED", ports.ErrDockerUnsupported.Error(), nil)
+	case errors.Is(err, ports.ErrDockerNotInstalled):
+		return apierr.Conflict("DOCKER_NOT_INSTALLED", ports.ErrDockerNotInstalled.Error(), map[string]any{"installUrl": ports.DockerInstallURL})
+	case errors.Is(err, ports.ErrDockerDiskFull):
+		return apierr.Conflict("DOCKER_DISK_FULL", ports.ErrDockerDiskFull.Error(), nil)
+	case errors.Is(err, ports.ErrDockerUnavailable):
+		return apierr.Conflict("DOCKER_UNAVAILABLE", ports.ErrDockerUnavailable.Error(), nil)
+	}
+	return err
 }

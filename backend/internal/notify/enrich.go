@@ -22,7 +22,7 @@ func enrich(intent Intent) (domain.NotificationRecord, error) {
 	if !intent.Type.Valid() {
 		return domain.NotificationRecord{}, domain.ErrInvalidNotificationType
 	}
-	if intent.Type == domain.NotificationOrchestratorMessage || intent.Type == domain.NotificationTurnFinished {
+	if intent.Type == domain.NotificationOrchestratorMessage || intent.Type == domain.NotificationTurnFinished || intent.Type == domain.NotificationDockerWaiting {
 		if rec.SourceKey == "" {
 			return domain.NotificationRecord{}, domain.ErrInvalidNotificationRecord
 		}
@@ -59,7 +59,7 @@ func titleForIntent(intent Intent) string {
 		return fmt.Sprintf("Review found changes for %s", prLabel(intent))
 	case domain.NotificationReviewIncomplete:
 		return fmt.Sprintf("Review incomplete for %s", prLabel(intent))
-	case domain.NotificationOrchestratorMessage:
+	case domain.NotificationOrchestratorMessage, domain.NotificationDockerWaiting:
 		return oneLine(cmp.Or(strings.TrimSpace(intent.Title), sessionLabel(intent)))
 	case domain.NotificationTurnFinished:
 		return oneLine(cmp.Or(strings.TrimSpace(intent.Title), sessionLabel(intent)+" replied"))
@@ -97,7 +97,7 @@ func bodyForIntent(intent Intent) string {
 		return "Orchestrator finished reviewing this pull request and found changes to address."
 	case domain.NotificationReviewIncomplete:
 		return cmp.Or(strings.TrimSpace(intent.Body), "Some reviews did not finish.")
-	case domain.NotificationOrchestratorMessage:
+	case domain.NotificationOrchestratorMessage, domain.NotificationDockerWaiting:
 		return strings.TrimSpace(intent.Body)
 	case domain.NotificationTurnFinished:
 		return cmp.Or(strings.TrimSpace(intent.Body), "Finished replying to your message.")

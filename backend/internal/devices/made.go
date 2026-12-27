@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/diskusage"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
@@ -473,7 +474,7 @@ func diskSpace(path string) (free, total int64, err error) {
 		return 0, 0, errors.New("no folder to read the disk of")
 	}
 	for {
-		free, total, err = volumeSpace(path)
+		free, total, err = diskusage.Volume(path)
 		if parent := filepath.Dir(path); errors.Is(err, os.ErrNotExist) && parent != path {
 			path = parent
 			continue

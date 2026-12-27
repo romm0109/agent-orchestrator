@@ -7897,5 +7897,7 @@
 	"workerQueue.message": "Feedback an diesen Worker wird gesendet, sobald ein Platz frei ist. Deine Nachrichten gehen sofort durch.",
 	"workerQueue.change": "Limit ändern",
 	"settings.notifications.kind.reviewIncomplete": "Review unvollständig",
-	"settings.notifications.kind.reviewIncomplete.description": "Ein Reviewer ist fehlgeschlagen, daher fehlt ein Review."
+	"settings.notifications.kind.reviewIncomplete.description": "Ein Reviewer ist fehlgeschlagen, daher fehlt ein Review.",
+	"settings.notifications.kind.dockerWaiting": "Docker braucht dich",
+	"settings.notifications.kind.dockerWaiting.description": "Ein Worker wartet auf Docker, das Setup des Projekts oder Speicherplatz, oder ihm ging der Arbeitsspeicher aus."
 }

@@ -531,6 +531,15 @@ type DockerSetup struct {
 	Tried      sql.NullString
 }
 
+type DockerWait struct {
+	SessionID string
+	Reason    string
+	Detail    string
+	Setup     string
+	Resume    string
+	Since     time.Time
+}
+
 type KeptArtifact struct {
 	ID            string
 	SessionID     string

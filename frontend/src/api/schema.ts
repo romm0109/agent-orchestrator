@@ -2304,6 +2304,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/docker/clean": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove containers, data, images and copies that no worker uses */
+        post: operations["cleanDocker"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/docker/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show whether Docker runs, the containers of workers, the free disk space and what a clean-up can remove */
+        get: operations["getDockerStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/endpoints": {
         parameters: {
             query?: never;
@@ -5867,6 +5901,23 @@ export interface paths {
         put?: never;
         /** Start the services of a Docker mode worker and load its sample data */
         post: operations["startDockerServices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{sessionId}/docker-worktree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a Docker mode worker that waits for its container in a worktree instead; refused for agents */
+        post: operations["startDockerWorkerInWorktree"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10318,6 +10369,15 @@ export interface components {
              */
             signIn: "claude" | "api_key" | "cloud_provider" | "none" | "unknown";
         };
+        ControllersCleanDockerRequest: {
+            /** @description Also remove recent images that no worker uses; the next worker builds them again. */
+            images?: boolean;
+            /** @description Also remove copied logins that no running container uses. A worker copies its login again when it starts. */
+            logins?: boolean;
+        };
+        ControllersCleanDockerResponse: {
+            removed: components["schemas"]["PortsDockerRemovable"][];
+        };
         ControllersCodexMarketplaceDTO: {
             displayName: string;
             installed: number;
@@ -10779,6 +10839,8 @@ export interface components {
             displayName?: string;
             /** @enum {string} */
             displayStatus: "Working" | "Blocked" | "Needs input" | "Exited" | "No signal" | "Interrupted" | "Idle" | "Fixing CI failures" | "Addressing comments" | "Review scheduled" | "Reviewing" | "Retrying review" | "Draft" | "Awaiting review" | "Review failed" | "Review cancelled" | "CI failing" | "Merge conflicts" | "Commented" | "Changes requested" | "Waiting on base PR" | "Mergeable" | "Approved" | "Merged" | "Closed without merge" | "Terminated";
+            /** @description Set while a Docker mode worker's container does not run: why, and whether the worker starts by itself. Its agent then reads as idle, not as exited. */
+            docker?: components["schemas"]["DomainDockerStatus"];
             effort?: string;
             harness?: string;
             /** Format: date-time */
@@ -11768,6 +11830,21 @@ export interface components {
         DomainDigestConfig: {
             enabled?: boolean;
         };
+        DomainDockerStatus: {
+            message?: string;
+            /**
+             * @description docker: Docker is not running. setup: the project's Docker setup no longer builds. disk: the disk is nearly full. memory: the container ran out of memory. idle: the worker had nothing to do.
+             * @enum {string}
+             */
+            reason: "docker" | "setup" | "disk" | "memory" | "idle";
+            /** Format: date-time */
+            since: string;
+            /**
+             * @description waiting: the worker starts by itself once the reason is gone. stopped: it starts on its next message.
+             * @enum {string}
+             */
+            state: "waiting" | "stopped";
+        };
         DomainRetentionConfig: {
             reportsDays?: number;
         };
@@ -12708,7 +12785,7 @@ export interface components {
             target: components["schemas"]["NotificationTarget"];
             title: string;
             /** @enum {string} */
-            type: "needs_input" | "ready_to_merge" | "pr_merged" | "pr_closed_unmerged" | "review_completed" | "review_changes_requested" | "orchestrator_message" | "turn_finished" | "review_incomplete";
+            type: "needs_input" | "ready_to_merge" | "pr_merged" | "pr_closed_unmerged" | "review_completed" | "review_changes_requested" | "orchestrator_message" | "turn_finished" | "review_incomplete" | "docker_waiting";
         };
         NotificationTarget: {
             /** @enum {string} */
@@ -12881,6 +12958,41 @@ export interface components {
         PackSkillRequest: {
             /** @description Absolute path of the skill folder or .zip file. */
             path: string;
+        };
+        PortsDockerContainer: {
+            sessionId: string;
+            state: string;
+        };
+        PortsDockerRemovable: {
+            /** Format: int64 */
+            bytes?: number;
+            count: number;
+            /**
+             * @description leftovers: containers and data of workers that are gone. images: images that no worker uses. runtimes: old copies of Orchestrator for containers. logins: copied logins that no running container uses.
+             * @enum {string}
+             */
+            kind: "leftovers" | "images" | "runtimes" | "logins";
+        };
+        PortsDockerStatus: {
+            containers: components["schemas"]["PortsDockerContainer"][];
+            /** @description Whether too little space is free to start a new container. */
+            diskLow: boolean;
+            error?: string;
+            /**
+             * Format: int64
+             * @description The free space of the disk that Docker mode uses.
+             */
+            freeBytes?: number;
+            /** @description Set when Docker is not installed. */
+            installUrl?: string;
+            installed: boolean;
+            /**
+             * Format: int64
+             * @description The memory that Docker can use.
+             */
+            memoryBytes?: number;
+            removable: components["schemas"]["PortsDockerRemovable"][];
+            running: boolean;
         };
         PostPRCommentRequest: {
             attachments?: components["schemas"]["PRCommentAttachment"][];
@@ -13891,6 +14003,8 @@ export interface components {
             displayName?: string;
             /** @enum {string} */
             displayStatus: "Working" | "Blocked" | "Needs input" | "Exited" | "No signal" | "Interrupted" | "Idle" | "Fixing CI failures" | "Addressing comments" | "Review scheduled" | "Reviewing" | "Retrying review" | "Draft" | "Awaiting review" | "Review failed" | "Review cancelled" | "CI failing" | "Merge conflicts" | "Commented" | "Changes requested" | "Waiting on base PR" | "Mergeable" | "Approved" | "Merged" | "Closed without merge" | "Terminated";
+            /** @description Set while a Docker mode worker's container does not run: why, and whether the worker starts by itself. Its agent then reads as idle, not as exited. */
+            docker?: components["schemas"]["DomainDockerStatus"];
             harness?: string;
             /** Format: date-time */
             hibernatedAt?: null | string;
@@ -24848,6 +24962,158 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    cleanDocker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ControllersCleanDockerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControllersCleanDockerResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getDockerStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortsDockerStatus"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
             };
         };
     };
@@ -38432,6 +38698,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DockerServicesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    startDockerWorkerInWorktree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
                 };
             };
             /** @description Bad Request */

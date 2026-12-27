@@ -3,6 +3,7 @@ package sessionmanager
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/box"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -13,6 +14,17 @@ import (
 type DockerEngine interface {
 	Supports(harness domain.AgentHarness) bool
 	Check(ctx context.Context) error
+	Installed() error
+	Open(ctx context.Context) error
+	DiskFull(ctx context.Context) error
+	Running(ctx context.Context, session domain.SessionID) (bool, error)
+	RunningSessions(ctx context.Context) ([]domain.SessionID, error)
+	UsedAt(session domain.SessionID) time.Time
+	OutOfMemory(ctx context.Context, session domain.SessionID) (bool, error)
+	Stop(ctx context.Context, session domain.SessionID) error
+	RemoveLeftovers(ctx context.Context, keep func(domain.SessionID) bool) (int, error)
+	Status(ctx context.Context, keep func(domain.SessionID) bool) (ports.DockerStatus, error)
+	Clean(ctx context.Context, clean ports.DockerClean, keep func(domain.SessionID) bool) ([]ports.DockerRemovable, error)
 	Prepare(ctx context.Context, root string) error
 	Remove(ctx context.Context, session domain.SessionID) error
 	ContainerURL(url string) string

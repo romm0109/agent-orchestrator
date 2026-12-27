@@ -1278,6 +1278,9 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	dockerEngine := newDockerEngine(ctx, cfg, store, sessMgr.DockerProjectEnv, log)
 	box.UseDocker(dockerEngine.Enter)
 	sessMgr.SetDocker(dockerEngine)
+	sessMgr.SetDockerHooks(sessionmanager.DockerHooks{Notify: notificationWriter.Notify, InUse: containerAppOpen(dockerEngine, browserBroker)})
+	chatSvc.SetStoppedContainerCheck(sessMgr.DockerContainerStopped)
+	projectSvc.SetDockerCheck(dockerEngine.Installed)
 	managedPreview.SetContainers(dockerEngine, containerPreviewReady(sessionSvc, log))
 	aoMCP := newAOMCPService(cfg, buildVersion, aoMCPDeps{
 		getSession:    store.GetSession,
@@ -2057,6 +2060,15 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 				return
 			}
 			sessMgr.RunWorkerQueue(ctx)
+		}()
+		go func() {
+			defer sentryobs.RecoverBackground()
+			select {
+			case <-done:
+			case <-ctx.Done():
+				return
+			}
+			sessMgr.RunDockerWatch(ctx)
 		}()
 		go func() {
 			defer sentryobs.RecoverBackground()

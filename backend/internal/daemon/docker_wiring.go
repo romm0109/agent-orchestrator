@@ -3,14 +3,18 @@ package daemon
 import (
 	"context"
 	"log/slog"
+	"net/url"
+	"time"
 
 	claudecodeagent "github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/claudecode"
 	codexagent "github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/codex"
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/chatdriver/claudeacp"
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/container/docker"
 	"github.com/aoagents/agent-orchestrator/backend/internal/agentlaunch"
+	"github.com/aoagents/agent-orchestrator/backend/internal/browserruntime"
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/previewserver"
 )
 
@@ -50,4 +54,48 @@ func newDockerEngine(ctx context.Context, cfg config.Config, setups dockerSetups
 		ACPRuntime:  claudeacp.RuntimeDir,
 		Log:         log,
 	})
+}
+
+type sessionBrowser interface {
+	Status() browserruntime.Status
+	Execute(ctx context.Context, sessionID domain.SessionID, action string, args map[string]interface{}) (browserruntime.Result, error)
+}
+
+// containerAppOpen reports that the session's browser shows an app of its container.
+func containerAppOpen(engine *docker.Engine, browser sessionBrowser) func(context.Context, domain.SessionID) bool {
+	return func(ctx context.Context, id domain.SessionID) bool {
+		if !browser.Status().Connected {
+			return false
+		}
+		apps, err := engine.Apps(ctx, id)
+		if err != nil {
+			return false
+		}
+		hosts := map[string]bool{}
+		for _, app := range apps.Apps {
+			if address, err := url.Parse(app.URL); err == nil && address.Port() != "" {
+				hosts[address.Port()] = true
+			}
+		}
+		if len(hosts) == 0 {
+			return false
+		}
+		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		result, err := browser.Execute(ctx, id, "tabs", nil)
+		if err != nil {
+			var refused browserruntime.CommandError
+			return !errors.As(err, &refused) && !errors.Is(err, browserruntime.ErrUnavailable)
+		}
+		value, _ := result.Value.(map[string]any)
+		tabs, _ := value["tabs"].([]any)
+		for _, tab := range tabs {
+			fields, _ := tab.(map[string]any)
+			address, _ := fields["url"].(string)
+			if open, err := url.Parse(address); err == nil && hosts[open.Port()] {
+				return true
+			}
+		}
+		return false
+	}
 }

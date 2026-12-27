@@ -75,6 +75,7 @@ type Engine struct {
 	tries    sync.Map
 	appsMu   sync.Mutex
 	starts   map[string]*appStart
+	used     sync.Map
 }
 
 // New returns an engine whose connections to containers end with ctx.
@@ -101,7 +102,7 @@ func dockerBinary() (string, error) {
 			return path, nil
 		}
 	}
-	return "", errors.Errorf("%w: Docker is not installed", ports.ErrDockerUnavailable)
+	return "", ports.ErrDockerNotInstalled
 }
 
 func (e *Engine) docker(ctx context.Context, args ...string) (string, error) {
@@ -120,7 +121,14 @@ func (e *Engine) dockerInput(ctx context.Context, stdin []byte, args ...string) 
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
-		return "", errors.Errorf("docker %s: %w: %s", args[0], err, tail(stderr.String(), 800))
+		err = errors.Errorf("docker %s: %w: %s", args[0], err, tail(stderr.String(), 800))
+		switch output := strings.ToLower(stderr.String()); {
+		case strings.Contains(output, "cannot connect to the docker daemon"), strings.Contains(output, "failed to connect to the docker api"), strings.Contains(output, "error during connect"):
+			return "", errors.Errorf("%w: %w", ports.ErrDockerUnavailable, err)
+		case strings.Contains(output, "no space left on device"):
+			return "", errors.Errorf("%w: %w", ports.ErrDockerDiskFull, err)
+		}
+		return "", err
 	}
 	return strings.TrimSpace(stdout.String()), nil
 }
@@ -174,6 +182,7 @@ func (e *Engine) ensure(ctx context.Context, root string) (name string, created 
 	}
 	name = e.containerName(session)
 	defer e.lock(name)()
+	e.used.Store(session, time.Now())
 	try := e.tryOf(session)
 
 	assets, err := e.syncAssets(ctx)
@@ -211,6 +220,9 @@ func (e *Engine) ensure(ctx context.Context, root string) (name string, created 
 	switch status {
 	case "running":
 	case "":
+		if err := e.checkDisk(ctx); err != nil {
+			return "", false, err
+		}
 		image, err := e.ensureImage(ctx, harness)
 		if err != nil {
 			return "", false, err

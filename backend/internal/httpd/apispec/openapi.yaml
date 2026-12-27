@@ -6781,6 +6781,111 @@ paths:
       summary: Stream 16 kHz mono float32 audio to local dictation over WebSocket
       tags:
       - dictation
+  /api/v1/docker/clean:
+    post:
+      operationId: cleanDocker
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ControllersCleanDockerRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ControllersCleanDockerResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Remove containers, data, images and copies that no worker uses
+      tags:
+      - system
+  /api/v1/docker/status:
+    get:
+      operationId: getDockerStatus
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortsDockerStatus'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Show whether Docker runs, the containers of workers, the free disk
+        space and what a clean-up can remove
+      tags:
+      - system
   /api/v1/endpoints:
     get:
       operationId: getEndpoints
@@ -17883,6 +17988,64 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
       summary: Start the services of a Docker mode worker and load its sample data
+      tags:
+      - sessions
+  /api/v1/sessions/{sessionId}/docker-worktree:
+    post:
+      operationId: startDockerWorkerInWorktree
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Start a Docker mode worker that waits for its container in a worktree
+        instead; refused for agents
       tags:
       - sessions
   /api/v1/sessions/{sessionId}/exit-agent:
@@ -30727,6 +30890,26 @@ components:
       - progress
       - overrides
       type: object
+    ControllersCleanDockerRequest:
+      properties:
+        images:
+          description: Also remove recent images that no worker uses; the next worker
+            builds them again.
+          type: boolean
+        logins:
+          description: Also remove copied logins that no running container uses. A
+            worker copies its login again when it starts.
+          type: boolean
+      type: object
+    ControllersCleanDockerResponse:
+      properties:
+        removed:
+          items:
+            $ref: '#/components/schemas/PortsDockerRemovable'
+          type: array
+      required:
+      - removed
+      type: object
     ControllersCodexMarketplaceDTO:
       properties:
         displayName:
@@ -31794,6 +31977,11 @@ components:
           - Closed without merge
           - Terminated
           type: string
+        docker:
+          $ref: '#/components/schemas/DomainDockerStatus'
+          description: 'Set while a Docker mode worker''s container does not run:
+            why, and whether the worker starts by itself. Its agent then reads as
+            idle, not as exited.'
         effort:
           type: string
         harness:
@@ -34397,6 +34585,36 @@ components:
         enabled:
           type: boolean
       type: object
+    DomainDockerStatus:
+      properties:
+        message:
+          type: string
+        reason:
+          description: 'docker: Docker is not running. setup: the project''s Docker
+            setup no longer builds. disk: the disk is nearly full. memory: the container
+            ran out of memory. idle: the worker had nothing to do.'
+          enum:
+          - docker
+          - setup
+          - disk
+          - memory
+          - idle
+          type: string
+        since:
+          format: date-time
+          type: string
+        state:
+          description: 'waiting: the worker starts by itself once the reason is gone.
+            stopped: it starts on its next message.'
+          enum:
+          - waiting
+          - stopped
+          type: string
+      required:
+      - state
+      - reason
+      - since
+      type: object
     DomainRetentionConfig:
       properties:
         reportsDays:
@@ -36865,6 +37083,7 @@ components:
           - orchestrator_message
           - turn_finished
           - review_incomplete
+          - docker_waiting
           type: string
       required:
       - id
@@ -37289,6 +37508,74 @@ components:
           type: string
       required:
       - path
+      type: object
+    PortsDockerContainer:
+      properties:
+        sessionId:
+          type: string
+        state:
+          type: string
+      required:
+      - sessionId
+      - state
+      type: object
+    PortsDockerRemovable:
+      properties:
+        bytes:
+          format: int64
+          type: integer
+        count:
+          type: integer
+        kind:
+          description: 'leftovers: containers and data of workers that are gone. images:
+            images that no worker uses. runtimes: old copies of Orchestrator for containers.
+            logins: copied logins that no running container uses.'
+          enum:
+          - leftovers
+          - images
+          - runtimes
+          - logins
+          type: string
+      required:
+      - kind
+      - count
+      type: object
+    PortsDockerStatus:
+      properties:
+        containers:
+          items:
+            $ref: '#/components/schemas/PortsDockerContainer'
+          type: array
+        diskLow:
+          description: Whether too little space is free to start a new container.
+          type: boolean
+        error:
+          type: string
+        freeBytes:
+          description: The free space of the disk that Docker mode uses.
+          format: int64
+          type: integer
+        installUrl:
+          description: Set when Docker is not installed.
+          type: string
+        installed:
+          type: boolean
+        memoryBytes:
+          description: The memory that Docker can use.
+          format: int64
+          type: integer
+        removable:
+          items:
+            $ref: '#/components/schemas/PortsDockerRemovable'
+          type: array
+        running:
+          type: boolean
+      required:
+      - installed
+      - running
+      - diskLow
+      - containers
+      - removable
       type: object
     PostPRCommentRequest:
       properties:
@@ -39837,6 +40124,11 @@ components:
           - Closed without merge
           - Terminated
           type: string
+        docker:
+          $ref: '#/components/schemas/DomainDockerStatus'
+          description: 'Set while a Docker mode worker''s container does not run:
+            why, and whether the worker starts by itself. Its agent then reads as
+            idle, not as exited.'
         harness:
           type: string
         hibernatedAt:

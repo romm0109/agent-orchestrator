@@ -5,6 +5,12 @@ import "github.com/aoagents/agent-orchestrator/backend/internal/errors"
 var (
 	// ErrDockerUnavailable reports that Docker is not installed or not running.
 	ErrDockerUnavailable = errors.New("Docker is not running. Start Docker, then try again")
+	// ErrDockerNotInstalled reports that this computer has no Docker.
+	ErrDockerNotInstalled error = dockerNotInstalled{}
+	// ErrDockerDiskFull reports that no new container can start.
+	ErrDockerDiskFull = errors.New("the disk is nearly full")
+	// ErrDockerWaiting reports a worker that starts by itself later.
+	ErrDockerWaiting = errors.New("this worker waits for its container. It starts by itself")
 	// ErrDockerUnsupported refuses what Docker mode cannot do yet.
 	ErrDockerUnsupported = errors.New("Docker mode runs only Claude Code and Codex workers in a Git project, and cannot fork, move, review or change the agent of one yet")
 	// ErrDockerNoSetup reports that the container has no approved setup to run.
@@ -14,6 +20,58 @@ var (
 	// ErrDockerSetupFailed reports that a command of the setup failed.
 	ErrDockerSetupFailed = errors.New("the project's Docker setup failed")
 )
+
+// DockerInstallURL is where people get Docker.
+const DockerInstallURL = "https://docs.docker.com/get-started/get-docker/"
+
+type dockerNotInstalled struct{}
+
+func (dockerNotInstalled) Error() string {
+	return "Docker is not installed. Get it from " + DockerInstallURL
+}
+
+func (dockerNotInstalled) Unwrap() error { return ErrDockerUnavailable }
+
+// What a clean-up can remove.
+const (
+	DockerLeftovers = "leftovers"
+	DockerImages    = "images"
+	DockerRuntimes  = "runtimes"
+	DockerLogins    = "logins"
+)
+
+// DockerRemovable is one kind of files that a clean-up can remove.
+type DockerRemovable struct {
+	Kind  string `json:"kind" enum:"leftovers,images,runtimes,logins" description:"leftovers: containers and data of workers that are gone. images: images that no worker uses. runtimes: old copies of Orchestrator for containers. logins: copied logins that no running container uses."`
+	Count int    `json:"count"`
+	Bytes int64  `json:"bytes,omitempty"`
+}
+
+// DockerContainer is the container of a Docker mode worker.
+type DockerContainer struct {
+	SessionID string `json:"sessionId"`
+	State     string `json:"state"`
+}
+
+// DockerStatus is what Docker mode uses on this computer.
+type DockerStatus struct {
+	Installed   bool              `json:"installed"`
+	Running     bool              `json:"running"`
+	Error       string            `json:"error,omitempty"`
+	InstallURL  string            `json:"installUrl,omitempty" description:"Set when Docker is not installed."`
+	MemoryBytes int64             `json:"memoryBytes,omitempty" description:"The memory that Docker can use."`
+	FreeBytes   int64             `json:"freeBytes,omitempty" description:"The free space of the disk that Docker mode uses."`
+	DiskLow     bool              `json:"diskLow" description:"Whether too little space is free to start a new container."`
+	Containers  []DockerContainer `json:"containers"`
+	Removable   []DockerRemovable `json:"removable"`
+}
+
+// DockerClean says what a clean-up removes besides leftovers, old images and old copies of Orchestrator.
+type DockerClean struct {
+	// Images also removes recent images; the next worker builds them again.
+	Images bool
+	Logins bool
+}
 
 // The states of a Docker worker's app.
 const (

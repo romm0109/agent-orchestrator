@@ -7879,5 +7879,7 @@
 	"workerQueue.message": "有空位时才会向此工作者发送反馈。你发送的消息会立即送达。",
 	"workerQueue.change": "更改限制",
 	"settings.notifications.kind.reviewIncomplete": "审查不完整",
-	"settings.notifications.kind.reviewIncomplete.description": "有审查者失败，因此缺少一份审查。"
+	"settings.notifications.kind.reviewIncomplete.description": "有审查者失败，因此缺少一份审查。",
+	"settings.notifications.kind.dockerWaiting": "Docker 需要你处理",
+	"settings.notifications.kind.dockerWaiting.description": "有工作智能体在等待 Docker、项目设置或磁盘空间，或内存不足。"
 }

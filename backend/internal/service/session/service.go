@@ -2255,16 +2255,18 @@ func (s *Service) sessionsFromRecords(ctx context.Context, filtered []domain.Ses
 	turnErrors := s.failedLatestTurns(ctx, filtered)
 	subagents := s.subagentActivity(ctx)
 	waiting := s.workerQueue(ctx)
+	dockerWaits := s.dockerWaits(ctx)
 	out := make([]domain.Session, 0, len(filtered))
 	for _, rec := range filtered {
 		facts, found := cleanupBySession[rec.ID]
+		docker := presentDockerWait(&rec, dockerWaits)
 		sess, err := s.toSessionWithFacts(ctx, rec, prsBySession[rec.ID], runsBySession[rec.ID], interrupted[rec.ID], artifactsBySession[rec.ID], currentWorkspaceCleanup(rec, facts, found), subagents)
 		if err != nil {
 			return nil, err
 		}
 		sess.TerminalTitle = presentedTerminalTitle(rec, titles[rec.ID])
 		sess.LastTurnError = turnErrors[rec.ID]
-		sess.WorkerQueue = waiting[rec.ID]
+		sess.WorkerQueue, sess.Docker = waiting[rec.ID], docker
 		out = append(out, sess)
 	}
 	if s.statusRecoveryRevision() != recoveryRevision {
@@ -2610,6 +2612,10 @@ func mapSessionError(err error) error {
 			"Provider history can be used only after Orchestrator identifies a legacy text-only mismatch", nil)
 	case errors.Is(err, ports.ErrDockerUnsupported):
 		return apierr.Conflict("DOCKER_UNSUPPORTED", ports.ErrDockerUnsupported.Error(), nil)
+	case errors.Is(err, ports.ErrDockerNotInstalled):
+		return apierr.Conflict("DOCKER_NOT_INSTALLED", ports.ErrDockerNotInstalled.Error(), map[string]any{"installUrl": ports.DockerInstallURL})
+	case errors.Is(err, ports.ErrDockerDiskFull):
+		return apierr.Conflict("DOCKER_DISK_FULL", ports.ErrDockerDiskFull.Error(), nil)
 	case errors.Is(err, ports.ErrDockerSetupFailed):
 		var failed *ports.DockerSetupError
 		errors.As(err, &failed)
@@ -2920,12 +2926,14 @@ func (s *Service) toSession(ctx context.Context, rec domain.SessionRecord) (doma
 	if err != nil {
 		return domain.Session{}, errors.Errorf("list session artifacts %s: %w", rec.ID, err)
 	}
+	docker := presentDockerWait(&rec, s.dockerWaits(ctx))
 	sess, err := s.toSessionWithFacts(ctx, rec, prs, runs, interrupted[rec.ID], artifacts[rec.ID], cleanup, s.subagentActivity(ctx))
 	if err != nil {
 		return domain.Session{}, err
 	}
 	sess.TerminalTitle = presentedTerminalTitle(rec, s.storedTerminalTitles(ctx, []domain.SessionID{rec.ID})[rec.ID])
 	sess.LastTurnError = s.failedLatestTurns(ctx, []domain.SessionRecord{rec})[rec.ID]
+	sess.Docker = docker
 	if rec.Kind == domain.KindWorker {
 		sess.WorkerQueue = s.workerQueue(ctx)[rec.ID]
 	}
@@ -2950,11 +2958,54 @@ func (s *Service) workerQueue(ctx context.Context) map[domain.SessionID]*domain.
 	}
 	out := make(map[domain.SessionID]*domain.WorkerQueueStatus, len(items))
 	position := make(map[domain.ProjectID]int)
+	limited := make(map[domain.ProjectID]bool)
 	for _, item := range items {
+		// A Docker worker's start is saved in the queue without a limit too.
+		if _, known := limited[item.ProjectID]; !known {
+			project, found, err := s.store.GetProject(ctx, string(item.ProjectID))
+			limited[item.ProjectID] = err != nil || !found || project.Config.MaxWorkers > 0
+		}
+		if !limited[item.ProjectID] {
+			continue
+		}
 		position[item.ProjectID]++
 		out[item.SessionID] = &domain.WorkerQueueStatus{Kind: item.Kind, Position: position[item.ProjectID], Since: item.EnqueuedAt}
 	}
 	return out
+}
+
+// dockerWaits maps each Docker worker whose container does not run to its reason.
+func (s *Service) dockerWaits(ctx context.Context) map[domain.SessionID]domain.DockerWait {
+	lister, ok := s.store.(interface {
+		ListDockerWaits(context.Context) ([]domain.DockerWait, error)
+	})
+	if !ok {
+		return nil
+	}
+	waits, err := lister.ListDockerWaits(ctx)
+	if err != nil {
+		if s.logger != nil {
+			s.logger.Warn("list waiting Docker workers", "err", err)
+		}
+		return nil
+	}
+	out := make(map[domain.SessionID]domain.DockerWait, len(waits))
+	for _, wait := range waits {
+		out[wait.SessionID] = wait
+	}
+	return out
+}
+
+// presentDockerWait shows a worker whose container stopped as idle: its agent did not finish or fail.
+func presentDockerWait(rec *domain.SessionRecord, waits map[domain.SessionID]domain.DockerWait) *domain.DockerStatus {
+	wait, found := waits[rec.ID]
+	if !found || rec.IsTerminated {
+		return nil
+	}
+	if rec.Activity.State == domain.ActivityExited {
+		rec.Activity.State = domain.ActivityIdle
+	}
+	return wait.Status()
 }
 
 type liveSubagentLister interface {

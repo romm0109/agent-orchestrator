@@ -7897,5 +7897,7 @@
 	"workerQueue.message": "자리가 나면 이 워커에게 피드백이 전송됩니다. 내가 보낸 메시지는 바로 전달됩니다.",
 	"workerQueue.change": "제한 변경",
 	"settings.notifications.kind.reviewIncomplete": "리뷰 미완료",
-	"settings.notifications.kind.reviewIncomplete.description": "리뷰어가 실패해 리뷰가 빠졌습니다."
+	"settings.notifications.kind.reviewIncomplete.description": "리뷰어가 실패해 리뷰가 빠졌습니다.",
+	"settings.notifications.kind.dockerWaiting": "Docker 확인 필요",
+	"settings.notifications.kind.dockerWaiting.description": "워커가 Docker, 프로젝트 설정 또는 디스크 공간을 기다리거나 메모리가 부족합니다."
 }

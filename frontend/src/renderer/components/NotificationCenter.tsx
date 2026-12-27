@@ -2311,6 +2311,7 @@ function notificationIcon(type: string) {
 			return GitPullRequestArrow;
 		case "agent_failed":
 		case "review_incomplete":
+		case "docker_waiting":
 			return CircleAlert;
 		case "agent_completed":
 		case "turn_finished":
@@ -2348,6 +2349,7 @@ function notificationIconClass(type: string): string {
 			return "text-warning";
 		case "agent_failed":
 		case "review_incomplete":
+		case "docker_waiting":
 			return "text-error";
 		case "agent_completed":
 		case "turn_finished":

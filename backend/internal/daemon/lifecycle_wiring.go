@@ -309,6 +309,12 @@ type sessionLifecycle interface {
 	SetSessionConnectors(servers func(context.Context, sessionmanager.SessionConnectorsInput) []ports.ChatMCPServerConfig)
 	SetAOMCP(server func(sessionID, computerUseTarget string) (ports.ChatMCPServerConfig, bool))
 	SetDocker(engine sessionmanager.DockerEngine)
+	SetDockerHooks(hooks sessionmanager.DockerHooks)
+	RunDockerWatch(ctx context.Context)
+	DockerContainerStopped(ctx context.Context, id domain.SessionID) bool
+	DockerStatus(ctx context.Context) (ports.DockerStatus, error)
+	CleanDocker(ctx context.Context, clean ports.DockerClean) ([]ports.DockerRemovable, error)
+	UseWorktreeInstead(ctx context.Context, id domain.SessionID) error
 	DockerProjectEnv(ctx context.Context, id domain.ProjectID) (map[string]string, error)
 	TryDockerSetup(ctx context.Context, project domain.ProjectID, id domain.SessionID, setup domain.DockerSetup) (int64, error)
 	SetComputerUseRemote(target func(context.Context) (hostID, label string))

@@ -7877,5 +7877,7 @@
 	"workerQueue.message": "Bu çalışana geri bildirim yer açılınca gönderilir. Sizin mesajınız hemen iletilir.",
 	"workerQueue.change": "Sınırı değiştir",
 	"settings.notifications.kind.reviewIncomplete": "İnceleme eksik",
-	"settings.notifications.kind.reviewIncomplete.description": "Bir inceleyici başarısız oldu, bu yüzden bir inceleme eksik."
+	"settings.notifications.kind.reviewIncomplete.description": "Bir inceleyici başarısız oldu, bu yüzden bir inceleme eksik.",
+	"settings.notifications.kind.dockerWaiting": "Docker sizi bekliyor",
+	"settings.notifications.kind.dockerWaiting.description": "Bir worker Docker'ı, proje kurulumunu veya disk alanını bekliyor ya da belleği tükendi."
 }
