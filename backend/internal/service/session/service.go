@@ -2606,6 +2606,10 @@ func mapSessionError(err error) error {
 	case errors.Is(err, sessionmanager.ErrInterfaceProviderHistoryRecoveryUnavailable):
 		return apierr.Conflict("PROVIDER_HISTORY_RECOVERY_UNAVAILABLE",
 			"Provider history can be used only after Orchestrator identifies a legacy text-only mismatch", nil)
+	case errors.Is(err, ports.ErrDockerUnsupported):
+		return apierr.Conflict("DOCKER_UNSUPPORTED", ports.ErrDockerUnsupported.Error(), nil)
+	case errors.Is(err, ports.ErrDockerUnavailable):
+		return apierr.Conflict("DOCKER_UNAVAILABLE", ports.ErrDockerUnavailable.Error(), nil)
 	case errors.Is(err, ports.ErrWalledUnsupported):
 		return apierr.Conflict("WALLED_UNSUPPORTED", ports.ErrWalledUnsupported.Error(), nil)
 	case errors.Is(err, sessionmanager.ErrOrchestratorChatOnly):

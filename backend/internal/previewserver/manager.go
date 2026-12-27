@@ -238,6 +238,9 @@ func (m *Manager) Start(
 	if box.Root(workspacePath) != "" {
 		return stoppedStatus(sessionID), Error{Code: "PREVIEW_WALLED", Message: ports.ErrWalledUnsupported.Error()}
 	}
+	if box.DockerRoot(workspacePath) != "" {
+		return stoppedStatus(sessionID), Error{Code: "DOCKER_UNSUPPORTED", Message: ports.ErrDockerUnsupported.Error()}
+	}
 	cfg, err := loadConfiguration(workspacePath, configurationName)
 	if err != nil {
 		return stoppedStatus(sessionID), err

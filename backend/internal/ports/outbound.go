@@ -565,6 +565,10 @@ var (
 	ErrWalledHarness = errors.New("walled sessions run only Claude")
 	// ErrWalledUnsupported refuses what would run a walled session outside the wall.
 	ErrWalledUnsupported = errors.New("a session a Cloud agent started walled off runs only as a Claude worker in Chat, in a single-repository project")
+	// ErrDockerUnavailable reports that Docker is not installed or not running.
+	ErrDockerUnavailable = errors.New("Docker is not running. Start Docker, then try again")
+	// ErrDockerUnsupported refuses what Docker mode cannot do yet.
+	ErrDockerUnsupported = errors.New("Docker mode runs only Claude Code and Codex workers in a Git project, and cannot fork, move, review, preview or change the agent of one yet")
 	// ErrWorkspaceDirty reports Destroy refused to remove a workspace because
 	// it holds uncommitted changes or untracked files. Teardown is never
 	// forced; callers treat the workspace as intentionally preserved.
@@ -714,6 +718,8 @@ type WorkspaceConfig struct {
 	StartPoint string
 	// Walled places the worktree in the sandbox's folder.
 	Walled bool
+	// Docker gives the session its own clone, in the folder of Docker sessions.
+	Docker bool
 }
 
 // WorkspaceInfo describes a created workspace — where it lives and its branch.
@@ -759,6 +765,8 @@ type WorkspaceProjectConfig struct {
 	// import sets it; child repositories already start from their BaseRef.
 	StartRef string
 	Repos    []WorkspaceProjectRepoConfig
+	// Docker gives the session its own clone of every repository.
+	Docker bool
 }
 
 // WorkspaceProjectRepoConfig describes one registered child repo in a

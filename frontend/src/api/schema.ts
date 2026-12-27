@@ -14310,6 +14310,7 @@ export interface components {
             clientRequestId?: string;
             displayName?: string;
             displayNameExplicit?: boolean;
+            docker?: boolean;
             effort?: string;
             fastMode?: boolean;
             /** @enum {string} */

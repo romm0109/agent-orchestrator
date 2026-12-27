@@ -142,6 +142,8 @@ type SpawnConfig struct {
 	Fork *SpawnFork
 	// Walled runs the session inside the sandbox in its own worktree.
 	Walled bool
+	// Docker runs the session in its own container, on its own clone.
+	Docker bool
 	// CloudOrigin is the Cloud session that asked for this one.
 	CloudOrigin *domain.CloudOrigin
 	// BrowserTemporary opens the session's browser signed out, with its own data.

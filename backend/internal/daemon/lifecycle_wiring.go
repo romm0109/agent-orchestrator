@@ -303,6 +303,7 @@ type sessionLifecycle interface {
 	MoveTerminalOrchestratorsToChat(ctx context.Context) error
 	SetSessionConnectors(servers func(context.Context, sessionmanager.SessionConnectorsInput) []ports.ChatMCPServerConfig)
 	SetAOMCP(server func(sessionID, computerUseTarget string) (ports.ChatMCPServerConfig, bool))
+	SetDocker(engine sessionmanager.DockerEngine)
 	SetComputerUseRemote(target func(context.Context) (hostID, label string))
 	SetComputerUseBinding(bind func(sessionID, target string))
 	SetComputerUseSessionTarget(target func(ctx context.Context, sessionID string) (hostID, label string, ok bool))

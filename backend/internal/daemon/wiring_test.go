@@ -1134,6 +1134,8 @@ func (*fakeSessionLifecycle) SetComputerUseSessionTarget(func(context.Context, s
 }
 func (*fakeSessionLifecycle) SetSessionConnectors(func(context.Context, sessionmanager.SessionConnectorsInput) []ports.ChatMCPServerConfig) {
 }
+func (*fakeSessionLifecycle) SetDocker(sessionmanager.DockerEngine) {}
+
 func (*fakeSessionLifecycle) SetAOMCP(func(string, string) (ports.ChatMCPServerConfig, bool)) {
 }
 func (*fakeSessionLifecycle) SetDevicesOffered(func() bool)                          {}

@@ -507,6 +507,7 @@ type Manager struct {
 	browserCapabilities         BrowserCapabilityIssuer
 	agentBrowserURL             string
 	agentAccounts               ports.AgentAccountLaunchEnv
+	docker                      DockerEngine
 	refusedModelRefreshMu       sync.Mutex
 	refusedModelRefreshAt       map[string]time.Time
 	accountOverrideMu           sync.Mutex
@@ -1647,6 +1648,15 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		cfg.AgentConfig.Permissions = domain.PermissionModeBypassPermissions
 		cfg.TaskPreparation, cfg.Fork = "", nil
 	}
+	if cfg.Docker {
+		if cfg.Walled || cfg.Kind != domain.KindWorker || projectKind == domain.ProjectKindScratch || cfg.Fork != nil || m.docker == nil || !m.docker.Supports(cfg.Harness) {
+			return domain.SessionRecord{}, 0, 0, errors.Errorf("spawn: %w", ports.ErrDockerUnsupported)
+		}
+		if err := m.docker.Check(ctx); err != nil {
+			return domain.SessionRecord{}, 0, 0, errors.Errorf("spawn: %w", err)
+		}
+		cfg.TaskPreparation = ""
+	}
 	releaseHarness, err := m.beginHarnessUse(cfg.Harness)
 	if err != nil {
 		return domain.SessionRecord{}, 0, 0, errors.Errorf("spawn: %w", err)
@@ -1871,6 +1881,12 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		}
 	}
 	id := rec.ID
+	if cfg.Docker {
+		if err := box.MarkDocker(m.dataDir, string(id), string(cfg.Harness)); err != nil {
+			m.rollbackSpawnSeedRow(ctx, id)
+			return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrSpawnCreate, err)
+		}
+	}
 	earlyAccountMatched := m.hasMatchingEarlyAccount(prep, id, cfg.Harness, cfg.AgentAccountID, project.Config.Env)
 	if (m.agentAccounts != nil || cfg.AgentAccountID != "") && !earlyAccountMatched {
 		err := ports.ErrAgentAccountUnknown
@@ -2259,7 +2275,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	}
 	m.augmentAgentRuntimeEnv(agent, env)
 	pinRuntimePermissionEnv(env, adapterConfig.Permissions)
-	if validator, ok := agent.(ports.AgentLaunchAuthValidator); ok {
+	if validator, ok := agent.(ports.AgentLaunchAuthValidator); ok && !m.usesDocker(id) {
 		status, authErr := validator.ValidateLaunchAuth(ctx, ws.Path, env)
 		if authErr != nil {
 			m.logger.Debug("spawn: launch authentication probe inconclusive; continuing",
@@ -3336,6 +3352,7 @@ func (m *Manager) createSessionWorkspaceAt(ctx context.Context, project domain.P
 			BaseBranch:       baseBranch,
 			BaseRef:          baseRefs[filepath.Clean(project.Path)],
 			Walled:           cfg.Walled,
+			Docker:           m.usesDocker(id),
 		}
 		if cfg.Fork != nil {
 			return m.createForkWorkspace(ctx, cfg.Fork, workspaceCfg)
@@ -3386,6 +3403,7 @@ func (m *Manager) createSessionWorkspaceAt(ctx context.Context, project domain.P
 		BaseBranch:       project.Config.WorktreeBaseBranch(),
 		BaseRef:          baseRefs[filepath.Clean(project.Path)],
 		StartRef:         startRef,
+		Docker:           m.usesDocker(id),
 		Repos:            childRepos,
 	})
 	if err != nil && (cfg.TaskPreparation == "" || len(info.Worktrees) == 0) {
@@ -3510,6 +3528,11 @@ func (m *Manager) destroySpawnWorkspace(ctx context.Context, ws ports.WorkspaceI
 	}
 	ctx, cancel := spawnRollbackContext(ctx)
 	defer cancel()
+	if m.docker != nil && m.usesDocker(ws.SessionID) {
+		if err := m.docker.Remove(ctx, ws.SessionID); err != nil {
+			m.logger.Warn("spawn rollback: container not removed", "sessionID", ws.SessionID, "error", err)
+		}
+	}
 	release = m.acquireWorkspaceGate(ws.ProjectID)
 	defer release()
 	if inUse, err := m.isWorkspaceInUse(ctx, ws.ProjectID, ws.Path, ws.SessionID); err != nil || inUse {
@@ -3954,6 +3977,7 @@ func (m *Manager) rollbackSpawnSeedRow(ctx context.Context, id domain.SessionID)
 		m.forgetSerializedInput(id)
 		m.cleanupSystemPromptDir(id)
 		m.cleanupAttachments(ctx, id)
+		box.UnmarkDocker(m.dataDir, string(id))
 		return
 	}
 	m.markSpawnFailedTerminatedAfterFailure(ctx, id, false)
@@ -3979,6 +4003,7 @@ func (m *Manager) rollbackSpawn(ctx context.Context, id domain.SessionID) (delet
 		m.forgetSerializedInput(id)
 		m.cleanupSystemPromptDir(id)
 		m.cleanupAttachments(ctx, id)
+		box.UnmarkDocker(m.dataDir, string(id))
 		return true, false, nil
 	}
 	killed, err = m.Kill(ctx, id)
@@ -5497,7 +5522,7 @@ func (m *Manager) relaunchSessionWithPolicyAndGeneration(ctx context.Context, op
 	}
 	m.applyImportedConfigEnv(ctx, rec, env)
 	pinRuntimePermissionEnv(env, agentConfig.Permissions)
-	if validator, ok := agent.(ports.AgentLaunchAuthValidator); ok {
+	if validator, ok := agent.(ports.AgentLaunchAuthValidator); ok && !m.usesDocker(rec.ID) {
 		status, authErr := validator.ValidateLaunchAuth(ctx, launchPath, env)
 		if authErr != nil {
 			m.logger.Debug("restore: launch authentication probe inconclusive; continuing",
@@ -9140,6 +9165,14 @@ func (m *Manager) runtimeEnvChecked(id domain.SessionID, project domain.ProjectI
 		env[EnvAgentBrowserURL] = m.agentBrowserURL
 	}
 	accountErr := m.applyAgentAccountEnv(id, harness, accountID, env, caseInsensitive, projectSets("CODEX_SQLITE_HOME"))
+	if m.usesDocker(id) {
+		if m.docker == nil {
+			return nil, ports.ErrDockerUnavailable
+		}
+		if err := m.docker.UseLogin(id, harness, env); err != nil {
+			return nil, err
+		}
+	}
 	// The custom endpoint replaces any stored or account credential. It is
 	// applied as ProjectEnv resolved it, with the project's endpoint values
 	// already folded in and validated, and never looked up again here: the
@@ -9395,6 +9428,11 @@ func (m *Manager) provisionWorkspaceWith(ctx context.Context, project domain.Pro
 	} else if _, statErr := os.Lstat(filepath.Join(project.Path, ".worktreeinclude")); !errors.Is(statErr, fs.ErrNotExist) {
 		filesnapshot.InvalidatePreparedClean(workspacePath)
 	}
+	if root := box.DockerRoot(workspacePath); root != "" {
+		if err := m.prepareDocker(ctx, project, sessionID, root); err != nil {
+			return err
+		}
+	}
 	walled := box.Root(workspacePath) != ""
 	if !walled {
 		if err := applySymlinks(project.Path, workspacePath, project.Config.Symlinks); err != nil {
@@ -9472,11 +9510,22 @@ func applySymlinks(projectPath, workspacePath string, symlinks []string) error {
 		if _, err := os.Stat(source); err != nil {
 			continue
 		}
+		docker := box.DockerRoot(workspacePath) != ""
+		if resolved, err := filepath.EvalSymlinks(source); docker && err == nil {
+			source = resolved
+		}
 		target := filepath.Join(workspacePath, clean)
 		if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
 			return errors.Errorf("symlink %q: %w", rel, err)
 		}
 		if _, err := os.Lstat(target); err == nil {
+			continue
+		}
+		if docker {
+			// A container cannot see what a link to the project points at.
+			if err := copyTree(context.Background(), source, target, "", nil); err != nil {
+				return errors.Errorf("copy %q: %w", rel, err)
+			}
 			continue
 		}
 		if err := os.Symlink(source, target); err != nil {

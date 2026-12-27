@@ -1269,6 +1269,9 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	sessMgr.SetComputerUseSessionTarget(computerUse.SessionBinding)
 	connectorSvc := connectors.New(cfg.DataDir, fmt.Sprintf("http://%s:%d", config.LoopbackHost, cfg.Port))
 	wireConnectors(connectorSvc, store, sessMgr)
+	dockerEngine := newDockerEngine(ctx, cfg, log)
+	box.UseDocker(dockerEngine.Enter)
+	sessMgr.SetDocker(dockerEngine)
 	aoMCP := newAOMCPService(cfg, buildVersion, aoMCPDeps{
 		getSession:    store.GetSession,
 		sideByHostID:  chatSvc.SideByHostID,
@@ -1278,7 +1281,11 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		return aoMCPServerConfig(aoMCP.ForSessionWithComputerUse(sessionID, computerUseTarget))
 	})
 	chatSvc.SetAOMCP(func(hostID, computerUseTarget string) (ports.ChatMCPServerConfig, bool) {
-		return aoMCPServerConfig(aoMCP.ForSideWithComputerUse(hostID, computerUseTarget))
+		server, ok := aoMCPServerConfig(aoMCP.ForSideWithComputerUse(hostID, computerUseTarget))
+		if side, found := chatSvc.SideByHostID(hostID); found && box.DockerAgent(cfg.DataDir, string(side.SessionID)) != "" {
+			server.URL = dockerEngine.ContainerURL(server.URL)
+		}
+		return server, ok
 	})
 	chatSvc.SetMCPServerOrigins(func(ctx context.Context, sessionID domain.SessionID, harness domain.AgentHarness, workspace, repoPath string) map[string]string {
 		var env map[string]string
@@ -1897,6 +1904,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	}
 	bs.LAN = lan
 	box.Use(box.Config{Launcher: claudeacp.SandboxLauncher})
+	go dockerEngine.Resume(ctx)
 
 	// Restore Connect Mobile across a daemon restart: if the bridge was left
 	// enabled, re-arm the listener on its last port with the same password

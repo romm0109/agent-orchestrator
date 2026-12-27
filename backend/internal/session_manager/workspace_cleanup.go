@@ -239,12 +239,19 @@ func runWorkspaceStep(ctx context.Context, workspacePath, command string, env ma
 		}
 		cmd = aoprocess.CommandContext(ctx, argv[0], argv[1:]...)
 	}
-	aoprocess.ConfigureTreeCancellation(cmd)
-	cmd.Dir = workspacePath
-	cmd.Env = os.Environ()
+	stepEnv := os.Environ()
 	for key, value := range env {
-		cmd.Env = append(cmd.Env, key+"="+value)
+		stepEnv = append(stepEnv, key+"="+value)
 	}
+	if box.DockerRoot(workspacePath) != "" {
+		argv, err := box.Enter(ctx, workspacePath, cmd.Args, stepEnv)
+		if err != nil {
+			return err
+		}
+		cmd = aoprocess.CommandContext(ctx, argv[0], argv[1:]...)
+	}
+	aoprocess.ConfigureTreeCancellation(cmd)
+	cmd.Dir, cmd.Env = workspacePath, stepEnv
 	cmd.WaitDelay = time.Second
 	cmd.Stdout, cmd.Stderr = output, output
 	err := cmd.Run()

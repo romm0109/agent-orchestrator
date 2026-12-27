@@ -202,18 +202,24 @@ func Git(name string, args []string) (string, []string) {
 	if base := filepath.Base(name); base != "git" && base != "git.exe" {
 		return name, args
 	}
-	root, state, named := "", "", false
+	root, state, named, docker := "", "", false, false
 	for i := 0; i+1 < len(args) && strings.HasPrefix(args[i], "-"); i++ {
 		switch args[i] {
 		case "-C":
 			i++
 			root, state = Root(args[i]), repoState(args[i])
+			docker = docker || inDocker(args[i])
 		case "-c", "--git-dir", "--work-tree", "--namespace":
 			i++
 		}
 	}
 	for _, arg := range args {
 		named = named || Root(arg) != ""
+	}
+	if docker {
+		// The agent can plant programs in its clone that git would start here,
+		// outside the container.
+		return name, append([]string{"-c", "core.hooksPath=" + os.DevNull, "-c", "core.fsmonitor=false"}, args...)
 	}
 	if !named && state == "" {
 		return name, args

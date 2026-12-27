@@ -40657,6 +40657,8 @@ components:
           type: string
         displayNameExplicit:
           type: boolean
+        docker:
+          type: boolean
         effort:
           maxLength: 32
           type: string

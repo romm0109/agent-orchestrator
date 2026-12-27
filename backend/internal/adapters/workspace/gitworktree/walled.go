@@ -25,10 +25,12 @@ var (
 	urlLogin       = regexp.MustCompile(`(?i)^(https?://)[^/]*@`)
 )
 
-// openWalledRepo returns the walled session's own repository, made on first use.
-// It borrows source's objects and has only the refs the session starts from.
-func (w *Workspace) openWalledRepo(ctx context.Context, source, root string, cfg *ports.WorkspaceConfig) (string, error) {
-	repo := box.Repo(root)
+// openPrivateRepo returns the repository behind the walled or Docker session's
+// checkout at path, made on first use. It has only the refs the session starts
+// from. A walled one borrows source's objects; a Docker one is a full clone,
+// because its container cannot see source.
+func (w *Workspace) openPrivateRepo(ctx context.Context, source, path string, cfg *ports.WorkspaceConfig) (string, error) {
+	root, repo := box.Root(path), box.PrivateRepo(path)
 	resolve := w.resolveWorktreeRefsWithBudget
 	if cfg.BaseRef != "" {
 		resolve = w.resolveWorktreeRefsLocalWithBudget
@@ -116,7 +118,7 @@ func (w *Workspace) openWalledRepo(ctx context.Context, source, root string, cfg
 		if _, err := git(staged, "config", "--add", key, value); err != nil {
 			return "", err
 		}
-		if key == "remote.origin.url" {
+		if root != "" && key == "remote.origin.url" {
 			if err := writeWalledFile(box.Origin(root), []byte(value)); err != nil {
 				return "", errors.Errorf("gitworktree: record walled origin: %w", err)
 			}
@@ -129,9 +131,11 @@ func (w *Workspace) openWalledRepo(ctx context.Context, source, root string, cfg
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "", errors.Errorf("gitworktree: copy project git settings: %w", err)
 	}
-	for _, path := range []string{filepath.Join(private, "objects", "info", "alternates"), box.Borrowed(root)} {
-		if err := writeWalledFile(path, []byte(objects+"\n")); err != nil {
-			return "", errors.Errorf("gitworktree: borrow project objects: %w", err)
+	if root != "" {
+		for _, path := range []string{filepath.Join(private, "objects", "info", "alternates"), box.Borrowed(root)} {
+			if err := writeWalledFile(path, []byte(objects+"\n")); err != nil {
+				return "", errors.Errorf("gitworktree: borrow project objects: %w", err)
+			}
 		}
 	}
 	if _, err := git(staged, fetch...); err != nil {

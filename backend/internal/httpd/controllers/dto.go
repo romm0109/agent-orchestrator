@@ -887,6 +887,9 @@ type SpawnSessionRequest struct {
 	// write a file in its artifact directory instead of opening a PR. Omitted is
 	// the ordinary task flow.
 	RequestedOutput domain.RequestedOutput `json:"requestedOutput,omitempty" enum:"artifact"`
+	// Docker runs a worker in its own container, with its own clone of the
+	// project. It needs Docker running and the Claude Code or Codex agent.
+	Docker bool `json:"docker,omitempty"`
 	// BrowserTemporary opens the session's browser signed out, separate from every
 	// other session, and cleared when the session ends. A profile the user picks
 	// for the session still wins.
