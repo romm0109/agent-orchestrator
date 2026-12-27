@@ -29,6 +29,7 @@ var chatDeltaPayloadMarker = []byte(`"chatDelta"`)
 
 type taskSubscription func() (<-chan domain.SessionID, func())
 type chatDeltaSubscription func() (<-chan domain.ChatDeltaEvent, func())
+type pluginChangeSubscription func() (<-chan domain.PluginChange, func())
 
 type cdcSubscriber interface {
 	Subscribe(func(cdc.Event)) (unsubscribe func())
@@ -41,6 +42,8 @@ type EventsController struct {
 	Live        cdcSubscriber
 	TaskChanges taskSubscription
 	ChatDeltas  chatDeltaSubscription
+	// PluginChanges says what plugins changed on the screen.
+	PluginChanges pluginChangeSubscription
 }
 
 // Register mounts the CDC SSE stream route.
@@ -116,6 +119,13 @@ func (c *EventsController) stream(w http.ResponseWriter, r *http.Request) {
 		defer stop()
 	}
 
+	var pluginChanges <-chan domain.PluginChange
+	if c.PluginChanges != nil {
+		var stop func()
+		pluginChanges, stop = c.PluginChanges()
+		defer stop()
+	}
+
 	h := w.Header()
 	h.Set("Content-Type", "text/event-stream; charset=utf-8")
 	h.Set("Cache-Control", "no-cache")
@@ -162,6 +172,18 @@ func (c *EventsController) stream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if _, err := fmt.Fprintf(w, "event: background_tasks_changed\ndata: %s\n\n", data); err != nil {
+				return
+			}
+			flusher.Flush()
+		case change, ok := <-pluginChanges:
+			if !ok {
+				return
+			}
+			data, err := json.Marshal(change)
+			if err != nil {
+				return
+			}
+			if _, err := fmt.Fprintf(w, "event: plugins_changed\ndata: %s\n\n", data); err != nil {
 				return
 			}
 			flusher.Flush()

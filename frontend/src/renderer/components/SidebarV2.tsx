@@ -157,6 +157,8 @@ import { sessionUiKey } from "../lib/hosts";
 import { openPR } from "../lib/pr-tabs";
 import { stopOwnPointerDown } from "../lib/row-actions-events";
 import { liftSidebarSession } from "../lib/reference-drag";
+import { PluginPlace } from "./plugins/PluginPlace";
+import { PluginSidebarNav, SidebarProjectPlugins, SidebarWorkerPlugins } from "./plugins/PluginSidebarNav";
 
 // macOS paints framed chrome: the fixed TitlebarNav cluster carries the
 // sidebar toggle + history arrows above this surface. Windows hangs the sidebar
@@ -1139,6 +1141,7 @@ export const SidebarV2 = memo(function SidebarV2({
 							<TooltipContent side="right">{t("usage.title")}</TooltipContent>
 						</Tooltip>
 					</SidebarMenuItem>
+					<PluginSidebarNav rail renderRow={(row) => <SidebarTopNavRow {...row} />} />
 					{!workspaceError ? (
 						<SidebarMenuItem>
 							<ProjectsNavMenu
@@ -1153,7 +1156,11 @@ export const SidebarV2 = memo(function SidebarV2({
 					) : null}
 				</SidebarMenu>
 				</>
-				) : null}
+				) : (
+					<SidebarMenu className="mb-2 empty:hidden">
+						<PluginSidebarNav rail={false} renderRow={(row) => <SidebarTopNavRow {...row} />} />
+					</SidebarMenu>
+				)}
 				{/* At the collapsed rail the project list is hidden, so in V2 each
 				    orchestrator stays reachable here as its face. Bounded and
 				    scrolling, so many never push the rail past the window. */}
@@ -1264,6 +1271,7 @@ export const SidebarV2 = memo(function SidebarV2({
 					data-sidebar-footer-expanded=""
 					className="sidebar-expanded-chrome relative flex w-full min-w-46.5 flex-col"
 				>
+					<PluginPlace className="px-1 pb-1" context={{}} name="sidebar.footer" position="inside-start" />
 					<div className={FOOTER_UPDATES_CLASS}>
 						<CloudSuggestionSidebarBanner tabIndex={isCollapsed ? -1 : 0} />
 						<SidebarUpdateRow
@@ -2348,6 +2356,7 @@ const OrchestratorListRow = memo(function OrchestratorListRow({
 			) : null}
 		</ContextMenu>
 		{removeDialog}
+		<SidebarProjectPlugins project={project} />
 		{expanded && workers?.length ? (
 			<WorkerLabelContext.Provider value>
 			<SessionRowDisplayContext.Provider value={workerDisplay}>
@@ -3338,6 +3347,7 @@ const SessionRow = memo(function SessionRow({
 							session={session}
 						/>
 						</div>
+						<SidebarWorkerPlugins session={session} />
 						</SidebarMenuSubItem>
 				</HoverCardTrigger>
 			</ContextMenuTrigger>

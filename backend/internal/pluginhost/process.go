@@ -19,7 +19,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/sessionenv"
 )
 
-//go:embed host/host.mjs host/check.mjs
+//go:embed host/host.mjs host/ui.mjs host/check.mjs
 var hostFiles embed.FS
 
 const (
@@ -39,7 +39,7 @@ type CallError struct {
 
 func (e *CallError) Error() string { return e.Message }
 
-// Handler answers what a plugin asks for. method is "action" or "storage.*".
+// Handler answers what a plugin asks for. method is "action", "storage.*" or "ui.*".
 type Handler func(ctx context.Context, method string, params json.RawMessage) (any, error)
 
 // ActionCall is the params of the "action" method.
@@ -59,7 +59,7 @@ func WriteHost(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return errors.Errorf("write plugin host: %w", err)
 	}
-	for _, name := range []string{"host.mjs", "check.mjs"} {
+	for _, name := range []string{"host.mjs", "ui.mjs", "check.mjs"} {
 		data, err := hostFiles.ReadFile("host/" + name)
 		if err != nil {
 			return errors.Errorf("write plugin host: %w", err)
@@ -130,6 +130,7 @@ type startParams struct {
 	Main   string            `json:"main"`
 	Plugin Manifest          `json:"plugin"`
 	Uses   domain.PluginUses `json:"uses"`
+	Places []PlaceSpec       `json:"places"`
 }
 
 // Start runs a plugin and returns once its setup function has finished. The
@@ -157,7 +158,7 @@ func Start(ctx context.Context, cfg Config) (*Process, error) {
 	go p.wait(cmd)
 	startCtx, stopStart := context.WithTimeout(ctx, startTimeout)
 	defer stopStart()
-	params := startParams{Main: filepath.Join(cfg.Dir, filepath.FromSlash(cfg.Manifest.Main)), Plugin: cfg.Manifest, Uses: cfg.Uses}
+	params := startParams{Main: filepath.Join(cfg.Dir, filepath.FromSlash(cfg.Manifest.Main)), Plugin: cfg.Manifest, Uses: cfg.Uses, Places: Places}
 	if err := p.Call(startCtx, "start", params, nil); err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
 			err = errors.Errorf("the plugin did not finish starting in %s", startTimeout)
@@ -196,7 +197,7 @@ func (p *Process) Stop() {
 }
 
 // Call asks the plugin's process for something and waits for the answer. The
-// host answers "start", "event" and "ping".
+// host answers "start", "event", "ping" and "ui.*".
 func (p *Process) Call(ctx context.Context, method string, params, out any) error {
 	data, err := json.Marshal(params)
 	if err != nil {

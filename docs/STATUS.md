@@ -36,9 +36,9 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
   hears about workers, pull requests, CI and reviews, and answers with saved
   workflows: commands, questions, send-backs, messages, new workers and
   notifications that continue after a full quit. The worker's inspector shows
-  each workflow with its steps, questions and Retry. Turning a plugin on is a
-  CLI step for now; there is no Settings screen or plugin UI yet, and plugins
-  can't start reviews.
+  each workflow with its steps, questions and Retry. Plugins also add UI to the
+  desktop app: pages, panel tabs, settings and 13 named places. The user manages
+  plugins in Settings > Plugins or with `ao plugin`.
 - Full session lifecycle over HTTP: list, get, spawn, kill, restore, rename,
   rollback, cleanup, send, activity, PR claim/list. Orchestrator routes
   (list/spawn/get) are wired too.

@@ -43,12 +43,14 @@ type instance struct {
 	state   State
 	reason  string
 	process *pluginhost.Process
+	parts   []domain.PluginUIPart
 }
 
 // sync makes a plugin's process match its folder and what the user approved.
 func (s *Service) sync(ctx context.Context, id domain.PluginID, restart bool) error {
 	s.changeMu.Lock()
 	defer s.changeMu.Unlock()
+	defer s.changed(domain.PluginChange{Plugin: id})
 	rec, ok, err := s.deps.Store.GetPlugin(ctx, id)
 	if err != nil {
 		return err
@@ -151,8 +153,9 @@ func firstLine(err error) string {
 
 func (s *Service) set(inst *instance, state State, reason string, process *pluginhost.Process) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	inst.state, inst.reason, inst.process = state, reason, process
+	s.mu.Unlock()
+	s.changed(domain.PluginChange{Plugin: inst.rec.ID})
 }
 
 // runOnce runs the approved code from a private copy, so an edit made while it
@@ -172,6 +175,9 @@ func (s *Service) runOnce(ctx context.Context, inst *instance) error {
 	process, err := pluginhost.Start(ctx, pluginhost.Config{
 		Node: node, HostDir: s.hostDir, Dir: code, Manifest: inst.folder.Manifest, Uses: inst.rec.ApprovedUses, Log: inst.log,
 		Handle: func(ctx context.Context, method string, params json.RawMessage) (any, error) {
+			if strings.HasPrefix(method, "ui.") {
+				return s.handleUI(inst, method, params)
+			}
 			return s.handle(ctx, inst, method, params)
 		},
 	})
@@ -180,7 +186,12 @@ func (s *Service) runOnce(ctx context.Context, inst *instance) error {
 	}
 	inst.log.note("started version %s", inst.folder.Manifest.Version)
 	s.set(inst, StateOn, "", process)
-	defer s.set(inst, StateStarting, "", nil)
+	defer func() {
+		s.mu.Lock()
+		inst.parts = nil
+		s.mu.Unlock()
+		s.set(inst, StateStarting, "", nil)
+	}()
 	defer process.Stop()
 	if err := s.resume(ctx, inst); err != nil {
 		return err

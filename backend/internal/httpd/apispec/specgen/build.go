@@ -489,6 +489,16 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersPluginWorkflowView":                       "PluginWorkflow",
 	"ControllersPluginStepView":                           "PluginStep",
 	"ControllersPluginAnswerRequest":                      "PluginAnswerRequest",
+	"ControllersPluginUIView":                             "PluginUI",
+	"ControllersPluginUIsResponse":                        "PluginUIsResponse",
+	"ControllersPluginUIRequest":                          "PluginUIRequest",
+	"ControllersPluginUIRenderRequest":                    "PluginUIRenderRequest",
+	"ControllersPluginUIResult":                           "PluginUIResult",
+	"ControllersPluginUIRenderResponse":                   "PluginUIRenderResponse",
+	"ControllersPluginUIActRequest":                       "PluginUIActRequest",
+	"ControllersPluginUIActResponse":                      "PluginUIActResponse",
+	"DomainPluginUIContext":                               "PluginUIContext",
+	"DomainPluginUIPart":                                  "PluginUIPart",
 	"ControllersStorageItem":                              "StorageItem",
 	"ControllersStorageResponse":                          "StorageResponse",
 	"ControllersStorageDeleteRequest":                     "StorageDeleteRequest",
@@ -2044,10 +2054,17 @@ func pluginOperations() []operation {
 	logs.pathParams = append(logs.pathParams, controllers.PluginLogsQuery{})
 	workflows := op(http.MethodGet, "/workflows", "listPluginWorkflows", "List what plugins did for a worker, newest first", nil, respUnit{http.StatusOK, controllers.PluginWorkflowsResponse{}})
 	workflows.pathParams = []any{controllers.PluginWorkflowsQuery{}}
+	page := op(http.MethodGet, "/{pluginId}/ui/pages/{pageId}", "getPluginUIPage", "Read a web page inside a plugin's part, sandboxed", nil, respUnit{http.StatusOK, ""})
+	page.pathParams = append(page.pathParams, controllers.PluginPageIDParam{})
+	page.contentTypes = map[int]string{http.StatusOK: "text/html"}
 	return []operation{
 		workflows,
 		op(http.MethodPost, "/workflows/{workflowId}/retry", "retryPluginWorkflow", "Run a failed plugin workflow again from its last finished step", nil, respUnit{http.StatusNoContent, nil}),
 		op(http.MethodPost, "/workflows/{workflowId}/answer", "answerPluginWorkflow", "Answer a question a plugin workflow waits on", controllers.PluginAnswerRequest{}, respUnit{http.StatusNoContent, nil}),
+		op(http.MethodGet, "/ui", "listPluginUI", "List what running plugins add to the desktop app", nil, respUnit{http.StatusOK, controllers.PluginUIsResponse{}}),
+		op(http.MethodPost, "/{pluginId}/ui/render", "renderPluginUI", "Draw copies of a plugin's parts", controllers.PluginUIRenderRequest{}, respUnit{http.StatusOK, controllers.PluginUIRenderResponse{}}),
+		op(http.MethodPost, "/{pluginId}/ui/act", "actOnPluginUI", "Pass a click or input in a part to its plugin", controllers.PluginUIActRequest{}, respUnit{http.StatusOK, controllers.PluginUIActResponse{}}),
+		page,
 		op(http.MethodGet, "", "listPlugins", "List the plugins in the plugins folder", nil, respUnit{http.StatusOK, controllers.PluginsResponse{}}),
 		op(http.MethodPost, "", "addPlugin", "Copy a plugin into the plugins folder, turned off", controllers.PluginPathRequest{}, plugin),
 		op(http.MethodPost, "/check", "checkPlugin", "Find mistakes in a plugin without running it", controllers.PluginPathRequest{}, respUnit{http.StatusOK, controllers.PluginCheckResponse{}}),

@@ -8,6 +8,8 @@ import { useIsMobile } from "../hooks/use-mobile";
 import { useNotificationsRevampEnabled } from "../lib/notifications-revamp";
 import { useSidebarChromeClearanceRef } from "../hooks/useSidebarChromeGeometry";
 import { sidebarOccupiesLayout, useUiStore } from "../stores/ui-store";
+import type { PluginContext } from "../lib/plugin-ui";
+import { PluginPlace } from "./plugins/PluginPlace";
 
 /**
  * The one page topbar. Every center-panel page (board, automations, archive,
@@ -140,6 +142,7 @@ export const topbarTitleClass = "text-brand font-semibold tracking-tight leading
 export function PageTopbar({
 	lead,
 	actions,
+	plugins,
 	className,
 	...props
 }: Omit<ComponentProps<"header">, "children" | "style"> & {
@@ -147,6 +150,8 @@ export function PageTopbar({
 	lead?: ReactNode;
 	/** High-value page actions, right-aligned. */
 	actions?: ReactNode;
+	/** What plugins may add to this page's header knows about it. Absent keeps them out. */
+	plugins?: PluginContext & { page: string };
 }) {
 	const paddingLeft = usePageTopbarPaddingLeft();
 	// On macOS, the sidebar's live width, so the title's clearance
@@ -161,8 +166,10 @@ export function PageTopbar({
 		>
 			<div className="flex min-w-0 flex-1 items-center gap-2.5">
 				{lead}
+				{plugins ? <PluginPlace context={plugins} name="page.header" position="inside-start" /> : null}
 			</div>
 			<PageTopbarActions>
+				{plugins ? <PluginPlace className="flex-nowrap" context={plugins} name="page.header" position="inside-end" /> : null}
 				{actions}
 			</PageTopbarActions>
 		</PageTopbarFrame>

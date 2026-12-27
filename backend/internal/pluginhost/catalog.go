@@ -26,11 +26,6 @@ type ActionSpec struct {
 	StepOnly bool
 }
 
-// PlaceSpec is one named place where a plugin can add UI.
-type PlaceSpec struct {
-	Name string
-}
-
 // WorkerEvent is the data every event has.
 type WorkerEvent struct {
 	WorkerID   domain.SessionID `json:"workerId"`
@@ -104,7 +99,7 @@ func check[T any](read func(json.RawMessage) (T, error)) func(json.RawMessage) e
 	}
 }
 
-// Events, Actions and Places are everything this version offers. A plugin that
+// Events, Actions and Places (ui.go) are everything this version offers. A plugin that
 // lists anything else in uses is refused.
 var (
 	Events = []EventSpec{
@@ -126,7 +121,6 @@ var (
 		{Name: ActionStartWorker, Validate: check(ReadStartWorker), Sample: StartWorkerResult{WorkerID: "sample-2"}},
 		{Name: ActionNotify, Validate: check(ReadNotify)},
 	}
-	Places = []PlaceSpec{}
 )
 
 // Event returns an event's spec.

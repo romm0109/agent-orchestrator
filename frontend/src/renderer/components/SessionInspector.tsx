@@ -174,6 +174,9 @@ import {
 } from "../lib/session-reviews";
 import type { CloudCpAOReviewRun, CloudCpProjectRepo, CloudCpSession, CloudCpSessionReviewState, CloudCpPullRequestSummary } from "../lib/cloud-cp";
 import { pullRequestDragProps } from "../lib/reference-drag";
+import { type PlacedPart, usePluginParts, workerContext } from "../lib/plugin-ui";
+import { pluginIcon } from "./plugins/plugin-icons";
+import { PluginPartView, PluginPlace } from "./plugins/PluginPlace";
 
 const INSPECTOR_SURFACES: Record<InspectorPanel, UiSurface> = {
 	summary: "inspector_summary",
@@ -191,6 +194,7 @@ const INSPECTOR_SURFACES: Record<InspectorPanel, UiSurface> = {
 	pr: "pr_tab",
 	pullRequests: "inspector_pull_requests",
 	session: "inspector_session",
+	plugin: "inspector_plugin",
 };
 
 type ProjectConfig = components["schemas"]["ProjectConfig"];
@@ -199,7 +203,7 @@ type ReviewerSurface = components["schemas"]["DomainReviewerSurface"];
 
 export type { InspectorView } from "@aoagents/product-ui";
 
-type ListedPanel = Exclude<InspectorPanel, "session">;
+type ListedPanel = Exclude<InspectorPanel, "session" | "plugin">;
 // Computer use is listed only once the session has made a call (availableViewDefs).
 const LAUNCHER_ORDER: readonly ListedPanel[] = ["summary", "browser", "desktop", "files", "reviews", "pullRequests", "device", "computerUse", "artifacts", "canvas", "sideChat", "subagents", "task"];
 
@@ -700,7 +704,11 @@ export const SessionInspector = memo(function SessionInspector({
 			// Background tasks shows once the chat has run one.
 			&& (entry.id !== "task" || Boolean(taskTabs?.length))))
 		.filter((entry) => summaryShown || entry.id !== "summary");
+	const pluginContext = orchestrator ? null : workerContext(session, hostId);
+	const pluginPanels = usePluginParts("panel", pluginContext?.projectId);
+	const pluginPanelFor = (target: InspectorView) => (pluginContext ? pluginPanels.find((placed) => pluginPanelView(placed) === target) : undefined);
 	const viewAvailable = (target: InspectorView) => {
+		if (target.startsWith("plugin:")) return pluginPanelFor(target) !== undefined;
 		if (prSidebarUrl(target) !== undefined) return sidebarPRFor(target) !== undefined;
 		if (sessionTabId(target) !== undefined) return sessionTabFor(target) !== undefined && !dockedSet.has(target);
 		const browserTabId = browserTabIdFromView(target);
@@ -771,7 +779,7 @@ export const SessionInspector = memo(function SessionInspector({
 	const hasBrowserInStrip = rawOpenTabIds.some((id) => isBrowserInspectorView(id)) || isBrowserInspectorView(view);
 	const openTabIds: InspectorView[] = (() => {
 		if (!modularBrowserTabs || !hasBrowserInStrip || liveBrowserTabs.length === 0) {
-			return rawOpenTabIds.filter((id) => sideTabs.has(id) || (
+			return rawOpenTabIds.filter((id) => sideTabs.has(id) || pluginPanelFor(id) !== undefined || (
 				prSidebarUrl(id) !== undefined
 					? sidebarPRFor(id) !== undefined
 					: sessionTabId(id) !== undefined
@@ -812,7 +820,7 @@ export const SessionInspector = memo(function SessionInspector({
 				if (sessionTabFor(id) !== undefined && !dockedSet.has(id)) pushUnique(id);
 				continue;
 			}
-			if (sideTabs.has(id) || (id !== "pr" && !dockedSet.has(id) && availableById.has(id as ListedPanel))) {
+			if (sideTabs.has(id) || pluginPanelFor(id) !== undefined || (id !== "pr" && !dockedSet.has(id) && availableById.has(id as ListedPanel))) {
 				pushUnique(id);
 			}
 		}
@@ -1064,6 +1072,8 @@ export const SessionInspector = memo(function SessionInspector({
 			const browserTab = liveBrowserTabById.get(browserTabId);
 			return browserTab ? [buildBrowserTab(id, browserTab)] : [];
 		}
+		const placed = pluginPanelFor(id);
+		if (placed) return [{ id, label: placed.part.title ?? placed.plugin.name, icon: pluginPanelIcon(placed), closable: true }];
 		const entry = availableById.get(id as ListedPanel);
 		return entry ? [buildTab(entry)] : [];
 	});
@@ -1167,6 +1177,11 @@ export const SessionInspector = memo(function SessionInspector({
 			label: labelOf(entry),
 			shortcut: entry.id === "files" ? diffShortcutLabel : undefined,
 		}));
+	for (const placed of pluginContext ? pluginPanels : []) {
+		const id = pluginPanelView(placed);
+		launcherTabs.push({ icon: pluginPanelIcon(placed), id, isOpen: openTabSet.has(id), label: placed.part.title ?? placed.plugin.name });
+	}
+	const activePluginPanel = pluginPanelFor(view);
 	// Opens the panel's tab, or goes to it when it is already open.
 	const openLauncherTab = (next: InspectorView) => {
 		if (next === "sideChat" && sideChatTabs?.create) {
@@ -1231,6 +1246,8 @@ export const SessionInspector = memo(function SessionInspector({
 					) : undefined,
 		reviews: session ? <ReviewsView hostId={hostId} key={sessionUiKey(session.id, hostId)} onOpenReviewFile={onOpenReviewFile} onOpenReviewerTerminal={onOpenReviewerTerminal} onOpenReviewerChat={onOpenReviewerChat} onWorkerMessageSent={onWorkerMessageSent} session={session} /> : undefined,
 		summary: session && summaryShown ? (
+						<>
+						<PluginPlace className="px-3 pt-2" context={pluginContext} name="worker.panel" position="inside-start" />
 						<SummaryView
 							canOpenReviews={reviewsAvailable}
 							hostId={hostId}
@@ -1244,6 +1261,8 @@ export const SessionInspector = memo(function SessionInspector({
 							session={session}
 							standaloneAgent={standaloneAgent}
 						/>
+						<PluginPlace className="px-3 pt-3" context={pluginContext} name="worker.panel" position="inside-end" />
+						</>
 					) : undefined,
 	};
 	for (const docked of dockedViews) {
@@ -1373,6 +1392,11 @@ export const SessionInspector = memo(function SessionInspector({
 				taskView={session && taskTabs?.length ? (
 					<BackgroundTasksPanel hostId={hostId} isVisible={isInspectorVisible} openTask={activeTaskTab} sessionId={session.id} stale={tasksStale} tasks={taskTabs} uiKey={uiKey} />
 				) : undefined}
+				pluginView={activePluginPanel && pluginContext ? (
+					<div className="p-3">
+						<PluginPartView context={pluginContext} density="page" key={view} name={activePluginPanel.plugin.name} part={activePluginPanel.part.id} plugin={activePluginPanel.plugin.id} />
+					</div>
+				) : undefined}
 				toolbar={toolbar}
 			/>
 			</InspectorPanelVisibleContext.Provider>
@@ -1407,6 +1431,13 @@ const NO_CANVAS_FRAMES: CanvasFrame[] = [];
 const NO_BROWSER_TABS: BrowserViewModel["tabs"] = [];
 const BROWSER_TAB_PREFIX = "browser:";
 const PENDING_BROWSER_TAB_ID = "__pending__";
+const pluginPanelView = ({ plugin, part }: PlacedPart): InspectorView => `plugin:${plugin.id}/${part.id}`;
+
+function pluginPanelIcon({ part }: PlacedPart): ReactNode {
+	const Icon = pluginIcon(part.icon);
+	return <Icon aria-hidden="true" />;
+}
+
 const browserTabView = (tabId: string): InspectorView => `${BROWSER_TAB_PREFIX}${tabId}`;
 
 const browserTabIdFromView = (view: InspectorView | undefined | null): string | undefined =>

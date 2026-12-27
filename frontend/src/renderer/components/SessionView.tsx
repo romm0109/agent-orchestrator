@@ -247,6 +247,8 @@ import {
 	INSPECTOR_SEPARATOR_RESERVE_PX,
 	inspectorMaxWidthCss,
 } from "../lib/inspector-width";
+import { workerContext } from "../lib/plugin-ui";
+import { PluginPlace } from "./plugins/PluginPlace";
 
 type CenterFileOpenRequest = { path?: string; source?: FileOpenOptions["source"]; annotationRange?: FileOpenOptions["annotationRange"]; previousPath?: string; commitSha?: string; editing: boolean; key: number; line?: number; mode: FileViewMode; scope?: FileOpenOptions["scope"] };
 const EMPTY_AUXILIARY_TAB_ORDER: string[] = [];
@@ -3010,7 +3012,9 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 					viewOnly={Boolean(session.cloud.automationRunId)}
 				/>
 			) : null}
+			{isOrchestrator ? null : <PluginPlace className="flex-nowrap" context={workerContext(session, hostId)} name="worker.header" position="inside-start" />}
 			<SessionTopbarActions route={sessionTopbarRoute} />
+			{isOrchestrator ? null : <PluginPlace className="flex-nowrap" context={workerContext(session, hostId)} name="worker.header" position="inside-end" />}
 		</div>
 	);
 

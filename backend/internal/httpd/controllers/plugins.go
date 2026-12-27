@@ -38,6 +38,7 @@ type PluginService interface {
 	Workflows(ctx context.Context, session domain.SessionID) ([]pluginsvc.Workflow, error)
 	Retry(ctx context.Context, workflow string) error
 	Answer(ctx context.Context, workflow, step, answer string) error
+	PluginUIService
 }
 
 // PluginsController serves plugins to this computer only: lanControlBlock
@@ -62,6 +63,7 @@ func (c *PluginsController) Register(r chi.Router) {
 	r.Post("/plugins/{pluginId}/off", c.with(c.userOnly(c.off)))
 	r.Post("/plugins/{pluginId}/reload", c.with(c.reload))
 	r.Get("/plugins/{pluginId}/logs", c.with(c.logs))
+	c.registerUI(r)
 }
 
 func (c *PluginsController) with(next http.HandlerFunc) http.HandlerFunc {

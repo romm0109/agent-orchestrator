@@ -6718,6 +6718,60 @@ type PluginLogsResponse struct {
 	Text string `json:"text"`
 }
 
+// PluginUIView is what one running plugin adds to the desktop app.
+type PluginUIView struct {
+	ID          string                `json:"id"`
+	Name        string                `json:"name"`
+	AllProjects bool                  `json:"allProjects"`
+	ProjectIDs  []domain.ProjectID    `json:"projectIds"`
+	Parts       []domain.PluginUIPart `json:"parts"`
+}
+
+// PluginUIsResponse lists what every running plugin adds to the desktop app.
+type PluginUIsResponse struct {
+	Plugins []PluginUIView `json:"plugins"`
+}
+
+// PluginUIRequest asks for one copy of a part, at one spot on the screen.
+type PluginUIRequest struct {
+	Part    string                 `json:"part"`
+	Context domain.PluginUIContext `json:"context"`
+}
+
+// PluginUIRenderRequest asks a plugin to draw copies of its parts.
+type PluginUIRenderRequest struct {
+	Requests []PluginUIRequest `json:"requests"`
+}
+
+// PluginUIResult is one drawn part. Without a node or an error it shows nothing.
+type PluginUIResult struct {
+	Node  any    `json:"node,omitempty"`
+	Error string `json:"error,omitempty"`
+}
+
+// PluginUIRenderResponse holds the drawn parts in request order.
+type PluginUIRenderResponse struct {
+	Results []PluginUIResult `json:"results"`
+}
+
+// PluginUIActRequest is the user using a control in a part.
+type PluginUIActRequest struct {
+	Part    string                 `json:"part"`
+	Context domain.PluginUIContext `json:"context"`
+	Call    int64                  `json:"call"`
+	Value   any                    `json:"value,omitempty"`
+}
+
+// PluginUIActResponse says whether the plugin is still working on the action.
+type PluginUIActResponse struct {
+	Running bool `json:"running"`
+}
+
+// PluginPageIDParam is the {pageId} path parameter.
+type PluginPageIDParam struct {
+	PageID string `path:"pageId" description:"A web page inside a plugin's part."`
+}
+
 // PluginIDParam is the {pluginId} path parameter.
 type PluginIDParam struct {
 	PluginID string `path:"pluginId" description:"Plugin id, e.g. rom.finish-checks."`

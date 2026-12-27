@@ -1,9 +1,10 @@
 # ao plugin
 
 A plugin is a small TypeScript program that Orchestrator runs. It adds to the
-app itself: it reacts to what happens there. Write one when the user asks for
-something like "tell me whenever a worker starts" or "run the tests when a
-worker finishes, and send it back if they fail".
+app itself: it reacts to what happens there, and shows its own pages, panels and
+buttons. Write one when the user asks for something like "run the tests when a
+worker finishes, and send it back if they fail" or "put a button on every
+worker".
 
 Use something else when it fits better: `ao automation` or a routine for work
 on a schedule, and a normal change to the repository for the user's own code.
@@ -25,15 +26,16 @@ on a schedule, and a normal change to the repository for the user's own code.
 | Action | `startWorker` | Starts a worker with a prompt |
 | Action | `notify` | Shows the user a notification that opens the worker |
 | Always there | - | `ao.projects()`, `ao.workers()` and `ao.worker(id)` read the projects the plugin is on for, their workers, pull requests and reviews |
+| Screen | `page`, `panel`, `settings` or a named place | `ao.ui` adds to the desktop app. See [What it shows](#what-it-shows) |
 | Always there | - | `ao.storage` saves up to 5 MB of JSON, `ao.log` writes to the plugin's log |
 
 Every event is about one worker and has `workerId`, `workerName` and
 `projectId`; the pull request, CI and review events also have `pr`. A plugin
-can't start a review or add anything to Orchestrator's screens yet.
+can't start a review yet.
 
 That is the whole list. [plugin/ao-plugin.d.ts](../plugin/ao-plugin.d.ts) has
 the exact types. If the user wants something that is not on it, say so before
-you write anything. Never invent an event or action, and don't call `ao`, the
+you write anything. Never invent an event, action or place, and don't call `ao`, the
 daemon's API or its database from a plugin to get around the list.
 
 A plugin is a normal Node program, so it can also read files and use the
@@ -87,9 +89,9 @@ internet. Do that only when the task needs it, and tell the user.
    ao plugin add <folder>
    ```
 
-6. Tell the user what it does, what it uses, and that they turn it on by running
-   `ao plugin on <id> --project <id>` (or `--all-projects`) in their own terminal.
-   Naming that command to them is right even where you normally don't mention `ao`. Then stop. **Turning a plugin on,
+6. Tell the user what it does, what it uses, and that they turn it on in
+   **Settings > Plugins**. Without the desktop app they run
+   `ao plugin on <id> --project <id>` (or `--all-projects`) in their own terminal. Then stop. **Turning a plugin on,
    turning it off and removing it are the user's steps.** If you run
    `ao plugin on`, it only asks them and exits with 3. Never look for a way around that.
 
@@ -111,7 +113,7 @@ code of a plugin that is on waits until the user approves it.
 }
 ```
 
-- `uses` lists every event and action the code uses. Anything else is refused
+- `uses` lists every event, action and place (`"ui": ["page", "board.card"]`) the code uses. Anything else is refused
   while it runs, and `check` reports it. List nothing you don't use.
 - `api` is 1. `minAppVersion` is optional.
 
@@ -201,6 +203,75 @@ export default (ao: Ao) => {
 }
 ```
 
+## What it shows
+
+`ao.ui` adds to the desktop app. It never changes, hides or reads what is
+already there. The app draws every part itself, so it follows the user's theme:
+describe what to show, never colors or sizes. It shows on the computer that runs
+Orchestrator, not on the phone, and not for Cloud workers or other computers.
+
+| In `uses.ui` | Made with | Where it is |
+|---|---|---|
+| `page` | `ui.page({ id, title, icon, render })` | A page with its own entry in the sidebar |
+| `panel` | `ui.panel({ id, title, icon, render })` | A tab the user opens with + beside a worker |
+| `settings` | `ui.settings({ render })` | This plugin's own section in Settings > Plugins |
+| `sidebar.nav`, `sidebar.footer` | `ui.add({ id, near, render })` | Under the sidebar's pages, and above its bottom row |
+| `sidebar.project`, `sidebar.worker` | `ui.add` | Under each project or worker in the sidebar |
+| `page.header` | `ui.add` | The top bar of pages; `page` says which |
+| `board.column`, `board.card` | `ui.add` | The top or end of each column (`building`, `validating`, `needs_review`, `ready`), and the end of each card |
+| `worker.header`, `worker.panel`, `worker.pr` | `ui.add` | A worker's top bar, its Summary tab, and each of its pull requests |
+| `chat.message` | `ui.add` | Under each message of the user, and under each finished answer |
+| `chat.composer` | `ui.add` | Above the message box, or in its bottom row with `position: "inside-end"` |
+| `settings.page` | `ui.add` | The end of each settings page; `page` says which |
+
+`render` gets where this copy is (`workerId`, `projectId`, `page` and so on) and
+returns what to show, or `null` for nothing there:
+
+```ts
+import type { Ao } from "./ao-plugin.d.ts"
+
+export default async (ao: Ao) => {
+  const { ui } = ao
+  const starred = new Set((await ao.storage.get<string[]>("starred")) ?? [])
+
+  const toggle = async (id: string) => {
+    if (!starred.delete(id)) starred.add(id)
+    await ao.storage.set("starred", [...starred])
+    ui.refresh()
+  }
+
+  ui.add({
+    id: "star",
+    near: "board.card",
+    render: (card) => ui.button(starred.has(card.workerId) ? "Starred" : "Star", () => toggle(card.workerId), { icon: "star", kind: "quiet" }),
+  })
+
+  ui.page({
+    id: "starred",
+    title: "Starred",
+    icon: "star",
+    render: () => starred.size === 0
+      ? ui.text("Star a worker on the board to see it here.", { tone: "muted" })
+      : ui.list([...starred].map((id) => ({ title: id, actions: ui.button("Remove", () => toggle(id)) }))),
+  })
+}
+```
+
+- Parts: `text`, `link`, `icon`, `badge`, `button`, `row`, `column`, `card`,
+  `list`, `table`, `form`, `menu`, `tabs`, `progress`, `dialog` and `web`.
+- A part is drawn again after one of its own controls is used. When anything
+  else changes what it shows, such as an event or another part, call
+  `ui.refresh("<id>")`, or `ui.refresh()` for all.
+- `render` runs once for each worker, card or message on the screen. Keep it
+  quick: load files and web data elsewhere, keep the result in a variable, then refresh.
+- A button is busy until its function is done. An error it throws is shown to the user.
+- Named places have little room: use one short text, badge or small button. Put
+  the rest on a page, a panel or in a dialog.
+- `ui.web` shows your own HTML in a locked frame, for charts and drawings. Put
+  everything it needs inside `html`, so it also works offline. Use the theme's
+  CSS variables. In a card, set `body { background: var(--card) }`.
+- `ao plugin test` draws every part once with made-up workers and prints the result.
+
 ## Rules of the code
 
 - The default export is a function, and may be `async`. Orchestrator calls it once, when the plugin starts.
@@ -235,6 +306,9 @@ States: `off`, `starting`, `on`, `changed` (new code waits for the user),
 and `broken` (its folder holds no usable plugin).
 
 ## For the user
+
+Settings > Plugins does all of this without the command line. Right-clicking
+anything a plugin added says which plugin it is from and can turn it off.
 
 ```text
 ao plugin on <id> [--all-projects | --project <id>] [--reload-on-save] [--yes]

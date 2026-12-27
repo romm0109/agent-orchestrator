@@ -25,6 +25,8 @@ import { persistLocalChats } from "./local-chat-cache";
 import { persistRemoteCache } from "./remote-chat-cache";
 import { idOnlySessionUpdate as isIdOnlySessionUpdate, sessionUpdateRefreshesChat } from "../../../../packages/shared/chat/conversation-refresh";
 import { reviewersQueryRoot } from "../hooks/useReviewers";
+import { pluginsQueryKey } from "../hooks/usePlugins";
+import { loadPluginUi, redrawPlugin } from "./plugin-ui";
 
 export type EventTransport = {
 	connect: () => () => void;
@@ -877,6 +879,8 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 						setEventsConnectionState("connected");
 						// Events emitted during the gap were lost; refetch once on (re)open.
 						refreshWorkspaces();
+						void loadPluginUi();
+						invalidate(pluginsQueryKey);
 					};
 					source.onerror = () => {
 						if (disposed || source !== connectedSource) return;
@@ -918,6 +922,15 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 						if (typeof id !== "string" || !id) return;
 						pendingTaskSessions.add(id);
 						scheduleFlush();
+					});
+					source.addEventListener("plugins_changed", (event) => {
+						if (disposed || source !== connectedSource) return;
+						sawFrame();
+						let change: { plugin?: string; redraw?: boolean; parts?: string[] };
+						try { change = JSON.parse((event as MessageEvent).data); } catch { return; }
+						if (change.redraw) return redrawPlugin(change.plugin, change.parts);
+						void loadPluginUi();
+						invalidate(pluginsQueryKey);
 					});
 					source.addEventListener("chat_delta", (event) => {
 						if (disposed || source !== connectedSource) return;

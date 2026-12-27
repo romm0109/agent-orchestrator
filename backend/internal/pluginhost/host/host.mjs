@@ -1,6 +1,7 @@
 import { inspect } from "node:util";
 import { pathToFileURL } from "node:url";
 import { createInterface } from "node:readline";
+import { createUi } from "./ui.mjs";
 
 const send = process.stdout.write.bind(process.stdout);
 process.stdout.write = process.stderr.write.bind(process.stderr);
@@ -9,6 +10,7 @@ const pending = new Map();
 const handlers = new Map();
 const methods = new Map();
 let lastID = 0;
+let startUi;
 
 const write = (message) => send(JSON.stringify(message) + "\n");
 
@@ -83,7 +85,13 @@ process.on("unhandledRejection", (reason) => {
 	failed.run.failure ??= reason;
 });
 
-function createAo({ plugin, uses }) {
+function createAo({ plugin, uses, places }) {
+	const log = (...values) => {
+		process.stderr.write(values.map((v) => (typeof v === "string" ? v : inspect(v))).join(" ") + "\n");
+	};
+	const { ui, methods: uiMethods, start } = createUi({ uses, places, call, log });
+	for (const [name, run] of Object.entries(uiMethods)) methods.set(name, run);
+	startUi = start;
 	return Object.freeze({
 		plugin: Object.freeze({ id: plugin.id, version: plugin.version }),
 		on(event, handler) {
@@ -93,9 +101,8 @@ function createAo({ plugin, uses }) {
 			if (typeof handler !== "function") throw new TypeError(`ao.on("${event}") needs a function`);
 			handlers.set(event, [...(handlers.get(event) ?? []), handler]);
 		},
-		log: (...values) => {
-			process.stderr.write(values.map((v) => (typeof v === "string" ? v : inspect(v))).join(" ") + "\n");
-		},
+		log,
+		ui,
 		storage: Object.freeze({
 			get: (key) => call("storage.get", { key }),
 			set: (key, value) => call("storage.set", { key, value: value ?? null }),
@@ -116,6 +123,7 @@ methods.set("start", async (params) => {
 	const setup = typeof loaded.default === "function" ? loaded.default : loaded.default?.default;
 	if (typeof setup !== "function") throw new Error("the plugin has no default export function");
 	await setup(createAo(params));
+	await startUi();
 });
 
 methods.set("event", async ({ name, event, workflow }) => {
@@ -144,7 +152,7 @@ async function answer({ id, method, params }) {
 		if (!run) throw new Error(`unknown method ${method}`);
 		write({ id, result: (await run(params ?? {})) ?? null });
 	} catch (error) {
-		write({ id, error: { message: describe(error) } });
+		write({ id, error: { message: method.startsWith("ui.") && error instanceof Error ? error.message : describe(error) } });
 	}
 }
 

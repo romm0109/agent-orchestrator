@@ -3042,6 +3042,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/{pluginId}/ui/act": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pass a click or input in a part to its plugin */
+        post: operations["actOnPluginUI"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{pluginId}/ui/pages/{pageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a web page inside a plugin's part, sandboxed */
+        get: operations["getPluginUIPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{pluginId}/ui/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Draw copies of a plugin's parts */
+        post: operations["renderPluginUI"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plugins/check": {
         parameters: {
             query?: never;
@@ -3085,6 +3136,23 @@ export interface paths {
         };
         /** Find what `ao plugin test` needs to run a plugin */
         get: operations["getPluginRuntime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/ui": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List what running plugins add to the desktop app */
+        get: operations["listPluginUI"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12942,6 +13010,63 @@ export interface components {
             hash: string;
             projectIds?: string[];
             reloadOnSave?: boolean;
+        };
+        PluginUI: {
+            allProjects: boolean;
+            id: string;
+            name: string;
+            parts: components["schemas"]["PluginUIPart"][];
+            projectIds: string[];
+        };
+        PluginUIActRequest: {
+            /** Format: int64 */
+            call: number;
+            context: components["schemas"]["PluginUIContext"];
+            part: string;
+            value?: unknown;
+        };
+        PluginUIActResponse: {
+            running: boolean;
+        };
+        PluginUIContext: {
+            column?: string;
+            messageId?: string;
+            /** @enum {string} */
+            messageRole?: "user" | "agent";
+            page?: string;
+            prNumber?: number;
+            prUrl?: string;
+            projectId?: string;
+            workerId?: string;
+            workerName?: string;
+        };
+        PluginUIPart: {
+            icon?: string;
+            id: string;
+            /** @enum {string} */
+            kind: "place" | "page" | "panel" | "settings";
+            /** @enum {string} */
+            near?: "sidebar.nav" | "sidebar.footer" | "sidebar.project" | "sidebar.worker" | "page.header" | "board.column" | "board.card" | "worker.header" | "worker.panel" | "worker.pr" | "chat.message" | "chat.composer" | "settings.page";
+            /** @enum {string} */
+            position?: "before" | "inside-start" | "inside-end" | "after";
+            title?: string;
+        };
+        PluginUIRenderRequest: {
+            requests: components["schemas"]["PluginUIRequest"][];
+        };
+        PluginUIRenderResponse: {
+            results: components["schemas"]["PluginUIResult"][];
+        };
+        PluginUIRequest: {
+            context: components["schemas"]["PluginUIContext"];
+            part: string;
+        };
+        PluginUIResult: {
+            error?: string;
+            node?: unknown;
+        };
+        PluginUIsResponse: {
+            plugins: components["schemas"]["PluginUI"][];
         };
         PluginUses: {
             actions: string[];
@@ -27358,6 +27483,247 @@ export interface operations {
             };
         };
     };
+    actOnPluginUI: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Plugin id, e.g. rom.finish-checks. */
+                pluginId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginUIActRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginUIActResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getPluginUIPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Plugin id, e.g. rom.finish-checks. */
+                pluginId: string;
+                /** @description A web page inside a plugin's part. */
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    renderPluginUI: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Plugin id, e.g. rom.finish-checks. */
+                pluginId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginUIRenderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginUIRenderResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     checkPlugin: {
         parameters: {
             query?: never;
@@ -27524,6 +27890,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginRuntimeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listPluginUI: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginUIsResponse"];
                 };
             };
             /** @description Bad Request */
