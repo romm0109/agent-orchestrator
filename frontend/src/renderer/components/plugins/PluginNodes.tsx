@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AoError } from "../../../../../packages/shared/telemetry/ao-error";
 import { actOnPlugin, type PluginContext } from "../../lib/plugin-ui";
 import { cn } from "../../lib/utils";
 import { useUiStore } from "../../stores/ui-store";
@@ -32,7 +33,7 @@ const CloseDialogContext = createContext<(() => void) | null>(null);
 
 function usePart(): PartValue {
 	const value = useContext(PluginPartContext);
-	if (!value) throw new Error("a plugin node outside a plugin part");
+	if (!value) throw new AoError("PLUGIN_PART_MISSING", "a plugin node outside a plugin part");
 	return value;
 }
 
@@ -167,7 +168,7 @@ export function PluginNodeView({ node }: { node: PluginChild | undefined }): Rea
 		case "web":
 			return <NodeWeb node={node} inline={density !== "page"} />;
 		default:
-			throw new Error(`unknown part "${String((node as { type: unknown }).type)}"`);
+			throw new AoError("PLUGIN_PART_UNKNOWN", `unknown part "${String((node as { type: unknown }).type)}"`);
 	}
 }
 
