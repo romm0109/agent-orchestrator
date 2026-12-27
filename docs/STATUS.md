@@ -34,9 +34,10 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
 - Full session lifecycle over HTTP: list, get, spawn, kill, restore, rename,
   rollback, cleanup, send, activity, PR claim/list. Orchestrator routes
   (list/spawn/get) are wired too.
-- Docker mode for one worker (`ao spawn --docker`, off by default): a Claude Code
-  or Codex worker with its own clone, container and login copy. Copied logins are
-  not yet tested on macOS. No desktop controls yet. See
+- Docker mode for one worker (`ao spawn --docker`, off by default): a worker with
+  its own clone, container and copy of the agent's settings and login.
+  `ao docker agents sync` prepares the agents installed on the computer. Copied
+  logins are not yet tested on macOS. No desktop controls yet. See
   [architecture](architecture.md#docker-mode).
 - A per-project worker limit (`maxWorkers`, set with `ao project set-config
   --max-workers`) with a durable queue for the starts and automatic messages it

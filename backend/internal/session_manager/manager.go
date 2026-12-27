@@ -1656,10 +1656,10 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		cfg.TaskPreparation, cfg.Fork = "", nil
 	}
 	if cfg.Docker {
-		if cfg.Walled || cfg.Kind != domain.KindWorker || projectKind == domain.ProjectKindScratch || cfg.Fork != nil || m.docker == nil || !m.docker.Supports(cfg.Harness) {
+		if cfg.Walled || cfg.Kind != domain.KindWorker || projectKind == domain.ProjectKindScratch || cfg.Fork != nil || m.docker == nil {
 			return domain.SessionRecord{}, 0, 0, errors.Errorf("spawn: %w", ports.ErrDockerUnsupported)
 		}
-		if err := m.docker.Check(ctx); err != nil {
+		if err := m.checkDockerAgent(ctx, cfg, project.Config.Env); err != nil {
 			return domain.SessionRecord{}, 0, 0, errors.Errorf("spawn: %w", err)
 		}
 		cfg.TaskPreparation = ""

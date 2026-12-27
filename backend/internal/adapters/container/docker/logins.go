@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,16 +25,22 @@ type login struct {
 	// Agents empty the file when a renewal is refused.
 	inspect func([]byte) (renewed time.Time, signedIn bool)
 	seed    func(home string, custom bool, copied string) error
+	// settings are copied from the same folder.
+	settings []string
+	edit     func(rel string, data []byte) []byte
 }
 
 var logins = map[domain.AgentHarness]login{
 	domain.HarnessClaudeCode: {
 		file: ".credentials.json", homeEnv: "CLAUDE_CONFIG_DIR", defaultHome: ".claude",
 		read: readClaudeLogin, inspect: inspectClaudeLogin, seed: seedClaude,
+		settings: []string{"settings.json", "CLAUDE.md", "skills", "agents", "commands", "rules", "output-styles", "plugins"},
 	},
 	domain.HarnessCodex: {
 		file: "auth.json", homeEnv: "CODEX_HOME", defaultHome: ".codex",
 		read: readCodexLogin, inspect: inspectCodexLogin, seed: seedCodex,
+		settings: []string{"config.toml", "AGENTS.md", "skills", "prompts", "rules", "agents"},
+		edit:     editCodex,
 	},
 }
 
@@ -43,6 +50,10 @@ type loginRecord struct {
 	Custom bool   `json:"custom"`
 	// A digest of the computer's credentials at the last copy.
 	Copied string `json:"copied"`
+	// Set for an agent whose folders were moved by variables.
+	Homes map[string]string `json:"homes,omitempty"`
+	// What each copied file looked like on this computer.
+	Files map[string]string `json:"files,omitempty"`
 }
 
 func (e *Engine) loginsDir() string { return filepath.Join(e.root(), "logins") }
@@ -59,29 +70,22 @@ func (e *Engine) sessionLoginFile(session string) string {
 func (e *Engine) UseLogin(session domain.SessionID, harness domain.AgentHarness, env map[string]string) error {
 	kind, ok := logins[harness]
 	if !ok {
-		return errors.Errorf("%s has no login that Docker mode can copy", harness)
+		return e.useHome(session, harness, env)
 	}
 	home := strings.TrimSpace(env[kind.homeEnv])
-	if home == "" {
-		home = strings.TrimSpace(os.Getenv(kind.homeEnv))
-	}
-	record := loginRecord{Home: home, Custom: home != ""}
-	name := string(harness) + "-default"
-	if record.Custom {
-		name = string(harness) + "-" + digest(home)
-	} else {
-		user, err := os.UserHomeDir()
-		if err != nil {
-			return errors.Errorf("find the agent's login: %w", err)
-		}
-		record.Home = filepath.Join(user, kind.defaultHome)
+	name, record, err := kind.locate(harness, env)
+	if err != nil {
+		return err
 	}
 	copied := filepath.Join(e.loginsDir(), name)
 	if filepath.Dir(home) != e.loginsDir() {
 		e.loginsMu.Lock()
 		defer e.loginsMu.Unlock()
 		if saved, err := e.readLoginRecord(name); err == nil {
-			record.Copied = saved.Copied
+			record.Copied, record.Files = saved.Copied, saved.Files
+		}
+		if _, err := e.syncOwnFolder(kind, &record, copied); err != nil {
+			return err
 		}
 		if err := e.writeLoginRecord(name, record); err != nil {
 			return err
@@ -97,9 +101,27 @@ func (e *Engine) UseLogin(session domain.SessionID, harness domain.AgentHarness,
 	return nil
 }
 
+func (kind login) locate(harness domain.AgentHarness, env map[string]string) (string, loginRecord, error) {
+	home := strings.TrimSpace(env[kind.homeEnv])
+	if home == "" {
+		home = strings.TrimSpace(os.Getenv(kind.homeEnv))
+	}
+	if home != "" {
+		return string(harness) + "-" + digest(home), loginRecord{Home: home, Custom: true}, nil
+	}
+	user, err := os.UserHomeDir()
+	if err != nil {
+		return "", loginRecord{}, errors.Errorf("find the agent's login: %w", err)
+	}
+	return string(harness) + "-default", loginRecord{Home: filepath.Join(user, kind.defaultHome)}, nil
+}
+
 // UseHostLogin undoes UseLogin for a helper that runs on this computer.
 func (e *Engine) UseHostLogin(harness domain.AgentHarness, env map[string]string) error {
-	kind := logins[harness]
+	kind, ok := logins[harness]
+	if !ok {
+		return nil
+	}
 	record, err := e.readLoginRecord(filepath.Base(env[kind.homeEnv]))
 	if err != nil {
 		return errors.Errorf("find the agent's login: %w", err)
@@ -133,14 +155,21 @@ func (e *Engine) writeLoginRecord(name string, record loginRecord) error {
 
 // A container may have renewed the copy since, so an older login never replaces it.
 func (e *Engine) syncLogin(ctx context.Context, session string, harness domain.AgentHarness) (string, error) {
-	kind := logins[harness]
-	e.loginsMu.Lock()
-	defer e.loginsMu.Unlock()
 	saved, err := os.ReadFile(e.sessionLoginFile(session))
 	if err != nil {
 		return "", errors.Errorf("read the session's login: %w", err)
 	}
-	name := strings.TrimSpace(string(saved))
+	e.loginsMu.Lock()
+	defer e.loginsMu.Unlock()
+	return e.copyLogin(ctx, strings.TrimSpace(string(saved)), harness)
+}
+
+func (e *Engine) copyLogin(ctx context.Context, name string, harness domain.AgentHarness) (string, error) {
+	kind, ok := logins[harness]
+	if !ok {
+		dir, _, err := e.copyHome(ctx, name, recipes[harness], false)
+		return dir, err
+	}
 	record, err := e.readLoginRecord(name)
 	if err != nil {
 		return "", errors.Errorf("read the session's login: %w", err)
@@ -250,12 +279,26 @@ func inspectCodexLogin(data []byte) (time.Time, bool) {
 	return saved.LastRefresh, saved.APIKey != "" || saved.Tokens.AccessToken != ""
 }
 
+const codexFileLogin = "cli_auth_credentials_store = \"file\"\n"
+
+// Codex reads its login from the Keychain unless its settings name the file.
+func editCodex(rel string, data []byte) []byte {
+	if rel != "config.toml" {
+		return data
+	}
+	kept := slices.DeleteFunc(strings.SplitAfter(string(data), "\n"), func(line string) bool {
+		key, _, _ := strings.Cut(line, "=")
+		return strings.TrimSpace(key) == "cli_auth_credentials_store"
+	})
+	return []byte(codexFileLogin + strings.Join(kept, ""))
+}
+
 func seedCodex(_ string, _ bool, copied string) error {
 	target := filepath.Join(copied, "config.toml")
 	if _, err := os.Stat(target); err == nil {
 		return nil
 	}
-	return writePrivate(target, []byte("cli_auth_credentials_store = \"file\"\n"))
+	return writePrivate(target, []byte(codexFileLogin))
 }
 
 func (e *Engine) gitHubDir() string     { return filepath.Join(e.root(), "github") }

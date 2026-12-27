@@ -67,3 +67,66 @@ func TestSyncLoginKeepsTheNewestLogin(t *testing.T) {
 		t.Errorf("copy is readable by others: %v %v", info, err)
 	}
 }
+
+func TestSyncHomeStaysInTheCopy(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	engine := &Engine{opts: Options{DataDir: t.TempDir()}}
+	const login = ".local/share/kilo/auth.json"
+	own := filepath.Join(home, login)
+	write := func(file, content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(own, "first login")
+	write(filepath.Join(home, ".ssh", "id_ed25519"), "private")
+	if err := os.MkdirAll(filepath.Join(home, ".config", "kilo"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(home, ".ssh"), filepath.Join(home, ".config", "kilo", "keys")); err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.writeLoginRecord("kilocode-default", loginRecord{}); err != nil {
+		t.Fatal(err)
+	}
+	dir, _, err := engine.copyHome(context.Background(), "kilocode-default", recipes[domain.HarnessKilocode], false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copied := filepath.Join(dir, login)
+	if got, _ := os.ReadFile(copied); string(got) != "first login" {
+		t.Fatalf("copy is %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".config", "kilo", "keys")); err == nil {
+		t.Error("SSH keys were copied")
+	}
+
+	outside := t.TempDir()
+	write(filepath.Join(outside, "auth.json"), "not the agent's")
+	if err := os.RemoveAll(filepath.Dir(copied)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Dir(copied)); err != nil {
+		t.Fatal(err)
+	}
+	write(own, "a second login")
+	if _, _, err := engine.copyHome(context.Background(), "kilocode-default", recipes[domain.HarnessKilocode], false); err == nil {
+		t.Error("a link that a container made was followed")
+	}
+	if got, _ := os.ReadFile(filepath.Join(outside, "auth.json")); string(got) != "not the agent's" {
+		t.Errorf("a file outside the copy became %q", got)
+	}
+}
+
+func TestEveryAgentHasARecipe(t *testing.T) {
+	for _, harness := range domain.AllHarnesses {
+		if kind, ok := recipes[harness]; !ok || !kind.supported() && kind.why == "" {
+			t.Errorf("%s: Docker mode can neither run it nor say why not", harness)
+		}
+	}
+}

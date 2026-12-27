@@ -135,6 +135,8 @@ type APIDeps struct {
 	CloudSuggestions controllers.CloudSuggestionService
 	// PaneTerminals lets an agent type into and read its session's shell terminals.
 	PaneTerminals controllers.PaneTerminalService
+	// DockerAgents prepares agents for Docker mode; nil answers 501.
+	DockerAgents ports.DockerAgents
 	// Devices serves simulators and emulators to sessions; nil answers 501.
 	Devices                  controllers.DeviceService
 	Storage                  controllers.StorageService
@@ -269,6 +271,7 @@ type API struct {
 	hostUpdate    *controllers.HostUpdateController
 	telemetryID   *controllers.TelemetryIdentityController
 	systemInstall *controllers.SystemInstallController
+	docker        *controllers.DockerController
 	dictation     *controllers.DictationController
 	computerUse   *controllers.ComputerUseController
 	agentAuth     *controllers.AgentAuthController
@@ -358,6 +361,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		hostUpdate:    &controllers.HostUpdateController{Updater: deps.HostUpdate},
 		telemetryID:   &controllers.TelemetryIdentityController{Source: deps.TelemetryIdentity, LifetimeSessions: deps.LifetimeSessions, LifetimeWork: deps.LifetimeWork, DaemonVersion: deps.DaemonVersion},
 		systemInstall: &controllers.SystemInstallController{Installer: deps.Installer},
+		docker:        &controllers.DockerController{Agents: deps.DockerAgents},
 		dictation:     &controllers.DictationController{Svc: deps.Dictation},
 		computerUse:   &controllers.ComputerUseController{Svc: deps.ComputerUse, DeviceName: accessDeviceName(deps.AccessDevices)},
 		agentAuth:     &controllers.AgentAuthController{Svc: deps.AgentAuth},
@@ -632,6 +636,7 @@ func (a *API) Register(root chi.Router) {
 			a.hostUpdate.Register(r)
 			a.telemetryID.Register(r)
 			a.systemInstall.Register(r)
+			a.docker.Register(r)
 			a.computerUse.Register(r)
 			a.dictation.Register(r)
 			a.agentAuth.Register(r)

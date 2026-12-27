@@ -6647,3 +6647,26 @@ type TaskStatusResponse struct {
 	TurnID     string   `json:"turnId,omitempty"`
 	Harness    string   `json:"harness,omitempty"`
 }
+
+// SyncDockerAgentsRequest is the body of POST /docker/agents/sync.
+type SyncDockerAgentsRequest struct {
+	Agents []domain.AgentHarness `json:"agents,omitempty" description:"Only these agents; every installed agent when empty."`
+}
+
+// DockerAgentsResponse is the last report of the agents in Docker mode.
+type DockerAgentsResponse struct {
+	Running bool                  `json:"running"`
+	Pending []domain.AgentHarness `json:"pending" nullable:"false" description:"Agents a running sync has not finished."`
+	Error   string                `json:"error,omitempty"`
+	Agents  []ports.DockerAgent   `json:"agents" nullable:"false"`
+}
+
+// DockerAgentParam names the agent of a Docker mode route.
+type DockerAgentParam struct {
+	Agent string `path:"agent" description:"Agent, such as claude-code"`
+}
+
+// DockerSignInResponse is the command that signs an agent in for containers.
+type DockerSignInResponse struct {
+	Command []string `json:"command" nullable:"false"`
+}

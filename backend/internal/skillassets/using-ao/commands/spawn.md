@@ -68,13 +68,21 @@ Available harnesses: `claude-code`, `codex`, `aider`, `opencode`, `opencode-v2`,
 
 ## Docker mode
 
-`--docker` runs a Claude Code or Codex worker, its terminals and its setup
-commands in a Docker container. Docker must be running, or the spawn fails with
-`DOCKER_UNAVAILABLE`. Use it only when the user asks for it.
+`--docker` runs a worker, its terminals and its setup commands in a Docker
+container. Docker must be running, or the spawn fails with `DOCKER_UNAVAILABLE`.
+Use it only when the user asks for it.
+
+The agent must be ready for containers, or the spawn fails with
+`DOCKER_AGENT_NOT_READY` and the reason. `ao docker agents ls` shows which agents
+are ready. `ao docker agents sync` prepares every agent installed on this computer
+(or only the ones you name) and can take many minutes the first time. When an
+agent needs a sign-in, ask the user to run `ao docker agents login <agent>` in
+their own terminal: it is interactive.
 
 - The worker works in its own clone, not a worktree: its branch is not in the
   user's repository until it is pushed.
-- The container sees only that clone and copies of the agent's and GitHub logins.
+- The container sees only that clone and copies of the agent's settings and the
+  agent's and GitHub logins.
   Other folders, SSH keys and Docker itself are out of reach. The internet is not.
 - It cannot be forked, moved, reviewed, previewed, given subagents or switched to
   another agent, and orchestrators and standalone sessions cannot use it. These
