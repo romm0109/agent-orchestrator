@@ -211,7 +211,7 @@ function PluginLogDialog({ plugin, onClose }: { plugin: Plugin; onClose: () => v
 	const query = useQuery({ queryKey: pluginLogQueryKey(plugin.id), queryFn: () => pluginsApi.log(plugin.id), refetchInterval: 3000 });
 	return (
 		<Dialog onOpenChange={(open) => !open && onClose()} open>
-			<DialogContent aria-describedby={undefined} className="w-dialog-xl max-w-none" showCloseButton={false}>
+			<DialogContent aria-describedby={undefined} className="max-w-3xl" showCloseButton={false}>
 				<DialogTitle>{t("settings.plugins.logTitle", { name: plugin.name })}</DialogTitle>
 				<pre className="flex max-h-96 min-h-24 flex-col-reverse overflow-auto rounded-md bg-muted p-3 font-mono text-xs leading-5 whitespace-pre-wrap text-foreground" tabIndex={0}>
 					{query.error ? query.error.message : query.data || (query.isLoading ? t("common.loading") : t("settings.plugins.logEmpty"))}
