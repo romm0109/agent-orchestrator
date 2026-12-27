@@ -362,6 +362,13 @@ freezes rounds before reviewers stop, so the next daemon settles them. A review
 cut off by a daemon crash goes back to the front of the queue without using its
 retry; one stopped by a complete quit stays cancelled.
 
+A plugin workflow that checks a worker's pull request joins its open round
+through `review_round_plugin`, or opens one (`internal/service/review/plugins.go`).
+Its status there is read from the workflow. The round waits while the workflow
+runs, until it asks the user something. Its send-back is one more item in the
+round's message, and a failed workflow leaves the review incomplete. A plugin
+never counts as an approval.
+
 ### 4. Change data capture
 
 All durable changes flow through a CDC pipeline:
@@ -864,6 +871,9 @@ tables that carry the model above:
 | `pr`, `pr_checks`, `pr_comment`, `pr_reviews`, `pr_review_threads` | SCM facts, keyed by PR URL |
 | `notifications` | Durable user notifications |
 | `worker_queue` | Worker starts and automatic messages a project's worker limit holds |
+| `plugins`, `plugin_values` | What the user approved for each plugin (code hash, uses, projects), and the data plugins save. The code is in `~/.ao/plugins` |
+| `plugin_workflows`, `plugin_workflow_steps`, `plugin_seen` | One row per run of a plugin's event function and per step with its input and result, so a run continues after a restart; and what each plugin already heard about |
+| `review_round_plugin` | Which plugin workflows belong to which review round, and whether the workflow let go of it |
 | `change_log` | CDC feed: `seq`, `project_id`, `session_id`, `event_type`, `payload`, `created_at`. Event types are in `backend/internal/cdc/event.go` |
 
 ### CDC pipeline
@@ -1358,7 +1368,7 @@ by default, and nothing below runs without it.
   the worktree rules: a clone with uncommitted changes stays. Its commits stay in
   the session's repository even after the clone is removed.
 - **Where programs run.** The path is the switch. `box.Enter` turns the command of
-  any program started inside a Docker clone (agent, terminal, setup command) into
+  any program started inside a Docker clone (agent, terminal, setup or plugin command) into
   `ao container-exec`, which enters the container. The daemon's own git runs on
   the computer, with hooks and `core.fsmonitor` off for these clones.
 - **Agents.** `recipes` in `internal/adapters/container/docker/agents.go` says for

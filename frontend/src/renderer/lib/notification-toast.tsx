@@ -85,6 +85,7 @@ export function showNotificationToast(
 function notificationTone(type: string): "info" | "success" | "error" {
 	switch (type) {
 		case "agent_failed":
+		case "plugin_failed":
 		case "pr_closed_unmerged":
 		case "review_incomplete":
 		case "docker_waiting":
@@ -104,11 +105,13 @@ function notificationTone(type: string): "info" | "success" | "error" {
 export function notificationMarker(type: string): ToastMarker {
 	switch (type) {
 		case "needs_input":
+		case "plugin_question":
 			return "input";
 		case "review_feedback":
 		case "review_changes_requested":
 		case "agent_failed":
 		case "review_incomplete":
+		case "plugin_failed":
 		case "docker_waiting":
 			return "attention";
 		case "ready_to_merge":

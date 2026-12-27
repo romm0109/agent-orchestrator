@@ -247,6 +247,8 @@ import {
 	INSPECTOR_SEPARATOR_RESERVE_PX,
 	inspectorMaxWidthCss,
 } from "../lib/inspector-width";
+import { workerContext } from "../lib/plugin-ui";
+import { PluginPlace } from "./plugins/PluginPlace";
 
 type CenterFileOpenRequest = { path?: string; source?: FileOpenOptions["source"]; annotationRange?: FileOpenOptions["annotationRange"]; previousPath?: string; commitSha?: string; editing: boolean; key: number; line?: number; mode: FileViewMode; scope?: FileOpenOptions["scope"] };
 const EMPTY_AUXILIARY_TAB_ORDER: string[] = [];
@@ -3010,7 +3012,9 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 					viewOnly={Boolean(session.cloud.automationRunId)}
 				/>
 			) : null}
+			{isOrchestrator ? null : <PluginPlace className="flex-nowrap" context={workerContext(session, hostId)} name="worker.header" position="inside-start" />}
 			<SessionTopbarActions route={sessionTopbarRoute} />
+			{isOrchestrator ? null : <PluginPlace className="flex-nowrap" context={workerContext(session, hostId)} name="worker.header" position="inside-end" />}
 		</div>
 	);
 
@@ -3884,7 +3888,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	}
 
 	const view = (
-		<div className="relative flex h-full min-h-0 flex-col bg-background text-foreground" data-testid="session-detail">
+		<div className="relative flex h-full min-h-0 flex-col bg-background text-foreground" data-plugin-worker={workerContext(session, hostId)?.workerId ?? ""} data-testid="session-detail">
 			{/* Opening a cloud session reads the mentions it raised for this person, while its conversation is in front (no file or other tab over it). */}
 			{session?.cloud && !hostId ? (
 				<CloudSessionNotificationReader

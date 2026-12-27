@@ -39,7 +39,9 @@ been skipped. While a worker has an open round, its merge conflicts, CI
 failures, reviewer findings and PR comments are held; when its last round ends,
 it gets them in one message, or nothing when nothing is left to fix. `ao send`
 always goes through at once. A review that fails is tried once more, and the
-user gets one notification naming the reviews that are still missing.
+user gets one notification naming the reviews that are still missing. A plugin
+that runs checks when the worker finishes can be part of a round too: it is in
+`rounds[].plugins[]`, and what it sends back is in the same message.
 
 A project can limit how many reviews run at once (`ao project set-config <id>
 --max-reviewers <n>`). A review without a place waits in line, oldest first.

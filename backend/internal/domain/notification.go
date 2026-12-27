@@ -35,6 +35,10 @@ const (
 	// NotificationDockerWaiting means a Docker worker cannot run until the user
 	// does something: start Docker, fix the setup, or free disk space or memory.
 	NotificationDockerWaiting NotificationType = "docker_waiting"
+	// NotificationPluginQuestion is a question a plugin asks the user about a worker.
+	NotificationPluginQuestion NotificationType = "plugin_question"
+	// NotificationPluginFailed means a plugin failed on a worker, or was paused.
+	NotificationPluginFailed NotificationType = "plugin_failed"
 )
 
 // notificationTypes is every type the daemon stores and sends. A type added
@@ -42,7 +46,7 @@ const (
 var notificationTypes = []NotificationType{
 	NotificationNeedsInput, NotificationReadyToMerge, NotificationPRMerged, NotificationPRClosedUnmerged,
 	NotificationReviewCompleted, NotificationReviewChangesRequested, NotificationOrchestratorMessage,
-	NotificationTurnFinished, NotificationReviewIncomplete, NotificationDockerWaiting,
+	NotificationTurnFinished, NotificationReviewIncomplete, NotificationDockerWaiting, NotificationPluginQuestion, NotificationPluginFailed,
 }
 
 // NeedsInputBody is a needs_input notification's body when the question is not known.
@@ -58,7 +62,7 @@ func (t NotificationType) Valid() bool {
 // Terminal facts — a PR that merged or closed — describe something that already
 // happened, so they are surfaced once as unseen and never held as unresolved.
 func (t NotificationType) NeedsResolution() bool {
-	return t == NotificationNeedsInput || t == NotificationReadyToMerge
+	return t == NotificationNeedsInput || t == NotificationReadyToMerge || t == NotificationPluginQuestion
 }
 
 // NotificationStatus is the seen state for a stored notification. The stored

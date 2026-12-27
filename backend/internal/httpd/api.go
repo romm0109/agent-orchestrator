@@ -119,6 +119,7 @@ type APIDeps struct {
 	Events         cdcSubscriber
 	TaskChanges    taskSubscription
 	ChatDeltas     chatDeltaSubscription
+	PluginChanges  pluginChangeSubscription
 	Telemetry      ports.EventSink
 	// TelemetryIdentity is the live telemetry identity, served to the phone by
 	// GET /api/v1/telemetry/identity and updated by the desktop over loopback.
@@ -143,6 +144,7 @@ type APIDeps struct {
 	// Devices serves simulators and emulators to sessions; nil answers 501.
 	Devices                  controllers.DeviceService
 	Storage                  controllers.StorageService
+	Plugins                  controllers.PluginService
 	PreviewServer            controllers.ManagedPreviewServer
 	SessionCapabilities      controllers.SessionCapabilityValidator
 	ShellPreviewCapabilities controllers.ShellPreviewCapabilityValidator
@@ -266,6 +268,7 @@ type API struct {
 	dev           *controllers.DevController
 	devices       *controllers.DevicesController
 	storage       *controllers.StorageController
+	plugins       *controllers.PluginsController
 	browser       *controllers.BrowserController
 	panes         *controllers.PanesController
 	cloudSuggest  *controllers.CloudSuggestionsController
@@ -358,6 +361,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		browser:       &controllers.BrowserController{Svc: deps.Browser, Chrome: deps.BrowserChrome},
 		devices:       &controllers.DevicesController{Svc: deps.Devices, Sessions: deps.Sessions, Capabilities: deps.SessionCapabilities},
 		storage:       &controllers.StorageController{Svc: deps.Storage},
+		plugins:       &controllers.PluginsController{Svc: deps.Plugins},
 		panes:         &controllers.PanesController{Svc: deps.Panes, Terminals: deps.PaneTerminals, Sessions: deps.Sessions, Capabilities: deps.SessionCapabilities},
 		cloudSuggest:  &controllers.CloudSuggestionsController{Svc: deps.CloudSuggestions, Sessions: deps.Sessions, Capabilities: deps.SessionCapabilities},
 		system:        &controllers.SystemController{Checks: deps.SystemChecks},
@@ -375,7 +379,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		prPreview:     &controllers.PRPreviewController{Svc: deps.PRPreview},
 		sessionSearch: &controllers.SessionSearchController{Svc: deps.SessionSearch},
 		github:        &controllers.GitHubController{Svc: deps.GitHub, Repos: deps.GitHubRepos},
-		events:        &EventsController{Source: deps.CDC, Live: deps.Events, TaskChanges: deps.TaskChanges, ChatDeltas: deps.ChatDeltas},
+		events:        &EventsController{Source: deps.CDC, Live: deps.Events, TaskChanges: deps.TaskChanges, ChatDeltas: deps.ChatDeltas, PluginChanges: deps.PluginChanges},
 	}
 }
 
@@ -633,6 +637,7 @@ func (a *API) Register(root chi.Router) {
 			a.browser.Register(r)
 			a.devices.Register(r)
 			a.storage.Register(r)
+			a.plugins.Register(r)
 			a.panes.Register(r)
 			a.cloudSuggest.Register(r)
 			a.system.Register(r)

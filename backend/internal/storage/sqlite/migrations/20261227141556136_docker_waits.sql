@@ -87,7 +87,8 @@ CREATE TABLE notifications_next (
     type TEXT NOT NULL CHECK (type IN (
         'needs_input', 'ready_to_merge', 'pr_merged', 'pr_closed_unmerged',
         'review_completed', 'review_changes_requested', 'orchestrator_message',
-        'turn_finished', 'review_incomplete', 'docker_waiting'
+        'turn_finished', 'review_incomplete', 'plugin_question', 'plugin_failed',
+        'docker_waiting'
     )),
     title TEXT NOT NULL,
     body TEXT NOT NULL DEFAULT '',
@@ -138,7 +139,7 @@ CREATE TABLE notifications_previous (
     type TEXT NOT NULL CHECK (type IN (
         'needs_input', 'ready_to_merge', 'pr_merged', 'pr_closed_unmerged',
         'review_completed', 'review_changes_requested', 'orchestrator_message',
-        'turn_finished', 'review_incomplete'
+        'turn_finished', 'review_incomplete', 'plugin_question', 'plugin_failed'
     )),
     title TEXT NOT NULL,
     body TEXT NOT NULL DEFAULT '',

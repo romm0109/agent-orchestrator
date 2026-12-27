@@ -36,6 +36,23 @@ SELECT * FROM review_round_reviewer
 WHERE round_id IN (SELECT CAST(j.value AS TEXT) FROM json_each(sqlc.arg(round_ids)) AS j)
 ORDER BY queued_at, id;
 
+-- name: SaveReviewRoundPlugin :exec
+INSERT INTO review_round_plugin (round_id, workflow_id, name, target_sha, released, joined_at)
+VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT (round_id, workflow_id) DO UPDATE SET
+    target_sha = excluded.target_sha,
+    released = excluded.released,
+    joined_at = excluded.joined_at;
+
+-- name: ListReviewRoundPluginsByRounds :many
+SELECT p.round_id, p.workflow_id, p.name, p.target_sha, p.released, p.joined_at, w.plugin_id, w.event, w.state, w.reason,
+       CAST(COALESCE((SELECT json_extract(st.input, '$.message') FROM plugin_workflow_steps st
+                      WHERE st.workflow_id = w.id AND st.kind = 'sendBack' AND st.state = 'done'
+                      ORDER BY st.position DESC LIMIT 1), '') AS TEXT) AS message
+FROM review_round_plugin p JOIN plugin_workflows w ON w.id = p.workflow_id
+WHERE p.round_id IN (SELECT CAST(j.value AS TEXT) FROM json_each(sqlc.arg(round_ids)) AS j)
+ORDER BY p.joined_at, p.workflow_id;
+
 -- name: MarkReviewRoundDelivered :exec
 UPDATE review_round SET delivered_at = ? WHERE id = ? AND status = 'ended' AND delivered_at IS NULL;
 
@@ -48,6 +65,18 @@ WHERE entry.session_id IN (SELECT CAST(j.value AS TEXT) FROM json_each(sqlc.arg(
   AND pr.head_sha != ''
   AND (entry.status IN ('waiting', 'running') OR (entry.status IN ('failed', 'skipped', 'cancelled') AND entry.target_sha = pr.head_sha))
 ORDER BY entry.queued_at, entry.id;
+
+-- name: ListCurrentRoundPluginsBySessions :many
+-- What each plugin made of a PR's newest commit, oldest first. The newest row
+-- per plugin and event decides.
+SELECT r.session_id, r.pr_url, w.id, w.plugin_id, w.event, w.state, p.released, p.joined_at
+FROM review_round_plugin p
+JOIN review_round r ON r.id = p.round_id
+JOIN plugin_workflows w ON w.id = p.workflow_id
+JOIN pr ON pr.url = r.pr_url
+WHERE r.session_id IN (SELECT CAST(j.value AS TEXT) FROM json_each(sqlc.arg(session_ids)) AS j)
+  AND pr.head_sha != '' AND (p.target_sha = pr.head_sha OR (w.state = 'open' AND NOT p.released))
+ORDER BY p.joined_at, p.workflow_id;
 
 -- name: SaveReviewHeldFeedback :exec
 INSERT INTO review_held_feedback (session_id, items, updated_at) VALUES (?, ?, ?)

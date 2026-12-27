@@ -17,7 +17,8 @@ type reviewerStanding struct {
 }
 
 // Combine sets each PR's combined verdict from every reviewer of its newest
-// commit. A reviewer's latest verdict stands when a later attempt gave none.
+// commit, and from the plugins that joined its rounds. A reviewer's latest
+// verdict stands when a later attempt gave none. A plugin never approves.
 func Combine(reviews []PRReviewState, runs []domain.ReviewRun, rounds []domain.ReviewRound) {
 	for i := range reviews {
 		reviews[i].Combined = combinedReview(reviews[i].PRURL, reviews[i].TargetSHA, runs, rounds)
@@ -66,6 +67,23 @@ func combinedReview(prURL, head string, runs []domain.ReviewRun, rounds []domain
 	}
 	combined := domain.CombinedReview{State: domain.CombinedReviewApproved, Total: len(order)}
 	changes := false
+	for _, plugin := range currentPlugins(prURL, head, rounds) {
+		switch plugin.Status {
+		case domain.RoundPluginRunning:
+			joining = true
+			combined.Total++
+			continue
+		case domain.RoundPluginChangesRequested:
+			changes = true
+		case domain.RoundPluginFailed:
+			combined.Missing = append(combined.Missing, plugin.Name)
+		case domain.RoundPluginPassed:
+		default:
+			continue
+		}
+		combined.Total++
+		combined.Done++
+	}
 	for _, key := range order {
 		s := standings[key]
 		switch {
@@ -90,4 +108,38 @@ func combinedReview(prURL, head string, runs []domain.ReviewRun, rounds []domain
 		combined.State = domain.CombinedReviewNotReviewed
 	}
 	return combined
+}
+
+// currentPlugins returns each plugin's newest workflow about prURL's newest
+// commit, one per event it reacts to.
+func currentPlugins(prURL, head string, rounds []domain.ReviewRound) []domain.RoundPlugin {
+	type reaction struct {
+		plugin domain.PluginID
+		event  string
+	}
+	var order []reaction
+	newest := map[reaction]domain.RoundPlugin{}
+	for _, round := range rounds {
+		if round.PRURL != prURL {
+			continue
+		}
+		for _, plugin := range round.Plugins {
+			if plugin.TargetSHA != head && plugin.Status != domain.RoundPluginRunning {
+				continue
+			}
+			key := reaction{plugin.PluginID, plugin.Event}
+			current, known := newest[key]
+			if !known {
+				order = append(order, key)
+			}
+			if !known || !plugin.JoinedAt.Before(current.JoinedAt) {
+				newest[key] = plugin
+			}
+		}
+	}
+	plugins := make([]domain.RoundPlugin, 0, len(order))
+	for _, key := range order {
+		plugins = append(plugins, newest[key])
+	}
+	return plugins
 }

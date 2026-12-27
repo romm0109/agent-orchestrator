@@ -151,7 +151,9 @@ func TestTimestampRepairTriggerInventory(t *testing.T) {
 	// docker_setup_cdc_* only write change_log rows, and docker_setup_forget_removed_project fires only on an
 	// archived_at that turns from NULL, which repair never does. docker_setup postdates the legacy encodings.
 	// docker_wait_cdc_* only write change_log rows. docker_wait postdates the legacy encodings.
-	const reviewed = "68b4f1ecc0ffab5c94388b73ae234b11ed31e2a346b16b7a26895591deaea1c9"
+	// plugin_workflows_cdc_* and plugin_workflow_steps_cdc_* fire only on inserts or state changes, neither of which repair writes.
+	// review_round_plugin_cdc_* only append change_log rows, and the update one fires only when a round is released or its commit moves.
+	const reviewed = "c163c7c846736d7c7aa6340504835f51be662778757edbcf13d782eb34f77c27"
 	if got := fmt.Sprintf("%x", hash.Sum(nil)); got != reviewed {
 		t.Fatalf("timestamp trigger inventory changed; review preservation logic before updating fingerprint: %s", got)
 	}

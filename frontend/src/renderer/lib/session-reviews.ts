@@ -68,7 +68,7 @@ function reviewsHaveActiveRun(data: ReviewsResponse | undefined): boolean {
 	return (
 		(data.reviews ?? []).some((review) => review.status === "running" || reviewRunIsActive(review.latestRun?.status)) ||
 		(data.runs ?? []).some((run) => reviewRunIsActive(run.status)) ||
-		(data.rounds ?? []).some((round) => round.status === "open" && round.reviewers.some(reviewerPending))
+		(data.rounds ?? []).some((round) => round.status === "open" && (round.reviewers.some(reviewerPending) || round.plugins.some((plugin) => plugin.status === "running")))
 	);
 }
 
@@ -210,7 +210,7 @@ function mockReviewsResponse(session: WorkspaceSession): ReviewsResponse {
 		// produce, so the preview shows every shape the panel can render.
 		if (pr.number === MOCK_RUNNING_PR) {
 			return {
-				combined: { state: "reviewing", done: 1, total: 3 },
+				combined: { state: "reviewing", done: 1, total: 4 },
 				latestRun: run({ status: "running" as const, id: `demo-review-run-${pr.number}-live` }),
 				prNumber: pr.number,
 				prUrl: pr.url,
@@ -314,6 +314,7 @@ function mockRounds(states: PRReviewState[]): Pick<ReviewsResponse, "heldFeedbac
 				{ ...reviewer, id: "demo-round-built-in", harness: "claude-code", status: "running" },
 				{ ...reviewer, id: "demo-round-ui", profileId: "demo-ui-tester", name: "UI tester", harness: "claude-code", status: "waiting", queuePosition: 1 },
 			],
+			plugins: [{ workflowId: "demo-finish-checks", pluginId: "demo.finish-checks", name: "Finish checks", status: "running", targetSha: state.targetSha, joinedAt: at }],
 		}],
 	};
 }

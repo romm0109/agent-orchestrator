@@ -139,14 +139,14 @@ func legacyReviewFeedbackClientID(key, sig string, attempt int) string {
 
 // nudgeTarget is a reaction key split into what it reacts to.
 type nudgeTarget struct {
-	kind   string // "ci", "merge-conflict", "review", "comment" or "finding"
+	kind   string // "ci", "merge-conflict", "review", "comment", "finding" or "plugin"
 	prURL  string
-	detail string // the review id for "review", the comment id for "comment", the run id for "finding"
+	detail string // the review id for "review", the comment id for "comment", the run id for "finding", the workflow id for "plugin"
 }
 
 // parseNudgeKey splits the keys applyPRObservation builds: "ci:<url>",
 // "merge-conflict:<url>", "review:<url>:<review id>",
-// "comment:<url>:<comment id>" and "finding:<url>:<run id>". A PR URL contains colons, so the trailing id is
+// "comment:<url>:<comment id>", "finding:<url>:<run id>" and "plugin:<url>:<workflow id>". A PR URL contains colons, so the trailing id is
 // split off at the last one.
 func parseNudgeKey(key string) (nudgeTarget, bool) {
 	kind, rest, ok := strings.Cut(key, ":")
@@ -156,7 +156,7 @@ func parseNudgeKey(key string) (nudgeTarget, bool) {
 	switch kind {
 	case "ci", "merge-conflict":
 		return nudgeTarget{kind: kind, prURL: rest}, true
-	case "review", "comment", "finding":
+	case "review", "comment", "finding", "plugin":
 		i := strings.LastIndex(rest, ":")
 		if i <= 0 {
 			return nudgeTarget{}, false

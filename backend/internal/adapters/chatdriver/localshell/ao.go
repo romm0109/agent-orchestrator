@@ -33,6 +33,7 @@ var aoCommands = map[string][]string{
 	"media":        nil,
 	"orchestrator": nil,
 	"pane":         {"close", "focus", "interrupt", "list", "ls", "read", "remove", "split", "ungroup"},
+	"plugin":       {"list", "logs", "ls"},
 	"pr":           nil,
 	"preview":      nil,
 	"project":      nil,

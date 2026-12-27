@@ -57,12 +57,13 @@ const INSPECTOR_TELEMETRY_NAMES: Record<InspectorPanel, string> = {
 	pr: "pr",
 	pullRequests: "pull_requests",
 	session: "session",
+	plugin: "plugin",
 };
 
 /** The kinds of panel the inspector can show. */
-export type InspectorPanel = "summary" | "reviews" | "browser" | "desktop" | "device" | "sideChat" | "subagents" | "files" | "artifacts" | "canvas" | "task" | "computerUse" | "pr" | "pullRequests" | "session";
-/** A tab's id: a panel, one pull request's own tab (`pr:<url>`), one browser tab (`browser:<tabId>`), one side chat (`sideChat:<id>`), or one worker session's chat (`session:<id>`). */
-export type InspectorView = Exclude<InspectorPanel, "session"> | `pr:${string}` | `browser:${string}` | `sideChat:${string}` | `session:${string}`;
+export type InspectorPanel = "summary" | "reviews" | "browser" | "desktop" | "device" | "sideChat" | "subagents" | "files" | "artifacts" | "canvas" | "task" | "computerUse" | "pr" | "pullRequests" | "session" | "plugin";
+/** A tab's id: a panel, one pull request's own tab (`pr:<url>`), one browser tab (`browser:<tabId>`), one side chat (`sideChat:<id>`), one worker session's chat (`session:<id>`), or a panel a plugin added (`plugin:<plugin>/<part>`). */
+export type InspectorView = Exclude<InspectorPanel, "session" | "plugin"> | `pr:${string}` | `browser:${string}` | `sideChat:${string}` | `session:${string}` | `plugin:${string}`;
 
 /** The panel a tab shows: `pr:<url>` is a "pr" panel, `browser:<tabId>` a "browser" panel, `sideChat:<id>` a "sideChat" panel and `session:<id>` a "session" panel. */
 export function inspectorViewKind(view: InspectorView): InspectorPanel {
@@ -70,6 +71,7 @@ export function inspectorViewKind(view: InspectorView): InspectorPanel {
 	if (view.startsWith("sideChat:")) return "sideChat";
 	if (view.startsWith("browser:")) return "browser";
 	if (view.startsWith("session:")) return "session";
+	if (view.startsWith("plugin:")) return "plugin";
 	return view as InspectorPanel;
 }
 
@@ -264,6 +266,7 @@ export function SessionInspectorShellView({
 	tabStripRef,
 	tabs,
 	taskView,
+	pluginView,
 	toolbar,
 }: {
 	activeView: InspectorView;
@@ -308,6 +311,8 @@ export function SessionInspectorShellView({
 	tabs: InspectorTab[];
 	/** The Background tasks tab: its list, or the task it has open. */
 	taskView?: ReactNode;
+	/** The panel of a plugin whose tab is active. */
+	pluginView?: ReactNode;
 	/** Optional second-row toolbar (Browser address bar, Files filter/actions) beneath modular tabs. */
 	toolbar?: ReactNode;
 }) {
@@ -575,6 +580,7 @@ export function SessionInspectorShellView({
 				{activeKind === "pr" ? prView : null}
 				{activeView === "pullRequests" ? pullRequestsView : null}
 				{activeKind === "session" ? sessionView : null}
+				{activeKind === "plugin" ? pluginView : null}
 			</div>
 		</aside>
 	);

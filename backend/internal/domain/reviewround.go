@@ -27,6 +27,67 @@ type ReviewRound struct {
 	// round ended with nothing to send.
 	DeliveredAt *time.Time      `json:"deliveredAt,omitempty"`
 	Reviewers   []RoundReviewer `json:"reviewers"`
+	// Plugins are the plugin workflows that take part in the round.
+	Plugins []RoundPlugin `json:"plugins"`
+}
+
+// RoundPluginStatus is what a plugin workflow made of its round.
+type RoundPluginStatus string
+
+// Round plugin statuses. Only running holds the round open.
+const (
+	RoundPluginRunning RoundPluginStatus = "running"
+	// RoundPluginAsking is an open workflow that no longer holds the round,
+	// because it asked the user something.
+	RoundPluginAsking           RoundPluginStatus = "asking"
+	RoundPluginPassed           RoundPluginStatus = "passed"
+	RoundPluginChangesRequested RoundPluginStatus = "changes_requested"
+	RoundPluginFailed           RoundPluginStatus = "failed"
+	RoundPluginCancelled        RoundPluginStatus = "cancelled"
+)
+
+// NewRoundPluginStatus derives the status from the workflow. released means it
+// stopped holding the round.
+func NewRoundPluginStatus(state PluginWorkflowState, released bool) RoundPluginStatus {
+	switch state {
+	case PluginWorkflowPassed:
+		return RoundPluginPassed
+	case PluginWorkflowSentBack:
+		return RoundPluginChangesRequested
+	case PluginWorkflowFailed:
+		return RoundPluginFailed
+	case PluginWorkflowCancelled:
+		return RoundPluginCancelled
+	default:
+		if released {
+			return RoundPluginAsking
+		}
+		return RoundPluginRunning
+	}
+}
+
+// RoundPlugin is a plugin workflow's place in a round.
+type RoundPlugin struct {
+	WorkflowID string            `json:"workflowId"`
+	PluginID   PluginID          `json:"pluginId"`
+	Name       string            `json:"name"`
+	Status     RoundPluginStatus `json:"status" enum:"running,asking,passed,changes_requested,failed,cancelled"`
+	// Detail says why the workflow failed.
+	Detail string `json:"detail,omitempty"`
+	// TargetSHA is the commit the workflow is about.
+	TargetSHA string    `json:"targetSha"`
+	JoinedAt  time.Time `json:"joinedAt"`
+
+	// Released means the workflow stopped holding the round.
+	Released bool   `json:"-"`
+	Event    string `json:"-"`
+	// Message is what the workflow sends the worker back with.
+	Message string `json:"-"`
+}
+
+// NudgeKey names the message of a workflow that sends its worker back.
+func (p RoundPlugin) NudgeKey(prURL string) string {
+	return "plugin:" + prURL + ":" + p.WorkflowID
 }
 
 // RoundReviewerStatus is where one reviewer of a round stands.
