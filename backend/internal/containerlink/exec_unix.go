@@ -1,6 +1,6 @@
 //go:build !windows
 
-package docker
+package containerlink
 
 import (
 	"crypto/rand"
@@ -14,8 +14,7 @@ import (
 	aoprocess "github.com/aoagents/agent-orchestrator/backend/internal/process"
 )
 
-// watchScript outlives docker exec, whose program keeps running when its client
-// dies, and stops that program. Descriptor 3 ends when docker does.
+// A docker exec program outlives its client: this stops it when descriptor 3 ends.
 const watchScript = `(cat <&3 >/dev/null; "$0" exec "$1" sh -c '
 pid=$(cat "$0" 2>/dev/null) || exit 0
 rm -f "$0"
@@ -25,8 +24,7 @@ kill -KILL "-$pid"' "$2") >/dev/null 2>&1 &`
 
 const enterScript = `echo $$ >"$0"; exec "$@"`
 
-// Exec replaces this process with argv running in container. env holds docker's
-// --env values.
+// Exec replaces this process with argv running in container.
 func Exec(docker, container, dir string, env, argv []string) error {
 	id := make([]byte, 8)
 	if _, err := rand.Read(id); err != nil {

@@ -1,5 +1,4 @@
-// Package docker runs Docker mode sessions: each worker's agent, terminals and
-// setup commands run in one container that shares only that worker's files.
+// Package docker runs each Docker mode worker in its own container.
 package docker
 
 import (
@@ -50,21 +49,17 @@ var agentPackages = map[domain.AgentHarness]string{
 
 // Options is what the engine needs from the daemon.
 type Options struct {
-	DataDir string
-	// Port is the daemon's loopback port.
-	Port int
-	// Executable is the ao that sessions run on this computer.
+	DataDir    string
+	Port       int
 	Executable func() (string, error)
-	// AgentBinary finds the user's own agent, whose version the image gets.
+	// The image gets the version of the user's own agent.
 	AgentBinary func(context.Context, domain.AgentHarness) (string, error)
-	// GitHubToken is the user's GitHub login.
 	GitHubToken func(context.Context) (string, error)
-	// ACPRuntime is the folder of the packaged Claude chat runtime.
-	ACPRuntime func(context.Context) (string, error)
-	Log        *slog.Logger
+	ACPRuntime  func(context.Context) (string, error)
+	Log         *slog.Logger
 }
 
-// Engine starts and enters the containers of Docker mode sessions.
+// Engine runs the containers of Docker mode sessions.
 type Engine struct {
 	opts     Options
 	ctx      context.Context
@@ -144,7 +139,7 @@ func (e *Engine) Check(ctx context.Context) error {
 
 func (e *Engine) lock(name string) func() {
 	value, _ := e.locks.LoadOrStore(name, &sync.Mutex{})
-	mu := value.(*sync.Mutex)
+	mu, _ := value.(*sync.Mutex)
 	mu.Lock()
 	return mu.Unlock
 }
@@ -158,8 +153,7 @@ func digest(parts ...string) string {
 
 func (e *Engine) containerName(session string) string { return "ao-" + e.dataKey() + "-" + session }
 
-// Prepare starts the container of the session whose clone is root, building
-// the agent's image the first time.
+// Prepare starts the container of the session whose clone is root.
 func (e *Engine) Prepare(ctx context.Context, root string) error {
 	_, err := e.ensure(ctx, root)
 	return err
@@ -372,9 +366,7 @@ var hostEnv = []string{
 
 var agentEnvPrefixes = []string{"AO_", "ANTHROPIC_", "OPENAI_", "CODEX_", "CLAUDE_CODE_USE_", "CLAUDE_CODE_OAUTH_TOKEN"}
 
-// containerEnv picks the variables a container program gets: those the session
-// sets, and the agent's own. The rest describe this computer. The values stay
-// off the command line, which other users of the computer can read.
+// Other users of the computer can read a command line, so only names go on it.
 func containerEnv(values map[string]string, daemon []string) []string {
 	inherited := map[string]string{}
 	for _, entry := range daemon {
@@ -400,8 +392,7 @@ func containerEnv(values map[string]string, daemon []string) []string {
 
 var containerPrograms = []string{"node", "claude", "codex"}
 
-// containerArgv names the image's own copy of each program that argv finds on
-// this computer.
+// The image has its own copy of each program.
 func containerArgv(argv []string) []string {
 	mapped := slices.Clone(argv)
 	for i, arg := range mapped {

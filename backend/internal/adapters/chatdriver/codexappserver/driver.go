@@ -1021,9 +1021,7 @@ func approvalSettings(mode ports.PermissionMode) (policy, sandbox string) {
 	}
 }
 
-// containerApproval changes settings for a session that has its own container:
-// Codex's sandbox cannot start in one, so the container takes its place. The
-// read-only mode still asks before edits and commands it does not trust.
+// Codex's sandbox cannot start in a container, which takes its place.
 func containerApproval(policy, sandbox string) (containerPolicy, containerSandbox string) {
 	if sandbox == "read-only" {
 		policy = "untrusted"

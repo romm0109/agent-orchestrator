@@ -132,7 +132,6 @@ func New(opts Options) *Runtime {
 	}
 }
 
-// enterContainer changes cfg to run its command in the workspace's container.
 func enterContainer(ctx context.Context, cfg *ports.RuntimeConfig) error {
 	assignments, argv := stripEnvAssignments(cfg.Argv)
 	env := maps.Clone(cfg.Env)

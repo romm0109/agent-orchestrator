@@ -34,6 +34,10 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
 - Full session lifecycle over HTTP: list, get, spawn, kill, restore, rename,
   rollback, cleanup, send, activity, PR claim/list. Orchestrator routes
   (list/spawn/get) are wired too.
+- Docker mode for one worker (`ao spawn --docker`, off by default): a Claude Code
+  or Codex worker with its own clone, container and login copy. Copied logins are
+  not yet tested on macOS. No desktop controls yet. See
+  [architecture](architecture.md#docker-mode).
 - One daemon-committed interface per session. TUI sessions retain the established
   native PTY/ConPTY agent runtime; Chat sessions use runtime-less native controllers,
   persist provider conversation identity, and dispatch lifecycle reactions

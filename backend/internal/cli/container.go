@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/container/docker"
+	"github.com/aoagents/agent-orchestrator/backend/internal/containerlink"
 )
 
 func newContainerExecCommand() *cobra.Command {
@@ -17,7 +17,7 @@ func newContainerExecCommand() *cobra.Command {
 		Hidden: true,
 		Args:   cobra.MinimumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
-			return docker.Exec(binary, container, dir, env, args)
+			return containerlink.Exec(binary, container, dir, env, args)
 		},
 	}
 	cmd.Flags().StringVar(&binary, "docker", "", "docker executable")
@@ -38,7 +38,7 @@ func newContainerBridgeCommand() *cobra.Command {
 			if err != nil {
 				return usageError{err}
 			}
-			return docker.Bridge(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout(), port)
+			return containerlink.Bridge(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout(), port)
 		},
 	}
 }

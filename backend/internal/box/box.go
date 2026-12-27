@@ -217,8 +217,7 @@ func Git(name string, args []string) (string, []string) {
 		named = named || Root(arg) != ""
 	}
 	if docker {
-		// The agent can plant programs in its clone that git would start here,
-		// outside the container.
+		// git would run programs planted in the clone here, outside the container.
 		return name, append([]string{"-c", "core.hooksPath=" + os.DevNull, "-c", "core.fsmonitor=false"}, args...)
 	}
 	if !named && state == "" {

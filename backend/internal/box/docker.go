@@ -10,20 +10,17 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 )
 
-// DockerDir is the folder in the managed worktree root that holds the clones of
-// Docker mode sessions as <project>/<session>. Every program the daemon starts
-// in such a folder runs in that session's container.
+// DockerDir holds <project>/<session> clones, whose programs all run in containers.
 const DockerDir = ".orchestrator-docker"
 
 const dockerStateDir = DockerDir + "-state"
 
-// EnterContainer returns the host command that runs argv in the container of
-// the Docker session whose clone is root. env is argv's whole environment.
+// EnterContainer returns the host command that runs argv in root's container.
 type EnterContainer func(ctx context.Context, root, dir string, argv, env []string) ([]string, error)
 
 var enterContainer atomic.Pointer[EnterContainer]
 
-// UseDocker installs the daemon's container engine. Until then Enter fails.
+// UseDocker installs the daemon's container engine.
 func UseDocker(enter EnterContainer) { enterContainer.Store(&enter) }
 
 // DockerRoot returns the Docker session's clone that contains path, or "".
@@ -45,8 +42,7 @@ func inDocker(path string) bool {
 	return DockerRoot(path) != "" || strings.Contains(filepath.Clean(path)+sep, sep+dockerStateDir+sep)
 }
 
-// DockerState returns the folder beside the clones that keeps root's
-// repositories and settings.
+// DockerState returns the folder beside the clones that keeps root's repositories.
 func DockerState(root string) string {
 	return dockerState(filepath.Dir(filepath.Dir(filepath.Dir(root))), filepath.Base(root))
 }
@@ -58,9 +54,7 @@ func dockerState(managedRoot, session string) string {
 // DockerRepos returns the folder that holds the session's own repositories.
 func DockerRepos(root string) string { return filepath.Join(DockerState(root), "repos") }
 
-// PrivateRepo returns the session's own repository behind the checkout at path:
-// a walled session's, or one of a Docker session's, which has one for each
-// repository of its project. It returns "" for an ordinary worktree.
+// PrivateRepo returns the walled or Docker session's repository behind path, or "".
 func PrivateRepo(path string) string {
 	if root := Root(path); root != "" {
 		return Repo(root)
@@ -80,8 +74,7 @@ func dockerAgentFile(dataDir, session string) string {
 	return filepath.Join(dockerState(filepath.Join(dataDir, "worktrees"), session), "agent")
 }
 
-// MarkDocker records that session runs agent in a container. The container
-// cannot write the record.
+// MarkDocker records the agent where the container cannot change it.
 func MarkDocker(dataDir, session, agent string) error {
 	path := dockerAgentFile(dataDir, session)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -108,8 +101,7 @@ func DockerAgent(dataDir, session string) string {
 	return strings.TrimSpace(string(agent))
 }
 
-// Enter returns argv changed to run in the container that dir belongs to. An
-// argv for a folder outside every Docker session is returned as it is.
+// Enter returns an argv outside every Docker session as it is.
 func Enter(ctx context.Context, dir string, argv, env []string) ([]string, error) {
 	root := DockerRoot(dir)
 	if root == "" {

@@ -8,8 +8,6 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
-// openDockerRepos points every repository of a workspace project at the Docker
-// session's own clone of it.
 func (w *Workspace) openDockerRepos(ctx context.Context, session domain.SessionID, repos []workspaceProjectRepo, branch string) error {
 	errs := make([]error, len(repos))
 	inParallel(len(repos), func(i int) {

@@ -111,8 +111,6 @@ func readKeychain(ctx context.Context, opts ResolveOptions) (storedOAuth, bool) 
 	return keychainCredential(apiKeyOut)
 }
 
-// keychainLookup returns a reader of Claude Code's keychain items for opts'
-// configuration folder, by service name.
 func keychainLookup(ctx context.Context, opts ResolveOptions, runner func(context.Context, string, ...string) ([]byte, error)) func(string) ([]byte, error) {
 	configDir := opts.env("CLAUDE_SECURESTORAGE_CONFIG_DIR")
 	if configDir == "" {
@@ -144,9 +142,7 @@ func keychainLookup(ctx context.Context, opts ResolveOptions, runner func(contex
 	}
 }
 
-// ClaudeKeychainDocument returns the credentials document Claude Code keeps in
-// the macOS keychain for configDir (empty for the default folder), in the form
-// of its .credentials.json file.
+// ClaudeKeychainDocument returns Claude Code's login in the form of .credentials.json.
 func ClaudeKeychainDocument(ctx context.Context, configDir string) ([]byte, bool) {
 	ctx, cancel := context.WithTimeout(ctx, keychainTimeout)
 	defer cancel()
@@ -157,8 +153,7 @@ func ClaudeKeychainDocument(ctx context.Context, configDir string) ([]byte, bool
 	return bytes.TrimSpace(out), true
 }
 
-// CodexKeychainDocument returns the auth.json document Codex keeps in the macOS
-// keychain for codexHome when it is set to store its login there.
+// CodexKeychainDocument returns Codex's login in the form of auth.json.
 func CodexKeychainDocument(ctx context.Context, codexHome string) ([]byte, bool) {
 	if runtime.GOOS != "darwin" {
 		return nil, false

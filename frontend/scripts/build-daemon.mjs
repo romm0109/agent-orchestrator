@@ -105,6 +105,21 @@ if (host.error) {
 }
 if (host.status !== 0) process.exit(host.status ?? 1);
 
+// Docker mode runs ao inside Linux containers; a Linux build uses its own.
+if (process.platform === "darwin") {
+	const arch = spawnSync("go", ["env", "GOARCH"], { cwd: backendRoot, encoding: "utf8" }).stdout?.trim();
+	const linux = spawnSync("go", ["build", "-trimpath", "-ldflags", ["-s -w", ...ldflags].join(" "), "-o", join(outDir, `ao-linux-${arch}`), "./cmd/ao"], {
+		cwd: backendRoot,
+		env: { ...process.env, GOOS: "linux", GOARCH: arch, CGO_ENABLED: "0" },
+		stdio: "inherit",
+	});
+	if (linux.error) {
+		console.error(`failed to build ao for containers: ${linux.error.message}`);
+		process.exit(1);
+	}
+	if (linux.status !== 0) process.exit(linux.status ?? 1);
+}
+
 const mcpVersion = `-X github.com/aoagents/agent-orchestrator/backend/internal/mcpserver.Version=${process.argv.includes("--dev") ? `${appVersion}-dev` : appVersion}`;
 const mcp = spawnSync("go", ["build", "-trimpath", "-ldflags", mcpVersion, "-o", join(dirname(buildOutPath), process.platform === "win32" ? "ao-mcp.exe" : "ao-mcp"), "./cmd/ao-mcp"], {
 	cwd: backendRoot,

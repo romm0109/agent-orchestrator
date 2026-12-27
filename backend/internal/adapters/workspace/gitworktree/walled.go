@@ -25,10 +25,7 @@ var (
 	urlLogin       = regexp.MustCompile(`(?i)^(https?://)[^/]*@`)
 )
 
-// openPrivateRepo returns the repository behind the walled or Docker session's
-// checkout at path, made on first use. It has only the refs the session starts
-// from. A walled one borrows source's objects; a Docker one is a full clone,
-// because its container cannot see source.
+// A walled session borrows source's objects; a Docker one gets a full clone, because its container cannot see source.
 func (w *Workspace) openPrivateRepo(ctx context.Context, source, path string, cfg *ports.WorkspaceConfig) (string, error) {
 	root, repo := box.Root(path), box.PrivateRepo(path)
 	resolve := w.resolveWorktreeRefsWithBudget

@@ -14,7 +14,6 @@ type DockerEngine interface {
 	Check(ctx context.Context) error
 	Prepare(ctx context.Context, root string) error
 	Remove(ctx context.Context, session domain.SessionID) error
-	// ContainerURL is how a container reaches one of the daemon's own URLs.
 	ContainerURL(url string) string
 	UseLogin(session domain.SessionID, harness domain.AgentHarness, env map[string]string) error
 	UseHostLogin(harness domain.AgentHarness, env map[string]string) error
@@ -27,8 +26,7 @@ func (m *Manager) usesDocker(id domain.SessionID) bool {
 	return box.DockerAgent(m.dataDir, string(id)) != ""
 }
 
-// dockerMCPServers points a Docker session's tool servers at the daemon as its
-// container reaches it. The container has ao but not ao-mcp.
+// A container has ao but not ao-mcp.
 func (m *Manager) dockerMCPServers(session string, servers []ports.ChatMCPServerConfig) []ports.ChatMCPServerConfig {
 	if m.docker == nil || !m.usesDocker(domain.SessionID(session)) {
 		return servers
@@ -55,7 +53,6 @@ func (m *Manager) dockerMCPServers(session string, servers []ports.ChatMCPServer
 	return servers
 }
 
-// prepareDocker starts the session's container before setup commands run in it.
 func (m *Manager) prepareDocker(ctx context.Context, project domain.ProjectRecord, id domain.SessionID, root string) error {
 	if m.docker == nil {
 		return ports.ErrDockerUnavailable

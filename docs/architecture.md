@@ -34,6 +34,7 @@ boundaries.
 - [Observation loops](#observation-loops)
 - [HTTP layer](#http-layer)
 - [Terminal multiplexing](#terminal-multiplexing)
+- [Docker mode](#docker-mode)
 - [Browser runtime bridge](#browser-runtime-bridge)
 
 ---
@@ -1286,6 +1287,37 @@ sequenceDiagram
     WS->>Mux: Detach
     Mux->>Runtime: Close attachment stream
 ```
+
+## Docker mode
+
+`ao spawn --docker` gives one Claude Code or Codex worker its own container. It is
+off by default, and nothing below runs without it.
+
+- **Clone.** The worker's files are in
+  `<data dir>/worktrees/.orchestrator-docker/<project>/<session>`, a checkout of a
+  repository of its own in `.orchestrator-docker-state/<session>/repos`. The
+  container mounts both at the same paths, so paths mean the same on both sides.
+  Files that a project links into worktrees are copied instead. Removal follows
+  the worktree rules: a clone with uncommitted changes stays. Its commits stay in
+  the session's repository even after the clone is removed.
+- **Where programs run.** The path is the switch. `box.Enter` turns the command of
+  any program started inside a Docker clone (agent, terminal, setup command) into
+  `ao container-exec`, which enters the container. The daemon's own git runs on
+  the computer, with hooks and `core.fsmonitor` off for these clones.
+- **Engine.** `internal/adapters/container/docker` builds one image per agent
+  version, starts and removes containers, and copies logins. Session Manager
+  reaches it through its `DockerEngine` interface.
+- **Logins.** `logins.go` keeps one copy per agent account in
+  `<data dir>/docker/logins`, shared by every container of that account. Before a
+  container starts, the computer's login replaces the copy only when it changed
+  and is newer. Orchestrator never writes the computer's own login. The GitHub
+  token is copied too; SSH keys never are, and git uses HTTPS.
+- **Reaching the daemon.** `internal/containerlink` carries HTTP/2 over the pipes
+  of a `docker exec` command. `ao` in the container connects to the container's
+  own loopback port 43117, and the daemon opens no other listener. The link
+  reconnects after a daemon restart.
+- **Codex's sandbox** cannot start in a container, so the container replaces it.
+  Codex's read-only mode still asks before edits and commands it does not trust.
 
 ## Browser runtime bridge
 

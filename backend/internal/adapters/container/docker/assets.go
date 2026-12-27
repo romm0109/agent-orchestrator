@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -19,8 +20,7 @@ func (e *Engine) currentAssets() string { return filepath.Join(e.assetsDir(), "c
 
 type assetLinks struct{ executable, acp string }
 
-// syncAssets copies the Linux ao and the Claude chat runtime out of the app,
-// whose own folder Docker Desktop does not share.
+// Docker Desktop does not share the app's own folder.
 func (e *Engine) syncAssets(ctx context.Context) (assetLinks, error) {
 	e.assetsMu.Lock()
 	defer e.assetsMu.Unlock()
@@ -106,7 +106,7 @@ func copyAssets(dir, linuxAO, acp string) error {
 				if err != nil {
 					return err
 				}
-				return os.Symlink(link, target)
+				return os.Symlink(link, target) //nolint:gosec // Both folders belong to the app.
 			}
 			return copyFile(path, target, 0o644)
 		})
@@ -140,8 +140,7 @@ func copyFile(source, target string, mode os.FileMode) error {
 	return nil
 }
 
-// linkAssets puts the container's ao and chat runtime where commands made on
-// this computer look for them.
+// Commands made on this computer name the paths it has here.
 func (e *Engine) linkAssets(ctx context.Context, container string, links assetLinks) error {
 	script := `set -e
 link() { [ "$(readlink "$2" 2>/dev/null)" = "$1" ] || { mkdir -p "$(dirname "$2")"; ln -sfn "$1" "$2"; }; }
@@ -155,7 +154,7 @@ link "$0/ao" "$1"
 }
 
 func writePrivate(path string, data []byte) error {
-	if current, err := os.ReadFile(path); err == nil && string(current) == string(data) {
+	if current, err := os.ReadFile(path); err == nil && bytes.Equal(current, data) {
 		return nil
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

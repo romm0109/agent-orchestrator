@@ -15,23 +15,15 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/pkg/agentcreds"
 )
 
-// A login is one agent account of this computer copied for containers. All
-// containers of the account share the copy, so one renewal serves them all.
-// The computer's own login is only ever read.
+// login is an agent account of this computer, only read here and copied for containers.
 type login struct {
-	// file is the credentials file in the agent's home.
-	file string
-	// homeEnv is the variable that names the agent's home.
-	homeEnv string
-	// defaultHome is the home below the user's folder when homeEnv is unset.
+	file        string
+	homeEnv     string
 	defaultHome string
-	// read returns the credentials of home; custom is false for defaultHome.
-	read func(ctx context.Context, home string, custom bool) ([]byte, bool)
-	// inspect reports when credentials were last renewed, and whether they hold
-	// a login: agents empty the file when a renewal is refused.
+	read        func(ctx context.Context, home string, custom bool) ([]byte, bool)
+	// Agents empty the file when a renewal is refused.
 	inspect func([]byte) (renewed time.Time, signedIn bool)
-	// seed writes the settings a first start needs.
-	seed func(home string, custom bool, copied string) error
+	seed    func(home string, custom bool, copied string) error
 }
 
 var logins = map[domain.AgentHarness]login{
@@ -45,12 +37,11 @@ var logins = map[domain.AgentHarness]login{
 	},
 }
 
-// loginRecord is what the engine knows about a copy. It stays outside the copy,
-// which containers can write.
+// It stays outside the copy, which containers can write.
 type loginRecord struct {
 	Home   string `json:"home"`
 	Custom bool   `json:"custom"`
-	// Copied is the digest of the computer's credentials at the last copy.
+	// A digest of the computer's credentials at the last copy.
 	Copied string `json:"copied"`
 }
 
@@ -64,8 +55,7 @@ func (e *Engine) sessionLoginFile(session string) string {
 	return filepath.Join(box.DockerState(e.sessionRoot(session)), "login")
 }
 
-// UseLogin changes a Docker session's environment to the shared copy of the
-// login that env selects, and to the container's way to reach the daemon.
+// UseLogin points a session's environment at the shared copy of its login.
 func (e *Engine) UseLogin(session domain.SessionID, harness domain.AgentHarness, env map[string]string) error {
 	kind, ok := logins[harness]
 	if !ok {
@@ -107,8 +97,7 @@ func (e *Engine) UseLogin(session domain.SessionID, harness domain.AgentHarness,
 	return nil
 }
 
-// UseHostLogin undoes UseLogin for a helper that runs on this computer, so it
-// never renews the copy.
+// UseHostLogin undoes UseLogin for a helper that runs on this computer.
 func (e *Engine) UseHostLogin(harness domain.AgentHarness, env map[string]string) error {
 	kind := logins[harness]
 	record, err := e.readLoginRecord(filepath.Base(env[kind.homeEnv]))
@@ -142,9 +131,7 @@ func (e *Engine) writeLoginRecord(name string, record loginRecord) error {
 	return writePrivate(e.loginRecordFile(name), data)
 }
 
-// syncLogin brings the session's copy up to date and returns its folder. The
-// computer's login replaces the copy only when it changed since the last copy
-// and is newer: a container may have renewed the copy since.
+// A container may have renewed the copy since, so an older login never replaces it.
 func (e *Engine) syncLogin(ctx context.Context, session string, harness domain.AgentHarness) (string, error) {
 	kind := logins[harness]
 	e.loginsMu.Lock()
@@ -178,14 +165,14 @@ func (e *Engine) syncLogin(ctx context.Context, session string, harness domain.A
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "", errors.Errorf("read the login copy: %w", err)
 	}
-	print := digest(string(own))
-	if copiedRenewed, signedIn := kind.inspect(copied); signedIn && (print == record.Copied || ownRenewed.Before(copiedRenewed)) {
+	current := digest(string(own))
+	if copiedRenewed, signedIn := kind.inspect(copied); signedIn && (current == record.Copied || ownRenewed.Before(copiedRenewed)) {
 		return dir, nil
 	}
 	if err := writePrivate(file, own); err != nil {
 		return "", err
 	}
-	record.Copied = print
+	record.Copied = current
 	return dir, e.writeLoginRecord(name, record)
 }
 
@@ -275,8 +262,7 @@ func (e *Engine) gitHubDir() string     { return filepath.Join(e.root(), "github
 func (e *Engine) ghTokenFile() string   { return filepath.Join(e.gitHubDir(), "token") }
 func (e *Engine) gitConfigFile() string { return filepath.Join(e.gitHubDir(), "gitconfig") }
 
-// syncGitHub copies the GitHub login and the commit author for containers, and
-// sends git to GitHub over HTTPS: SSH keys are never copied.
+// SSH keys are never copied, so git reaches GitHub over HTTPS.
 func (e *Engine) syncGitHub(ctx context.Context) error {
 	e.loginsMu.Lock()
 	defer e.loginsMu.Unlock()
