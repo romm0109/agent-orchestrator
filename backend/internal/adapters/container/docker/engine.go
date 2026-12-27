@@ -376,7 +376,9 @@ func buildFailure(output string) string {
 		return tail(output, 800)
 	}
 	step, _, _ = strings.Cut(step, "\n------")
-	_, step, _ = strings.Cut(step, "\n")
+	if start := buildTime.FindStringIndex(step); start != nil {
+		step = step[start[0]:]
+	}
 	return tail(buildTime.ReplaceAllString(step, ""), 800)
 }
 
