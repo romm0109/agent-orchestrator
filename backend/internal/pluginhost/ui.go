@@ -48,7 +48,7 @@ var Places = []PlaceSpec{
 	{Name: "sidebar.project", Positions: []string{insideEnd}, Sample: sampleProject},
 	{Name: "sidebar.worker", Positions: []string{insideEnd}, Sample: sampleWorker},
 	{Name: "page.header", Positions: []string{insideEnd, insideStart}, Sample: domain.PluginUIContext{ProjectID: "sample", Page: "board"}},
-	{Name: "board.column", Positions: []string{insideStart, insideEnd}, Sample: domain.PluginUIContext{ProjectID: "sample", Column: "working"}},
+	{Name: "board.column", Positions: []string{insideStart, insideEnd}, Sample: domain.PluginUIContext{ProjectID: "sample", Column: "building"}},
 	{Name: "board.card", Positions: []string{insideEnd}, Sample: sampleWorker},
 	{Name: "worker.header", Positions: []string{insideEnd, insideStart}, Sample: sampleWorker},
 	{Name: "worker.panel", Positions: []string{insideEnd, insideStart}, Sample: sampleWorker},

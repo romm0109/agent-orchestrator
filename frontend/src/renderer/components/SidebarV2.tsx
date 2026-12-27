@@ -1157,7 +1157,7 @@ export const SidebarV2 = memo(function SidebarV2({
 				</SidebarMenu>
 				</>
 				) : (
-					<SidebarMenu className="mb-2 gap-1 empty:hidden">
+					<SidebarMenu className="mb-2 empty:hidden">
 						<PluginSidebarNav rail={false} renderRow={(row) => <SidebarTopNavRow {...row} />} />
 					</SidebarMenu>
 				)}

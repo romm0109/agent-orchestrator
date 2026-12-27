@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Loader2, MoreHorizontal, Plug, Plus, RefreshCw, ScrollText, Trash2 } from "@/components/app-icons";
 import { type Plugin, pluginLogQueryKey, pluginsApi, pluginsQueryKey, usePlugins } from "../../hooks/usePlugins";
@@ -11,7 +11,7 @@ import { useUiStore } from "../../stores/ui-store";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { PluginPartView } from "../plugins/PluginPlace";
 import { Button } from "../ui/button";
-import { Dialog, DialogClose, DialogContent, DialogTitle, settingsDialogBodyClass, settingsDialogContentClass, settingsDialogFooterClass, settingsDialogHeaderClass } from "../ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogTitle } from "../ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Pressable } from "../ui/pressable";
 import { Switch } from "../ui/switch";
@@ -184,21 +184,25 @@ function PluginFacts({ plugin, onChangeProjects }: { plugin: Plugin; onChangePro
 	const projects = useWorkspaceQuery().data ?? [];
 	const names = plugin.projectIds.map((id) => projects.find((project) => project.id === id)?.name ?? id);
 	return (
-		<dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-control">
-			<dt className="text-settings-muted">{t("settings.plugins.uses")}</dt>
-			<dd className="text-foreground">{uses.length > 0 ? uses.map((use) => use.label).join(", ") : t("settings.plugins.usesNothing")}</dd>
+		<dl className="flex flex-col gap-1.5 text-control">
+			<Fact label={t("settings.plugins.uses")}>{uses.length > 0 ? uses.map((use) => use.label).join(", ") : t("settings.plugins.usesNothing")}</Fact>
 			{plugin.enabled ? (
-				<>
-					<dt className="text-settings-muted">{t("settings.plugins.projects")}</dt>
-					<dd className="text-foreground">
-						{plugin.allProjects ? t("settings.plugins.allProjects") : names.join(", ")}
-						{onChangeProjects ? <Button className="ml-2 text-settings-muted" onClick={onChangeProjects} type="button" variant="link">{t("settings.plugins.change")}</Button> : null}
-					</dd>
-				</>
+				<Fact label={t("settings.plugins.projects")}>
+					{plugin.allProjects ? t("settings.plugins.allProjects") : names.join(", ")}
+					{onChangeProjects ? <Button className="ml-2" onClick={onChangeProjects} type="button" variant="link">{t("settings.plugins.change")}</Button> : null}
+				</Fact>
 			) : null}
-			<dt className="text-settings-muted">{t("settings.plugins.folder")}</dt>
-			<dd className="min-w-0 break-all font-mono text-xs leading-5 text-foreground">{plugin.path}</dd>
+			<Fact label={t("settings.plugins.folder")}><span className="break-all font-mono text-xs leading-5">{plugin.path}</span></Fact>
 		</dl>
+	);
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+	return (
+		<div className="flex gap-4">
+			<dt className="w-20 shrink-0 text-settings-muted">{label}</dt>
+			<dd className="min-w-0 flex-1 text-foreground">{children}</dd>
+		</div>
 	);
 }
 
@@ -207,16 +211,12 @@ function PluginLogDialog({ plugin, onClose }: { plugin: Plugin; onClose: () => v
 	const query = useQuery({ queryKey: pluginLogQueryKey(plugin.id), queryFn: () => pluginsApi.log(plugin.id), refetchInterval: 3000 });
 	return (
 		<Dialog onOpenChange={(open) => !open && onClose()} open>
-			<DialogContent aria-describedby={undefined} className={cn(settingsDialogContentClass, "w-[min(760px,calc(100vw-24px))]")} showCloseButton={false}>
-				<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")} data-dialog-header="" data-slot="dialog-header">
-					<DialogTitle className="settings-dialog-title text-base">{t("settings.plugins.logTitle", { name: plugin.name })}</DialogTitle>
-				</div>
-				<div className={cn(settingsDialogBodyClass, "px-5 pt-0 pb-3")} data-slot="dialog-body">
-					<pre className="flex max-h-96 min-h-24 flex-col-reverse overflow-auto rounded-md bg-muted p-3 font-mono text-xs leading-5 whitespace-pre-wrap text-foreground" tabIndex={0}>
-						{query.error ? query.error.message : query.data || (query.isLoading ? t("common.loading") : t("settings.plugins.logEmpty"))}
-					</pre>
-				</div>
-				<div className={cn(settingsDialogFooterClass, "border-t-0 p-4 pt-1")} data-slot="dialog-footer">
+			<DialogContent aria-describedby={undefined} className="w-dialog-xl max-w-none" showCloseButton={false}>
+				<DialogTitle>{t("settings.plugins.logTitle", { name: plugin.name })}</DialogTitle>
+				<pre className="flex max-h-96 min-h-24 flex-col-reverse overflow-auto rounded-md bg-muted p-3 font-mono text-xs leading-5 whitespace-pre-wrap text-foreground" tabIndex={0}>
+					{query.error ? query.error.message : query.data || (query.isLoading ? t("common.loading") : t("settings.plugins.logEmpty"))}
+				</pre>
+				<div className="flex justify-end">
 					<DialogClose asChild><Button type="button" variant="secondary">{t("common.close")}</Button></DialogClose>
 				</div>
 			</DialogContent>

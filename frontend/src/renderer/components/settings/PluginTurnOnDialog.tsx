@@ -65,7 +65,7 @@ export function PluginTurnOnDialog({ plugin, onClose }: { plugin: Plugin; onClos
 						) : null}
 					</div>
 				)}
-				<RadioGroup aria-label={t("settings.plugins.projects")} className="gap-2" onValueChange={(value) => setAll(value === "all")} value={all ? "all" : "some"}>
+				<RadioGroup aria-label={t("settings.plugins.projects")} onValueChange={(value) => setAll(value === "all")} value={all ? "all" : "some"}>
 					<label className="flex items-center gap-2" htmlFor={`${id}-all`}><RadioGroupItem id={`${id}-all`} value="all" />{t("settings.plugins.allProjects")}</label>
 					<label className="flex items-center gap-2" htmlFor={`${id}-some`}><RadioGroupItem id={`${id}-some`} value="some" />{t("settings.plugins.someProjects")}</label>
 				</RadioGroup>

@@ -9,7 +9,7 @@ import { SettingsOptionMenu } from "../settings/SettingsOptionMenu";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
-	Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, settingsDialogBodyClass, settingsDialogContentClass, settingsDialogFooterClass, settingsDialogHeaderClass,
+	Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle,
 } from "../ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Input } from "../ui/input";
@@ -138,14 +138,14 @@ export function PluginNodeView({ node }: { node: PluginChild | undefined }): Rea
 			return <ul className="flex w-full min-w-0 flex-col divide-y divide-border">{node.items.map((item, index) => <ListRow item={item} key={index} />)}</ul>;
 		case "table":
 			return (
-				<Table>
+				<div className="w-full min-w-0 [&_tr]:border-border"><Table>
 					<TableHeader><TableRow>{node.columns.map((column, index) => <TableHead key={index}>{column}</TableHead>)}</TableRow></TableHeader>
 					<TableBody>
 						{node.rows.map((row, index) => (
 							<TableRow key={index}>{row.map((cell, at) => <TableCell key={at}><PluginNodeView node={cell} /></TableCell>)}</TableRow>
 						))}
 					</TableBody>
-				</Table>
+				</Table></div>
 			);
 		case "form":
 			return <NodeForm node={node} />;
@@ -153,10 +153,10 @@ export function PluginNodeView({ node }: { node: PluginChild | undefined }): Rea
 			return <NodeMenu node={node} />;
 		case "tabs":
 			return (
-				<Tabs className="flex w-full min-w-0 flex-col gap-3" defaultValue="0">
+				<Tabs className="w-full min-w-0" defaultValue="0">
 					<TabsList variant="segmented">{node.tabs.map((tab, index) => <TabsTrigger key={index} value={String(index)}>{tab.label}</TabsTrigger>)}</TabsList>
 					{node.tabs.map((tab, index) => (
-						<TabsContent className="flex min-w-0 flex-col items-start gap-2" key={index} value={String(index)}><PluginChildren nodes={tab.children} /></TabsContent>
+						<TabsContent key={index} value={String(index)}><div className="flex min-w-0 flex-col items-start gap-2"><PluginChildren nodes={tab.children} /></div></TabsContent>
 					))}
 				</Tabs>
 			);
@@ -341,17 +341,17 @@ function NodeDialog({ node }: { node: NodeOf<"dialog"> }) {
 				{node.label}
 			</Button>
 			<Dialog onOpenChange={setOpen} open={open}>
-				<DialogContent {...(node.description ? {} : { "aria-describedby": undefined })} className={cn(settingsDialogContentClass, "w-[min(520px,calc(100vw-24px))]")} showCloseButton={false}>
-					<div className={cn(settingsDialogHeaderClass, "border-b-0 p-5")} data-dialog-header="" data-slot="dialog-header">
-						<DialogTitle className="settings-dialog-title text-base">{node.title}</DialogTitle>
+				<DialogContent {...(node.description ? {} : { "aria-describedby": undefined })} className="w-dialog-md max-w-none" showCloseButton={false}>
+					<div className="flex flex-col gap-1">
+						<DialogTitle>{node.title}</DialogTitle>
 						{node.description ? <DialogDescription>{node.description}</DialogDescription> : null}
 					</div>
-					<div className={cn(settingsDialogBodyClass, "flex flex-col items-start gap-3 overflow-y-auto px-5 pt-0 pb-3 text-sm")} data-slot="dialog-body">
+					<div className="flex max-h-96 min-h-0 flex-col items-start gap-3 overflow-y-auto text-sm">
 						<PluginPartContext.Provider value={{ ...part, density: "page" }}>
 							<CloseDialogContext.Provider value={() => setOpen(false)}><PluginChildren nodes={node.children} /></CloseDialogContext.Provider>
 						</PluginPartContext.Provider>
 					</div>
-					<div className={cn(settingsDialogFooterClass, "border-t-0 p-4 pt-1")} data-slot="dialog-footer">
+					<div className="flex justify-end">
 						<DialogClose asChild><Button type="button" variant="secondary">{t("common.close")}</Button></DialogClose>
 					</div>
 				</DialogContent>

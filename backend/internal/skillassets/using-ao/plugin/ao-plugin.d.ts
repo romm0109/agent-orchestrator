@@ -52,9 +52,9 @@ export interface UiContext {
 	readonly prNumber?: number;
 	readonly messageId?: string;
 	readonly messageRole?: "user" | "agent";
-	/** A board column, such as "working". */
+	/** A board column, such as "building" or "ready". */
 	readonly column?: string;
-	/** The page or settings page, such as "board" or "general". */
+	/** The page, such as "board" or "usage", or the settings page, such as "general". */
 	readonly page?: string;
 }
 
@@ -150,7 +150,7 @@ export interface Ui {
 	/**
 	 * A web page of your own in a locked frame, for charts and anything else.
 	 * In the page, ao.send(value) calls onMessage and ao.onData(listener) gets data.
-	 * It has the theme as CSS variables such as --foreground, --muted-foreground, --border and --chart-1.
+	 * It has the theme as CSS variables such as --foreground, --muted-foreground, --border, --card and --chart-1.
 	 */
 	web(options: { html: string; title: string; height?: number; data?: Json; onMessage?: (value: Json) => unknown }): UiNode;
 }
