@@ -33,7 +33,7 @@ export function spawnHostState(
 
 export const SPAWN_OFFLINE_NOTICE = "This machine is offline. You can start a worker once it reconnects.";
 export const NO_CHAT_AGENT_NOTICE =
-	"No installed agent on this Orchestrator host currently supports Chat. Choose Terminal UI or install/authenticate a Chat-capable agent.";
+	"No installed agent on this PullCrew host currently supports Chat. Choose Terminal UI or install/authenticate a Chat-capable agent.";
 // A Start whose draft save was dropped: the account changed or the machine was
 // forgotten while it waited. The saver can't tell which, so one line covers both.
 export const START_DROPPED_NOTICE = "This task wasn't started because the account or machine changed. Check the details and press Start again.";

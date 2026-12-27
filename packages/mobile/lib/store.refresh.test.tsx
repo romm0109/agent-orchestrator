@@ -301,7 +301,7 @@ it("lets an incompatible-version race override reconnecting", async () => {
 	await mount();
 	expect(current.linkHealth).toBe("reconnecting");
 	// The network comes back and the race now meets a machine this phone can't use.
-	state.resolve.mockRejectedValueOnce(new IncompatibleHostVersionError("Update Orchestrator"));
+	state.resolve.mockRejectedValueOnce(new IncompatibleHostVersionError("Update PullCrew"));
 	await act(async () => { state.onNetwork!({ isConnected: false, isInternetReachable: false, type: "NONE" }); });
 	await act(async () => { state.onNetwork!({ isConnected: true, isInternetReachable: true, type: "WIFI" }); });
 	expect(current.errorStatus).toBe(426);

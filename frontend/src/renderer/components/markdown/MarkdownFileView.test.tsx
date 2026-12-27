@@ -121,9 +121,9 @@ describe("MarkdownFileView", () => {
 
 	it("opens external links in the system browser", () => {
 		const openExternal = vi.spyOn(aoBridge.app, "openExternal").mockResolvedValue(undefined);
-		render(view("[Orchestrator docs](https://example.com/docs)"));
+		render(view("[PullCrew docs](https://example.com/docs)"));
 
-		fireEvent.click(screen.getByRole("link", { name: "Orchestrator docs" }));
+		fireEvent.click(screen.getByRole("link", { name: "PullCrew docs" }));
 
 		expect(openExternal).toHaveBeenCalledWith("https://example.com/docs");
 	});

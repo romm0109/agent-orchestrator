@@ -637,7 +637,7 @@ function SessionFileExplorerContent({
 				    preview beside an empty tree. It covers the split rather than replacing
 				    it, so the tree that reports being empty stays mounted. */}
 				{emptyOverlay ? (
-					<EmptyState className="absolute inset-0 justify-center bg-background p-6 pb-empty-offset-y" scene="emptyFolder" size="panel" title={t("files.explorer.empty")} />
+					<EmptyState className="absolute inset-0 justify-center bg-background p-6 pb-empty-offset-y" drawing size="panel" title={t("files.explorer.empty")} />
 				) : null}
 				</div>
 			) : (

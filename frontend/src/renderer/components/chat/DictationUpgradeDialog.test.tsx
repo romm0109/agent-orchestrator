@@ -89,12 +89,12 @@ it("settles the macOS permission prompts once, before selecting macOS dictation"
 it("stops with the reason, and does not select or start, when macOS access is refused", async () => {
 	authorize.mockResolvedValue({
 		granted: false,
-		message: "Allow Microphone access for Orchestrator in System Settings > Privacy & Security.",
+		message: "Allow Microphone access for PullCrew in System Settings > Privacy & Security.",
 	});
 	render(<Harness />);
 	await userEvent.click(screen.getByText("Dictate"));
 	await userEvent.click(await screen.findByRole("button", { name: "Use macOS dictation" }));
-	expect(await screen.findByRole("alert")).toHaveTextContent("Allow Microphone access for Orchestrator");
+	expect(await screen.findByRole("alert")).toHaveTextContent("Allow Microphone access for PullCrew");
 	expect(api.POST).not.toHaveBeenCalled();
 	expect(start).not.toHaveBeenCalled();
 	expect(localStorage.getItem(dictationUpgradeKey)).toBeNull();

@@ -262,7 +262,7 @@ describe("useWorkspaceQuery", () => {
 		const { result } = renderHook(() => useWorkspaceQuery(), { wrapper });
 
 		await waitFor(() => expect(result.current.isError).toBe(true));
-		expect(result.current.error).toEqual(new Error("Orchestrator daemon API is not ready"));
+		expect(result.current.error).toEqual(new Error("PullCrew daemon API is not ready"));
 		expect(getMock).not.toHaveBeenCalled();
 	});
 

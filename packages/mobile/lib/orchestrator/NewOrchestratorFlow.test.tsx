@@ -173,7 +173,7 @@ describe("NewOrchestratorFlow", () => {
 		await press("repo-docs");
 		await pickPlace("cloud");
 		expect(button("Add repos later").props.disabled).toBe(true);
-		await tap("Sign in to Orchestrator");
+		await tap("Sign in to Orchestrator Cloud");
 		expect(account.signIn).toHaveBeenCalled();
 		await act(async () => { tree.update(flow(places, "ready")); });
 		await press("github-repo-acme/api");

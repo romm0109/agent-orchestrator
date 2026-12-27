@@ -174,7 +174,7 @@ it("links the generated nightly comparison without allowing arbitrary compare UR
 	expect(screen.queryByRole("link", { name: "another comparison" })).toBeNull();
 });
 
-it("opens release-note links in the system browser, never the Orchestrator Browser", async () => {
+it("opens release-note links in the system browser, never the PullCrew Browser", async () => {
 	useUiStore.setState({ updateInstallPromptOpen: true });
 	const comparisonUrl = "https://github.com/Untrivial-ai/agent-orchestrator/compare/v0.14.10...v0.14.11-nightly.202611120300";
 	const commitUrl = "https://github.com/Untrivial-ai/agent-orchestrator/commit/4d7c9cf";

@@ -56,7 +56,7 @@ func (r *Reviewer) ReviewCapabilitySupport() ports.ReviewerCapabilitySupport {
 		Commands:    ports.ReviewerCapabilityStatus{Reason: "Codex's sandbox limits what a command can change, not which commands run, so it can't be held to a list."},
 		LiveTesting: supported,
 		Web:         supported,
-		MCP:         ports.ReviewerCapabilityStatus{Reason: "Orchestrator hasn't confirmed that Codex can use connected tools without a person to approve each call."},
+		MCP:         ports.ReviewerCapabilityStatus{Reason: "PullCrew hasn't confirmed that Codex can use connected tools without a person to approve each call."},
 	}
 }
 

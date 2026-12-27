@@ -115,7 +115,7 @@ function TestProjectSettings({
 			<ProjectSettingsForm projectId={projectId} section={section} onSaveState={setSaveState} asOrchestrator={asOrchestrator} />
 			{saveState.error && <span>{saveState.error}</span>}
 			{saveState.phase === "saved" && <span>{"Saved"}</span>}
-			{saveState.replacementError && <span>{`Orchestrator restart failed: ${saveState.replacementError}`}</span>}
+			{saveState.replacementError && <span>{`PullCrew restart failed: ${saveState.replacementError}`}</span>}
 		</>
 	);
 }
@@ -1533,7 +1533,7 @@ describe("ProjectSettingsForm", () => {
 		});
 		renderSettings("proj-1", undefined, "general");
 		await screen.findByRole("switch", { name: "Workers request a built-in review" });
-		expect(screen.queryByRole("switch", { name: "Credit Orchestrator on commits" })).toBeNull();
+		expect(screen.queryByRole("switch", { name: "Credit PullCrew on commits" })).toBeNull();
 		expect(screen.queryByRole("switch", { name: "Sign PRs" })).toBeNull();
 	});
 
@@ -1549,7 +1549,7 @@ describe("ProjectSettingsForm", () => {
 			config: { worker: { agent: "agent-a" }, orchestrator: { agent: "agent-b" } },
 		});
 		renderSettings("proj-1", undefined, "general");
-		const trailer = await screen.findByRole("switch", { name: "Credit Orchestrator on commits" });
+		const trailer = await screen.findByRole("switch", { name: "Credit PullCrew on commits" });
 		const footer = screen.getByRole("switch", { name: "Sign PRs" });
 		expect(trailer).toBeChecked();
 		expect(footer).toBeChecked();
@@ -1574,7 +1574,7 @@ describe("ProjectSettingsForm", () => {
 		renderSettings("proj-1", undefined, "general");
 		const footer = await screen.findByRole("switch", { name: "Sign PRs" });
 		expect(footer).not.toBeChecked();
-		expect(screen.getByRole("switch", { name: "Credit Orchestrator on commits" })).toBeChecked();
+		expect(screen.getByRole("switch", { name: "Credit PullCrew on commits" })).toBeChecked();
 
 		await userEvent.click(footer);
 		submitSettings();

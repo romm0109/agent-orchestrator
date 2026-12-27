@@ -1667,7 +1667,7 @@ describe("BrowserPanel", () => {
 		expect(screen.getByText("Enter a URL or click one in the terminal.")).toBeInTheDocument();
 		expect(screen.getByText("Connection refused")).toBeInTheDocument();
 		// A failed load is not an empty state, so it gets no drawing.
-		expect(document.querySelector('[data-ruto-scene="browser"]')).toBeNull();
+		expect(document.querySelector('[data-empty-drawing]')).toBeNull();
 	});
 
 	it("draws Ruto above the blank tab's line", () => {
@@ -1675,7 +1675,7 @@ describe("BrowserPanel", () => {
 		render(<BrowserPanel active onTogglePopOut={() => undefined} poppedOut={false} session={session} />);
 
 		expect(screen.getByText("Enter a URL or click one in the terminal.")).toBeInTheDocument();
-		expect(document.querySelector('[data-ruto-scene="browser"]')).not.toBeNull();
+		expect(document.querySelector('[data-empty-drawing]')).not.toBeNull();
 	});
 
 	it("keeps manual browsing controls enabled for terminated sessions while disabling agent-only actions", async () => {
@@ -1805,16 +1805,16 @@ describe("BrowserPanel", () => {
 		{
 			rejectionCode: "BROWSER_RUNTIME_TOKEN_REJECTED",
 			message:
-				"The Orchestrator daemon refused the browser runtime because another Orchestrator launch started it. Run `ao stop`, then reopen Orchestrator.",
+				"The PullCrew daemon refused the browser runtime because another PullCrew launch started it. Run `ao stop`, then reopen PullCrew.",
 		},
 		{
 			rejectionCode: "BROWSER_RUNTIME_PROTOCOL_MISMATCH",
 			message:
-				"The Orchestrator daemon refused the browser runtime because it comes from a different Orchestrator version than this app. Run `ao stop`, then reopen Orchestrator.",
+				"The PullCrew daemon refused the browser runtime because it comes from a different PullCrew version than this app. Run `ao stop`, then reopen PullCrew.",
 		},
 		// A malformed hello, a code this app doesn't know, or none: no cause is claimed.
-		{ rejectionCode: "BROWSER_RUNTIME_BAD_HELLO", message: "The Orchestrator daemon refused the browser runtime. Run `ao stop`, then reopen Orchestrator." },
-		{ rejectionCode: undefined, message: "The Orchestrator daemon refused the browser runtime. Run `ao stop`, then reopen Orchestrator." },
+		{ rejectionCode: "BROWSER_RUNTIME_BAD_HELLO", message: "The PullCrew daemon refused the browser runtime. Run `ao stop`, then reopen PullCrew." },
+		{ rejectionCode: undefined, message: "The PullCrew daemon refused the browser runtime. Run `ao stop`, then reopen PullCrew." },
 	])(
 		"says why the daemon refused the runtime ($rejectionCode), without a Reconnect that can't help (#6466)",
 		({ rejectionCode, message }) => {
@@ -2237,7 +2237,7 @@ describe("BrowserPanel", () => {
 	});
 
 	it("shows annotation send errors", async () => {
-		postMock.mockResolvedValue({ error: { message: "Orchestrator daemon is not ready." } });
+		postMock.mockResolvedValue({ error: { message: "PullCrew daemon is not ready." } });
 		hookState.navState = { ...hookState.navState, url: "http://localhost:5173/" };
 		render(<BrowserPanel active onTogglePopOut={() => undefined} poppedOut={false} session={session} />);
 
@@ -2245,12 +2245,12 @@ describe("BrowserPanel", () => {
 			annotationSubmitListeners.forEach((listener) => listener(annotationPayload("Make this button blue.")));
 		});
 
-		expect(await screen.findByText("Orchestrator daemon is not ready.")).toBeInTheDocument();
+		expect(await screen.findByText("PullCrew daemon is not ready.")).toBeInTheDocument();
 	});
 
 	it("keeps a failed annotation queued so the user can retry it", async () => {
 		postMock
-			.mockResolvedValueOnce({ error: { message: "Orchestrator daemon is not ready." } })
+			.mockResolvedValueOnce({ error: { message: "PullCrew daemon is not ready." } })
 			.mockResolvedValueOnce({ data: {} });
 		hookState.navState = { ...hookState.navState, url: "http://localhost:5173/" };
 		render(<BrowserPanel active onTogglePopOut={() => undefined} poppedOut={false} session={session} />);
@@ -2261,7 +2261,7 @@ describe("BrowserPanel", () => {
 			);
 		});
 
-		expect(await screen.findByText("Orchestrator daemon is not ready.")).toBeInTheDocument();
+		expect(await screen.findByText("PullCrew daemon is not ready.")).toBeInTheDocument();
 		expect(postMock).toHaveBeenCalledTimes(1);
 
 		await userEvent.click(screen.getByRole("button", { name: /retry annotation/i }));

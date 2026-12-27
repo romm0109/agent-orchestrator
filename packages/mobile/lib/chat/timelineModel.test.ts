@@ -295,7 +295,7 @@ describe("activity run summary", () => {
 	const command = (sequence: number, text: string): ConversationActivity => ({ ...activity("command", sequence), summary: text, detail: { command: text } });
 	const action = (sequence: number, name: string): ConversationActivity => ({ ...activity("ao_action", sequence), summary: name, detail: { action: name } });
 
-	it("names Orchestrator's own actions as the desktop does", () => {
+	it("names PullCrew's own actions as the desktop does", () => {
 		expect(summarizeActivities([action(1, "session.renamed"), action(2, "session.agent_switched")])).toBe("Renamed a session · Switched the agent");
 		expect(summarizeActivities([action(1, "session.spawned"), action(2, "session.spawned")])).toBe("Spawned 2 agents");
 		expect(summarizeActivities([action(1, "future.thing"), action(2, "future.thing")])).toBe("Performed 2 actions");

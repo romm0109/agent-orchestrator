@@ -1,6 +1,6 @@
 # ao stop
 
-Stop the Orchestrator daemon.
+Stop the PullCrew daemon.
 
 ## Syntax
 

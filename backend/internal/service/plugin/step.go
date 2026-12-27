@@ -306,7 +306,7 @@ func (s *Service) actOnce(ctx context.Context, caller *instance, action string, 
 }
 
 func unknownAction(name string) error {
-	return &pluginhost.CallError{Code: "UNKNOWN_ACTION", Message: fmt.Sprintf("this version of Orchestrator has no action %q", name)}
+	return &pluginhost.CallError{Code: "UNKNOWN_ACTION", Message: fmt.Sprintf("this version of PullCrew has no action %q", name)}
 }
 
 func (s *Service) workerOf(ctx context.Context, caller *instance, id domain.SessionID) (domain.SessionRecord, error) {
@@ -341,7 +341,7 @@ func (s *Service) send(ctx context.Context, caller *instance, id domain.SessionI
 			return nil
 		}
 		if !safe {
-			return &pluginhost.CallError{Code: "MESSAGE_UNCERTAIN", Message: "Orchestrator closed while it was sending this message, so it may not have arrived. It was not sent again"}
+			return &pluginhost.CallError{Code: "MESSAGE_UNCERTAIN", Message: "PullCrew closed while it was sending this message, so it may not have arrived. It was not sent again"}
 		}
 	}
 	return s.deps.Workers.Send(sendCtx, id, message, delivery, cmp.Or(caller.folder.Manifest.Name, string(caller.rec.ID)))

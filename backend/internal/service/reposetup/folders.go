@@ -110,7 +110,7 @@ type GitHubRemote struct {
 // Folder errors. The API maps each to a 4xx.
 var (
 	ErrFolderUnsafe         = errors.New("this folder is too broad to make a repo; pick a project folder")
-	ErrFolderNotReadable    = errors.New("can't read this folder; on macOS, allow Orchestrator in System Settings > Privacy & Security, or pick another folder")
+	ErrFolderNotReadable    = errors.New("can't read this folder; on macOS, allow PullCrew in System Settings > Privacy & Security, or pick another folder")
 	ErrFolderNeedsConfirm   = errors.New("this folder has files; confirm to commit them in a new repo")
 	ErrFolderNotInitable    = errors.New("this folder cannot be made a repo")
 	ErrFolderHasGitignore   = errors.New("this folder already has a .gitignore")
@@ -123,7 +123,7 @@ var (
 	errFolderInitGitFailure = errors.New("git could not make this folder a repo")
 	// ErrStagingChanged is a first commit made while the user changed their
 	// staging: their staging is kept, so it no longer matches HEAD.
-	ErrStagingChanged = errors.New("your staged changes changed while Orchestrator set up this folder, so it kept them as you left them. They do not match the first commit: check git status before you commit")
+	ErrStagingChanged = errors.New("your staged changes changed while PullCrew set up this folder, so it kept them as you left them. They do not match the first commit: check git status before you commit")
 	// ErrFolderPath is a path that is not an absolute path to a folder.
 	ErrFolderPath = errors.New("pick a folder by its absolute path")
 )
@@ -710,7 +710,7 @@ func (g folderGit) commitIdentity(ctx context.Context, path string) []string {
 			return []string{"-c", "user.name=" + login, "-c", "user.email=" + id + "+" + login + "@users.noreply.github.com"}
 		}
 	}
-	return []string{"-c", "user.name=Agent Orchestrator", "-c", "user.email=ao@example.com"}
+	return []string{"-c", "user.name=PullCrew", "-c", "user.email=ao@example.com"}
 }
 
 func (g folderGit) setRemote(ctx context.Context, in RemoteInput) (FolderFacts, error) {

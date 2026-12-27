@@ -36,7 +36,7 @@ describe("BotPanel routines", () => {
 		const list = screen.getByRole("list", { name: "Routines" });
 		expect(list).toHaveTextContent("Dance reminder");
 		expect(list).toHaveTextContent("Every day at 6:30 pm");
-		expect(list).toHaveTextContent("Missed: Orchestrator wasn't running in time");
+		expect(list).toHaveTextContent("Missed: PullCrew wasn't running in time");
 		// Its next run is on hover, not a line of the row.
 		expect(list).not.toHaveTextContent("Next");
 		expect(screen.getByRole("list", { name: "Routines" }).querySelector("li")!.title).toContain("Next");

@@ -405,7 +405,7 @@ describe("cli link", () => {
 		expect(cliLinkPathSetup('/opt/a"; touch /tmp/x; "', home, { SHELL: "/bin/zsh" }, "darwin")).toBeUndefined();
 	});
 
-	it("adds the link folder to PATH once, and only for a command Orchestrator installed that runs first", async () => {
+	it("adds the link folder to PATH once, and only for a command PullCrew installed that runs first", async () => {
 		const { root, linkDirectory, dataDir, apps } = await layout();
 		const appCliPath = await executable(apps, "ao", "1.0.0");
 		const other = path.join(root, "other");
@@ -420,7 +420,7 @@ describe("cli link", () => {
 		await rm(path.join(other, "ao"));
 		expect(await addCliLinkToPath(io, req)).toMatchObject({ ok: true, status: { pathSetup: { file: startupFile, added: true } } });
 		expect(await addCliLinkToPath(io, req)).toMatchObject({ ok: true, status: { pathSetup: { added: true } } });
-		expect(await readFile(startupFile, "utf8")).toBe('\n# Added by Orchestrator\nexport PATH="$PATH:$HOME/bin"\n');
+		expect(await readFile(startupFile, "utf8")).toBe('\n# Added by PullCrew\nexport PATH="$PATH:$HOME/bin"\n');
 	});
 
 	it("rejects a stale target changed since the confirmation dialog opened", async () => {

@@ -1429,7 +1429,7 @@ func TestDiscoverAgyModelsPassesGeminiDirFlag(t *testing.T) {
 if [ "$1" = "--gemini_dir=/accounts/pro" ] && [ "$2" = "models" ]; then
   printf 'gemini-4-neon-high  Gemini 4 Neon (High)\n'
   printf 'gemini-4-carbon-high  Gemini 4 Carbon (High)\n'
-  printf 'gemini-pro-orchestrator-neon  Orchestrator (Neon)\n'
+  printf 'gemini-pro-orchestrator-neon  PullCrew (Neon)\n'
   exit 0
 fi
 if [ "$1" = "models" ]; then

@@ -57,7 +57,7 @@ func TestV2OrchestratorPromptLeavesOutHandsOnSections(t *testing.T) {
 	}
 	for _, unwanted := range []string{
 		"AO Device panel", "## macOS privacy permissions",
-		"## Orchestrator Attribution", "To report Orchestrator bugs", "`SKILL.md` there lists them",
+		"## PullCrew Attribution", "To report PullCrew bugs", "`SKILL.md` there lists them",
 		"ao://automations", "`ao://projects/",
 	} {
 		if strings.Contains(prompt, unwanted) {
@@ -70,8 +70,8 @@ func TestV1OrchestratorAndV2WorkerKeepTheirSections(t *testing.T) {
 	v1Prompt := scopePrompt(t, v2ScopeManager(t, domain.OrchestratorModeV1), domain.KindOrchestrator, "mer-orchestrator")
 	workerPrompt := scopePrompt(t, v2ScopeManager(t, domain.OrchestratorModeV2), domain.KindWorker, "mer-1")
 	shared := []string{
-		"Browser panel", "AO Device panel", "## Computer use", "## macOS privacy permissions", "## Orchestrator Attribution",
-		"To report Orchestrator bugs", "`SKILL.md` there lists them",
+		"Browser panel", "AO Device panel", "## Computer use", "## macOS privacy permissions", "## PullCrew Attribution",
+		"To report PullCrew bugs", "`SKILL.md` there lists them",
 	}
 	for name, prompt := range map[string]string{"V1 orchestrator": v1Prompt, "V2 worker": workerPrompt} {
 		for _, want := range shared {

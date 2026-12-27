@@ -106,10 +106,10 @@ async function authenticate(body: Record<string, string>): Promise<TokenResponse
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ client_id: CLIENT_ID, ...body }),
 		}, async (response) => ({ ok: response.ok, result: await response.json() as TokenResponse }));
-		if (!ok) throw result.error === "invalid_grant" ? new SessionExpiredError() : new AoError("ACCOUNT_SIGN_IN_FAILED", "Orchestrator sign-in failed. Try again.");
+		if (!ok) throw result.error === "invalid_grant" ? new SessionExpiredError() : new AoError("ACCOUNT_SIGN_IN_FAILED", "Orchestrator Cloud sign-in failed. Try again.");
 		return result;
 	} catch (error) {
-		if (isTimeoutError(error)) throw new TimeoutError("Orchestrator sign-in", { cause: error });
+		if (isTimeoutError(error)) throw new TimeoutError("Orchestrator Cloud sign-in", { cause: error });
 		throw error;
 	}
 }
@@ -175,7 +175,7 @@ function profile(user: NonNullable<TokenResponse["user"]>): Pick<Account, "name"
 
 async function saveAccount(result: TokenResponse, generation: number): Promise<Account> {
 	const { id, email } = result.user ?? {};
-	if (!id || !email || !result.refresh_token || !result.access_token) throw new Error("Orchestrator sign-in returned an incomplete session.");
+	if (!id || !email || !result.refresh_token || !result.access_token) throw new Error("Orchestrator Cloud sign-in returned an incomplete session.");
 	// Refreshed with every token, so a name or photo changed at the provider shows up here too.
 	const details = profile(result.user!);
 	await rememberPreviousAccount(await SecureStore.getItemAsync(STORE_KEY), id);
@@ -457,7 +457,7 @@ export async function cancelSignIn(): Promise<void> {
 async function failSignIn(error: unknown, { keepAttempts = false }: { keepAttempts?: boolean } = {}): Promise<void> {
 	if (!keepAttempts) await mutateCredentials(clearAttempts).catch(() => {});
 	const shown = shownPerson(state);
-	const message = error instanceof Error ? error.message : "Orchestrator sign-in failed. Try again.";
+	const message = error instanceof Error ? error.message : "Orchestrator Cloud sign-in failed. Try again.";
 	setState({ kind: "sign-in-failed", ...(shown ? { account: shown } : {}), message });
 	emit({ type: "sign-in", result: isTimeoutError(error) ? "timed-out" : "failed" });
 	settleSignIn({ error });
@@ -513,9 +513,9 @@ export async function completeSignInFromCallback(url: string, { coldStart = fals
 	setState({ kind: "signing-in", ...(shownPerson(state) ? { account: shownPerson(state)! } : {}) });
 	completing.set(attemptState, owner);
 	try {
-		if (callback.searchParams.has("error")) throw new AoError("ACCOUNT_SIGN_IN_INCOMPLETE", "Orchestrator sign-in was not completed. Try again.");
+		if (callback.searchParams.has("error")) throw new AoError("ACCOUNT_SIGN_IN_INCOMPLETE", "Orchestrator Cloud sign-in was not completed. Try again.");
 		const code = callback.searchParams.get("code");
-		if (!code) throw new AoError("ACCOUNT_SIGN_IN_NO_CODE", "Orchestrator sign-in did not return a code. Try again.");
+		if (!code) throw new AoError("ACCOUNT_SIGN_IN_NO_CODE", "Orchestrator Cloud sign-in did not return a code. Try again.");
 		let generation = ++accountGeneration;
 		refreshing = null;
 		const session = await authenticate({ grant_type: "authorization_code", code, code_verifier: match.verifier });

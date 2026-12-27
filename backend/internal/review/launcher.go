@@ -483,7 +483,7 @@ func (l *agentLauncher) prepareInvocation(ctx context.Context, spec LaunchSpec) 
 	}
 	systemPath := filepath.Join(promptRoot, "system.md")
 	systemPrompt := strings.TrimRight(inv.SystemPrompt, "\n") + "\n\n" +
-		"Orchestrator stores each review task in an immutable file. Whenever Orchestrator asks you to start a review task, " +
+		"PullCrew stores each review task in an immutable file. Whenever PullCrew asks you to start a review task, " +
 		"read the exact file path in that request first and follow it completely.\n"
 	if err := os.WriteFile(systemPath, []byte(systemPrompt), 0o600); err != nil {
 		return ports.ReviewInvocation{}, errors.Errorf("write reviewer system prompt: %w", err)
@@ -503,14 +503,14 @@ func (l *agentLauncher) prepareIdleInvocation(spec LaunchSpec) (ports.ReviewInvo
 	promptRoot := filepath.Join(l.dataDir, "prompts", string(spec.WorkerID), "reviewer"+reviewerSuffix(spec))
 	systemPath := filepath.Join(promptRoot, "system.md")
 	systemPrompt := reviewSystemPrompt() + "\n\n" +
-		"Orchestrator may restore your terminal before a new review task exists. In that state, wait for Orchestrator to send a review task file path before reviewing or submitting results.\n"
+		"PullCrew may restore your terminal before a new review task exists. In that state, wait for PullCrew to send a review task file path before reviewing or submitting results.\n"
 	if err := os.MkdirAll(promptRoot, 0o700); err != nil {
 		return ports.ReviewInvocation{}, errors.Errorf("create reviewer prompt directory: %w", err)
 	}
 	if err := os.WriteFile(systemPath, []byte(systemPrompt), 0o600); err != nil {
 		return ports.ReviewInvocation{}, errors.Errorf("write reviewer system prompt: %w", err)
 	}
-	prompt := fmt.Sprintf("Reviewer terminal restored for worker session %s.\n\n%s\n\nWait for Orchestrator to send the next review task file path before submitting a new review.", spec.WorkerID, previousReviewHistoryText(spec.PreviousRuns))
+	prompt := fmt.Sprintf("Reviewer terminal restored for worker session %s.\n\n%s\n\nWait for PullCrew to send the next review task file path before submitting a new review.", spec.WorkerID, previousReviewHistoryText(spec.PreviousRuns))
 	return ports.ReviewInvocation{
 		ReviewerID:       reviewerHandleID(spec),
 		WorkerSessionID:  spec.WorkerID,
@@ -682,7 +682,7 @@ func (l *agentLauncher) launchReviewerTerminalWithMode(ctx context.Context, spec
 	if strings.TrimSpace(spec.LaunchID) != "" {
 		executable, resolveErr := l.executable()
 		if resolveErr != nil {
-			return LaunchResult{}, errors.Errorf("resolve Orchestrator executable: %w", resolveErr)
+			return LaunchResult{}, errors.Errorf("resolve PullCrew executable: %w", resolveErr)
 		}
 		supervisorArgv := []string{executable, "agent-process", "supervise", "--session", handleID}
 		if reviewID := strings.TrimSpace(spec.ReviewSessionID); reviewID != "" {
@@ -1270,7 +1270,7 @@ func (l *agentLauncher) runtimeEnv(ctx context.Context, spec LaunchSpec, argv []
 		env["PATH"] = prependPathDir(shimDir, env["PATH"])
 		pinnedDir = shimDir
 	} else {
-		env[EnvAOCommandWarning] = fmt.Sprintf("PATH pin failed: %v; Orchestrator shim fallback failed: %v", err, shimErr)
+		env[EnvAOCommandWarning] = fmt.Sprintf("PATH pin failed: %v; PullCrew shim fallback failed: %v", err, shimErr)
 	}
 	sessionmanager.AugmentRuntimePATHForLaunchBinary(ctx, env, argv, exec.LookPath, pinnedDir)
 	if spec.Environment != nil {
@@ -1299,31 +1299,31 @@ func (l *agentLauncher) runtimeEnv(ctx context.Context, spec LaunchSpec, argv []
 
 func (l *agentLauncher) ensureAOShimDir() (string, error) {
 	if strings.TrimSpace(l.dataDir) == "" {
-		return "", errors.Errorf("reviewer Orchestrator shim data directory is required")
+		return "", errors.Errorf("reviewer PullCrew shim data directory is required")
 	}
 	exe, err := l.executable()
 	if err != nil {
-		return "", errors.Errorf("resolve Orchestrator executable: %w", err)
+		return "", errors.Errorf("resolve PullCrew executable: %w", err)
 	}
 	if !filepath.IsAbs(exe) {
 		exe, err = filepath.Abs(exe)
 		if err != nil {
-			return "", errors.Errorf("make Orchestrator executable absolute: %w", err)
+			return "", errors.Errorf("make PullCrew executable absolute: %w", err)
 		}
 	}
 	shimDir := filepath.Join(l.dataDir, "reviewer-runtime", "bin")
 	if err := os.MkdirAll(shimDir, 0o700); err != nil {
-		return "", errors.Errorf("create reviewer Orchestrator shim directory: %w", err)
+		return "", errors.Errorf("create reviewer PullCrew shim directory: %w", err)
 	}
 	shimPath := filepath.Join(shimDir, "ao")
 	if runtime.GOOS == "windows" {
 		shimPath += ".cmd"
 	}
 	if err := os.WriteFile(shimPath, []byte(aoShimScript(exe)), 0o600); err != nil {
-		return "", errors.Errorf("write reviewer Orchestrator shim: %w", err)
+		return "", errors.Errorf("write reviewer PullCrew shim: %w", err)
 	}
 	if err := os.Chmod(shimPath, 0o700); err != nil { // #nosec G302 -- the reviewer shim must be executable by the AO user.
-		return "", errors.Errorf("mark reviewer Orchestrator shim executable: %w", err)
+		return "", errors.Errorf("mark reviewer PullCrew shim executable: %w", err)
 	}
 	return shimDir, nil
 }

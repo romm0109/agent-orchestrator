@@ -56,11 +56,11 @@ func IdentitySection(identity, file string) string {
 	}
 	text := "## Your Identity\n\n" +
 		"This is who you are: your name, rules, the agents you and your workers run on, and your repos. " +
-		"Orchestrator keeps it in its database and gives you the current version whenever it changes, so when it differs from something said earlier in the conversation, follow this. " +
+		"PullCrew keeps it in its database and gives you the current version whenever it changes, so when it differs from something said earlier in the conversation, follow this. " +
 		"You cannot change your own name, look or objective: when the user asks for that, tell them to change it in your settings.\n\n" +
 		"```yaml\n" + identity + "\n```"
 	if file != "" {
-		text += "\n\nOrchestrator keeps a copy, with your objective, at `" + file + "`. Do not edit it: it is rewritten from the database."
+		text += "\n\nPullCrew keeps a copy, with your objective, at `" + file + "`. Do not edit it: it is rewritten from the database."
 	}
 	return text
 }

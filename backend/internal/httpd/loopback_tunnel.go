@@ -34,7 +34,7 @@ func (m *LANManager) serveLoopbackTunnel(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if m.isOwnPort(port) {
-		refuseLoopback(w, fmt.Sprintf("Port %d is this Orchestrator daemon's own port.", port))
+		refuseLoopback(w, fmt.Sprintf("Port %d is this PullCrew daemon's own port.", port))
 		return
 	}
 	upstream, err := dialLoopback(r.Context(), port)

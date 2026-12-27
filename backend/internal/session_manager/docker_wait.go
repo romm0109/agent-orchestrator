@@ -627,7 +627,7 @@ func (m *Manager) askForDocker(ctx context.Context, waits []domain.DockerWait) {
 		watch.mu.Unlock()
 		m.sendDockerNotice(ctx, ports.NotificationIntent{
 			Type: domain.NotificationDockerWaiting, SessionID: rec.ID, ProjectID: rec.ProjectID, SessionDisplayName: rec.DisplayName, CreatedAt: m.clock(),
-			Title: "Workers wait for Docker", Body: "Docker is not running and Orchestrator could not open it. Start Docker, and the workers that wait start by themselves.",
+			Title: "Workers wait for Docker", Body: "Docker is not running and PullCrew could not open it. Start Docker, and the workers that wait start by themselves.",
 			SourceKey: "docker_closed:" + since.UTC().Format(time.RFC3339Nano),
 		})
 		return

@@ -91,7 +91,7 @@ func (p *Provider) StoreAttachments(ctx context.Context, batch ports.SCMAttachme
 	if err != nil {
 		return ports.SCMStoredAttachments{}, err
 	}
-	message := fmt.Sprintf("Attach files to PR #%d [skip ci]\n\nFiles attached to a pull request comment from AO (Agent Orchestrator).", ref.Number)
+	message := fmt.Sprintf("Attach files to PR #%d [skip ci]\n\nFiles attached to a pull request comment from AO (PullCrew).", ref.Number)
 	commitSHA, err := p.createAttachmentCommit(ctx, ref.Repo, message, treeSHA)
 	if err != nil {
 		return ports.SCMStoredAttachments{}, err

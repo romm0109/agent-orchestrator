@@ -28,12 +28,12 @@ func versionProbe(ctx context.Context, bin string) error {
 	}
 	installed, ok := parseSemver(string(output))
 	if !ok {
-		return errors.Errorf("unrecognized Kimchi version %q (Orchestrator requires %s or newer)",
+		return errors.Errorf("unrecognized Kimchi version %q (PullCrew requires %s or newer)",
 			strings.TrimSpace(string(output)), minimumKimchiVersion)
 	}
 	minimum, _ := parseSemver(minimumKimchiVersion)
 	if installed.less(minimum) {
-		return errors.Errorf("kimchi %s is older than Orchestrator's tested minimum %s",
+		return errors.Errorf("kimchi %s is older than PullCrew's tested minimum %s",
 			installed, minimumKimchiVersion)
 	}
 	return nil

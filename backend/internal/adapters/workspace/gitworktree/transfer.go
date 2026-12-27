@@ -117,7 +117,7 @@ func (w *Workspace) stagedCommit(ctx context.Context, path, head string) (string
 }
 
 func (w *Workspace) commitTree(ctx context.Context, path, tree, parent, message string) (string, error) {
-	out, err := w.run(ctx, w.binary, "-C", path, "-c", "user.name=Orchestrator", "-c", "user.email=orchestrator@localhost",
+	out, err := w.run(ctx, w.binary, "-C", path, "-c", "user.name=PullCrew", "-c", "user.email=orchestrator@localhost",
 		"commit-tree", tree, "-p", parent, "-m", message)
 	return strings.TrimSpace(string(out)), err
 }

@@ -47,7 +47,7 @@ function TitlebarBrand({ brandRef }: { brandRef: React.Ref<HTMLSpanElement> }) {
   const label = (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <AOMascot className="h-5.5 w-5.5 shrink-0 -translate-y-[1.5px]" />
-      <span className="min-w-0 truncate -translate-y-px" data-brand-label="">Orchestrator</span>
+      <span className="min-w-0 truncate -translate-y-px" data-brand-label="">PullCrew</span>
     </span>
   );
   return (

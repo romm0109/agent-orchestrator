@@ -183,7 +183,7 @@ func (s *server) readMCPToolArgs(req *mcp.CallToolRequest) (mcpToolArgs, string,
 	}
 	sessionID := s.cfg.sessionID()
 	if sessionID == "" {
-		return args, "", errors.New("ao mcp must run inside an Orchestrator chat session (AO_SESSION_ID is not set)")
+		return args, "", errors.New("ao mcp must run inside a PullCrew chat session (AO_SESSION_ID is not set)")
 	}
 	return args, sessionID, nil
 }
@@ -310,7 +310,7 @@ func boolPtr(v bool) *bool { return &v }
 var htmlPreviewTool = &mcp.Tool{
 	Name:  "html_preview",
 	Title: "Preview HTML",
-	Description: "Opens the page in the Orchestrator desktop app exactly as readers will get it and returns a PNG screenshot, " +
+	Description: "Opens the page in the PullCrew desktop app exactly as readers will get it and returns a PNG screenshot, " +
 		"the page's contentHeight at that width in CSS pixels, and everything it wrote to the console. " +
 		"Use it before html_render: look at the screenshot and clear every console error. " +
 		"It only works while the desktop app is running; if it is not, skip the check and publish. " +
@@ -337,9 +337,9 @@ var htmlRenderTool = &mcp.Tool{
 	Description: "Puts a finished HTML page (chart, table, diagram, image collage, mockup, or UI/styling options) into this chat thread " +
 		"directly above your reply. For visual, layout, or styling options, render them directly here instead of asking text or multiple-choice questions. " +
 		"Check with html_preview first, then call this before replying; do not introduce or repeat what the page already shows. " +
-		"Orchestrator shows pages from this tool only, not built-in visualization skills. " +
+		"PullCrew shows pages from this tool only, not built-in visualization skills. " +
 		mcpPageRules + " " + mcpLayoutGuide + " " + mcpThemeGuide,
-	InputSchema: htmlRenderSchema("Frame height in CSS pixels, 80-2000; defaults to 400. Orchestrator measures the page when " +
+	InputSchema: htmlRenderSchema("Frame height in CSS pixels, 80-2000; defaults to 400. PullCrew measures the page when " +
 		"you publish it, so this is used only when the desktop app is not running. The frame then fits the page."),
 	// Not read-only: with artifact it writes a file to the artifact directory.
 	Annotations: &mcp.ToolAnnotations{

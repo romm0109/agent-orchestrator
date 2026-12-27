@@ -1044,7 +1044,7 @@ describe("withSpawnedSessions", () => {
 		expect(stepSections(shown.steps).map((section) => section.kind)).toEqual(["run", "said"]);
 	});
 
-	describe("a subagent Orchestrator runs", () => {
+	describe("a subagent PullCrew runs", () => {
 		const state = (fields: object, reports = new Map()) => read(withSpawnedSessions([spawned("c2")], reports, session(fields))).state;
 
 		it("reads its state from its session until it has reported", () => {

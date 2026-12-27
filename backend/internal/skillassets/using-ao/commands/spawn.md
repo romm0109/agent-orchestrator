@@ -1,7 +1,7 @@
 # ao spawn
 
 Spawn a worker or orchestrator agent session in a registered project, or a standalone worker session that is not tied to a project.
-Standalone sessions run in an Orchestrator-managed directory. Register a project first with `ao project add` for project-scoped sessions.
+Standalone sessions run in a PullCrew-managed directory. Register a project first with `ao project add` for project-scoped sessions.
 
 For a helper that works in this session's folder and stays out of the sidebar,
 use [`ao subagent`](subagent.md).
@@ -38,7 +38,7 @@ ao spawn [flags]
 | `--review` | Claim the PR to review it, not work on it: turn off automatic CI and review-comment fixing and native auto-review before the claim. Implies `--no-takeover` | Requires `--claim-pr` |
 | `--no-takeover` | Refuse if another active session owns the claimed PR (requires `--claim-pr`) | - |
 | `-p, --project string` | Project id to spawn the session in | Optional when `--standalone` is used; defaults to `AO_PROJECT_ID` or the current repo's registered project |
-| `--standalone` | Spawn a projectless worker session in an Orchestrator-managed directory | Disabled when `--project` is set |
+| `--standalone` | Spawn a projectless worker session in a PullCrew-managed directory | Disabled when `--project` is set |
 | `--prompt string` | Initial prompt for the agent | - |
 | `--temporary-browser` | Start the session's browser signed out and separate from every other session; its data is cleared when the session ends. See [Which browser a worker gets](#which-browser-a-worker-gets) | The project's browser setting, otherwise the user's shared, signed-in profile |
 | `--skip-agent-check` | Skip CLI readiness warnings; the daemon still validates launch readiness | - |
@@ -89,7 +89,7 @@ their own terminal: it is interactive.
   agent's and GitHub logins.
   Other folders, SSH keys and Docker itself are out of reach. The internet is not.
 - Its reviewers each get a container of their own, with the commit under review and
-  no Git or GitHub login. Orchestrator posts their review.
+  no Git or GitHub login. PullCrew posts their review.
 - It cannot be forked, moved, given subagents or switched to
   another agent, and orchestrators and standalone sessions cannot use it. These
   fail with `DOCKER_UNSUPPORTED` or `FORK_DOCKER`.

@@ -430,7 +430,7 @@ func (m *Manager) reviewDoneMessage(ctx context.Context, run domain.ReviewRun) (
 		msg += "\nReview ID: " + domain.SanitizeControlChars(run.GithubReviewID)
 	}
 	if !observed {
-		return msg + "\nInline comments: unknown. Orchestrator has not observed the posted review yet. Check the review before acting on this verdict.", true, nil
+		return msg + "\nInline comments: unknown. PullCrew has not observed the posted review yet. Check the review before acting on this verdict.", true, nil
 	}
 	comments, err := m.store.ListPRComments(ctx, run.PRURL)
 	if err != nil {

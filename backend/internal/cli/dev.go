@@ -44,8 +44,8 @@ func newDevImportProjectsCommand(ctx *commandContext) *cobra.Command {
 	var opts devImportProjectsOptions
 	cmd := &cobra.Command{
 		Use:   "import-projects",
-		Short: "Copy project registry data into the current Orchestrator data dir",
-		Long: "Copy active project registry rows from the normal Orchestrator data dir into " +
+		Short: "Copy project registry data into the current PullCrew data dir",
+		Long: "Copy active project registry rows from the normal PullCrew data dir into " +
 			"the current AO_DATA_DIR. This copies only project metadata, project config, " +
 			"and workspace child repo registry; sessions and runtime state are never copied.\n\n" +
 			"The target daemon must be running because the import is executed through " +
@@ -55,7 +55,7 @@ func newDevImportProjectsCommand(ctx *commandContext) *cobra.Command {
 			return ctx.runDevImportProjects(cmd, opts)
 		},
 	}
-	cmd.Flags().StringVar(&opts.fromDataDir, "from-data-dir", "", "Orchestrator data dir to read (default ~/.ao/data)")
+	cmd.Flags().StringVar(&opts.fromDataDir, "from-data-dir", "", "PullCrew data dir to read (default ~/.ao/data)")
 	cmd.Flags().BoolVar(&opts.dryRun, "dry-run", false, "Report planned changes without writing")
 	ctx.bindJSON(cmd, &opts.json)
 	return cmd

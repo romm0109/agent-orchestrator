@@ -132,7 +132,7 @@ describe("BotSetup", () => {
 		expect(choices.slice(2)).toEqual(["Add a local folder", "Clone a repo", "Add later", "Continue"]);
 	});
 
-	it("never suggests a folder Orchestrator owns, such as another orchestrator's", () => {
+	it("never suggests a folder PullCrew owns, such as another orchestrator's", () => {
 		state.workspaces = [
 			{ id: "p1", name: "api", path: "/src/api", kind: "local", sessions: [] },
 			{ id: "nova", name: "Nova", path: "/home/.ao/projects/nova", kind: "local", sessions: [], rootManaged: true },

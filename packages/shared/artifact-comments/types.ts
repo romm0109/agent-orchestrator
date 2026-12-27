@@ -136,7 +136,7 @@ export const ARTIFACT_COMMENT_ERROR_CODES = {
 export function artifactCommentAuthorLabel(author: ArtifactCommentAuthor): string {
 	const name = author.name.trim();
 	if (name !== "") return name;
-	return author.id === null ? "Former user" : "Orchestrator user";
+	return author.id === null ? "Former user" : "PullCrew user";
 }
 
 /** Length in Unicode code points, which is what the 5000 cap counts (Postgres char_length). */

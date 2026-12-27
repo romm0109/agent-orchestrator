@@ -121,7 +121,7 @@ local host.
 On the affected machine, read the same evidence from the daemon. It is a loopback,
 no-auth service; take the port from the affected binary's `status --json`. Use that
 binary rather than whichever `ao` is on PATH, and an environment whose `AO_DATA_DIR` and
-`AO_RUN_FILE` match the affected install; an Orchestrator worker may inherit others.
+`AO_RUN_FILE` match the affected install; a PullCrew worker may inherit others.
 
 ```bash
 ao_bin=/path/to/affected/ao  # the binary identified above

@@ -85,7 +85,7 @@ func TestSend_Success(t *testing.T) {
 	if req.Message != "[via ao send] hello agent" {
 		t.Errorf("captured message = %q, want %q", req.Message, "[via ao send] hello agent")
 	}
-	if want := "Orchestrator accepted the message for demo-1; delivery to the agent is not confirmed.\n"; out != want {
+	if want := "PullCrew accepted the message for demo-1; delivery to the agent is not confirmed.\n"; out != want {
 		t.Errorf("output = %q, want %q", out, want)
 	}
 }
@@ -95,13 +95,13 @@ func TestSend_ReportsTheDaemonsDeliveryState(t *testing.T) {
 		delivery string
 		want     string
 	}{
-		{`"delivery":"seen_active"`, "Orchestrator delivered the message to demo-1, and the agent was seen taking it up.\n"},
-		{`"delivery":"dispatched"`, "Orchestrator started a new turn in demo-1 with the message; the agent has not been seen taking it up yet.\n"},
-		{`"delivery":"queued"`, "Orchestrator queued the message for demo-1; delivery to the agent is not confirmed.\n"},
-		{`"delivery":"accepted"`, "Orchestrator accepted the message for demo-1; delivery to the agent is not confirmed.\n"},
+		{`"delivery":"seen_active"`, "PullCrew delivered the message to demo-1, and the agent was seen taking it up.\n"},
+		{`"delivery":"dispatched"`, "PullCrew started a new turn in demo-1 with the message; the agent has not been seen taking it up yet.\n"},
+		{`"delivery":"queued"`, "PullCrew queued the message for demo-1; delivery to the agent is not confirmed.\n"},
+		{`"delivery":"accepted"`, "PullCrew accepted the message for demo-1; delivery to the agent is not confirmed.\n"},
 		// An older daemon reports no state: only acceptance is known.
-		{`"message":"hi"`, "Orchestrator accepted the message for demo-1; delivery to the agent is not confirmed.\n"},
-		{`"delivery":"something-new"`, "Orchestrator accepted the message for demo-1; delivery to the agent is not confirmed.\n"},
+		{`"message":"hi"`, "PullCrew accepted the message for demo-1; delivery to the agent is not confirmed.\n"},
+		{`"delivery":"something-new"`, "PullCrew accepted the message for demo-1; delivery to the agent is not confirmed.\n"},
 	} {
 		t.Run(tc.delivery, func(t *testing.T) {
 			t.Setenv("AO_SESSION_ID", "")
@@ -136,7 +136,7 @@ func TestSend_CutReceiptIsNotAFailedSend(t *testing.T) {
 	if err != nil {
 		t.Fatalf("send failed after the daemon took the message: %v\nstderr=%s", err, errOut)
 	}
-	if want := "Orchestrator accepted the message for demo-1; delivery to the agent is not confirmed.\n"; out != want {
+	if want := "PullCrew accepted the message for demo-1; delivery to the agent is not confirmed.\n"; out != want {
 		t.Errorf("output = %q, want %q", out, want)
 	}
 }
@@ -334,7 +334,7 @@ func TestSend_SteerIdleStartsOneNormalChatTurn(t *testing.T) {
 	if !strings.Contains(out, "normal Chat turn in running state") || !strings.Contains(out, "not confirmed") {
 		t.Errorf("output = %q", out)
 	}
-	if strings.Contains(out, "Orchestrator accepted") {
+	if strings.Contains(out, "PullCrew accepted") {
 		t.Errorf("steering printed the plain send line too: %q", out)
 	}
 }

@@ -21,7 +21,7 @@ export function CloudGate({ readiness }: { readiness: Exclude<CloudReadiness, "r
 	const styles = useThemedStyles(makeStyles);
 	const router = useRouter();
 	const { signIn, refresh } = useCloud();
-	const signInAction = useSignInAction(signIn, "Sign in to Orchestrator");
+	const signInAction = useSignInAction(signIn, "Sign in to Orchestrator Cloud");
 	const [retrying, setRetrying] = useState(false);
 	const retry = () => {
 		setRetrying(true);

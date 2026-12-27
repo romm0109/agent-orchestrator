@@ -2763,7 +2763,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	const paneCommandRef = useRef<PaneCommandHandler>(async () => describeSessionPanesRef.current());
 	paneCommandRef.current = async (request) => {
 		if (!splitPanes) {
-			throw new PaneCommandError("SPLIT_PANES_OFF", "Split panes is off in the AO window. Turn it on in Settings → General (Developer Mode).");
+			throw new PaneCommandError("SPLIT_PANES_OFF", "Split panes is off in the PullCrew window. Turn it on in Settings → General (Developer Mode).");
 		}
 		const tab = request.tab?.trim() ?? "";
 		const requireTab = (key: string) => {

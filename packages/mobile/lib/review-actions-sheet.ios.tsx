@@ -39,7 +39,7 @@ export function ReviewActionsSheet({ subtitle, alerts, policies, locked, onPolic
 					<Section title="Automation" footer={<Text>The same settings as this session's inspector on desktop.</Text>}>
 						{policies.map((policy) => <PolicyToggle key={policy.key} policy={policy} locked={locked} onChange={onPolicyChange} />)}
 					</Section>
-					<Section title="Orchestrator reviewer" footer={<Text>{reviewerSectionFooter(reviewer)}</Text>}>
+					<Section title="PullCrew reviewer" footer={<Text>{reviewerSectionFooter(reviewer)}</Text>}>
 						{reviewer
 							? <ReviewerPicker {...reviewer} />
 							: reviewersLoading

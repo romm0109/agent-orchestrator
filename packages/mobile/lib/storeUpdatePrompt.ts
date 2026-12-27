@@ -24,7 +24,7 @@ export type StoreUpdatePrompt = {
 export function promptStoreUpdate({ version, storeConfirmed, onUpdate, onDismiss }: StoreUpdatePrompt): void {
 	const store = storeName();
 	Alert.alert(
-		"A newer version of Orchestrator is ready",
+		"A newer version of PullCrew is ready",
 		`${describePrompt({ version, storeConfirmed, storeName: store })} Update the native app for the latest compatibility, fixes, and system integrations.`,
 		[
 			{ text: "Not now", style: "cancel", onPress: onDismiss },

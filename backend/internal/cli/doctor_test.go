@@ -1172,7 +1172,7 @@ func TestDoctorCodexLaunchFlagsWarnOnRejectedFlag(t *testing.T) {
 		codexCanaryFake(t, "error: unexpected argument '--dangerously-bypass-hook-trust' found\n", errors.New("exit status 2")))
 
 	check := findDoctorCheck(t, c.runDoctor(context.Background()), "codex-launch-flags")
-	if check.Level != doctorWarn || !strings.Contains(check.Message, "rejected Orchestrator's launch flags") {
+	if check.Level != doctorWarn || !strings.Contains(check.Message, "rejected PullCrew's launch flags") {
 		t.Fatalf("canary = %+v, want WARN rejected flags", check)
 	}
 }
@@ -1380,7 +1380,7 @@ func TestDoctorCodexLaunchFlagsHandlesWindowsShims(t *testing.T) {
 				}
 				return
 			}
-			want := fmt.Sprintf("codex resolves to the shim %s. Windows runs it through cmd.exe, which can corrupt Orchestrator's -c hook flags, so Codex sessions may fail to start. Make a native codex.exe available to Orchestrator.", shim)
+			want := fmt.Sprintf("codex resolves to the shim %s. Windows runs it through cmd.exe, which can corrupt PullCrew's -c hook flags, so Codex sessions may fail to start. Make a native codex.exe available to PullCrew.", shim)
 			if check.Level != doctorWarn || check.Section != doctorSectionAgents || check.Name != "codex-launch-flags" || check.Message != want {
 				t.Fatalf("canary = %+v, want WARN codex-launch-flags in Agents with message %q", check, want)
 			}

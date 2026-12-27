@@ -27,7 +27,7 @@ describe("the store-update prompt", () => {
 		promptStoreUpdate({ version: "2.1.0", storeConfirmed: true, onUpdate: vi.fn() });
 
 		const { title, message, buttons } = lastAlert();
-		expect(title).toBe("A newer version of Orchestrator is ready");
+		expect(title).toBe("A newer version of PullCrew is ready");
 		expect(message).toBe(`Version 2.1.0 is on the ${store}. Update the native app for the latest compatibility, fixes, and system integrations.`);
 		expect(buttons.map((button) => button.text)).toEqual(["Not now", `Open ${store}`]);
 		expect(buttons[0].style).toBe("cancel");

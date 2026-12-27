@@ -132,31 +132,26 @@ export const Dot = memo(function Dot({
 	);
 });
 
-// `mascot.png` is the flat Ruto from assets/brand/ruto.svg, the same artwork as
-// the desktop app's mascot, cropped by scripts/generate-brand-assets.swift. Its
-// dark pupils and edged baton keep it readable on light themes.
 // Its aspect ratio, as height / width.
 export const MASCOT_ASPECT = 200 / 256;
-// Where the wand tip sits in the artwork, as fractions of its width and height.
-const WAND_TIP_X = 0.942;
-const WAND_TIP_Y = 0.023;
+// Where the status lamp sits on the logo, as fractions of its width and height.
+const LAMP_X = 0.86;
+const LAMP_Y = 0.08;
 const LAMP_DOT = 7;
 const LAMP_HALO = 16;
 
-// The mascot, with the tip of its wand doubling as the connection lamp: it glows
-// green when the daemon is reachable and goes dark when it isn't.
+// The logo with a connection lamp on its corner: green when the daemon is reachable, dark when it is not.
 export function MascotLamp({ status, size = 40 }: { status?: ConnStatus; size?: number }) {
 	const t = useTheme();
 	const s = useThemedStyles(makeStyles);
 	const color = status === "open" ? t.green : status === "connecting" ? t.amber : t.textFaint;
 	const lit = status === "open" || status === "connecting";
 	const label = status === "open" ? "Connected" : status === "connecting" ? "Connecting" : "Offline";
-	// The lamp and halo scale with the logo and are centred on the wand tip, so
-	// they stay on it at whatever size the logo is drawn.
+	// The lamp and halo scale with the logo and are centred on that corner at whatever size the logo is drawn.
 	const k = size / 40;
 	const height = size * MASCOT_ASPECT;
-	const tipX = size * WAND_TIP_X;
-	const tipY = height * WAND_TIP_Y;
+	const tipX = size * LAMP_X;
+	const tipY = height * LAMP_Y;
 	const dot = LAMP_DOT * k;
 	const halo = LAMP_HALO * k;
 	return (
@@ -164,7 +159,7 @@ export function MascotLamp({ status, size = 40 }: { status?: ConnStatus; size?: 
 			style={[s.mascotWrap, { width: size, height }]}
 			accessible
 			accessibilityRole="image"
-			accessibilityLabel={status ? `Orchestrator mascot, ${label}` : "Orchestrator mascot"}
+			accessibilityLabel={status ? `PullCrew logo, ${label}` : "PullCrew logo"}
 		>
 			<Image source={MASCOT} style={{ width: size, height }} resizeMode="contain" />
 			{status ? (

@@ -4424,7 +4424,7 @@ func copilotConfigOptionAllowed(configID string, value ports.ChatConfigOptionVal
 		return errors.Errorf("%w: Copilot's allow_all follows the session's approval mode", ports.ErrChatConfigOptionInvalid)
 	}
 	if configID == "mode" && isCopilotAutopilot(value.Select) {
-		return errors.Errorf("%w: Copilot Autopilot bypasses Orchestrator approvals; choose bypass permissions instead", ports.ErrChatConfigOptionInvalid)
+		return errors.Errorf("%w: Copilot Autopilot bypasses PullCrew approvals; choose bypass permissions instead", ports.ErrChatConfigOptionInvalid)
 	}
 	return nil
 }

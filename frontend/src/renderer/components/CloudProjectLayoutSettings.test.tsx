@@ -250,7 +250,7 @@ it("lists a workspace's repositories as its own, without an agent start choice, 
 
 	await waitFor(() => expect(push).toHaveBeenCalledWith({ folder: "/Users/me/notes", pushPath: "/api/cloud/v1/orgs/org-1/github/git/acme/notes.git", branch: "main" }));
 	// The new repository goes in the workspace's own GitHub account.
-	expect(mocks.createRepository).toHaveBeenCalledWith("org-1", { name: "notes", owner: "acme", description: "Uploaded from Orchestrator" });
+	expect(mocks.createRepository).toHaveBeenCalledWith("org-1", { name: "notes", owner: "acme", description: "Uploaded from PullCrew" });
 	// Saved without Save, so leaving Settings never strands the new repository;
 	// a stored branch is kept.
 	await waitFor(() => expect(mocks.patch).toHaveBeenCalledOnce());
@@ -316,7 +316,7 @@ it("names a folder's repository before uploading it, and retries without making 
 
 	expect(await screen.findByText("Could not upload notes.")).toBeInTheDocument();
 	expect(screen.getByText("Could not upload notes: remote hung up")).toBeInTheDocument();
-	expect(mocks.createRepository).toHaveBeenCalledWith("org-1", { name: "notes-app", owner: "acme", description: "Uploaded from Orchestrator" });
+	expect(mocks.createRepository).toHaveBeenCalledWith("org-1", { name: "notes-app", owner: "acme", description: "Uploaded from PullCrew" });
 	await userEvent.click(screen.getByRole("button", { name: "Upload" }));
 
 	expect(await screen.findByText("../notes-app")).toBeInTheDocument();

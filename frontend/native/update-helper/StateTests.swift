@@ -100,21 +100,21 @@ struct StateTests {
         assert(UpdateStage.installing.requiresFreshShipItProbe == false)
 
         // ShipIt path classifier matches the app bundle, Caches/<id>.ShipIt/, and moved $TMPDIR/<id>.ShipIt.<rand>/.
-        let aoApp = "/Applications/Agent Orchestrator.app"
-        let aoBundleID = "dev.agent-orchestrator.desktop"
+        let aoApp = "/Applications/PullCrew.app"
+        let aoBundleID = "dev.pullcrew.desktop"
         assert(isTargetShipItExecutablePath("\(aoApp)/Contents/Frameworks/Squirrel.framework/Resources/ShipIt", appPath: aoApp, bundleID: aoBundleID) == true)
-        assert(isTargetShipItExecutablePath("/Users/test/Library/Caches/\(aoBundleID).ShipIt/update.123/Agent Orchestrator.app/Contents/Frameworks/Squirrel.framework/Resources/ShipIt", appPath: aoApp, bundleID: aoBundleID) == true)
-        assert(isTargetShipItExecutablePath("/private/var/folders/vq/abc/T/\(aoBundleID).ShipIt.yVnjaSCv/Agent Orchestrator.app/Contents/Frameworks/Squirrel.framework/Resources/ShipIt", appPath: aoApp, bundleID: aoBundleID) == true)
+        assert(isTargetShipItExecutablePath("/Users/test/Library/Caches/\(aoBundleID).ShipIt/update.123/PullCrew.app/Contents/Frameworks/Squirrel.framework/Resources/ShipIt", appPath: aoApp, bundleID: aoBundleID) == true)
+        assert(isTargetShipItExecutablePath("/private/var/folders/vq/abc/T/\(aoBundleID).ShipIt.yVnjaSCv/PullCrew.app/Contents/Frameworks/Squirrel.framework/Resources/ShipIt", appPath: aoApp, bundleID: aoBundleID) == true)
         assert(isTargetShipItExecutablePath("/Applications/Other.app/Contents/Frameworks/Squirrel.framework/Resources/ShipIt", appPath: aoApp, bundleID: aoBundleID) == false)
         assert(isTargetShipItExecutablePath("/private/var/folders/vq/abc/T/com.other.app.ShipIt.yVnjaSCv/Other.app/Contents/Frameworks/Squirrel.framework/Resources/ShipIt", appPath: aoApp, bundleID: aoBundleID) == false)
         assert(isTargetShipItExecutablePath("/private/var/folders/vq/abc/T/\(aoBundleID).ShipItOther/ShipIt", appPath: aoApp, bundleID: aoBundleID) == false)
-        assert(isTargetShipItExecutablePath("/private/var/folders/vq/abc/T/\(aoBundleID).ShipIt.yVnjaSCv/Agent Orchestrator.app/Contents/MacOS/Agent Orchestrator", appPath: aoApp, bundleID: aoBundleID) == false)
+        assert(isTargetShipItExecutablePath("/private/var/folders/vq/abc/T/\(aoBundleID).ShipIt.yVnjaSCv/PullCrew.app/Contents/MacOS/PullCrew", appPath: aoApp, bundleID: aoBundleID) == false)
         assert(isTargetShipItExecutablePath("/private/var/folders/vq/abc/T/.ShipIt.yVnjaSCv/ShipIt", appPath: aoApp, bundleID: "") == false)
 
         // Target app classifier matches only the main app binary, never ShipIt or nested helpers.
-        assert(isTargetAppExecutablePath("\(aoApp)/Contents/MacOS/Agent Orchestrator", appPath: aoApp) == true)
+        assert(isTargetAppExecutablePath("\(aoApp)/Contents/MacOS/PullCrew", appPath: aoApp) == true)
         assert(isTargetAppExecutablePath("\(aoApp)/Contents/Frameworks/Squirrel.framework/Resources/ShipIt", appPath: aoApp) == false)
-        assert(isTargetAppExecutablePath("\(aoApp)/Contents/Frameworks/Agent Orchestrator Helper.app/Contents/MacOS/Agent Orchestrator Helper", appPath: aoApp) == false)
+        assert(isTargetAppExecutablePath("\(aoApp)/Contents/Frameworks/PullCrew Helper.app/Contents/MacOS/PullCrew Helper", appPath: aoApp) == false)
         assert(isTargetAppExecutablePath("/Applications/Other.app/Contents/MacOS/Other", appPath: aoApp) == false)
 
         // Lifecycle log scrubber matches lifecycle-log.ts rules (home dir, URLs, credentials, secrets, long quotes, opaque tokens).
@@ -187,7 +187,7 @@ struct StateTests {
         assert(shipFail.stage(now: 14_999, parentAlive: false, completion: nil, failure: nil, shipItActive: false, shipItEvent: .cancelledAppRunning(atMs: 5000), diskBundleVersion: "1.2.2") == .installing)
         assert(shipFail.stage(now: 15_000, parentAlive: false, completion: nil, failure: nil, shipItActive: true, shipItEvent: .cancelledAppRunning(atMs: 5000), diskBundleVersion: "1.2.2") == .installing)
         if case .shipItFailed(let msg) = shipFail.stage(now: 15_000, parentAlive: false, completion: nil, failure: nil, shipItActive: false, shipItEvent: .cancelledAppRunning(atMs: 5000), diskBundleVersion: "1.2.2") {
-            assert(msg.contains("another copy of Orchestrator"))
+            assert(msg.contains("another copy of PullCrew"))
         } else { fatalError("expected shipItFailed") }
         if case .shipItFailed(let msg) = shipFail.stage(now: 15_000, parentAlive: false, completion: nil, failure: nil, shipItActive: false, shipItEvent: .failed(atMs: 5000, reason: "The staged update files could not be copied"), diskBundleVersion: "1.2.2") {
             assert(msg.contains("staged update files"))

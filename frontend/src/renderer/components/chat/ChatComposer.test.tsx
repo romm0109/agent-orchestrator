@@ -1191,7 +1191,7 @@ describe("send keys", () => {
 		expect(onSend.mock.calls[0]?.[4]).toEqual(excerpts.map(upgradeExcerpt));
 	});
 
-	it.each(["/goal pause", "/GOAL pause"])("sends the Orchestrator command %s instead of steering it into the running turn", async (command) => {
+	it.each(["/goal pause", "/GOAL pause"])("sends the PullCrew command %s instead of steering it into the running turn", async (command) => {
 		const onSend = vi.fn().mockResolvedValue(undefined);
 		const onSteer = vi.fn();
 		const skills = [{ name: "goal", displayName: "goal", description: "Set a goal", source: "AO" }];
@@ -1204,7 +1204,7 @@ describe("send keys", () => {
 		expect(onSend.mock.calls[0]?.[0]).toBe(command);
 	});
 
-	it("still steers an Orchestrator command that only runs bare, such as /compact with text after it", async () => {
+	it("still steers a PullCrew command that only runs bare, such as /compact with text after it", async () => {
 		const onSend = vi.fn().mockResolvedValue(undefined);
 		const onSteer = vi.fn().mockResolvedValue(undefined);
 		render(<ChatComposer onSend={onSend} onSteer={onSteer} onCompact={vi.fn()} canSteer willQueue draftSessionId="composer-bare-command-steers" />);
@@ -2794,7 +2794,7 @@ describe("slash commands", () => {
 		expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
 		await userEvent.keyboard("{Enter}{Enter}");
 
-		expect(onSend).toHaveBeenCalledWith("Start Orchestrator's built-in review of this session's pull request.");
+		expect(onSend).toHaveBeenCalledWith("Start PullCrew's built-in review of this session's pull request.");
 	});
 
 	it("sends a skill chip as its plain slash command", async () => {

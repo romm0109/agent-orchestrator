@@ -103,12 +103,12 @@ describe("archived session retention", () => {
 	});
 });
 
-describe("Orchestrator attribution beta switch", () => {
+describe("PullCrew attribution beta switch", () => {
 	it("only appears in Developer Mode", () => {
 		settingsMock.mockReturnValue(settings({}));
 		useUiStore.setState({ developerMode: false });
 		renderSection();
-		expect(screen.queryByRole("switch", { name: "Orchestrator attribution (beta)" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("switch", { name: "PullCrew attribution (beta)" })).not.toBeInTheDocument();
 	});
 
 	it("reflects the daemon setting and saves a change to it", async () => {
@@ -116,7 +116,7 @@ describe("Orchestrator attribution beta switch", () => {
 		settingsMock.mockReturnValue(settings({ commitAttribution: false }));
 		useUiStore.setState({ developerMode: true });
 		renderSection();
-		const toggle = screen.getByRole("switch", { name: "Orchestrator attribution (beta)" });
+		const toggle = screen.getByRole("switch", { name: "PullCrew attribution (beta)" });
 		expect(toggle).not.toBeChecked();
 		await userEvent.click(toggle);
 		expect(updateCommitAttributionMock).toHaveBeenCalledWith(true);

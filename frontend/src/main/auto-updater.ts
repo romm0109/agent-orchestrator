@@ -320,7 +320,7 @@ function requiredFreeBytesToStage(archiveBytes: number | undefined): number {
   return Math.min(STAGE_FREE_BYTES_CAP, Math.max(STAGE_FREE_BYTES_FLOOR, derived));
 }
 // Short user-facing lines; the raw ditto/pkzip/codesign detail is logged, not shown.
-const STAGE_STALL_MESSAGE = "Couldn't finish preparing the update. Orchestrator stayed open. Relaunch Orchestrator to try again.";
+const STAGE_STALL_MESSAGE = "Couldn't finish preparing the update. PullCrew stayed open. Relaunch PullCrew to try again.";
 const STAGE_DISK_MESSAGE = "Not enough disk space to install the update. Free up space, then try again.";
 let nativePreparationBlocked: Error | undefined;
 // A stage refused by the disk preflight. Unlike a stall nothing reached
@@ -607,7 +607,7 @@ function nativeStagingWasLost(): boolean {
 function discardLostNativeStaging(): boolean {
   if (!nativeStagingWasLost()) return false;
   recordUpdateDiagnostic("native-staging-lost", { version: stagedVersion });
-  const failure = new Error("The staged update files are missing. Orchestrator is checking for a fresh update. Confirm installation again when it is ready.");
+  const failure = new Error("The staged update files are missing. PullCrew is checking for a fresh update. Confirm installation again when it is ready.");
   const restartWasRequested = updateRestartRequested;
   discardStagedBuild();
   updateRestartRequested = false;
@@ -1389,7 +1389,7 @@ function unavailableChannelStatus(version?: string): UpdateStatus {
       semver.lt(version, app.getVersion())) {
     return {
       state: "unsupported",
-      message: "This channel's latest release is older than the installed build. Orchestrator will switch when a newer release is available.",
+      message: "This channel's latest release is older than the installed build. PullCrew will switch when a newer release is available.",
     };
   }
   return { state: "not-available" };
@@ -2621,11 +2621,11 @@ function wireUpdaterEvents(): void {
           message:
             exhausted
               ? "Couldn't install the update — the copy failed verification twice. " +
-                "Orchestrator has discarded the download and stopped retrying on its own. Check " +
+                "PullCrew has discarded the download and stopped retrying on its own. Check " +
                 "for updates again to start a fresh one, or download the latest build " +
                 "manually and install it over this one."
               : "Couldn't install the update — the downloaded copy failed verification. " +
-                "Orchestrator will prepare it again on the next check.",
+                "PullCrew will prepare it again on the next check.",
         }),
       );
       return;
@@ -3313,7 +3313,7 @@ export async function setMacDifferentialUpdates(
 // with nothing yet installed in /Applications.
 export function getMacInstallBlocker(): string | undefined {
   if (process.platform !== "darwin") return undefined;
-  // .../Agent Orchestrator.app/Contents/MacOS/<binary> -> the .app bundle root
+  // .../PullCrew.app/Contents/MacOS/<binary> -> the .app bundle root
   const bundle = path.resolve(process.execPath, "..", "..", "..");
   // Everything below assumes that shape. Under `npm start`, and in tests,
   // execPath is a bare node/electron binary and this resolves to some unrelated
@@ -3322,9 +3322,9 @@ export function getMacInstallBlocker(): string | undefined {
   if (!bundle.endsWith(".app")) return undefined;
   if (bundle.includes("/AppTranslocation/")) {
     return (
-      "macOS is running Orchestrator from a temporary read-only location " +
+      "macOS is running PullCrew from a temporary read-only location " +
       "because it was opened straight from where it was downloaded. Quit the app, " +
-      "move Orchestrator into /Applications, reopen it from there, and " +
+      "move PullCrew into /Applications, reopen it from there, and " +
       "then restart to update."
     );
   }
@@ -3337,9 +3337,9 @@ export function getMacInstallBlocker(): string | undefined {
     // Deliberately does NOT say "move it to /Applications": the app may already
     // be there, and telling someone to do what they have done reads as a bug.
     return (
-      "The update can't be installed because Orchestrator's location isn't " +
+      "The update can't be installed because PullCrew's location isn't " +
       `writable: ${path.dirname(bundle)}. Fix that folder's permissions, or move ` +
-      "Orchestrator somewhere you can write to, reopen it, and then " +
+      "PullCrew somewhere you can write to, reopen it, and then " +
       "restart to update."
     );
   }
@@ -3454,7 +3454,7 @@ export async function quitAndInstallUpdate(confirmedVersion?: string): Promise<U
   }
   if (discardLostNativeStaging()) {
     if (escalationStateDir) void runAutomaticUpdateCheck(escalationStateDir);
-    throw new Error("The staged update files are missing. Orchestrator is checking for a fresh update. Confirm installation again when it is ready.");
+    throw new Error("The staged update files are missing. PullCrew is checking for a fresh update. Confirm installation again when it is ready.");
   }
   if (macRestartPreparation) return macRestartPreparation;
   let confirmation: UpdateInstallResult;
@@ -3520,7 +3520,7 @@ export async function quitAndInstallUpdate(confirmedVersion?: string): Promise<U
       assertInstallActive();
       recordUpdateDiagnostic("quit-and-install", { version });
       autoUpdater.quitAndInstall(false, true);
-      if (!updateRestartRequested) throw nativePreparationError ?? new Error("The installer could not restart Orchestrator.");
+      if (!updateRestartRequested) throw nativePreparationError ?? new Error("The installer could not restart PullCrew.");
     } catch (err) {
       if (installAbandoned) {
         await progress?.fail(userFacingUpdateError(err, "install")).catch(() => undefined);

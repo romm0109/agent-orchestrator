@@ -423,7 +423,7 @@ export function CloudSessionScreen({ sessionId, orgId: routeOrgId, justMade = fa
 	}, [chosenEffort, chosenModel, interfaceSwitch, switchTo]);
 	// Work in flight is finished or stopped first, as the person chooses.
 	const askSwitchPolicy = useCallback(() => {
-		Alert.alert(`Switch to ${interfaceModeName(switchTo)}?`, "Keep the same Orchestrator session, worktree, and native agent conversation.", [
+		Alert.alert(`Switch to ${interfaceModeName(switchTo)}?`, "Keep the same PullCrew session, worktree, and native agent conversation.", [
 			{ text: `Keep ${interfaceModeName(switchTarget)}`, style: "cancel" },
 			{ text: "Finish, then switch", onPress: () => void startSwitch("drain", false) },
 			{ text: "Stop and switch", style: "destructive", onPress: () => void startSwitch("interrupt") },

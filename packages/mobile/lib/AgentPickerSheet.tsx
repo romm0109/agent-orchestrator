@@ -70,7 +70,7 @@ export function AgentPickerSheet({
 			}}
 			refreshing={refreshing}
 			onRefresh={onRefresh}
-			empty="No agents reported. Check that Orchestrator is running on your computer, then pull down to refresh."
+			empty="No agents reported. Check that PullCrew is running on your computer, then pull down to refresh."
 		/>
 	);
 }

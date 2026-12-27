@@ -87,7 +87,7 @@ func newRoutineCommandFor(ctx *commandContext, path, noun, short, long string) *
 	add.Flags().StringVar(&schedule, "schedule", "", "5-field cron schedule in local time, such as \"0 9 * * *\"")
 	add.Flags().StringVar(&runAs, "run-as", string(domain.RoutineRunAsWorker), "Who runs it: worker (a hidden worker in a fresh checkout reports the result) or orchestrator (the orchestrator does it in its own turn)")
 	// --catch-up is deprecated and ignored, but still accepted so older scripts and agents keep working.
-	add.Flags().StringVar(&catchUp, "catch-up", "", "Deprecated and ignored: a run missed while Orchestrator was off always runs once when it is back, marked late")
+	add.Flags().StringVar(&catchUp, "catch-up", "", "Deprecated and ignored: a run missed while PullCrew was off always runs once when it is back, marked late")
 	add.Flags().BoolVar(&onlyIfChanged, "only-if-changed", false, "Skip a run when nothing in the project changed since the last one (by default every run happens)")
 	add.Flags().BoolVar(&deliversDigest, "delivers-digest", false, "For a brief: first show the user their waiting background updates, then run")
 	ctx.bindJSON(add, &addJSON)

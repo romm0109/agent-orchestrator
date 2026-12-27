@@ -75,7 +75,7 @@ it("signs a signed-out saved account in again in its own folder", async () => {
 	await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("This account is b@example.com. Sign in again with that login."));
 });
 
-it("names Windows Developer Mode, not Orchestrator's, when Windows refused an account folder's links", async () => {
+it("names Windows Developer Mode, not PullCrew's, when Windows refused an account folder's links", async () => {
 	postMock.mockImplementation(() => Promise.resolve({ error: { code: "AGENT_ACCOUNT_UNSHARED", message: "server text", details: { windowsDeveloperMode: true } } }));
 	const user = userEvent.setup();
 	renderPanel();

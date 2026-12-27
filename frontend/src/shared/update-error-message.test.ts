@@ -160,7 +160,7 @@ describe("userFacingUpdateError", () => {
 	});
 
 	it("keeps a clean first line of a dump it does not recognize", () => {
-		const err = new Error("Error: Something odd\n    at Object.<anonymous> (/Applications/Agent Orchestrator.app/Contents/Resources/app.asar/main.js:1:1)");
+		const err = new Error("Error: Something odd\n    at Object.<anonymous> (/Applications/PullCrew.app/Contents/Resources/app.asar/main.js:1:1)");
 
 		expect(userFacingUpdateError(err, "download")).toBe("Download failed — Something odd");
 	});
@@ -176,7 +176,7 @@ describe("userFacingUpdateError", () => {
 	it("explains a Windows signature rejection instead of asking for a retry", () => {
 		const err = Object.assign(
 			new Error(
-				`New version 2.0.0 is not signed by the application owner: publisherNames: Agent Orchestrator, raw info: {\n${'  "Status": 1,\n'.repeat(80)}}`,
+				`New version 2.0.0 is not signed by the application owner: publisherNames: PullCrew, raw info: {\n${'  "Status": 1,\n'.repeat(80)}}`,
 			),
 			{ code: "ERR_UPDATER_INVALID_SIGNATURE" },
 		);

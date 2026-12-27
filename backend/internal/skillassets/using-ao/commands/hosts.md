@@ -70,7 +70,7 @@ non-root user with `sudo`. No inbound ports.
    step 2 command without `ssh USER@HOST` to run in their own SSH session, then
    continue at step 3.
 
-2. Install Orchestrator and its service. With no terminal the installer skips sign-in and
+2. Install PullCrew and its service. With no terminal the installer skips sign-in and
    prints pairing details; do not repeat its `Pairing code:` line. `pipefail` makes
    a failed download exit non-zero:
 
@@ -107,7 +107,7 @@ non-root user with `sudo`. No inbound ports.
 
 7. Make the VM ready for work. Run each check over SSH and fix what it reports:
    - `~/.local/bin/ao agent ls --refresh` must show the user's coding agent
-     `installed` (or `built in`, for an agent that ships with Orchestrator) and
+     `installed` (or `built in`, for an agent that ships with PullCrew) and
      `authorized`. `configured (unverified)` is also enough: a sign-in is saved,
      and the first task confirms it. You cannot install or sign in to an agent for
      them: ask them to open **Settings → Agents** in the desktop app, select
@@ -127,7 +127,7 @@ while its window is open.
 
 | Symptom | Fix |
 |---|---|
-| Not listed on the user's desktop | The Orchestrator window must be open and signed in to the same account. On the host, `ao remote` shows `Fixed address`. |
+| Not listed on the user's desktop | The PullCrew window must be open and signed in to the same account. On the host, `ao remote` shows `Fixed address`. |
 | `login` says to run `remote on` | `login` only signs in. Run `ao remote on` to add this machine to the account. |
 | Listed but does not connect, on a desktop that paired by hand earlier | The host's password changed since. The user removes the host in **Settings → Remote hosts**; it comes back with the account's credential within 30 seconds. |
 | Link expired | Run `ao remote on` again. |

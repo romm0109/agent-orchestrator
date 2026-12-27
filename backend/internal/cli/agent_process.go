@@ -73,10 +73,10 @@ func newAgentProcessSuperviseCommand(ctx *commandContext) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&sessionID, "session", "", "Orchestrator-managed session id")
-	cmd.Flags().StringVar(&reviewID, "review", "", "Orchestrator review id")
-	cmd.Flags().StringVar(&activityReviewID, "activity-review", "", "Orchestrator review id to receive process activity")
-	cmd.Flags().StringVar(&launchID, "launch", "", "Orchestrator process launch id")
+	cmd.Flags().StringVar(&sessionID, "session", "", "PullCrew-managed session id")
+	cmd.Flags().StringVar(&reviewID, "review", "", "PullCrew review id")
+	cmd.Flags().StringVar(&activityReviewID, "activity-review", "", "PullCrew review id to receive process activity")
+	cmd.Flags().StringVar(&launchID, "launch", "", "PullCrew process launch id")
 	return cmd
 }
 

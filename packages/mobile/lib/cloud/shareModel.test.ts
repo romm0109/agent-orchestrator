@@ -166,9 +166,9 @@ describe("New team…", () => {
 	});
 
 	it("says who gets access only once they sign in", () => {
-		expect(teamPendingText(["a@x.io"])).toBe("a@x.io gets access after signing in to Orchestrator with that email.");
-		expect(teamPendingText(["a@x.io", "b@x.io"])).toBe("a@x.io and b@x.io get access after signing in to Orchestrator with those emails.");
-		expect(teamPendingText(["a", "b", "c", "d"])).toBe("a, b and 2 more get access after signing in to Orchestrator with those emails.");
+		expect(teamPendingText(["a@x.io"])).toBe("a@x.io gets access after signing in to Orchestrator Cloud with that email.");
+		expect(teamPendingText(["a@x.io", "b@x.io"])).toBe("a@x.io and b@x.io get access after signing in to Orchestrator Cloud with those emails.");
+		expect(teamPendingText(["a", "b", "c", "d"])).toBe("a, b and 2 more get access after signing in to Orchestrator Cloud with those emails.");
 		expect(teamPendingText([])).toBe("");
 	});
 

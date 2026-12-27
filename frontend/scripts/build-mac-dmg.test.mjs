@@ -67,7 +67,7 @@ describe("install window layout", () => {
 
 	it("passes the layout to electron-builder", () => {
 		expect(macDmgLayout()).toMatchObject({
-			title: "Orchestrator",
+			title: "PullCrew",
 			background: BACKGROUND_IMAGE,
 			iconSize: DMG_LAYOUT.iconSize,
 			contents: [
@@ -238,7 +238,7 @@ describe("buildMacDmg", () => {
 	afterEach(() => rmSync(work, { recursive: true, force: true }));
 
 	it("wraps the given .app without signing it, the dmg, or writing a blockmap", async () => {
-		const output = path.join(work, "out", "Orchestrator-darwin-arm64.dmg");
+		const output = path.join(work, "out", "PullCrew-darwin-arm64.dmg");
 		buildForge.mockResolvedValue([output]);
 		expect(await buildMacDmg({ app, arch: "arm64", output }, { buildForge })).toBe(output);
 
@@ -247,14 +247,14 @@ describe("buildMacDmg", () => {
 		expect(options.mac).toEqual(["dmg:arm64"]);
 		expect(options.config.publish).toBeNull();
 		expect(options.config.mac.identity).toBeNull();
-		expect(options.config.productName).toBe("Agent Orchestrator");
+		expect(options.config.productName).toBe("PullCrew");
 		expect(options.config.directories.output).toBe(path.dirname(output));
 		expect(options.config.dmg).toMatchObject({
 			...macDmgLayout(),
 			sign: false,
 			writeUpdateInfo: false,
 			// The conductor's published asset name (ao-releases#50).
-			artifactName: "Orchestrator-darwin-arm64.dmg",
+			artifactName: "PullCrew-darwin-arm64.dmg",
 		});
 	});
 
@@ -267,7 +267,7 @@ describe("buildMacDmg", () => {
 
 	it.each([
 		[{ app: "", arch: "arm64", output: "x.dmg" }, /required/],
-		[{ app: "/tmp/Other.app", arch: "arm64", output: "x.dmg" }, /must be a Agent Orchestrator.app bundle/],
+		[{ app: "/tmp/Other.app", arch: "arm64", output: "x.dmg" }, /must be a PullCrew.app bundle/],
 		[{ arch: "universal", output: "x.dmg" }, /unsupported --arch/],
 		[{ arch: "arm64", output: "x.zip" }, /must end in .dmg/],
 	])("rejects bad arguments %#", async (args, error) => {
@@ -282,7 +282,7 @@ describe("buildMacDmg", () => {
 	});
 
 	it("retries transient hdiutil detach resource-busy errors and fails fast on other errors", async () => {
-		const output = path.join(work, "out", "Orchestrator-darwin-x64.dmg");
+		const output = path.join(work, "out", "PullCrew-darwin-x64.dmg");
 		const delays = [];
 		buildForge
 			.mockRejectedValueOnce(new Error('dmgbuild.core.DMGError: Unable to detach device cleanly: hdiutil: couldn\'t eject "disk2" - Resource busy'))

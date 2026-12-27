@@ -71,7 +71,7 @@ function PullRequestsTabs({ rows, onOpen }: { rows: readonly PullRequestListRow[
 							className="flex-1 justify-center px-3 pb-empty-offset-y"
 							data-pull-requests-empty=""
 							description={t("pullRequests.emptyState.description")}
-							scene="pullRequests"
+							drawing
 							size="panel"
 							title={t("pullRequests.emptyState.title")}
 						/>

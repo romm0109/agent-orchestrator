@@ -2,16 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Capture buildForge's args without pulling in electron-builder's real machinery.
 const buildForge = vi.fn<(forge: { dir: string }, options: any) => Promise<string[]>>(async () => [
-	"/out/make/Agent Orchestrator Setup.exe",
+	"/out/make/PullCrew Setup.exe",
 ]);
 vi.mock("app-builder-lib", () => ({ buildForge }));
 
 import MakerNSIS from "./maker-nsis";
 
 const makeOptions = {
-	dir: "/tmp/app/Agent Orchestrator-win32-x64",
+	dir: "/tmp/app/PullCrew-win32-x64",
 	makeDir: "/tmp/app/make",
-	appName: "Agent Orchestrator",
+	appName: "PullCrew",
 	targetPlatform: "win32" as const,
 	targetArch: "x64" as const,
 	forgeConfig: {} as never,
@@ -27,20 +27,20 @@ describe("MakerNSIS", () => {
 	});
 
 	it("builds an nsis target for the requested arch and forwards config", async () => {
-		const maker = new MakerNSIS({ appId: "dev.agent-orchestrator.desktop", icon: "assets/icon.ico" }, ["win32"]);
+		const maker = new MakerNSIS({ appId: "dev.pullcrew.desktop", icon: "assets/icon.ico" }, ["win32"]);
 		// Forge resolves the (possibly arch-dependent) config before make().
 		await maker.prepareConfig(makeOptions.targetArch);
 		const artifacts = await maker.make(makeOptions);
 
-		expect(artifacts).toEqual(["/out/make/Agent Orchestrator Setup.exe"]);
+		expect(artifacts).toEqual(["/out/make/PullCrew Setup.exe"]);
 		const [forgeOptions, options] = buildForge.mock.calls[0];
 		expect(forgeOptions).toEqual({ dir: makeOptions.dir });
 		expect(options.win).toEqual(["nsis:x64"]);
 		// electron-builder must not try to publish; the workflow does that.
 		expect(options.config.publish).toBeNull();
-		expect(options.config.appId).toBe("dev.agent-orchestrator.desktop");
+		expect(options.config.appId).toBe("dev.pullcrew.desktop");
 		// productName falls back to appName when not set on the maker config.
-		expect(options.config.productName).toBe("Agent Orchestrator");
+		expect(options.config.productName).toBe("PullCrew");
 		expect(options.config.win).toEqual({ icon: "assets/icon.ico" });
 		// A real installer: not Squirrel's silent one-click per-user drop.
 		expect(options.config.nsis.oneClick).toBe(false);
@@ -48,29 +48,29 @@ describe("MakerNSIS", () => {
 	});
 
 	it("keeps the x64 installer name unchanged", async () => {
-		const maker = new MakerNSIS({ appId: "dev.agent-orchestrator.desktop" }, ["win32"]);
+		const maker = new MakerNSIS({ appId: "dev.pullcrew.desktop" }, ["win32"]);
 		await maker.prepareConfig("x64");
 		await maker.make(makeOptions);
 
 		const [, options] = buildForge.mock.calls.at(-1)!;
 		expect(options.win).toEqual(["nsis:x64"]);
-		expect(options.config.nsis.artifactName).toBe("Agent Orchestrator Setup ${version}.${ext}");
+		expect(options.config.nsis.artifactName).toBe("PullCrew Setup ${version}.${ext}");
 	});
 
 	it("targets nsis:arm64 and suffixes the ARM64 installer name", async () => {
-		const maker = new MakerNSIS({ appId: "dev.agent-orchestrator.desktop" }, ["win32"]);
+		const maker = new MakerNSIS({ appId: "dev.pullcrew.desktop" }, ["win32"]);
 		await maker.prepareConfig("arm64");
 		await maker.make({ ...makeOptions, targetArch: "arm64" });
 
 		const [, options] = buildForge.mock.calls.at(-1)!;
 		expect(options.win).toEqual(["nsis:arm64"]);
 		// The shared Windows latest.yml selects by file name, so arm64 must be in it.
-		expect(options.config.nsis.artifactName).toBe("Agent Orchestrator Setup ${version}-arm64.${ext}");
+		expect(options.config.nsis.artifactName).toBe("PullCrew Setup ${version}-arm64.${ext}");
 	});
 
 	it("forwards executableName so the Start menu shortcut targets the real binary (#2414)", async () => {
 		const maker = new MakerNSIS(
-			{ appId: "dev.agent-orchestrator.desktop", executableName: "agent-orchestrator", icon: "assets/icon.ico" },
+			{ appId: "dev.pullcrew.desktop", executableName: "agent-orchestrator", icon: "assets/icon.ico" },
 			["win32"],
 		);
 		await maker.prepareConfig(makeOptions.targetArch);
@@ -80,7 +80,7 @@ describe("MakerNSIS", () => {
 		// electron-builder derives the exe name — and thus the shortcut's TargetPath
 		// and icon — from win.executableName, falling back to productName otherwise.
 		// It must match Forge's packaged "agent-orchestrator.exe", not the
-		// "Agent Orchestrator.exe" it would infer from productName.
+		// "PullCrew.exe" it would infer from productName.
 		expect(options.config.win.executableName).toBe("agent-orchestrator");
 		expect(options.config.win.icon).toBe("assets/icon.ico");
 	});

@@ -143,7 +143,7 @@ func actionSummary(action string) string {
 	case actionPullRequestCreated:
 		return "Created a pull request"
 	default:
-		return "Orchestrator action"
+		return "PullCrew action"
 	}
 }
 

@@ -54,7 +54,7 @@ func (r *Reviewer) ReviewCapabilitySupport() ports.ReviewerCapabilitySupport {
 		Commands:    supported,
 		LiveTesting: supported,
 		Web:         supported,
-		MCP:         ports.ReviewerCapabilityStatus{Reason: "OpenCode names connected tools after each server, so Orchestrator can't allow them as a group."},
+		MCP:         ports.ReviewerCapabilityStatus{Reason: "OpenCode names connected tools after each server, so PullCrew can't allow them as a group."},
 	}
 }
 

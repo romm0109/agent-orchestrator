@@ -203,7 +203,7 @@ func TestServeClearRemovesOnlyARouteItOwns(t *testing.T) {
 		owned   int
 		cleared bool
 	}{
-		{"recorded as Orchestrator's", dead, true},
+		{"recorded as PullCrew's", dead, true},
 		{"another app's stopped target", 3011, false},
 		{"ownership unknown", 0, false},
 	} {

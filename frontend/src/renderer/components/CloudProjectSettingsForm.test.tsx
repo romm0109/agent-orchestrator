@@ -521,9 +521,9 @@ describe("Cloud project settings", () => {
 		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", { config: { workersRequestReview: true } }));
 	});
 
-	it("turns off naming Orchestrator a commit co-author through the settings patch", async () => {
+	it("turns off naming PullCrew a commit co-author through the settings patch", async () => {
 		mount("general");
-		const toggle = await screen.findByRole("switch", { name: "Add Orchestrator as a commit co-author" });
+		const toggle = await screen.findByRole("switch", { name: "Add PullCrew as a commit co-author" });
 		expect(toggle).toBeChecked();
 		// The page is read by admins too, for every session's commits: it promises nothing about who "you" are.
 		expect(screen.getByText("When enabled, commits the agents make in this project list the Orchestrator GitHub App as a co-author. The commit author does not change.")).toBeInTheDocument();
@@ -536,7 +536,7 @@ describe("Cloud project settings", () => {
 		mocks.patch.mockRejectedValueOnce(new CloudCpError("unsupported or null config.coAuthorCommits", { status: 422, code: "validation_error" }));
 		useUiStore.setState({ globalToast: null, globalToasts: [] });
 		mount("general");
-		const toggle = await screen.findByRole("switch", { name: "Add Orchestrator as a commit co-author" });
+		const toggle = await screen.findByRole("switch", { name: "Add PullCrew as a commit co-author" });
 		await userEvent.click(toggle);
 		await waitFor(() => expect(useUiStore.getState().globalToast).toMatchObject({
 			title: "This Orchestrator Cloud server does not support the co-author setting yet, so it stays on.", tone: "error",
@@ -601,7 +601,7 @@ describe("Cloud project settings", () => {
 		useUiStore.setState({ globalToast: null, globalToasts: [] });
 		const onSaveState = vi.fn();
 		mount("general", onSaveState);
-		const toggle = await screen.findByRole("switch", { name: "Add Orchestrator as a commit co-author" });
+		const toggle = await screen.findByRole("switch", { name: "Add PullCrew as a commit co-author" });
 		await userEvent.click(toggle);
 		await waitFor(() => expect(onSaveState).toHaveBeenLastCalledWith(expect.objectContaining({ phase: "failed", error: failure.message })));
 		expect(toggle).not.toBeChecked();
@@ -756,47 +756,47 @@ describe("Cloud project orchestrator placement", () => {
 		mount("general");
 		expect(await screen.findByText("Coder template")).toBeInTheDocument();
 		await waitFor(() => expect(mocks.me).toHaveBeenCalled());
-		expect(screen.queryByRole("button", { name: "Orchestrator runs on" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "PullCrew runs on" })).not.toBeInTheDocument();
 	});
 
 	it("defaults to the instant VM and keeps the orchestrator on Coder through the settings patch", async () => {
 		withOrchestratorChoice();
 		const view = mount("general");
-		const placement = await screen.findByRole("button", { name: "Orchestrator runs on" });
+		const placement = await screen.findByRole("button", { name: "PullCrew runs on" });
 		expect(placement).toHaveTextContent("Orchestrator VM (default)");
 		expect(screen.getByText("Workers run on Coder either way. Applies to the next orchestrator you start.")).toBeInTheDocument();
-		await choose("Orchestrator runs on", "Coder");
+		await choose("PullCrew runs on", "Coder");
 		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", { config: { orchestratorSandboxProvider: "coder" } }));
 		expect(mocks.patch).toHaveBeenCalledTimes(1);
-		await waitFor(() => expect(screen.getByRole("button", { name: "Orchestrator runs on" })).toHaveTextContent("Coder"));
+		await waitFor(() => expect(screen.getByRole("button", { name: "PullCrew runs on" })).toHaveTextContent("Coder"));
 		expect(project.config.orchestratorSandboxProvider).toBe("coder");
 		// The project's other settings are left alone.
 		expect(project.config.coder).toEqual({ templateId: "preserve" });
 		view.unmount();
 		mount("general");
-		expect(await screen.findByRole("button", { name: "Orchestrator runs on" })).toHaveTextContent("Coder");
+		expect(await screen.findByRole("button", { name: "PullCrew runs on" })).toHaveTextContent("Coder");
 	});
 
 	it("moves a saved Coder orchestrator back to the instant VM, and sends nothing for the current choice", async () => {
 		withOrchestratorChoice();
 		project.config.orchestratorSandboxProvider = "coder";
 		mount("general");
-		expect(await screen.findByRole("button", { name: "Orchestrator runs on" })).toHaveTextContent("Coder");
-		await choose("Orchestrator runs on", "Coder");
+		expect(await screen.findByRole("button", { name: "PullCrew runs on" })).toHaveTextContent("Coder");
+		await choose("PullCrew runs on", "Coder");
 		expect(mocks.patch).not.toHaveBeenCalled();
-		await choose("Orchestrator runs on", "Orchestrator VM (default)");
+		await choose("PullCrew runs on", "Orchestrator VM (default)");
 		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", { config: { orchestratorSandboxProvider: "freestyle" } }));
-		await waitFor(() => expect(screen.getByRole("button", { name: "Orchestrator runs on" })).toHaveTextContent("Orchestrator VM (default)"));
+		await waitFor(() => expect(screen.getByRole("button", { name: "PullCrew runs on" })).toHaveTextContent("Orchestrator VM (default)"));
 	});
 
 	it("keeps the saved choice and says why when the control plane refuses it", async () => {
 		withOrchestratorChoice();
 		mocks.patch.mockRejectedValueOnce(new CloudCpError("Your organization is not enabled to run orchestrators on Coder.", { status: 422, code: "provider_unavailable" }));
 		mount("general");
-		await screen.findByRole("button", { name: "Orchestrator runs on" });
-		await choose("Orchestrator runs on", "Coder");
+		await screen.findByRole("button", { name: "PullCrew runs on" });
+		await choose("PullCrew runs on", "Coder");
 		expect(await screen.findByRole("alert")).toHaveTextContent("Your organization is not enabled to run orchestrators on Coder.");
-		expect(screen.getByRole("button", { name: "Orchestrator runs on" })).toHaveTextContent("Orchestrator VM (default)");
+		expect(screen.getByRole("button", { name: "PullCrew runs on" })).toHaveTextContent("Orchestrator VM (default)");
 		expect(project.config.orchestratorSandboxProvider).toBeUndefined();
 	});
 
@@ -807,7 +807,7 @@ describe("Cloud project orchestrator placement", () => {
 		expect(await screen.findByRole("button", { name: "Edit Project name" })).toBeInTheDocument();
 		await waitFor(() => expect(mocks.me).toHaveBeenCalled());
 		expect(screen.queryByText("Coder template")).not.toBeInTheDocument();
-		expect(screen.queryByRole("button", { name: "Orchestrator runs on" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "PullCrew runs on" })).not.toBeInTheDocument();
 	});
 });
 

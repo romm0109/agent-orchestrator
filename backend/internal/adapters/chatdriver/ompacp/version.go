@@ -29,12 +29,12 @@ func versionProbe(ctx context.Context, bin string) error {
 func validateVersionOutput(output string) error {
 	installed, ok := parseVersion(output)
 	if !ok {
-		return errors.Errorf("unrecognized OMP version %q (Orchestrator requires %s or newer)",
+		return errors.Errorf("unrecognized OMP version %q (PullCrew requires %s or newer)",
 			strings.TrimSpace(output), minimumOMPVersion)
 	}
 	minimum, _ := parseVersion(minimumOMPVersion)
 	if installed.less(minimum) {
-		return errors.Errorf("OMP %s is older than Orchestrator's tested minimum %s",
+		return errors.Errorf("OMP %s is older than PullCrew's tested minimum %s",
 			installed, minimumOMPVersion)
 	}
 	return nil

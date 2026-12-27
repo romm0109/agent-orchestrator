@@ -37,7 +37,7 @@ export function switchNotice(transition: SessionInterfaceTransition | undefined)
 	if (transition.phase !== "failed" && transition.phase !== "recovery_required") return undefined;
 	const recovered = transition.phase === "recovery_required" && transition.errorCode === "DAEMON_RESTARTED";
 	const text = transition.errorDetail
-		|| (recovered ? "Orchestrator restored the session in its last committed interface."
+		|| (recovered ? "PullCrew restored the session in its last committed interface."
 			: transition.phase === "recovery_required" ? "The interface switch needs recovery before more work is sent."
 				: "The interface switch failed; the current interface remains available.");
 	return { text, recovered };

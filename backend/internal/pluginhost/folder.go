@@ -235,17 +235,17 @@ func parseManifest(folder Folder) (Manifest, []Problem) {
 	}
 	for _, name := range m.Uses.Events {
 		if _, ok := Event(name); !ok {
-			add("this version of Orchestrator has no event %q", name)
+			add("this version of PullCrew has no event %q", name)
 		}
 	}
 	for _, name := range m.Uses.Actions {
 		if _, ok := Action(name); !ok {
-			add("this version of Orchestrator has no action %q", name)
+			add("this version of PullCrew has no action %q", name)
 		}
 	}
 	for _, name := range m.Uses.UI {
 		if _, ok := Place(name); !ok {
-			add("this version of Orchestrator has no place %q", name)
+			add("this version of PullCrew has no place %q", name)
 		}
 	}
 	return m, problems
@@ -255,12 +255,12 @@ func parseManifest(folder Folder) (Manifest, []Problem) {
 // appVersion is empty in a development build, which runs every plugin.
 func (m Manifest) NeedsNewerApp(appVersion string) string {
 	if m.API > APIVersion {
-		return fmt.Sprintf("needs plugin API %d; this version of Orchestrator has %d", m.API, APIVersion)
+		return fmt.Sprintf("needs plugin API %d; this version of PullCrew has %d", m.API, APIVersion)
 	}
 	need, ok := parseVersion(m.MinAppVersion)
 	have, known := parseVersion(appVersion)
 	if ok && known && slices.Compare(have[:], need[:]) < 0 {
-		return "needs Orchestrator " + m.MinAppVersion + " or newer"
+		return "needs PullCrew " + m.MinAppVersion + " or newer"
 	}
 	return ""
 }

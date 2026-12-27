@@ -154,7 +154,7 @@ func TestAddRepoOwnsAV1WorkspaceRootInPlace(t *testing.T) {
 	if len(p.WorkspaceRepos) != 2 || p.WorkspaceRepos[0].Origin != "scan" || p.WorkspaceRepos[1].Origin != "added" {
 		t.Fatalf("repos = %+v, want api (scan) and landing (added)", p.WorkspaceRepos)
 	}
-	if log := gitIn(t, parent, "log", "-1", "--format=%s"); strings.TrimSpace(log) != "chore: configure Orchestrator workspace ignores" {
+	if log := gitIn(t, parent, "log", "-1", "--format=%s"); strings.TrimSpace(log) != "chore: configure PullCrew workspace ignores" {
 		t.Fatalf("last root commit = %q", log)
 	}
 

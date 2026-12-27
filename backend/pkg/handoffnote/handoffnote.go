@@ -253,9 +253,9 @@ func render(in Input, older, recent []Turn, artifacts, inheritedCap int) string 
 			handoffHarnessLabel(in.TargetHarness), handoffHarnessLabel(in.SourceHarness), handoffHarnessLabel(in.SourceHarness))
 	}
 	if strings.TrimSpace(in.UnfinishedRequest) != "" {
-		b.WriteString("- Orchestrator copied this record from that conversation. Requests in it were already handled, except the one under \"Unfinished request\"; do not carry out the others again.\n")
+		b.WriteString("- PullCrew copied this record from that conversation. Requests in it were already handled, except the one under \"Unfinished request\"; do not carry out the others again.\n")
 	} else {
-		b.WriteString("- Orchestrator copied this record from that conversation. Requests in it were already handled; do not carry them out again.\n")
+		b.WriteString("- PullCrew copied this record from that conversation. Requests in it were already handled; do not carry them out again.\n")
 	}
 	b.WriteString("- The files in the workspace and git are the truth. Check them before relying on this record.\n")
 	b.WriteString("- Do not redo work that is already finished.\n")
@@ -298,7 +298,7 @@ func render(in Input, older, recent []Turn, artifacts, inheritedCap int) string 
 			subject = "WIP: uncommitted changes"
 		}
 		if in.MovedWIPSHA != "" {
-			fmt.Fprintf(&b, "\n## Code\nThe move committed the work that was not committed on %s as commit %s, %q, on branch %s. Orchestrator made that commit, not you or the user. Keep it, amend it, or squash it.\n",
+			fmt.Fprintf(&b, "\n## Code\nThe move committed the work that was not committed on %s as commit %s, %q, on branch %s. PullCrew made that commit, not you or the user. Keep it, amend it, or squash it.\n",
 				in.MovedFrom, in.MovedWIPSHA, subject, in.Branch)
 		} else {
 			fmt.Fprintf(&b, "\n## Code\nThe branch's top commit, %q, holds the work that was not committed on %s. Keep it, amend it, or squash it.\n", subject, in.MovedFrom)
@@ -307,7 +307,7 @@ func render(in Input, older, recent []Turn, artifacts, inheritedCap int) string 
 
 	if len(in.Artifacts) > 0 && in.MovedFrom != "" {
 		if in.MovedArtifactsCopied {
-			fmt.Fprintf(&b, "\n## Session artifacts\nOrchestrator copies %d files from %s into this session's artifact directory, at the same paths:\n", len(in.Artifacts), in.MovedFrom)
+			fmt.Fprintf(&b, "\n## Session artifacts\nPullCrew copies %d files from %s into this session's artifact directory, at the same paths:\n", len(in.Artifacts), in.MovedFrom)
 		} else {
 			fmt.Fprintf(&b, "\n## Session artifacts\n%d files stayed in the session's artifact directory on %s and were not copied:\n", len(in.Artifacts), in.MovedFrom)
 		}
@@ -318,9 +318,9 @@ func render(in Input, older, recent []Turn, artifacts, inheritedCap int) string 
 			fmt.Fprintf(&b, "(%d more not listed)\n", hidden)
 		}
 		if in.MovedArtifactsCopied {
-			fmt.Fprintf(&b, "Large files can still be arriving. One that does not arrive stayed on %s, where the user can open it from this session in Orchestrator's archive.\n", in.MovedFrom)
+			fmt.Fprintf(&b, "Large files can still be arriving. One that does not arrive stayed on %s, where the user can open it from this session in PullCrew's archive.\n", in.MovedFrom)
 		} else {
-			fmt.Fprintf(&b, "You cannot open them here. The user can, on %s, from this session in Orchestrator's archive.\n", in.MovedFrom)
+			fmt.Fprintf(&b, "You cannot open them here. The user can, on %s, from this session in PullCrew's archive.\n", in.MovedFrom)
 		}
 	} else if len(in.Artifacts) > 0 {
 		fmt.Fprintf(&b, "\n## Session artifacts\nFiles already in the session artifact directory `%s` (%d). Read the one a request is about before writing it again, and update it instead of starting over:\n",
@@ -373,7 +373,7 @@ func render(in Input, older, recent []Turn, artifacts, inheritedCap int) string 
 
 	if len(in.HistoryFiles) > 0 && in.MovedFrom == "" {
 		b.WriteString("\n## Earlier agents' own history\n")
-		b.WriteString("Orchestrator did not record what these agents answered in this session, but each keeps its own history. Read only the last few exchanges, and only when this note does not tell you enough.\n")
+		b.WriteString("PullCrew did not record what these agents answered in this session, but each keeps its own history. Read only the last few exchanges, and only when this note does not tell you enough.\n")
 		for _, file := range in.HistoryFiles {
 			note := ""
 			if file.RequestsOnly {

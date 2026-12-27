@@ -5,7 +5,7 @@ export type DictationPreflight = { ok: true } | { ok: false; message: string };
 
 const NO_MICROPHONE = "No microphone was found. Connect one and try again.";
 const NO_AUDIO_SYSTEM = "This computer has no audio system for recording.";
-const BLOCKED = "Allow microphone access for Orchestrator in your system settings, then try again.";
+const BLOCKED = "Allow microphone access for PullCrew in your system settings, then try again.";
 
 /** Opens the chosen microphone for a moment, so a dead one is caught before recording. */
 export async function probeMicrophone(deviceId?: string): Promise<DictationPreflight> {

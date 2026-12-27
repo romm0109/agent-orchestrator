@@ -1,5 +1,5 @@
 #!/bin/sh
-# Orchestrator CLI installer: the `ao` command and its daemon, no desktop app.
+# PullCrew CLI installer: the `ao` command and its daemon, no desktop app.
 # shellcheck disable=SC2020 # tr maps several separators to newlines on purpose.
 #
 #   curl -fsSL https://orchestrator.inc/cli/install.sh | sh
@@ -72,7 +72,7 @@ while [ $# -gt 0 ]; do
 		--sha256=*) bundle_sha="${1#--sha256=}"; [ -n "$bundle_sha" ] || die "--sha256 needs a value" ;;
 		-h|--help)
 			printf '%s\n' 'Usage: install.sh [--nightly | --version X.Y.Z | --bundle FILE [--sha256 HEX]]' \
-				'Installs the Orchestrator CLI (ao) under ~/.ao/host and writes ~/.local/bin/ao.' \
+				'Installs the PullCrew CLI (ao) under ~/.ao/host and writes ~/.local/bin/ao.' \
 				'Then run: ao setup'
 			exit 0 ;;
 		*) die "unknown option: $1 (see --help)" ;;
@@ -304,7 +304,7 @@ else
 			base="$REPO_URL/download/$tag"; label="nightly $tag" ;;
 		version) tag="v$version"; base="$REPO_URL/download/$tag"; label="release $tag" ;;
 	esac
-	say "Downloading Orchestrator for $target ($label)"
+	say "Downloading PullCrew for $target ($label)"
 	if ! fetch "$base/$asset" "$archive"; then
 		die "could not download $asset from $base. If this release predates the CLI-only install, use the desktop app (https://orchestrator.inc/download) or try --nightly."
 	fi
@@ -667,7 +667,7 @@ if [ -n "$running_exe" ] && [ "$running" != "$release" ]; then
 		"${XDG_CONFIG_HOME:-$HOME/.config}"/systemd/user/agent-orchestrator-serve*.service; do
 		[ -f "$f" ] && restart="$ao_cmd service install (it restarts the service)" && break
 	done
-	warn "an Orchestrator daemon is still running the version it started with ($running_exe). To use $new_version, restart it: $restart"
+	warn "a PullCrew daemon is still running the version it started with ($running_exe). To use $new_version, restart it: $restart"
 fi
 
 # --- next steps -------------------------------------------------------------
@@ -693,7 +693,7 @@ if [ "$link" = "$BIN_DIR/ao" ]; then
 fi
 
 # Sessions run in git worktrees; the package brings its own Node, not git.
-command -v git >/dev/null 2>&1 || warn "git was not found. Orchestrator needs it for projects and worktrees: install git before running ao setup."
+command -v git >/dev/null 2>&1 || warn "git was not found. PullCrew needs it for projects and worktrees: install git before running ao setup."
 
 printf '\n%sOrchestrator %s is installed.%s\n\n' "$BOLD" "$new_version" "$RESET"
 printf 'Next, in your repository:\n\n    %s setup\n\n' "$ao_cmd"

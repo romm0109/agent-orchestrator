@@ -140,7 +140,7 @@ func writeManagedFile(path, sentinel string, body []byte) error {
 		return err
 	}
 	if _, err := os.Stat(path); err == nil && !managed {
-		return errors.Errorf("refusing to overwrite non-Orchestrator file at %s", path)
+		return errors.Errorf("refusing to overwrite non-PullCrew file at %s", path)
 	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
@@ -186,7 +186,7 @@ func installUsingAOSkill(workspace string) error {
 			return readErr
 		}
 		if !managed {
-			return errors.Errorf("refusing to overwrite non-Orchestrator skill at %s", skillDir)
+			return errors.Errorf("refusing to overwrite non-PullCrew skill at %s", skillDir)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err

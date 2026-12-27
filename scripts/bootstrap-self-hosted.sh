@@ -7,7 +7,7 @@ set -euo pipefail
 {
 usage() {
 	printf '%s\n' 'Usage: bootstrap-self-hosted.sh [--nightly | --source-ref BRANCH] [--lan]'
-	printf '%s\n' 'Installs prerequisites, then installs released Orchestrator or builds a source branch.'
+	printf '%s\n' 'Installs prerequisites, then installs released PullCrew or builds a source branch.'
 	printf '%s\n' 'Downloads stable by default; --nightly installs the newest published nightly.'
 }
 
@@ -38,7 +38,7 @@ esac
 glibc="$(getconf GNU_LIBC_VERSION 2>/dev/null || true)"
 if [[ ! "$glibc" =~ ^glibc\ ([0-9]+)\.([0-9]+) ]] ||
 	((BASH_REMATCH[1] < 2 || (BASH_REMATCH[1] == 2 && BASH_REMATCH[2] < 34))); then
-	printf 'Orchestrator needs glibc 2.34 or newer (Ubuntu 22.04+, Debian 12+, Amazon Linux 2023, RHEL 9+); found: %s\n' "${glibc:-none}" >&2
+	printf 'PullCrew needs glibc 2.34 or newer (Ubuntu 22.04+, Debian 12+, Amazon Linux 2023, RHEL 9+); found: %s\n' "${glibc:-none}" >&2
 	exit 1
 fi
 if command -v apt-get >/dev/null; then
@@ -64,7 +64,7 @@ else
 fi
 sudo loginctl enable-linger "$(id -un)"
 systemctl --user show-environment >/dev/null || {
-	printf '%s\n' 'A systemd user session is required for an always-on Orchestrator host.' >&2; exit 1;
+	printf '%s\n' 'A systemd user session is required for an always-on PullCrew host.' >&2; exit 1;
 }
 
 if "$tunnel" && ! command -v cloudflared >/dev/null; then

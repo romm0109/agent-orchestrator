@@ -284,7 +284,7 @@ function ReviewDetailContent() {
 	if (!hostMatches) return <View style={styles.center}><EmptyState icon="git-pull-request" title="Review belongs to another machine" message="Open it from that machine's session." /></View>;
 	if (signedOut) return <View style={styles.center}><EmptyState icon="git-pull-request" title="Signed out of Orchestrator Cloud" message="Sign in from Settings to see this pull request." /></View>;
 	if (!data && !error) return <View style={styles.center}><Spinner size="large" accessibilityLabel="Loading review" /></View>;
-	if (!data || !review) return <EmptyState icon={error ? "warning" : "git-pull-request"} iconColor={error ? t.red : undefined} title={error ? "Could not load review" : "No review found"} message={error || "Orchestrator has no review state for this pull request yet."} action={<Button title="Try again" icon="refresh" onPress={() => void load()} />} />;
+	if (!data || !review) return <EmptyState icon={error ? "warning" : "git-pull-request"} iconColor={error ? t.red : undefined} title={error ? "Could not load review" : "No review found"} message={error || "PullCrew has no review state for this pull request yet."} action={<Button title="Try again" icon="refresh" onPress={() => void load()} />} />;
 	// One button for the whole session, as on desktop. Automatic review does not lock it.
 	const primaryAction = reviewNowAction(data, review);
 	const openReviewer = () => {
@@ -729,7 +729,7 @@ function ReviewerStatusRow({
 			<View style={styles.main}>
 				<View style={styles.eyebrow}>
 					{reviewerHarness ? <AgentLogo harness={reviewerHarness} size={iconSize.sm} /> : <AppSymbol name="account" size={iconSize.sm} />}
-					<Text style={styles.eyebrowText} numberOfLines={1}>Orchestrator reviewer</Text>
+					<Text style={styles.eyebrowText} numberOfLines={1}>PullCrew reviewer</Text>
 				</View>
 				<Text style={styles.title} numberOfLines={1}>{reviewerName(reviewerHarness)}</Text>
 				{/* The label beside its dot, and the commit and time on a line of their own

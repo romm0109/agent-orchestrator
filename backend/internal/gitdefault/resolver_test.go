@@ -66,7 +66,7 @@ func TestResolveNeverFallsBackToCurrentOrConventionalBranch(t *testing.T) {
 	if !errors.Is(err, ErrUnresolved) {
 		t.Fatalf("Resolve error = %v, want ErrUnresolved", err)
 	}
-	if !strings.Contains(err.Error(), "no remote or Orchestrator-recorded default") {
+	if !strings.Contains(err.Error(), "no remote or PullCrew-recorded default") {
 		t.Fatalf("Resolve error = %v, want missing authoritative metadata detail", err)
 	}
 }
@@ -92,7 +92,7 @@ func TestResolveBackfillsLegacyAOInitializedRepository(t *testing.T) {
 		email   string
 		subject string
 	}{
-		{name: "initialized folder", author: "Agent Orchestrator", email: "ao@example.com", subject: legacyInitialCommitSubject},
+		{name: "initialized folder", author: "PullCrew", email: "ao@example.com", subject: legacyInitialCommitSubject},
 		{name: "workspace root", author: "Developer", email: "developer@example.com", subject: legacyWorkspaceCommitSubject},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

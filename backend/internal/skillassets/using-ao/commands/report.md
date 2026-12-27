@@ -64,7 +64,7 @@ the session artifact directory and attach it with `--artifact` without
 registering it. If registration is absent or uncertain, keep diagnostics in temporary
 storage because the artifact list can otherwise show them by default.
 
-Saving a local artifact or attaching its reference to an Orchestrator report is not
+Saving a local artifact or attaching its reference to a PullCrew report is not
 external publishing authorization. Publish externally only within the
 user-authorized scope.
 

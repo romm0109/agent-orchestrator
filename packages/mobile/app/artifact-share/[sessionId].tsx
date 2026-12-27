@@ -92,7 +92,7 @@ type Phase = { kind: "idle" } | { kind: "publishing"; sent: number; total: numbe
 function snapshotError(error: unknown): string {
 	if (error instanceof ApiError) {
 		// A daemon that predates snapshots has no such route.
-		if (error.status === 404 && error.code !== "ARTIFACT_SNAPSHOT_NOT_FOUND") return "Update Orchestrator on that machine to share its files.";
+		if (error.status === 404 && error.code !== "ARTIFACT_SNAPSHOT_NOT_FOUND") return "Update PullCrew on that machine to share its files.";
 		if (error.status === 404) return "This file is no longer in the session's artifacts.";
 	}
 	return userFacingError(error);

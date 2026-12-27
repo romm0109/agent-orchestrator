@@ -579,7 +579,7 @@ describe("Sessions and orchestrators", () => {
 		});
 		await user.click(toggle);
 		expect(within(section).queryByRole("button", { name: "Open Build release" })).toBeNull();
-		await user.click(within(section).getByRole("button", { name: "Orchestrator actions for Nova" }));
+		await user.click(within(section).getByRole("button", { name: "PullCrew actions for Nova" }));
 		await user.click(await screen.findByRole("menuitem", { name: "Open board" }));
 		expect(navigateMock).toHaveBeenCalledWith({ to: "/projects/$projectId", params: { projectId: "proj-1" }, search: { cloud: false } });
 
@@ -802,7 +802,7 @@ describe("Sessions and orchestrators", () => {
 		expect(section.querySelector('[data-orchestrator-row="plain"]')).toBeNull();
 		expect(section.querySelector("[data-orchestrator-menu]")).toBeInTheDocument();
 
-		await user.click(within(section).getByRole("button", { name: "Orchestrator options" }));
+		await user.click(within(section).getByRole("button", { name: "PullCrew options" }));
 		expect(await screen.findByRole("menuitemradio", { name: "Name" })).toBeInTheDocument();
 		expect(screen.queryByRole("menuitem")).toBeNull();
 		await user.keyboard("{Escape}");
@@ -812,7 +812,7 @@ describe("Sessions and orchestrators", () => {
 		expect(useUiStore.getState().newOrchestratorOpen).toBe(true);
 
 		await user.pointer({ keys: "[MouseRight]", target: section.querySelector<HTMLElement>('[data-orchestrator-row="proj-1"] [data-orchestrator-open]')! });
-		expect(await screen.findByRole("menuitem", { name: "Orchestrator settings" })).toBeInTheDocument();
+		expect(await screen.findByRole("menuitem", { name: "PullCrew settings" })).toBeInTheDocument();
 		for (const name of ["New task", "Open orchestrator", "Open board", "Archived workers (1)", "Copy path", "Delete"]) {
 			expect(screen.getByRole("menuitem", { name })).toBeInTheDocument();
 		}
@@ -863,7 +863,7 @@ describe("Sessions and orchestrators", () => {
 		expect(rows()).toEqual(["proj-1", "proj-0"]);
 		expect(document.querySelector("[data-orchestrator-detail]")).toHaveTextContent("Not started");
 
-		await user.click(screen.getByRole("button", { name: "Orchestrator options" }));
+		await user.click(screen.getByRole("button", { name: "PullCrew options" }));
 		expect(await screen.findByRole("menuitemradio", { name: "Name" })).toBeInTheDocument();
 		expect(screen.getByRole("menuitemradio", { name: "Detailed" })).toHaveAttribute("aria-checked", "true");
 		await user.click(screen.getByRole("menuitemradio", { name: "Compact" }));
@@ -902,7 +902,7 @@ describe("Sessions and orchestrators", () => {
 		});
 
 		// Switching to Name re-sorts, and switching back to Manual restores the dragged order.
-		await user.click(screen.getByRole("button", { name: "Orchestrator options" }));
+		await user.click(screen.getByRole("button", { name: "PullCrew options" }));
 		await user.click(await screen.findByRole("menuitemradio", { name: "Name" }));
 		expect(rows()).toEqual(["proj-0", "proj-2", "proj-1"]);
 		await user.click(screen.getByRole("menuitemradio", { name: "Manual" }));
@@ -946,7 +946,7 @@ describe("Sessions and orchestrators", () => {
 		expect(rows()).toEqual(["proj-a", "proj-b", "proj-c"]);
 		expect(document.querySelector("[data-orchestrator-pin-mark]")).toBeNull();
 
-		await user.click(within(row("proj-c")).getByRole("button", { name: "Orchestrator actions for Charlie" }));
+		await user.click(within(row("proj-c")).getByRole("button", { name: "PullCrew actions for Charlie" }));
 		await user.click(await screen.findByRole("menuitem", { name: "Pin to top" }));
 		expect(rows()).toEqual(["proj-c", "proj-a", "proj-b"]);
 		// The pin takes the time's place, as on a pinned session row.
@@ -967,7 +967,7 @@ describe("Sessions and orchestrators", () => {
 		expect(rows()).toEqual(["proj-b", "proj-c", "proj-a"]);
 		act(() => useSidebarViewStore.setState({ orchestratorSort: "recent" }));
 
-		await user.click(within(row("proj-b")).getByRole("button", { name: "Orchestrator actions for Bravo" }));
+		await user.click(within(row("proj-b")).getByRole("button", { name: "PullCrew actions for Bravo" }));
 		await user.click(await screen.findByRole("menuitem", { name: "Unpin" }));
 		expect(rows()).toEqual(["proj-c", "proj-a", "proj-b"]);
 		expect(row("proj-b").querySelector("[data-orchestrator-pin-mark]")).toBeNull();
@@ -1042,7 +1042,7 @@ describe("Sessions and orchestrators", () => {
 		const row = document.querySelector<HTMLElement>('[data-orchestrator-row="proj-1"]')!;
 
 		// The menu button shares the row's highlight host and sits on the name's line.
-		const menuButton = within(row).getByRole("button", { name: "Orchestrator actions for Project One" });
+		const menuButton = within(row).getByRole("button", { name: "PullCrew actions for Project One" });
 		expect(menuButton.closest(".group\\/nav-row")).toBe(row);
 		expect(menuButton).toHaveClass("right-1.5");
 		expect(row.querySelector("[data-orchestrator-meta]")).toHaveClass("flex-col");
@@ -1148,7 +1148,7 @@ describe("Sessions and orchestrators", () => {
 		const rows = () => Array.from(document.querySelectorAll("[data-orchestrator-row]"), (row) => row.getAttribute("data-orchestrator-row"));
 		expect(rows()).toEqual(["proj-a", "proj-b", "proj-old"]);
 
-		await user.click(within(document.querySelector<HTMLElement>('[data-orchestrator-row="proj-a"]')!).getByRole("button", { name: "Orchestrator actions for proj-a" }));
+		await user.click(within(document.querySelector<HTMLElement>('[data-orchestrator-row="proj-a"]')!).getByRole("button", { name: "PullCrew actions for proj-a" }));
 		await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
 		const dialog = await screen.findByRole("dialog", { name: "Delete orchestrator" });
 		expect(remove).not.toHaveBeenCalled();

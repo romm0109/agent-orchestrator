@@ -34,7 +34,7 @@ func (s *server) callAskUser(ctx context.Context, req *mcp.CallToolRequest) (*mc
 	}
 	sessionID := s.cfg.callerSession()
 	if sessionID == "" {
-		return mcpToolError(errors.New("ask_user must run inside an Orchestrator chat session (AO_SESSION_ID is not set)")), nil
+		return mcpToolError(errors.New("ask_user must run inside a PullCrew chat session (AO_SESSION_ID is not set)")), nil
 	}
 	var response askuser.Response
 	if err := s.daemon.PostJSON(ctx, askUserPath(sessionID), askuser.Request{Questions: questions}, &response); err != nil {

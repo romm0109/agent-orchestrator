@@ -37,7 +37,7 @@ import (
 // reported user agent, which makes a stray process attributable.
 const (
 	clientName    = "agent-orchestrator"
-	clientTitle   = "Agent Orchestrator"
+	clientTitle   = "PullCrew"
 	clientVersion = "0.1.0"
 	// This is the oldest Codex build whose complete Chat surface AO exercised:
 	// thread start/resume, turn start/interrupt, approvals, and every advertised
@@ -204,7 +204,7 @@ func (d *Driver) Probe(ctx context.Context) (ports.ChatCapabilities, error) {
 	}
 	installed, ok := parseCodexVersion(versionOutput)
 	if !ok {
-		return nil, errors.Errorf("%w: unrecognized Codex version %q (Orchestrator requires %s or newer)",
+		return nil, errors.Errorf("%w: unrecognized Codex version %q (PullCrew requires %s or newer)",
 			ports.ErrChatDriverIncompatible, strings.TrimSpace(versionOutput), minimumCodexVersion)
 	}
 	minimum, _ := parseCodexVersion(minimumCodexVersion)

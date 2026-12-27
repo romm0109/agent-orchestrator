@@ -49,7 +49,7 @@ describe("sent composer tokens", () => {
 	});
 
 	it("draws a sent feature as the chip it was, by name, not the instruction it sent", () => {
-		const wire = "Check it in the Orchestrator Browser panel.";
+		const wire = "Check it in the PullCrew Browser panel.";
 		recordSentComposerTokens(sessionTokenScope("session-feature-chip"), [
 			{ kind: "skill", value: "feature:browser", display: "Browser", wire },
 		]);

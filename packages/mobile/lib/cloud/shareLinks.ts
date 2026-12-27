@@ -29,7 +29,7 @@ export const SHARE_LINK_COPY = {
 	opening: "Opening the shared session",
 	cantOpen: "Can't open this link",
 	invalid: "That isn't a share link.",
-	signInFirst: "Sign in to Orchestrator.inc to open shared sessions.",
+	signInFirst: "Sign in to Orchestrator Cloud to open shared sessions.",
 	expired: "This link has expired or was revoked. Ask for a new one.",
 	notForYou: "This link is for other people. Ask its sender to share it with your account.",
 	unavailable: "This link can't be opened right now. Ask for a new link.",

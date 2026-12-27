@@ -51,8 +51,8 @@ func (r *Reviewer) ReviewCapabilitySupport() ports.ReviewerCapabilitySupport {
 	return ports.ReviewerCapabilitySupport{
 		Commands:    supported,
 		LiveTesting: supported,
-		Web:         ports.ReviewerCapabilityStatus{Reason: "Kilo Code can open web pages but has no web search Orchestrator can turn on."},
-		MCP:         ports.ReviewerCapabilityStatus{Reason: "Kilo Code names connected tools after each server, so Orchestrator can't allow them as a group."},
+		Web:         ports.ReviewerCapabilityStatus{Reason: "Kilo Code can open web pages but has no web search PullCrew can turn on."},
+		MCP:         ports.ReviewerCapabilityStatus{Reason: "Kilo Code names connected tools after each server, so PullCrew can't allow them as a group."},
 	}
 }
 

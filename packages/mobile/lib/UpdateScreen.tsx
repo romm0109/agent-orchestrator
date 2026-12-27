@@ -15,13 +15,13 @@ import { useTheme, useThemeState } from "./ThemeProvider";
 import { space, type } from "./tokens";
 import { Button } from "./ui";
 import { UpdateMascot } from "./UpdateMascot";
-import { FINALE_MS } from "./updateMascotPose";
 import {
 	applyUpdate,
 	dismissUpdateScreen,
 	getUpdateScreen,
 	subscribeUpdateScreen,
 	type UpdateScreenPhase,
+	RESTART_HOLD_MS,
 } from "./updateScreenState";
 import { reloadIntoUpdate } from "./updateResumeStore";
 import { useReducedMotion } from "./useReducedMotion";
@@ -65,7 +65,7 @@ function UpdateScreenBody({ phase }: { phase: UpdateScreenPhase }) {
 	// left on screen alone before the reload.
 	const copy = useSharedValue(1);
 	useEffect(() => {
-		if (restarting) copy.value = withDelay(FINALE_MS * 0.6, withTiming(0, { duration: FINALE_MS * 0.4 }));
+		if (restarting) copy.value = withDelay(RESTART_HOLD_MS * 0.6, withTiming(0, { duration: RESTART_HOLD_MS * 0.4 }));
 	}, [restarting, copy]);
 	const copyStyle = useAnimatedStyle(() => ({ opacity: copy.value }));
 

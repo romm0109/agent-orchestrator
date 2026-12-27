@@ -141,7 +141,7 @@ describe("moveSession", () => {
 
 		it("drops the Cloud session and resumes the agent here when Cloud cannot place one of them", async () => {
 			const calls: string[] = [];
-			const cp = placing({ state: "failed", error: { code: "repository_checkout_failed", message: "Orchestrator couldn't bring the work in other/api to this session." } });
+			const cp = placing({ state: "failed", error: { code: "repository_checkout_failed", message: "PullCrew couldn't bring the work in other/api to this session." } });
 			const state = {};
 			const uploadArtifacts = vi.fn(async (importId: string) => ({ importId, left: [] }));
 			const error = await moveSession(input, { source: fakeDaemon(daemonAnswers(), calls), cloud: cp, wait, cloudRequest: state, uploadArtifacts }).catch((e: unknown) => e);
@@ -718,7 +718,7 @@ describe("moveSession", () => {
 			const result = await moveSession({ sessionId: "app-1", moveId: "m-8", target }, { source, cloud: cp, uploadTranscript });
 			expect(result).toEqual({
 				projectId: "proj-1", sessionId: "cloud-9", conversation: "note",
-				warnings: [{ kind: "transcript", reason: "This computer's Orchestrator did not answer." }],
+				warnings: [{ kind: "transcript", reason: "This computer's PullCrew did not answer." }],
 			});
 			expect(uploadTranscript).not.toHaveBeenCalled();
 			expect(cp.createSession.mock.calls[0][1]).not.toHaveProperty("transcriptImportId");
@@ -1305,9 +1305,9 @@ describe("moveSessionHere", () => {
 
 		it("leaves Cloud as it was when the clone fails", async () => {
 			const cp = cloudFake();
-			const local = fakeDaemon({ "/api/v1/projects/clone": fail("CLONE_EMPTY_REPOSITORY", "Orchestrator needs a repository with at least one commit.") }, []) as unknown as MoveHereDeps["daemon"];
+			const local = fakeDaemon({ "/api/v1/projects/clone": fail("CLONE_EMPTY_REPOSITORY", "PullCrew needs a repository with at least one commit.") }, []) as unknown as MoveHereDeps["daemon"];
 			const error = await moveSessionHere(cloneInput, { daemon: local, cloud: cp }).catch((e: unknown) => e);
-			expect(error).toMatchObject({ step: "clone", code: "CLONE_EMPTY_REPOSITORY", message: "Orchestrator needs a repository with at least one commit." });
+			expect(error).toMatchObject({ step: "clone", code: "CLONE_EMPTY_REPOSITORY", message: "PullCrew needs a repository with at least one commit." });
 			expect(cp.exportSessionMove).not.toHaveBeenCalled();
 			expect(cp.restartSessionAgent).not.toHaveBeenCalled();
 		});
@@ -1320,7 +1320,7 @@ describe("moveSessionHere", () => {
 	});
 });
 
-describe("moveSession when this computer's Orchestrator does not answer", () => {
+describe("moveSession when this computer's PullCrew does not answer", () => {
 	const unknown = /did not answer, so the outcome is unknown\. Check the session before trying again\./;
 
 	it.each([

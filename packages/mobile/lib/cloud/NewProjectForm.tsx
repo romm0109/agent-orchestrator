@@ -294,7 +294,7 @@ function AgentsSection({ project, onConnectAgent }: NewProjectFormProps) {
 	return (
 		<SettingsSection title="Agents" modifiers={sectionModifiers(t)}>
 			<AgentPicker label="Workers run" agents={project.available} value={project.workerAgent} onChange={project.chooseWorkerAgent} testID="new-project-worker-agent" />
-			<AgentPicker label="Orchestrator runs" agents={project.available} value={project.orchestratorAgent} onChange={project.chooseOrchestratorAgent} testID="new-project-orchestrator-agent" />
+			<AgentPicker label="PullCrew runs" agents={project.available} value={project.orchestratorAgent} onChange={project.chooseOrchestratorAgent} testID="new-project-orchestrator-agent" />
 		</SettingsSection>
 	);
 }

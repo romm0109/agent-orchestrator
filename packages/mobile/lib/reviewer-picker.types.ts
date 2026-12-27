@@ -48,8 +48,8 @@ export type ReviewerPickerProps = {
 /** The reviewer section's footer, naming the model only where one can be picked. */
 export function reviewerSectionFooter(reviewer: ReviewerPickerProps | undefined): string {
 	return reviewer?.modelChoice === false
-		? "Choose who runs the next Orchestrator review."
-		: "Choose who runs the next Orchestrator review and which model it uses.";
+		? "Choose who runs the next PullCrew review."
+		: "Choose who runs the next PullCrew review and which model it uses.";
 }
 
 export function reviewerLabel(reviewers: readonly ReviewerPickerOption[], id: string): string {

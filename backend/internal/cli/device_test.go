@@ -381,9 +381,9 @@ func TestDeviceOpen_OwnNeedsADaemonThatMakesDevices(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"--own"}, "Update Orchestrator"},
-		{[]string{"--model", "iPhone Duo"}, "Update Orchestrator"},
-		{[]string{"--own", "--platform", "ios"}, "Update Orchestrator"},
+		{[]string{"--own"}, "Update PullCrew"},
+		{[]string{"--model", "iPhone Duo"}, "Update PullCrew"},
+		{[]string{"--own", "--platform", "ios"}, "Update PullCrew"},
 		// It would answer with a connected phone the session holds.
 		{[]string{"--own", "--platform", "android"}, "android: no SDK"},
 	} {

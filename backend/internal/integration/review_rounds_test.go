@@ -478,7 +478,7 @@ func TestReviewRoundSurvivesARestart(t *testing.T) {
 	if text := w.inbox.sent[0]; !strings.Contains(text, "undefined: foo") || !strings.Contains(text, "The loop is slow.") {
 		t.Fatalf("batch = %s", text)
 	}
-	if len(w.notices.sent) != 1 || !strings.Contains(w.notices.sent[0].Body, "Security: Orchestrator was closed") {
+	if len(w.notices.sent) != 1 || !strings.Contains(w.notices.sent[0].Body, "Security: PullCrew was closed") {
 		t.Fatalf("notices = %+v", w.notices.sent)
 	}
 	if got := w.combined(); got.State != domain.CombinedReviewChangesRequested || len(got.Missing) != 1 {

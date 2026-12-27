@@ -83,9 +83,9 @@ describe("compute copy", () => {
 		expect(computeFailureText(t, { failureOwner: "provider", providerErrorCode: "quota_exceeded", message: "x" }, byo, "Daytona"))
 			.toEqual({ owner: "account", text: "Your Daytona account refused the start: quota exceeded" });
 		expect(computeFailureText(t, { failureOwner: "worker", message: "Checkout failed." }, byo, "Daytona"))
-			.toEqual({ owner: "ao", text: "Orchestrator failed here, not your Daytona account." });
+			.toEqual({ owner: "ao", text: "PullCrew failed here, not your Daytona account." });
 		expect(computeFailureText(t, { failureOwner: "control_plane", message: "x" }, byo, "E2B"))
-			.toEqual({ owner: "ao", text: "Orchestrator failed here, not your E2B account." });
+			.toEqual({ owner: "ao", text: "PullCrew failed here, not your E2B account." });
 		expect(computeFailureText(t, { failureOwner: "provider", providerErrorCode: "rate_limited" }, { kind: "ao_cloud" }, "Freestyle"))
 			.toEqual({ owner: "provider", text: "The compute provider refused the start: rate limited" });
 		// AO's own failure on Orchestrator Cloud is not reworded, and nothing is said without an owner.

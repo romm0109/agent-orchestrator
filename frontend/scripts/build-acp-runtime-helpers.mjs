@@ -15,7 +15,7 @@ export function patchClaudeSteering(adapterPath) {
 	const turn = "const turnInFlight = (session.turnQueue ?? []).find((turn) => !turn.settled);";
 	if (source.split(priority).length !== 2 || !source.includes(turn) || !source.includes("function blocksForeground(session, agentID)") ||
 		!source.includes("turn.foregroundToolCallIds") || !source.includes("session.emittedToolCalls.has(")) {
-		throw new Error("claude-agent-acp no longer matches Orchestrator's steering patch");
+		throw new Error("claude-agent-acp no longer matches PullCrew's steering patch");
 	}
 	writeFileSync(adapterPath, source.replace(priority, `const aoInterruptGeneration = params._meta?.["orchestrator.inc/interrupt"] === true &&
             !Array.from(turnInFlight.foregroundToolCallIds ?? []).some(id => session.emittedToolCalls.has(id)) &&
@@ -56,7 +56,7 @@ export function patchClaudeHistoryReplay(adapterPath) {
 	const replay = `: ${read};`;
 	const filters = ["isReplayHiddenMetaMessage, ", "stripLocalCommandMetadata, }", "function isTaskNotificationRecord(message) {"];
 	if ([replay, ...filters].some(marker => source.split(marker).length !== 2)) {
-		throw new Error("claude-agent-acp no longer matches Orchestrator's history replay patch");
+		throw new Error("claude-agent-acp no longer matches PullCrew's history replay patch");
 	}
 	const limited = source.replace(replay, `: !this.aoTransport ? ${read} : current.some(aoStartsTurn) ? current : aoFromLatestPrompt(${read});`);
 	writeFileSync(adapterPath, `${[aoStartsTurn, aoFromLatestPrompt].map(String).join("\n")}\n${limited}`);
@@ -70,7 +70,7 @@ export function patchClaudePlaceholderTurn(adapterPath) {
 	const output = "this.startAutonomousCycle(params.sessionId, session, message);";
 	if ([result, idle, output].some(marker => source.split(marker).length !== 2) ||
 		["    autonomousTurn;", "async autonomousTurnEnded(state) {"].some(marker => tasks.split(marker).length !== 2)) {
-		throw new Error("claude-agent-acp no longer matches Orchestrator's placeholder turn patch");
+		throw new Error("claude-agent-acp no longer matches PullCrew's placeholder turn patch");
 	}
 	writeFileSync(adapterPath, source
 		.replace(result, `${result}

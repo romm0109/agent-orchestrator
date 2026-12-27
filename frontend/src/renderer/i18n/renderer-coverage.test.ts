@@ -11,7 +11,7 @@ const displayAttributes = new Set(["alt", "aria-label", "placeholder", "title"])
 const approvedLiterals: Record<string, readonly string[]> = {
 	"components/AutomationsView.tsx": ["X-Hub-Signature-256", "body.action=opened", "{{headers.X-GitHub-Delivery}}"],
 	"components/BrowserPanel.tsx": [
-		"Orchestrator Preview",
+		"PullCrew Preview",
 		"Demo app preview",
 		"The worker exposed a local Vite app with",
 		"ao preview",

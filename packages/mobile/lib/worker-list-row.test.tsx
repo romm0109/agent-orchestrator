@@ -62,7 +62,7 @@ vi.mock("./haptics", () => ({ haptics: { select: vi.fn(), tap: vi.fn(), warning:
 vi.mock("./agentsView", async (importOriginal) => ({
 	...await importOriginal<typeof import("./agentsView")>(),
 	prLine: () => undefined,
-	workerRowPresentation: () => { counters.renders++; return { title: "Polish workers", project: "Agent Orchestrator", branch: "feat/mobile", trailing: "2m", trailingKind: "time" }; },
+	workerRowPresentation: () => { counters.renders++; return { title: "Polish workers", project: "PullCrew", branch: "feat/mobile", trailing: "2m", trailingKind: "time" }; },
 	workerStatusGlyph: () => undefined,
 }));
 vi.mock("./prView", async (importOriginal) => ({ ...await importOriginal<typeof import("./prView")>(), toneColor: (_t: unknown, tone: string) => `tone:${tone}` }));
@@ -232,7 +232,7 @@ describe("WorkerListRow", () => {
 			renderer = create(
 				<WorkerListRow
 					session={session}
-					projectName="Agent Orchestrator"
+					projectName="PullCrew"
 					machine={{ name: "A very long development machine name", appearance: { symbol: "server" } }}
 					isRenaming={false}
 					nowBucket={1}
@@ -263,7 +263,7 @@ describe("WorkerListRow", () => {
 			onRename: vi.fn(async () => {}), onSetPinned: vi.fn(async () => {}), onSetRead: vi.fn(async () => {}), onDelete: vi.fn(), onResume: vi.fn(), onRestore: vi.fn(),
 		};
 		act(() => {
-			renderer = create(<WorkerListRow session={session} projectName="Agent Orchestrator" unreachable isRenaming={false} nowBucket={1} {...handlers} />);
+			renderer = create(<WorkerListRow session={session} projectName="PullCrew" unreachable isRenaming={false} nowBucket={1} {...handlers} />);
 		});
 		const dimmed = renderer.root.findAll((node) => Array.isArray(node.props.style) && node.props.style.some((value: { opacity?: number } | false) => value && value.opacity === 0.5));
 		// The whole row dims as one, lead and lines together.
@@ -362,7 +362,7 @@ describe("renaming a worker in place", () => {
 		act(() => {
 			renderer = create(
 				<WorkerListRow
-					session={session} projectName="Agent Orchestrator" isRenaming nowBucket={1}
+					session={session} projectName="PullCrew" isRenaming nowBucket={1}
 					onSwipeOpen={vi.fn()} onSwipeClose={vi.fn()} onRenameStart={vi.fn()} onRenameCancel={onRenameCancel}
 					onRename={onRename} onSetPinned={vi.fn(async () => {})} onSetRead={vi.fn(async () => {})} onDelete={vi.fn()} onResume={vi.fn()} onRestore={vi.fn()}
 				/>,
@@ -861,7 +861,7 @@ describe("a worker a V2 orchestrator started", () => {
 		let renderer!: ReactTestRenderer;
 		act(() => { renderer = create(<WorkerListRow session={session} projectName="by QA" ownerLook="teal.tuner" isRenaming={false} nowBucket={1} {...h} />); });
 		expect(renderer.root.findByType("OrchestratorFace" as never).props).toMatchObject({ look: "teal.tuner", size: 14 });
-		act(() => { renderer.update(<WorkerListRow session={session} projectName="Agent Orchestrator" isRenaming={false} nowBucket={1} {...h} />); });
+		act(() => { renderer.update(<WorkerListRow session={session} projectName="PullCrew" isRenaming={false} nowBucket={1} {...h} />); });
 		expect(renderer.root.findAllByType("OrchestratorFace" as never)).toHaveLength(0);
 	});
 });
@@ -873,7 +873,7 @@ describe("an unread worker row", () => {
 	});
 	const render = (over: Partial<DashboardSession>, h: ReturnType<typeof handlers>) => {
 		let renderer!: ReactTestRenderer;
-		act(() => { renderer = create(<WorkerListRow session={{ ...session, ...over }} projectName="Agent Orchestrator" isRenaming={false} nowBucket={1} {...h} />); });
+		act(() => { renderer = create(<WorkerListRow session={{ ...session, ...over }} projectName="PullCrew" isRenaming={false} nowBucket={1} {...h} />); });
 		return renderer;
 	};
 	const flat = (style: unknown) => Object.assign({}, ...([style].flat(Infinity).filter(Boolean) as object[]));
@@ -943,7 +943,7 @@ describe("an unread worker row", () => {
 		const h = handlers();
 		const editing = (over: Partial<DashboardSession>) => {
 			let renderer!: ReactTestRenderer;
-			act(() => { renderer = create(<WorkerListRow session={{ ...session, ...over }} projectName="Agent Orchestrator" isRenaming nowBucket={1} {...h} />); });
+			act(() => { renderer = create(<WorkerListRow session={{ ...session, ...over }} projectName="PullCrew" isRenaming nowBucket={1} {...h} />); });
 			return renderer;
 		};
 		const unread = editing({ status: "idle", unread: true, replyAt: "2026-12-15T10:00:00Z" });
@@ -1008,7 +1008,7 @@ describe("the pull request pill on a row", () => {
 	};
 	const render = (over: Partial<DashboardSession>) => {
 		let renderer!: ReactTestRenderer;
-		act(() => { renderer = create(<WorkerListRow session={{ ...session, ...over }} projectName="Agent Orchestrator" isRenaming={false} nowBucket={1} {...handlers} />); });
+		act(() => { renderer = create(<WorkerListRow session={{ ...session, ...over }} projectName="PullCrew" isRenaming={false} nowBucket={1} {...handlers} />); });
 		return renderer;
 	};
 

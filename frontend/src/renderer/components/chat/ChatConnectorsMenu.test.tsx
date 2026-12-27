@@ -56,7 +56,7 @@ describe("ChatConnectorsMenu", () => {
 		expect(container).toBeEmptyDOMElement();
 	});
 
-	it("shows nothing before it knows which servers are Orchestrator's connectors", async () => {
+	it("shows nothing before it knows which servers are PullCrew's connectors", async () => {
 		let answer: (value: unknown) => void = () => undefined;
 		vi.spyOn(apiClient, "GET").mockReturnValue(new Promise((resolve) => { answer = resolve; }) as never);
 		const { container } = renderMenu([{ name: "sentry", status: "needs-auth" }, { name: "github", status: "ready" }]);
@@ -64,7 +64,7 @@ describe("ChatConnectorsMenu", () => {
 		answer({ data: { connectors: [three.data.connectors[1]] } });
 		const chip = await screen.findByRole("button", { name: "2 connectors in this chat" });
 		await userEvent.setup().click(chip);
-		expect(within(screen.getByRole("group", { name: "From Orchestrator" })).getByRole("menuitem")).toHaveTextContent("Sentry");
+		expect(within(screen.getByRole("group", { name: "From PullCrew" })).getByRole("menuitem")).toHaveTextContent("Sentry");
 		expect(within(screen.getByRole("group", { name: "Claude Code · Your servers" })).getByRole("menuitem")).toHaveTextContent("GitHubConnected");
 	});
 
@@ -148,7 +148,7 @@ describe("ChatConnectorsMenu", () => {
 		const chip = await screen.findByRole("button", { name: "5 connectors in this chat" });
 		expect(chip).toHaveTextContent("5");
 		await user.click(chip);
-		const ours = within(screen.getByRole("group", { name: "From Orchestrator" })).getAllByRole("menuitem");
+		const ours = within(screen.getByRole("group", { name: "From PullCrew" })).getAllByRole("menuitem");
 		expect(ours.map((row) => row.textContent)).toEqual(["Linear4 calls", "SentryNeeds sign-in"]);
 		const own = (group: string) => within(screen.getByRole("group", { name: `Claude Code · ${group}` })).getByRole("menuitem");
 		expect(own("Your servers")).toHaveTextContent("GitHubConnected");
@@ -159,7 +159,7 @@ describe("ChatConnectorsMenu", () => {
 		expect(screen.getByText("From plugins")).toBeInTheDocument();
 	});
 
-	it("shows the agent's own servers in a chat with no connector from Orchestrator", async () => {
+	it("shows the agent's own servers in a chat with no connector from PullCrew", async () => {
 		vi.spyOn(apiClient, "GET").mockResolvedValue({ data: { connectors: [] } } as never);
 		const user = userEvent.setup();
 		renderMenu([{ name: "ao", status: "ready" }, { name: "github", status: "starting" }]);

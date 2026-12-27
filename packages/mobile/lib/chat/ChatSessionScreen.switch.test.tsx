@@ -775,7 +775,7 @@ describe("Chat never opened on this phone, whose machine does not answer", () =>
 	const unanswered = () => {
 		const shown = fixtures.conversation as unknown as Record<string, unknown>;
 		shown.snapshot = undefined;
-		shown.error = "Couldn't reach your machine. Make sure Orchestrator is running there, then try again.";
+		shown.error = "Couldn't reach your machine. Make sure PullCrew is running there, then try again.";
 		shown.errorUnreachable = true;
 	};
 	const emptyTitles = () => find("EmptyState").map((state) => state.props.title);

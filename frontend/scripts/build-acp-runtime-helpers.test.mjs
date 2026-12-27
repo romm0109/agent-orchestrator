@@ -989,13 +989,13 @@ describe("patchClaudeDenyReason", () => {
             return { behavior: "deny", message: "User refused permission to run tool" };
         }`;
 
-	it("tells the agent why Orchestrator blocked a call, and leaves the user's refusal alone", async () => {
+	it("tells the agent why PullCrew blocked a call, and leaves the user's refusal alone", async () => {
 		const path = join(temporaryDirectory(), "acp-agent.js");
 		writeFileSync(path, source);
 		patchClaudeDenyReason(path);
 		const ask = new Function(`return ${readFileSync(path, "utf8")}`)();
 		expect(await ask({}, { _meta: { "orchestrator.inc/denyReason": "Blocked by Orchestrator" } }))
-			.toEqual({ behavior: "deny", message: "Blocked by Orchestrator", toolUseID: "tool-1" });
+			.toEqual({ behavior: "deny", message: "Blocked by PullCrew", toolUseID: "tool-1" });
 		expect((await ask({}, {})).message).toBe("User refused permission to run tool");
 	});
 

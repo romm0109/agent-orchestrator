@@ -779,7 +779,7 @@ const artifactToolName = "Artifact"
 
 // The nudge blocks only the first use, so the reason must say a retry works:
 // otherwise an agent told to make a Claude artifact reads it as a ban.
-const artifactNudgeReason = "Orchestrator does not show Claude artifacts. Write the deliverable as a file in the session artifact directory; " +
+const artifactNudgeReason = "PullCrew does not show Claude artifacts. Write the deliverable as a file in the session artifact directory; " +
 	"in a chat session, use html_render. This is a one-time reminder: if the user asked for a Claude artifact, " +
 	"call Artifact again and it will be allowed."
 
@@ -839,13 +839,13 @@ const claudeComputerUseToolPrefix = "mcp__computer-use__"
 // daemon the Orchestrator desktop app started.
 const envDesktopApp = "AO_DESKTOP_APP"
 
-const computerUsePermissionNotice = "Computer use needs Orchestrator to have Accessibility and Screen Recording: macOS checks Orchestrator for " +
-	"everything this session runs, not Claude. Grant them in Orchestrator under Settings > Computer use agents > Native computer use > Grant macOS permissions to Orchestrator, " +
+const computerUsePermissionNotice = "Computer use needs PullCrew to have Accessibility and Screen Recording: macOS checks PullCrew for " +
+	"everything this session runs, not Claude. Grant them in PullCrew under Settings > Computer use agents > Native computer use > Grant macOS permissions to PullCrew, " +
 	"then restart this session's agent if it still says not granted."
 
-const computerUsePermissionContext = "This session runs inside Orchestrator, so macOS checks Orchestrator's permissions, not the Claude desktop app's " +
+const computerUsePermissionContext = "This session runs inside PullCrew, so macOS checks PullCrew's permissions, not the Claude desktop app's " +
 	"or a terminal's, for everything it runs. Ignore the advice to grant Claude: tell the user to grant Accessibility and Screen Recording to " +
-	"Orchestrator in Orchestrator's Settings > Computer use agents > Native computer use > Grant macOS permissions to Orchestrator, and that if it still says not granted afterwards, " +
+	"PullCrew in PullCrew's Settings > Computer use agents > Native computer use > Grant macOS permissions to PullCrew, and that if it still says not granted afterwards, " +
 	"this session's agent needs a restart to see them."
 
 // computerUsePermissionDenied reports whether a tool result is Claude Code's
@@ -907,7 +907,7 @@ func (c *commandContext) emitComputerUsePermissionNotice(agent, event, sessionID
 	}
 }
 
-const reviewerPermissionDenyMessage = "Orchestrator headless reviewer: no human can answer permission prompts. " +
+const reviewerPermissionDenyMessage = "PullCrew headless reviewer: no human can answer permission prompts. " +
 	"Use only the allowlisted read commands (git diff/log/show/status, gh pr view/diff/checks, Read, Grep, Glob) " +
 	"and the exact submit commands from the review task, fed by a quoted <<'" + ports.ReviewSubmitHeredocDelimiter + "' heredoc " +
 	"or, in a read-only sandbox, by `printf '%s' '<text>' | ...`."

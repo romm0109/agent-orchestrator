@@ -105,7 +105,7 @@ export function reachStatus(host: { reach?: MachineReach; connection: ConnStatus
 export class MachineUnreachableError extends Error {
 	constructor(name?: string | null) {
 		const machine = name?.trim();
-		super(`Couldn't reach ${machine || "your machine"}. Make sure Orchestrator is running there, then try again.`);
+		super(`Couldn't reach ${machine || "your machine"}. Make sure PullCrew is running there, then try again.`);
 		this.name = "MachineUnreachableError";
 	}
 }

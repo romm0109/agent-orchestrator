@@ -96,7 +96,7 @@ export function MachineDetail({ host, activeConfig, isDefault, status, switching
 					{onOrchestratorNotifications ? (
 						<GroupedSection>
 							<GroupedRow
-								headline="Orchestrator notifications"
+								headline="PullCrew notifications"
 								onPress={onOrchestratorNotifications}
 								disabled={forgetting}
 								testID={`environment-orchestrator-notifications-${host.id}`}

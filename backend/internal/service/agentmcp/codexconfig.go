@@ -12,7 +12,7 @@ import (
 
 var errCodexServerNotDeclared = errors.New("this server is not declared in Codex's config.toml as [mcp_servers.<name>]; change it there by hand")
 
-var errCodexEditUnsafe = errors.New("Orchestrator could not change only this server's enabled setting; change it in Codex's config.toml by hand")
+var errCodexEditUnsafe = errors.New("PullCrew could not change only this server's enabled setting; change it in Codex's config.toml by hand")
 
 var bareTOMLKey = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 

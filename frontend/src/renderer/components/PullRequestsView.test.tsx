@@ -24,10 +24,10 @@ describe("SessionPullRequestsList", () => {
 		const { container, unmount } = render(<SessionPullRequestsList onOpen={vi.fn()} prs={[merged]} session={session} />);
 		await userEvent.click(screen.getByRole("tab", { name: /Open/ }));
 		expect(container.querySelector("[data-pull-requests-empty]")).toBeInTheDocument();
-		expect(container.querySelector("[data-ruto-scene]")).toBeNull();
+		expect(container.querySelector("[data-empty-drawing]")).toBeNull();
 		unmount();
 		const empty = render(<SessionPullRequestsList onOpen={vi.fn()} prs={[]} session={session} />);
-		expect(empty.container.querySelector('[data-ruto-scene="pullRequests"]')).not.toBeNull();
+		expect(empty.container.querySelector('[data-empty-drawing]')).not.toBeNull();
 		expect(screen.getByRole("heading", { name: "No pull requests yet" })).toBeInTheDocument();
 	});
 });

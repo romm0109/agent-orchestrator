@@ -24,7 +24,7 @@ ao media "$TMPDIR/demo.mp4" --title "Login flow"
   inline with playback controls, seeking, speed, loop, and fullscreen.
   Convert OGV files to MP4 or WebM before posting; OGV does not play inline.
 - Write temporary captures outside the repository (for example under `$TMPDIR`)
-  so they do not appear in the diff. Orchestrator stores its own durable copy.
+  so they do not appear in the diff. PullCrew stores its own durable copy.
 - Chat sessions only. In a terminal session, write the file inside the session
   workspace and open it with `ao preview <workspace-relative-path>`. Run
   `ao preview clear` before removing temporary files, because the preview reads

@@ -372,7 +372,7 @@ export function createAgentCommandExecutor(ctx: AgentCommandContext) {
                   : targetTabId;
               throw browserError(
                 "BROWSER_TARGET_MISMATCH",
-                `Browser automation could not target Orchestrator tab ${requestedTabId}`,
+                `Browser automation could not target PullCrew tab ${requestedTabId}`,
               );
             }
             throw error;
@@ -445,7 +445,7 @@ export function createAgentCommandExecutor(ctx: AgentCommandContext) {
         if (!targetEntry) {
           throw browserError(
             "BROWSER_TARGET_UNAVAILABLE",
-            `Browser target Orchestrator tab ${result.target.tabId} is unavailable`,
+            `Browser target PullCrew tab ${result.target.tabId} is unavailable`,
           );
         }
         const navState =
@@ -956,7 +956,7 @@ export function createAgentCommandExecutor(ctx: AgentCommandContext) {
               }
               const png = image.toPNG();
               if (png.length > MAX_SCREENSHOT_BYTES) {
-                throw browserError("SCREENSHOT_UNAVAILABLE", "Browser screenshot exceeded Orchestrator's size limit");
+                throw browserError("SCREENSHOT_UNAVAILABLE", "Browser screenshot exceeded PullCrew's size limit");
               }
               const { width, height } = image.getSize();
               return {
@@ -977,7 +977,7 @@ export function createAgentCommandExecutor(ctx: AgentCommandContext) {
         if (entry.agentTab !== undefined)
           throw browserError(
             "BROWSER_TARGET_MISMATCH",
-            `Browser automation could not target Orchestrator tab ${entry.tabId}`,
+            `Browser automation could not target PullCrew tab ${entry.tabId}`,
           );
         return startNetworkCapture(
           session,

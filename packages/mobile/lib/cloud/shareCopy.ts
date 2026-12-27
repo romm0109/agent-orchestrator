@@ -26,12 +26,12 @@ export const SHARE_COPY = {
 	restricted: "Only people with access",
 	anyone: "Anyone with the link",
 	restrictedOption: "Only people with access can open it",
-	anyoneOption: "Anyone signed in to Orchestrator.inc who has the link",
+	anyoneOption: "Anyone signed in to Orchestrator Cloud who has the link",
 	restrictedSession: "Only members of your workspace and people added above can open this session.",
 	restrictedSessionPersonal: "Only you and people added above can open this session.",
 	restrictedSessionNoPeople: "Only people with access can open this session.",
-	anyoneWatch: "Anyone signed in to Orchestrator.inc with the link can watch this session: the chat, terminal and files.",
-	anyoneWrite: "Anyone signed in to Orchestrator.inc with the link can write to the agent, which runs in your sandbox with your repository access and its secrets.",
+	anyoneWatch: "Anyone signed in to Orchestrator Cloud with the link can watch this session: the chat, terminal and files.",
+	anyoneWrite: "Anyone signed in to Orchestrator Cloud with the link can write to the agent, which runs in your sandbox with your repository access and its secrets.",
 	projectLinkToo: "A link to the whole project opens it too.",
 	neverExpires: "Never expires",
 	shareLink: "Share link",
@@ -59,7 +59,7 @@ export const SHARE_COPY = {
 		keepJoined: "People who already opened it keep their access.",
 		keepJoinedSeveral: "People who already opened them keep their access.",
 		writeTitle: "Let anyone with the link write?",
-		writeSession: "Anyone signed in to Orchestrator.inc with the link could send the agent instructions. It runs in your sandbox with your repository access and its secrets.",
+		writeSession: "Anyone signed in to Orchestrator Cloud with the link could send the agent instructions. It runs in your sandbox with your repository access and its secrets.",
 		writeAction: "Allow writing",
 		changeTitle: "Make a new link?",
 		changeAction: "Make new link",
@@ -209,6 +209,6 @@ export function teamPendingText(emails: readonly string[]): string {
 		? emails.length === 1 ? emails[0] : `${emails.slice(0, -1).join(", ")} and ${emails[emails.length - 1]}`
 		: `${emails.slice(0, 2).join(", ")} and ${emails.length - 2} more`;
 	return emails.length === 1
-		? `${listed} gets access after signing in to Orchestrator with that email.`
-		: `${listed} get access after signing in to Orchestrator with those emails.`;
+		? `${listed} gets access after signing in to Orchestrator Cloud with that email.`
+		: `${listed} get access after signing in to Orchestrator Cloud with those emails.`;
 }

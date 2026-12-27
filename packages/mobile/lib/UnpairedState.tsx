@@ -52,7 +52,7 @@ export function UnpairedState() {
 		<EmptyState
 			icon="monitor-smartphone"
 			title="No machine paired"
-			message="Pair the computer running Orchestrator, or sign in to run agents in Orchestrator Cloud."
+			message="Pair the computer running PullCrew, or sign in to run agents in Orchestrator Cloud."
 			action={[
 				<Button key="pair" title="Scan pairing code" icon="qrScanner" onPress={() => router.push("/pair")} />,
 				<SignInButton key="sign-in" />,

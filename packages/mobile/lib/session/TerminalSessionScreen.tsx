@@ -280,7 +280,7 @@ export default function TerminalScreen({ session: resolved }: { session?: RouteS
 	const interfaceTransitionNoticeText =
 		interfaceTransitionNotice?.errorDetail ||
 		(interfaceTransitionRecovered
-			? "Orchestrator restored the session in its last committed interface."
+			? "PullCrew restored the session in its last committed interface."
 			: interfaceTransitionNotice?.phase === "recovery_required"
 				? "The interface switch needs recovery before more work is sent."
 				: "The interface switch failed; Terminal UI remains available.");
@@ -664,7 +664,7 @@ export default function TerminalScreen({ session: resolved }: { session?: RouteS
 		setSwitchQuestion(
 			known?.activity === "waiting_input" || known?.activity === "blocked"
 				? "This turn is waiting for your input. Finish waits for your answer; stop cancels it and switches now."
-				: "Keep the same Orchestrator session, worktree, and native agent conversation.",
+				: "Keep the same PullCrew session, worktree, and native agent conversation.",
 		);
 	}, [interfaceBusy, interfaceSwitch, interfaceTransitionActive, known?.activity, startInterfaceSwitch]);
 	const closeSwitchQuestion = useCallback(() => setSwitchQuestion(null), []);
