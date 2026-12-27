@@ -340,6 +340,14 @@ can only find the ones still in the tree. An agent that cannot enforce one of
 these permissions reports why through `GET /api/v1/reviewers/capabilities`, and
 a review that asks for it is refused.
 
+A reviewer with permissions gets a new process for every review, started with
+its current ones, and reopens its last conversation there, so its clone always
+uses the same path. It starts a fresh conversation after its settings changed,
+after a failed review, or when the old one is gone. A live tester's task for a
+new commit carries its last report and the commits since, whether or not the
+conversation reopened, and asks it to recheck those problems and test the
+changes instead of everything (`lastLiveTest`, `prompt_capabilities.go`).
+
 Reviews start through rounds (`internal/service/review/rounds.go`). Every
 trigger puts its reviewers into the PR's open `review_round`, and a tick starts
 waiting ones, oldest first, while the project's `maxReviewers` has a place. The

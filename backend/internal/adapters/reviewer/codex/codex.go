@@ -95,7 +95,11 @@ func (r *Reviewer) ReviewRestoreCommand(ctx context.Context, inv ports.ReviewInv
 	if err != nil || !ok {
 		return cmd, ok, err
 	}
-	cmd.Argv = insertBeforePrompt(cmd.Argv, codexSandboxArgs(inv)...)
+	capabilityArgs, err := codexCapabilityArgs(ctx, cmd.Argv, inv)
+	if err != nil {
+		return ports.ReviewCommandSpec{}, false, err
+	}
+	cmd.Argv = insertBeforePrompt(cmd.Argv, append(codexSandboxArgs(inv), capabilityArgs...)...)
 	return cmd, true, nil
 }
 

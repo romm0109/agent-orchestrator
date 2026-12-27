@@ -2,6 +2,8 @@ package review
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io/fs"
 	"log/slog"
@@ -38,6 +40,9 @@ const (
 // browser. Its manifest outlives a daemon restart, so cleanup always finds it.
 type Environment struct {
 	root string
+	// moved means the reviewer's usual path was still taken, so its previous
+	// conversation cannot be reopened here.
+	moved bool
 
 	LaunchID    string           `json:"launchId"`
 	ReviewID    string           `json:"reviewId"`
@@ -48,6 +53,7 @@ type Environment struct {
 	CreatedAt   time.Time        `json:"createdAt"`
 
 	baseSHA         string
+	lastTest        domain.ReviewRun
 	browserDir      string
 	hasBrowser      bool
 	prTitle         string
@@ -83,13 +89,21 @@ func (l *agentLauncher) PrepareEnvironment(ctx context.Context, spec LaunchSpec,
 	if err := os.MkdirAll(l.environmentsRoot(), 0o700); err != nil {
 		return nil, errors.Errorf("create reviewer checkout directory: %w", err)
 	}
+	// The same path every time, because agents file a conversation under it.
 	// Short, because the browser's socket path below it has a 103-byte limit.
-	root, err := os.MkdirTemp(l.environmentsRoot(), "r")
+	digest := sha256.Sum256([]byte(spec.ReviewSessionID))
+	root := filepath.Join(l.environmentsRoot(), "r"+hex.EncodeToString(digest[:5]))
+	moved := false
+	err := os.Mkdir(root, 0o700)
+	if errors.Is(err, fs.ErrExist) {
+		moved = true
+		root, err = os.MkdirTemp(l.environmentsRoot(), "r")
+	}
 	if err != nil {
 		return nil, errors.Errorf("create reviewer checkout directory: %w", err)
 	}
 	env := &Environment{
-		root: root, LaunchID: spec.LaunchID, ReviewID: spec.ReviewSessionID, WorkerID: spec.WorkerID, RunID: spec.RunID,
+		root: root, moved: moved, LaunchID: spec.LaunchID, ReviewID: spec.ReviewSessionID, WorkerID: spec.WorkerID, RunID: spec.RunID,
 		LiveTesting: spec.Capabilities.LiveTesting, CreatedAt: time.Now().UTC(),
 		prTitle: pr.Title, appInstructions: strings.TrimSpace(appInstructions),
 	}
@@ -128,7 +142,13 @@ func (l *agentLauncher) fillEnvironment(ctx context.Context, env *Environment, s
 	if err := harnessendpoint.WriteFileAtomic(filepath.Join(env.root, environmentManifest), raw); err != nil {
 		return errors.Errorf("write reviewer checkout manifest: %w", err)
 	}
-	return env.cloneCheckout(ctx, spec.WorkspacePath, spec.TargetSHA, pr.BaseSHA)
+	if err := env.cloneCheckout(ctx, spec.WorkspacePath, spec.TargetSHA, pr.BaseSHA); err != nil {
+		return err
+	}
+	if last := spec.LastLiveTest; last.TargetSHA != "" && env.ensureCommit(ctx, last.TargetSHA) == nil {
+		env.lastTest = last
+	}
+	return nil
 }
 
 func (e *Environment) cloneCheckout(ctx context.Context, source, targetSHA, baseSHA string) error {

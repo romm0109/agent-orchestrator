@@ -119,6 +119,9 @@ type LaunchSpec struct {
 	Capabilities domain.ReviewerCapabilities
 	// Environment is set when Capabilities let the reviewer run project code.
 	Environment *Environment
+	// LastLiveTest is the live tester's last finished review of an earlier
+	// commit; empty means it has to test everything.
+	LastLiveTest domain.ReviewRun
 
 	ReplaceTerminalHandleID string
 	// DeferInitialMessage starts the reviewer without dispatching its review

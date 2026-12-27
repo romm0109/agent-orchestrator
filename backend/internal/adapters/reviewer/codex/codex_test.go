@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
@@ -250,5 +251,28 @@ func TestReviewCommandClearsAmbientWorkerWhenInvocationHasNone(t *testing.T) {
 	}
 	if !slices.Contains(got.Argv, `shell_environment_policy.set.AO_REVIEW_WORKER_SESSION_ID=""`) {
 		t.Fatalf("review command did not clear ambient reviewer identity: %v", got.Argv)
+	}
+}
+
+func TestReviewRestoreCommandAppliesCurrentPermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake Codex is a shell script")
+	}
+	binDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(binDir, "codex"), []byte("#!/bin/sh\necho '[{\"name\":\"tracker\"}]'\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", binDir)
+	got, ok, err := New().ReviewRestoreCommand(context.Background(), ports.ReviewInvocation{
+		ReviewerID: "review-w1", RunID: "run-2", AgentSessionID: "00000000-0000-4000-8000-000000000001",
+		WorkspacePath: t.TempDir(), Prompt: "task", Capabilities: domain.ReviewerCapabilities{LiveTesting: true},
+	})
+	if err != nil || !ok || !got.NativeResumed {
+		t.Fatalf("restore = %+v, ok=%t, err=%v", got, ok, err)
+	}
+	for _, want := range []string{"danger-full-access", `web_search="disabled"`, "mcp_servers.tracker.enabled=false"} {
+		if at := slices.Index(got.Argv, want); at < 0 || at > slices.Index(got.Argv, "--") {
+			t.Fatalf("resume command %q is missing %s", got.Argv, want)
+		}
 	}
 }

@@ -57,6 +57,7 @@ A custom reviewer has its own name, instructions, agent, model and time limit. S
 - Or ask the orchestrator: "Create an on-demand security reviewer using Codex". It is saved at once, unless it is global, automatic or has extra permissions. Then a card asks you first, in the chat and on the Reviewers page.
 - Every reviewer can read the code and post its review. It never gets permission to edit, commit, push or merge. You can also allow listed commands, live testing, web, and MCP tools, which can change outside systems. A permission is unavailable when the chosen agent can't enforce it.
 - For live testing, describe on the project's **Reviewers** page how to install, start and sign in to the app. Use test accounts, never production.
+- After a new commit, a live tester continues its last conversation. It rechecks the problems it reported and tests what changed.
 
 Start one from **Run reviewer** in the worker's **Reviews** tab, which also shows each reviewer's progress and result, and one combined verdict.
 

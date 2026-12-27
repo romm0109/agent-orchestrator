@@ -3,6 +3,7 @@ package review
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
@@ -91,6 +92,14 @@ func (e *Engine) sweepEnvironment(ctx context.Context, launcher environmentLaunc
 		return nil
 	}
 	defer unlock()
+	// The path is reused, so env may since have made way for a newer launch.
+	current, err := launcher.Environments()
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(current, func(other *Environment) bool { return other.root == env.root && other.LaunchID == env.LaunchID }) {
+		return nil
+	}
 	ended, err := e.environmentEnded(ctx, env)
 	if err != nil || !ended {
 		return err
@@ -121,8 +130,34 @@ func (e *Engine) environmentEnded(ctx context.Context, env *Environment) (bool, 
 	return run.Status.IsFinal() && (run.EndedAt == nil || e.clock().Sub(*run.EndedAt) >= environmentEndGrace), nil
 }
 
+// removeEndedEnvironments clears what this reviewer's ended reviews left
+// behind, so its next one can use the same path. What it cannot remove stays
+// for the sweep.
+func (e *Engine) removeEndedEnvironments(ctx context.Context, review domain.Review) error {
+	launcher, ok := e.launcher.(environmentLauncher)
+	if !ok {
+		return nil
+	}
+	environments, err := launcher.Environments()
+	if err != nil {
+		return err
+	}
+	for _, env := range environments {
+		if env.ReviewID != review.ID {
+			continue
+		}
+		if err := e.stopEndedReviewer(ctx, review); err != nil {
+			return err
+		}
+		if err := launcher.RemoveEnvironment(ctx, env); err != nil {
+			slog.Default().WarnContext(ctx, "remove previous reviewer checkout", "launch", env.LaunchID, "err", err)
+		}
+	}
+	return nil
+}
+
 // stopEndedReviewer ends a reviewer whose checkout is about to go. Its native
-// conversation is dropped too: no later review may resume it.
+// conversation stays on record for its next review.
 func (e *Engine) stopEndedReviewer(ctx context.Context, review domain.Review) error {
 	stopped, err := e.forceStop(ctx, review)
 	if err != nil {
@@ -130,9 +165,6 @@ func (e *Engine) stopEndedReviewer(ctx context.Context, review domain.Review) er
 	}
 	if !stopped {
 		return errors.Errorf("reviewer %s is not confirmed stopped", review.ID)
-	}
-	if _, err := e.store.UpdateReviewAgentSessionID(ctx, review.ID, ""); err != nil {
-		return err
 	}
 	return e.store.ClearReviewerHandleByReviewer(ctx, review.SessionID, review.Key())
 }
