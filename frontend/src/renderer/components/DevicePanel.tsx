@@ -913,8 +913,8 @@ function DeviceScreen({
 	// One try per showing: a refused start (no room on the machine) says why and
 	// waits for Start, or for the tab to be shown again.
 	const asleep = lease.suspended === true;
-	// What the frame shows over the screen. Ruto moves only while AO boots the
-	// device or its stream connects. He waits, still, while a start is asked for
+	// What the frame shows over the screen. the mark moves only while AO boots the
+	// device or its stream connects. It waits, still, while a start is asked for
 	// and while there is no room for the device (it starts on its own once there
 	// is). Start appears only for a failure that will not clear by itself.
 	// A held phone the daemon has no word on yet (it just started and has not
@@ -1140,7 +1140,7 @@ function DeviceScreen({
 			{/* A size container, so the device frame can be as large as fits both ways. */}
 			<div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4 [container-type:size]">
 				{/* The frame stays whatever the device is doing: AO starting it, asleep,
-				    or live. Starting and connecting show Ruto at work on the dark screen,
+				    or live. Starting and connecting show the mark at work on the dark screen,
 				    never a line of text. */}
 				<DeviceFrame
 					apple={chrome ? { chrome, image: deviceChromeRoutes(hubUrl).image, onBroken: () => setBrokenArt(device.id), turn } : undefined}

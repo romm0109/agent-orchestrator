@@ -312,7 +312,7 @@ describe("Settings", () => {
 	it("opens Theme as a page from its link row", async () => {
 		const root = await renderSettings();
 		const theme = row(root, "Theme");
-		expect(theme.props.value).toBe("Orchestrate");
+		expect(theme.props.value).toBe("PullCrew");
 		act(() => theme.props.onPress());
 		expect(fixtures.push).toHaveBeenCalledWith("/settings/theme");
 	});

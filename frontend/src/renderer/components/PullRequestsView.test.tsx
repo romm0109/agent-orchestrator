@@ -20,7 +20,7 @@ describe("SessionPullRequestsList", () => {
 		expect(screen.queryByText("Build it")).not.toBeInTheDocument();
 	});
 
-	it("draws Ruto only when the session has no pull requests, not for an empty filter", async () => {
+	it("draws the mark only when the session has no pull requests, not for an empty filter", async () => {
 		const { container, unmount } = render(<SessionPullRequestsList onOpen={vi.fn()} prs={[merged]} session={session} />);
 		await userEvent.click(screen.getByRole("tab", { name: /Open/ }));
 		expect(container.querySelector("[data-pull-requests-empty]")).toBeInTheDocument();

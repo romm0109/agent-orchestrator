@@ -96,7 +96,7 @@ var report = function (svg) {
 };`;
 
 function pageShell(colors: DiagramColors, inline: boolean, body: string): string {
-	const background = cssColor(colors.background, colors.scheme === "dark" ? "#0a0a0a" : "#ffffff");
+	const background = cssColor(colors.background, colors.scheme === "dark" ? "#05282c" : "#ffffff");
 	const viewport = inline ? "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" : "width=device-width, initial-scale=1, maximum-scale=6, user-scalable=yes";
 	return `<!doctype html>
 <html>

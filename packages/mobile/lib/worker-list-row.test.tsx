@@ -1056,7 +1056,7 @@ describe("the pull request pill on a row", () => {
 	it("tells a screen reader the mark's state, the pull request and when it changed", () => {
 		const renderer = render({ status: "pr_open", displayStatus: "Merge conflicts", activity: "idle", prs: [{ number: 15, state: "open" }] as never });
 		const label = renderer.root.findAll((node) => typeof node.props.accessibilityLabel === "string" && node.props.accessibilityLabel.startsWith("Polish workers."))[0].props.accessibilityLabel as string;
-		expect(label).toMatch(/^Polish workers\. Merge conflicts\. Pull request 15, open\. Agent Orchestrator\. Updated .+\.$/);
+		expect(label).toMatch(/^Polish workers\. Merge conflicts\. Pull request 15, open\. PullCrew\. Updated .+\.$/);
 		act(() => renderer.unmount());
 	});
 

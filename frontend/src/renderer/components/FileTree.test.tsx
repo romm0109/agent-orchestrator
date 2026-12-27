@@ -233,7 +233,7 @@ describe("FileTree", () => {
 		expect(document.querySelector("[data-empty-drawing]")).toBeNull();
 	});
 
-	it("draws Ruto over an empty folder, and not over a filter that matched nothing", async () => {
+	it("draws the mark over an empty folder, and not over a filter that matched nothing", async () => {
 		getMock.mockImplementation(async (path: string) => path.endsWith("/search") ? { data: { sessionId: "sess-1", query: "zzz", results: [] } } : treeResponse("", []));
 		const onEmptyChange = vi.fn();
 		const view = renderWithQuery(<FileTree changedOnly={false} changedOnlyData={[]} onEmptyChange={onEmptyChange} onSelectPath={vi.fn()} selectedPath={null} sessionId="sess-1" filterText="" />);

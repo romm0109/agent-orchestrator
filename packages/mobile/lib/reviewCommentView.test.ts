@@ -89,7 +89,7 @@ describe("a comment row", () => {
 		expect(commentReplyOffered(comment({ threadId: "x" }), { provider: pr({ provider: "gitlab" }), webUrl: PR })).toBe(false);
 	});
 
-	it("names who a reply answers, calling the PullCrew by name rather than its agent", () => {
+	it("names who a reply answers, calling PullCrew by name rather than its agent", () => {
 		expect(commentReplyLabel(comment({ file: "src/auth/login.ts", line: 4 }))).toBe("Reply to dana · login.ts:4");
 		expect(commentReplyLabel(comment({ source: "orchestrator", author: "claude-code", file: "api/filters.ts", line: 18 }))).toBe("Reply to PullCrew · filters.ts:18");
 		expect(commentReplyLabel(comment({ kind: "summary" }))).toBe("Reply to dana");

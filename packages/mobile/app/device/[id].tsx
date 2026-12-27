@@ -40,7 +40,7 @@ const DEVICES_POLL_MS = 5_000;
 /** The touch socket's first retry; each failed one waits twice as long, up to the cap. */
 const SOCKET_RETRY_MS = 1_500;
 const SOCKET_RETRY_MAX_MS = 30_000;
-// Ruto inside the device frame while the screen shows nothing live.
+// The mark inside the device frame while the screen shows nothing live.
 const SCREEN_MASCOT = 112;
 /** How often a device waiting for room on the machine asks again. */
 const ROOM_RETRY_MS = 4_000;
@@ -480,7 +480,7 @@ function DeviceLive({ config, foreground, lease, leaseError, leases, onOpened, o
 	// and a start that failed sits behind an info mark: no line of text.
 	const notice = actionError ?? leaseError;
 	const screenEmpty = NativeStream ? !streaming : layers.uris[0] === null && layers.uris[1] === null;
-	// Ruto moves only while AO boots the device or its stream connects. He waits,
+	// The mark moves only while AO boots the device or its stream connects. It waits,
 	// still, while a start is asked for and while there is no room for the device
 	// (it starts on its own once there is). Start appears only for a failure that
 	// will not clear by itself.
@@ -537,9 +537,9 @@ function DeviceLive({ config, foreground, lease, leaseError, leases, onOpened, o
 					style={StyleSheet.absoluteFill}
 					url={off || !foreground ? "" : streamMode === "h264" ? deviceVideoURL(config, sessionID, device.id, named) : streamMode === "avcc" ? deviceAvccURL(config, sessionID, device.id, named) : deviceMjpegURL(config, sessionID, device.id, named)}
 				/> : null}
-				{/* Over the screen while it shows nothing live: Ruto at work while AO
+				{/* Over the screen while it shows nothing live: the mark at work while AO
 				    boots the device or its stream connects (no touch target there: a
-				    touch starting on it would be measured from its own corner), Ruto
+				    touch starting on it would be measured from its own corner), the mark
 				    still while he waits, with Start only after a real failure. */}
 				{loading ? (
 					<View accessible={!streamTrouble} accessibilityLabel={lease.starting ? `Starting ${device.name}` : `Connecting to ${device.name}`} pointerEvents="box-none" style={styles.screenCover}>

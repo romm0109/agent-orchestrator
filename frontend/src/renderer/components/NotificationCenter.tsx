@@ -2273,6 +2273,8 @@ const REDUNDANT_BODIES = new Set([
 	"The pull request was merged.",
 	"Closed without merging. Reopen it if this wasn't intended.",
 	"PullCrew finished reviewing this pull request and found changes to address.",
+	// Saved before the rename to PullCrew.
+	"Orchestrator finished reviewing this pull request and found changes to address.",
 ]);
 
 /** What the body adds to the title: a PR's name, an outcome or an agent's request, else nothing. */
@@ -2287,7 +2289,7 @@ function notificationDetail(notification: NotificationDTO, title: string, t: TFu
 		case "pr_closed_unmerged":
 			return body.replace(/ was closed without merging\. Reopen it if this wasn't intended\.$/, "");
 		case "review_completed":
-			return body === "PullCrew finished reviewing this pull request and approved it." ? t("pr.review.approved") : body;
+			return /^(?:PullCrew|Orchestrator) finished reviewing this pull request and approved it\.$/.test(body) ? t("pr.review.approved") : body;
 		default:
 			return body;
 	}

@@ -384,6 +384,7 @@
 	--size-sidebar-icon: 48px;
 	--size-sidebar-default: 240px;
 	--size-side-panel-gap: var(--size-center-panel-bottom-inset); /* the sidebar panel and the page end on one line */
+	--size-side-panel-gutter: 0px; /* macOS: room between the sidebar panel and the page */
 	--size-sidebar-mobile: 288px;
 	--size-titlebar-cluster-left: calc(84px / var(--ao-window-zoom, 1));
 	/* Linux has no traffic lights: with the sidebar open the cluster sits at the
@@ -652,7 +653,7 @@
 	/* Terminal ANSI palette. Keep this independent from product status colors:
 	   agent TUIs own the semantic meaning of these slots. */
 	--color-term-black: #0b3337;
-	--color-term-red: #ff8078;
+	--color-term-red: #ff8a83;
 	--color-term-green: #5fe0a8;
 	--color-term-yellow: #ffc65c;
 	--color-term-blue: #6fb8ff;

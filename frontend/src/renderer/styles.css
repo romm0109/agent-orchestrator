@@ -90,7 +90,6 @@ html[data-window-translucent="true"]::view-transition-old(root) {
 	--text-dialog-title: var(--font-size-dialog-title);
 	--text-heading: var(--font-size-heading);
 	--text-heading-lg: var(--font-size-heading-lg);
-	--text-display: var(--font-size-display);
 
 	/* Radius — align Tailwind rounded-* with token scale */
 	--radius-xs: var(--radius-xs);
@@ -546,6 +545,11 @@ html[data-modal-handoff] .dialog-overlay,
 	box-shadow:
 		0 0 0 3px var(--color-bg-primary),
 		0 0 8px var(--color-working);
+}
+
+/* The home screen's question: display size on a page, smaller in a side panel. */
+@utility text-welcome {
+	font-size: clamp(var(--font-size-heading-lg), 8cqi, var(--font-size-display));
 }
 
 /* The status strip along a board card's foot. Its text colour is the card's
@@ -1125,11 +1129,12 @@ html:not([data-window-translucent="true"]) .sidebar-v2-projects [data-active-pro
  * behind the content, so rows keep their own geometry; sticky rows inside read
  * the same colour from --sidebar. */
 [data-slot="sidebar-container"] {
-	padding: 0 0 var(--size-side-panel-gap) var(--size-side-panel-gap);
+	padding: 0 var(--size-side-panel-gutter) var(--size-side-panel-gap) var(--size-side-panel-gap);
 }
 
 html[data-ao-platform="darwin"] {
 	--size-side-panel-gap: var(--size-center-panel-inset-mac);
+	--size-side-panel-gutter: calc(var(--size-center-panel-inset-mac) - 2px);
 }
 
 [data-slot="sidebar-inner"] {
@@ -5293,7 +5298,7 @@ html [data-bubble-turn] [data-chat-focus-bubble].chat-bubble {
 }
 
 :root[data-theme="light"] .chat-agent-card:hover {
-	background: color-mix(in oklch, var(--color-raised) 92%, black);
+	background: color-mix(in oklab, var(--color-raised) 92%, black);
 }
 
 @keyframes chat-bot-row-in {
@@ -9142,6 +9147,12 @@ body.is-pane-dragging webview {
  * !important, except where a hammer has to beat explicit utility durations.
  * ------------------------------------------------------------------------- */
 
+/* The page and the panel beside it share the canvas, so a hairline marks each
+ * while both are open. */
+html[data-new-desktop-ui] .center-panel-surface {
+	--center-panel-edge: var(--color-border);
+}
+
 /* A page with no top bar (new chat) keeps the floating frame with its top at
  * the window inset. Closing the sidebar reserves the bar's band for the
  * traffic lights, so the top edge slides down to it, in step with the sidebar,
@@ -9242,7 +9253,7 @@ html[data-new-desktop-ui] {
 	--sidebar-rail-button: 32px;
 	/* The rail is the sidebar's panel narrowed to one button, 9px of panel on
 	 * either side of it. */
-	--sidebar-width-rail: calc(var(--size-side-panel-gap) + var(--sidebar-rail-button) + 2 * var(--sidebar-rail-inset));
+	--sidebar-width-rail: calc(var(--size-side-panel-gap) + var(--sidebar-rail-button) + 2 * var(--sidebar-rail-inset) + var(--size-side-panel-gutter));
 	--sidebar-rail-inset: 9px;
 }
 
@@ -9254,7 +9265,7 @@ html[data-new-desktop-ui] .sidebar-rail-clip {
 }
 
 html[data-new-desktop-ui] [data-rail-collapsed="true"] .sidebar-rail-clip {
-	clip-path: inset(0 calc(100% - var(--sidebar-width-rail)) var(--size-side-panel-gap) 0 round 0 var(--radius-side-panel) var(--radius-side-panel) 0);
+	clip-path: inset(0 calc(100% - var(--sidebar-width-rail) + var(--size-side-panel-gutter)) var(--size-side-panel-gap) 0 round 0 var(--radius-side-panel) var(--radius-side-panel) 0);
 }
 
 html[data-new-desktop-ui] .sidebar-rail-clip :is([data-sidebar-topnav], [data-sidebar-settings-nav]) [data-sidebar="menu-button"] {

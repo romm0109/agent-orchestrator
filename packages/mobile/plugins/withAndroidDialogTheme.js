@@ -24,12 +24,12 @@ const FONT_FILES = {
 
 const ANDROID_DIALOG_COLORS = {
 	// A card on the dark canvas; a sheet's white on the light one.
-	light: { surface: "#ffffff", title: "#27272a", message: "#52525c", action: "#27272a" },
-	dark: { surface: "#27272a", title: "#f5f5f5", message: "#a1a1a1", action: "#f5f5f5" },
+	light: { surface: "#ffffff", title: "#05282c", message: "#41605f", action: "#b83f1e" },
+	dark: { surface: "#0f474c", title: "#fff6ea", message: "#a5cdc8", action: "#ff8d72" },
 };
 
 /** The text cursor and selection handles in RN fields: the palette's highlight. */
-const CONTROL_ACCENT = { light: "#1b4ed8", dark: "#4b7cf3" };
+const CONTROL_ACCENT = { light: "#a83c1f", dark: "#ffa892" };
 
 function colorsXml(scheme) {
 	const c = ANDROID_DIALOG_COLORS[scheme];

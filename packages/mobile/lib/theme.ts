@@ -1,32 +1,22 @@
 // Mission Control palette. Color = meaning; most states get none.
 //
-//   neutral (accent) = interactive emphasis: primary actions, selected controls
-//   orange           = a working agent (alive, running)
-//   amber            = needs your input / attention
-//   red              = failing / stuck / crashed
-//   green            = mergeable / passed / approved
-//   purple           = merged
-//   neutral (muted)  = terminal states — done, killed
-//
-// Purple was added for merged, which was the one state that needed its own hue:
-// it borrowed the muted grey shared with "done" and "killed", so a pull request
-// that landed looked like a session that had merely switched off, sitting next
-// to a green that had only just said "mergeable". Purple means exactly that one
-// thing and nothing else.
-//
-// Blue is the stopped/exited worker treatment, matching the desktop board.
-// Interactive emphasis stays hue-less so a filled button cannot be mistaken
-// for a worker state; only links, selection and the cursor carry a hue.
+//   coral (accent)  = interactive emphasis: primary actions, selected controls
+//   peach (orange)  = a working agent (alive, running)
+//   amber           = needs your input / attention
+//   red             = failing / stuck / crashed
+//   green           = mergeable / passed / approved
+//   lilac (purple)  = merged
+//   muted           = terminal states: done, killed
+//   blue            = a stopped or exited worker, matching the desktop board
 //
 // The terminal's ANSI ramp further down is the one exception: a terminal's 16
 // colors are a compatibility surface owned by the agent TUIs, not part of this
 // palette, and agents print in them by name.
 //
-// Two palettes of one shape: neutral zinc surfaces, hue-less prominent
-// actions, a blue reserved for links and focus.
-// Semantic colours are DARKENED for light mode, not reused. A hue tuned for
-// contrast against #0a0a0a is washed out on white, and skipping this is what
-// makes naive light themes look faded.
+// Two palettes of one shape: deep teal surfaces with cream text, or pale
+// teal ones with dark teal text, and one coral accent. The accent is text as
+// well as fill, so it is lightened on dark and darkened on light until it
+// clears 4.5:1; the semantic colours are darkened for light the same way.
 //
 // There is deliberately no exported `theme` const. A default would let a screen
 // keep rendering dark while compiling cleanly; without one, `tsc` names every
@@ -52,15 +42,13 @@ export type Theme = {
 	borderDefault: string;
 	borderStrong: string;
 
-	/** Interactive emphasis. Deliberately hue-less — see the note at the top. */
+	/** Interactive emphasis, as a fill and as text. */
 	accent: string;
 	accentTint: string;
 	accentBorder: string;
 	accentPressed: string;
 	/**
-	 * The theme's own accent, for links, text selection and the cursor. The
-	 * default palette keeps these hue-less, so it equals `accent` there; a named
-	 * theme puts its signature colour here and nowhere a state could be implied.
+	 * The theme's own accent, for links, text selection and the cursor.
 	 */
 	highlight: string;
 	/**
@@ -104,110 +92,93 @@ export type Theme = {
 const FONT_MONO = "GeistMono_400Regular";
 
 export const darkTheme: Theme = {
-	// Neutral zinc: a near-black canvas with no blue cast, cards
-	// a single step up, and borders kept to a whisper. Flat rows on the canvas do
-	// the grouping; a card is the only bordered surface.
-	bgBase: "#0a0a0a",
-	bgColumn: "#0a0a0a",
-	// Sheets and flush chrome: iOS's own elevated tone, so a sheet stands off
-	// the dimmed page under it instead of matching it.
-	bgSurface: "#1c1c1e",
-	// Cards & inputs, a clear step up from both the canvas (1.33:1) and a sheet,
-	// so a grouped card reads as one; a smaller step was too faint on a phone.
-	bgElevated: "#27272a",
-	bgElevatedHover: "#303034",
-	bgSubtle: "rgba(255,255,255,0.04)",
+	bgBase: "#05282c",
+	bgColumn: "#05282c",
+	bgSurface: "#083a3f",
+	bgElevated: "#0f474c",
+	bgElevatedHover: "#155560",
+	bgSubtle: "rgba(255,246,234,0.05)",
 
-	// Metadata reads at 6.4:1 on the canvas and 4.7:1 on a card; the
-	// decorative step at 3.7:1.
-	textPrimary: "#f5f5f5",
-	textSecondary: "#a1a1a1",
-	textTertiary: "#939393",
-	textFaint: "#6b6b6b",
+	textPrimary: "#fff6ea",
+	textSecondary: "#a5cdc8",
+	textTertiary: "#93bab5",
+	textFaint: "#6f9a96",
 
-	borderSubtle: "rgba(255,255,255,0.07)",
-	borderDefault: "rgba(255,255,255,0.11)",
-	borderStrong: "rgba(255,255,255,0.17)",
+	borderSubtle: "rgba(255,246,234,0.08)",
+	borderDefault: "rgba(255,246,234,0.12)",
+	borderStrong: "rgba(255,246,234,0.18)",
 
-	accent: "#f5f5f5",
-	accentTint: "rgba(245,245,245,0.12)",
-	accentBorder: "rgba(245,245,245,0.26)",
-	accentPressed: "rgba(245,245,245,0.2)",
-	// Links, selection and the cursor take the blue. A filled control never
-	// does, so the hue still cannot be read as a worker state.
-	highlight: "#4b7cf3",
-	selection: "rgba(52,107,241,0.32)",
+	accent: "#ff8d72",
+	accentTint: "rgba(255,118,87,0.16)",
+	accentBorder: "rgba(255,118,87,0.38)",
+	accentPressed: "rgba(255,118,87,0.26)",
+	highlight: "#ffa892",
+	selection: "rgba(255,118,87,0.32)",
 
-	orange: "#ff8904",
-	blue: "#60a5fa",
-	amber: "#ffb900",
-	red: "#f8585b",
-	green: "#00d492",
-	purple: "#a684ff",
+	orange: "#ffb199",
+	blue: "#6fd8ff",
+	amber: "#ffc65c",
+	red: "#ff8078",
+	green: "#5fe0a8",
+	purple: "#c9b8ff",
 
-	tintOrange: "rgba(255,137,4,0.14)",
-	tintBlue: "rgba(96,165,250,0.14)",
-	tintAmber: "rgba(255,185,0,0.14)",
-	tintRed: "rgba(248,88,91,0.14)",
-	tintGreen: "rgba(0,212,146,0.14)",
-	tintPurple: "rgba(166,132,255,0.14)",
+	tintOrange: "rgba(255,177,153,0.14)",
+	tintBlue: "rgba(111,216,255,0.14)",
+	tintAmber: "rgba(255,198,92,0.14)",
+	tintRed: "rgba(255,128,120,0.14)",
+	tintGreen: "rgba(95,224,168,0.14)",
+	tintPurple: "rgba(201,184,255,0.14)",
 
-	// Near-black ink on the near-white accent.
-	onAccent: "#0a0a0a",
-	onDestructive: "#ffffff",
+	onAccent: "#2a0b03",
+	onDestructive: "#2a0b03",
 	// The page colour: white is under 2.4:1 on these pale fills.
-	onStatus: "#0a0a0a",
+	onStatus: "#05282c",
 	scrim: "rgba(0,0,0,0.56)",
 
 	fontMono: FONT_MONO,
 };
 
 export const lightTheme: Theme = {
-	// The light canvas: near-white, with grouped cards a clear zinc step
-	// darker (1.16:1) rather than white cards on grey. The step is what
-	// separates a card on a phone; a border alone was too faint to.
-	bgBase: "#fcfcfc",
-	bgColumn: "#fcfcfc",
+	bgBase: "#eef5f3",
+	bgColumn: "#eef5f3",
 	bgSurface: "#ffffff",
-	bgElevated: "#ebebee",
-	bgElevatedHover: "#e2e2e6",
-	bgSubtle: "rgba(0,0,0,0.035)",
+	bgElevated: "#dcebe8",
+	bgElevatedHover: "#cfe2de",
+	bgSubtle: "rgba(5,40,44,0.04)",
 
-	// Secondary 7.5:1, tertiary 5.4:1, faint (decorative) 3.3:1 on the canvas;
-	// tertiary still clears 4.5:1 on a card.
-	textPrimary: "#27272a",
-	textSecondary: "#52525c",
-	textTertiary: "#66666f",
-	textFaint: "#8c8c96",
+	textPrimary: "#05282c",
+	textSecondary: "#41605f",
+	textTertiary: "#4d6b69",
+	textFaint: "#7a9492",
 
 	// Alpha rather than solid hex, mirroring the dark ramp's structure so a
 	// hairline behaves the same over a card and over the canvas.
-	borderSubtle: "rgba(0,0,0,0.07)",
-	borderDefault: "rgba(0,0,0,0.11)",
-	borderStrong: "rgba(0,0,0,0.18)",
+	borderSubtle: "rgba(5,40,44,0.08)",
+	borderDefault: "rgba(5,40,44,0.12)",
+	borderStrong: "rgba(5,40,44,0.2)",
 
-	accent: "#27272a",
-	accentTint: "rgba(39,39,42,0.08)",
-	accentBorder: "rgba(39,39,42,0.24)",
-	accentPressed: "rgba(39,39,42,0.16)",
-	highlight: "#1b4ed8",
-	selection: "rgba(27,78,216,0.24)",
+	accent: "#b83f1e",
+	accentTint: "rgba(255,118,87,0.16)",
+	accentBorder: "rgba(168,60,31,0.36)",
+	accentPressed: "rgba(255,118,87,0.28)",
+	highlight: "#a83c1f",
+	selection: "rgba(255,118,87,0.28)",
 
 	// Hue kept, darkened for contrast on white — each clears 4.5:1 both on the
 	// canvas and on its own tint, which is where these actually render.
-	orange: "#b23a0a",
-	blue: "#2563eb",
-	amber: "#875900",
-	red: "#c10007",
-	green: "#007a55",
-	purple: "#7f22fe",
+	orange: "#a83c1f",
+	blue: "#0b679c",
+	amber: "#7d4e00",
+	red: "#b3261e",
+	green: "#0f6643",
+	purple: "#6b3fb5",
 
-	tintOrange: "rgba(178,58,10,0.1)",
-	tintBlue: "rgba(37,99,235,0.1)",
-	tintAmber: "rgba(135,89,0,0.1)",
-	tintRed: "rgba(193,0,7,0.08)",
-	tintGreen: "rgba(0,122,85,0.1)",
-	tintPurple: "rgba(127,34,254,0.1)",
+	tintOrange: "rgba(168,60,31,0.1)",
+	tintBlue: "rgba(11,103,156,0.1)",
+	tintAmber: "rgba(125,78,0,0.1)",
+	tintRed: "rgba(179,38,30,0.08)",
+	tintGreen: "rgba(15,102,67,0.1)",
+	tintPurple: "rgba(107,63,181,0.1)",
 
 	onAccent: "#ffffff",
 	onDestructive: "#ffffff",
@@ -226,7 +197,7 @@ const derivedThemes = new Map<string, Theme>();
 
 /**
  * The palette to render. `style` is a named theme from the shared catalog
- * (packages/shared/theme/palettes.ts); the default, Orchestrate, is the
+ * (packages/shared/theme/palettes.ts); the default, PullCrew, is the
  * hand-tuned palette above rather than a derivation.
  */
 export function themeFor(scheme: ColorScheme, style: ThemeStyle = DEFAULT_THEME_STYLE): Theme {
@@ -269,39 +240,39 @@ export type TerminalTheme = {
 };
 
 const darkTerminal: TerminalTheme = {
-	background: "#0a0a0a",
-	foreground: "#f5f5f5",
-	cursor: "#f59f4c",
+	background: "#05282c",
+	foreground: "#e6e4d8",
+	cursor: "#ff7657",
 	// Collapsed into the background on purpose, so a TUI that fills a row with
 	// "black" draws an invisible band instead of a bar. Agent TUIs use this slot
 	// only as a fill — as a foreground it would be unreadable on their own dark
 	// canvas — so nothing legitimate is lost, and the user's submitted prompt sits
 	// on the terminal background in both themes rather than in a black stripe.
-	black: "#0a0a0a",
-	red: "#f05d5e",
-	green: "#44c97a",
-	yellow: "#e5c34b",
-	blue: "#5b9cff",
-	magenta: "#c678dd",
-	cyan: "#56b6c2",
-	white: "#d7dae0",
-	brightBlack: "#7f8792",
-	brightRed: "#ff7b7c",
-	brightGreen: "#62df91",
-	brightYellow: "#f2d66d",
-	brightBlue: "#79b1ff",
-	brightMagenta: "#d99aee",
-	brightCyan: "#79d4df",
-	brightWhite: "#f5f5f5",
+	black: "#05282c",
+	red: "#ff8a83",
+	green: "#66dba4",
+	yellow: "#ffc65c",
+	blue: "#6fb8ff",
+	magenta: "#d9a5e8",
+	cyan: "#6fd8e0",
+	white: "#d9e4db",
+	brightBlack: "#7fa9a5",
+	brightRed: "#ffa59f",
+	brightGreen: "#8aebc1",
+	brightYellow: "#ffd88c",
+	brightBlue: "#9ccfff",
+	brightMagenta: "#e8c4f2",
+	brightCyan: "#9ce6ec",
+	brightWhite: "#fff6ea",
 };
 
 const lightTerminal: TerminalTheme = {
-	background: "#fafafa",
-	foreground: "#24292f",
-	cursor: "#b45309",
+	background: "#eef5f3",
+	foreground: "#17393c",
+	cursor: "#c2431f",
 	// See the dark palette: same reasoning, and the reason the prompt band was a
 	// stark black bar on a light canvas.
-	black: "#fafafa",
+	black: "#eef5f3",
 	red: "#a13c37",
 	green: "#2e6b3e",
 	yellow: "#87660f",

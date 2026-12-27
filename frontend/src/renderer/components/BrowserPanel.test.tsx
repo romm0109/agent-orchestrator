@@ -1670,7 +1670,7 @@ describe("BrowserPanel", () => {
 		expect(document.querySelector('[data-empty-drawing]')).toBeNull();
 	});
 
-	it("draws Ruto above the blank tab's line", () => {
+	it("draws the mark above the blank tab's line", () => {
 		hookState.navState = { ...hookState.navState, url: "", error: undefined };
 		render(<BrowserPanel active onTogglePopOut={() => undefined} poppedOut={false} session={session} />);
 

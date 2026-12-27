@@ -230,7 +230,7 @@ describe("WorkspaceReviewPane", () => {
 		expect(header).not.toHaveClass("bg-background");
 	});
 
-	it("shows an empty review as Ruto's drawing, its message and the way to the file tree", async () => {
+	it("shows an empty review as the drawing, its message and the way to the file tree", async () => {
 		const onBrowseAll = vi.fn();
 		const data = workspace([]);
 		renderWithQuery(<WorkspaceReviewPane annotation={annotation()} target={reviewTarget(data, { kind: "unstaged" })} filter="" onBrowseAll={onBrowseAll} sessionId="sess-1" split={false} />);

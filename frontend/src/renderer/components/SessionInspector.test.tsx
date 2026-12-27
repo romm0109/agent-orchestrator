@@ -5059,7 +5059,7 @@ describe("SessionInspector summary reviews", () => {
     expect(useUiStore.getState().inspectorSessions["sess-1"]?.view).toBe("browser");
   });
 
-  it("lists provider reviews, threads, and PR comments with the PullCrew's, leaving out the author's notes and deploy bots", async () => {
+  it("lists provider reviews, threads, and PR comments with PullCrew's, leaving out the author's notes and deploy bots", async () => {
     serveProviderPR(prSummary(3, "open", {
       author: "aditi",
       review: {
@@ -5403,7 +5403,7 @@ describe("SessionInspector summary reviews", () => {
     }));
   });
 
-  it("shows the PullCrew's inline comments as its own and marks delivered comments sent", async () => {
+  it("shows PullCrew's inline comments as its own and marks delivered comments sent", async () => {
     const run = {
       ...approvedReview,
       verdict: "changes_requested",
