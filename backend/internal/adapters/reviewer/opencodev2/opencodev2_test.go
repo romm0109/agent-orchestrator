@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -238,6 +240,132 @@ func TestReviewCommandAppliesFinalReadOnlyAgentPermissions(t *testing.T) {
 	data, err := os.ReadFile(projectConfig)
 	if err != nil || string(data) != projectOriginal {
 		t.Fatalf("project config changed: %q %v", data, err)
+	}
+}
+
+func TestReviewerPermissionsOpenOnlyWhatTheUserAllowed(t *testing.T) {
+	fakeOpenCode(t, "2.0.0")
+	promptRoot := filepath.Join(t.TempDir(), "reviewer")
+	type check struct{ action, resource, want string }
+	for name, test := range map[string]struct {
+		capabilities domain.ReviewerCapabilities
+		guarded      bool
+		checks       []check
+	}{
+		"listed commands": {domain.ReviewerCapabilities{Commands: []string{"npm test"}}, true, []check{
+			{"shell", "npm test", "ask"}, {"shell", "npm test --watch", "deny"}, {"shell", "npm test > f", "deny"},
+			{"shell", "rm f", "deny"}, {"edit", "a.go", "deny"}, {"webfetch", "https://a.b", "deny"}, {"srv_tool", "*", "deny"},
+		}},
+		"live testing": {domain.ReviewerCapabilities{LiveTesting: true}, false, []check{
+			{"shell", "npm run dev", "allow"}, {"shell", "git push origin main", "deny"}, {"shell", "git commit -m x", "deny"},
+			{"edit", "a.go", "allow"}, {"edit", "/checkout/a.go", "allow"}, {"edit", "/worker/a.go", "deny"},
+			{"edit", "C:/worker/a.go", "deny"}, {"edit", filepath.ToSlash(promptRoot) + "/task.md", "deny"},
+			{"external_directory", "/worker/*", "deny"}, {"websearch", "q", "deny"}, {"srv_tool", "*", "deny"},
+		}},
+		"web": {domain.ReviewerCapabilities{Web: true}, true, []check{
+			{"webfetch", "https://a.b", "allow"}, {"websearch", "q", "allow"}, {"shell", "npm test", "deny"}, {"edit", "a.go", "deny"},
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			reviewer := opencodev2.New()
+			if err := reviewer.ReviewCapabilitySupport().Check(test.capabilities); err != nil {
+				t.Fatal(err)
+			}
+			inv := ports.ReviewInvocation{ReviewerID: "review-w1", AgentSessionID: "ses_native", WorkspacePath: "/checkout", TaskPromptRoot: promptRoot, SystemPrompt: "Review.", Capabilities: test.capabilities}
+			fresh, err := reviewer.ReviewCommand(context.Background(), inv)
+			if err != nil {
+				t.Fatal(err)
+			}
+			restored, ok, err := reviewer.ReviewRestoreCommand(context.Background(), inv)
+			if err != nil || !ok {
+				t.Fatalf("restore: %v %v", ok, err)
+			}
+			for _, spec := range []ports.ReviewCommandSpec{fresh, restored} {
+				var config struct {
+					Plugins []struct {
+						Package string
+						Options struct{ Commands []string }
+					}
+					Agents map[string]struct{ Permissions []permissionRule }
+				}
+				if err := json.Unmarshal([]byte(inlineConfig(t, spec)), &config); err != nil {
+					t.Fatal(err)
+				}
+				for _, c := range test.checks {
+					if got := permissionEffect(config.Agents["ao-review-w1"].Permissions, c.action, c.resource); got != c.want {
+						t.Errorf("%s %q = %s, want %s", c.action, c.resource, got, c.want)
+					}
+				}
+				if guarded := len(config.Plugins) == 1; guarded != test.guarded {
+					t.Fatalf("guard loaded = %v, want %v", guarded, test.guarded)
+				}
+				if test.guarded && (filepath.Dir(config.Plugins[0].Package) != promptRoot || len(config.Plugins[0].Options.Commands) != len(test.capabilities.Commands)) {
+					t.Fatalf("guard = %+v", config.Plugins[0])
+				}
+			}
+		})
+	}
+}
+
+// OpenCode 2 never shows its rules an assignment, so only the guard sees
+// "export NODE_OPTIONS=...; npm test".
+func TestReviewGuardChecksTheWholeCommand(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is required to run the review guard")
+	}
+	root := t.TempDir()
+	if err := opencodev2.New().PreLaunch(context.Background(), ports.ReviewInvocation{TaskPromptRoot: root}); err != nil {
+		t.Fatal(err)
+	}
+	commands := map[string]string{
+		"npm test":                       "allow",
+		"npm test --watch":               "deny",
+		"NPM TEST":                       "deny",
+		"npm test && npm test":           "deny",
+		"PATH=./evil:$PATH; npm test":    "deny",
+		"export PATH=./evil\nnpm test":   "deny",
+		"git diff base head":             "allow",
+		"export GIT_PAGER=x; git log":    "deny",
+		"git log & git status":           "deny",
+		"gh api repos/o/r/pulls/1":       "allow",
+		"ao review submit --body-json -": "allow",
+		"printf '%s' '{\"a\":\"(b)\"}' | ao review post-github": "allow",
+		"printf '%s' '{}' | ao review post-github; npm test":    "deny",
+		"printf '%s' '{}' | sh":                                 "deny",
+	}
+	input, err := json.Marshal(commands)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := `
+const { default: guard } = await import(process.argv[1])
+const hooks = {}
+const hook = async (name, run) => { hooks[name] = run }
+await guard.setup({ options: { commands: ["npm test"] }, tool: { hook }, permission: { hook } })
+const ask = (id, effect) => { const r = { action: "shell", effect, source: { id } }; hooks.evaluate(r); return r.effect }
+const out = {}
+for (const command of Object.keys(JSON.parse(process.argv[2]))) {
+  hooks["execute.before"]({ tool: "shell", id: "1", input: { command } })
+  out[command] = ask("1", "ask")
+  hooks["execute.after"]({ id: "1" })
+}
+hooks["execute.before"]({ tool: "shell", id: "1", input: { command: "npm test" } })
+out.unknownCall = ask("2", "allow")
+out.deniedStays = ask("1", "deny")
+console.log(JSON.stringify(out))`
+	module := (&url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Join(root, "review-guard", "index.js"))}).String()
+	output, err := exec.Command(node, "--input-type=module", "-e", script, module, string(input)).CombinedOutput()
+	if err != nil {
+		t.Fatalf("guard: %v\n%s", err, output)
+	}
+	var got map[string]string
+	if err := json.Unmarshal(output, &got); err != nil {
+		t.Fatalf("guard output %s: %v", output, err)
+	}
+	commands["unknownCall"], commands["deniedStays"] = "deny", "deny"
+	if !reflect.DeepEqual(got, commands) {
+		t.Fatalf("guard = %v\nwant %v", got, commands)
 	}
 }
 

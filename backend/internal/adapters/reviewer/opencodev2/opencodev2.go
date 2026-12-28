@@ -1,14 +1,19 @@
-// Package opencodev2 adapts the OpenCode 2 worker for read-only code reviews.
+// Package opencodev2 adapts the OpenCode 2 worker for code reviews.
 package opencodev2
 
 import (
 	"context"
+	"embed"
 	"encoding/json"
+	"os"
+	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/hookutil"
 	workeragent "github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/opencodev2"
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/reviewer/agentrestore"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -17,6 +22,11 @@ import (
 )
 
 const configContentPrefix = "OPENCODE_CONFIG_CONTENT="
+
+const guardFolder = "review-guard"
+
+//go:embed assets/review-guard
+var guardFiles embed.FS
 
 // Reviewer is the OpenCode 2 code-review adapter.
 type Reviewer struct {
@@ -32,6 +42,48 @@ var _ ports.Reviewer = (*Reviewer)(nil)
 var _ ports.ReviewerCanceller = (*Reviewer)(nil)
 var _ ports.ReviewerRestorer = (*Reviewer)(nil)
 var _ ports.ReviewerPromptReadinessProvider = (*Reviewer)(nil)
+var _ ports.ReviewerCapabilityProvider = (*Reviewer)(nil)
+
+// ReviewCapabilitySupport reports the permissions that OpenCode 2's rules and
+// the review guard enforce.
+func (r *Reviewer) ReviewCapabilitySupport() ports.ReviewerCapabilitySupport {
+	supported := ports.ReviewerCapabilityStatus{Supported: true}
+	return ports.ReviewerCapabilitySupport{
+		Commands:    supported,
+		LiveTesting: supported,
+		Web:         supported,
+		MCP:         ports.ReviewerCapabilityStatus{Reason: "OpenCode 2 names connected tools after each server, so PullCrew can't allow them as a group."},
+	}
+}
+
+// PreLaunch writes the review guard next to the reviewer's task files, which
+// the reviewer can read but not change. A live tester may run any command.
+func (r *Reviewer) PreLaunch(ctx context.Context, inv ports.ReviewInvocation) error {
+	if inv.TaskPromptRoot == "" || inv.Capabilities.LiveTesting {
+		return nil
+	}
+	dir := guardDir(inv.TaskPromptRoot)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return errors.Errorf("opencode-v2 reviewer: create guard folder: %w", err)
+	}
+	for _, name := range []string{"package.json", "index.js"} {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		data, err := guardFiles.ReadFile(path.Join("assets", guardFolder, name))
+		if err != nil {
+			return errors.Errorf("opencode-v2 reviewer: read guard: %w", err)
+		}
+		if err := hookutil.AtomicWriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
+			return errors.Errorf("opencode-v2 reviewer: write guard: %w", err)
+		}
+	}
+	return nil
+}
+
+func guardDir(taskPromptRoot string) string {
+	return filepath.Join(taskPromptRoot, guardFolder)
+}
 
 // reviewerReadinessTimeout bounds the wait for the reviewer agent. A busy
 // machine can take tens of seconds to start OpenCode 2; the launcher caps the
@@ -75,7 +127,7 @@ func (r *Reviewer) ReviewCommand(ctx context.Context, inv ports.ReviewInvocation
 	if err != nil {
 		return ports.ReviewCommandSpec{}, err
 	}
-	argv, content, err := applyReviewerPolicy(argv, inv.TaskPromptRoot)
+	argv, content, err := applyReviewerPolicy(argv, inv, runtime.GOOS)
 	if err != nil {
 		return ports.ReviewCommandSpec{}, err
 	}
@@ -182,7 +234,7 @@ func (r *Reviewer) ReviewRestoreCommand(ctx context.Context, inv ports.ReviewInv
 		cmd.InitialMessage = inv.Prompt
 	}
 	var content string
-	cmd.Argv, content, err = applyReviewerPolicy(cmd.Argv, inv.TaskPromptRoot)
+	cmd.Argv, content, err = applyReviewerPolicy(cmd.Argv, inv, runtime.GOOS)
 	if err != nil {
 		return ports.ReviewCommandSpec{}, false, err
 	}
@@ -224,7 +276,7 @@ type permissionRule struct {
 	Effect   string `json:"effect"`
 }
 
-func applyReviewerPolicy(argv []string, taskPromptRoot string) ([]string, string, error) {
+func applyReviewerPolicy(argv []string, inv ports.ReviewInvocation, goos string) ([]string, string, error) {
 	contentIndex := -1
 	for i, arg := range argv {
 		if strings.HasPrefix(arg, configContentPrefix) {
@@ -252,7 +304,7 @@ func applyReviewerPolicy(argv []string, taskPromptRoot string) ([]string, string
 	if err := json.Unmarshal(agents[defaultAgent], &agent); err != nil || agent == nil {
 		return nil, "", errors.Errorf("opencode-v2 reviewer: default agent %q must be an object", defaultAgent)
 	}
-	agent["permissions"] = reviewerPermissions(taskPromptRoot)
+	agent["permissions"] = append(reviewerPermissions(inv.TaskPromptRoot), capabilityPermissions(inv)...)
 
 	var err error
 	agents[defaultAgent], err = json.Marshal(agent)
@@ -263,6 +315,16 @@ func applyReviewerPolicy(argv []string, taskPromptRoot string) ([]string, string
 	if err != nil {
 		return nil, "", errors.Errorf("opencode-v2 reviewer: encode agents: %w", err)
 	}
+	if goos == "windows" {
+		// OpenCode picks PowerShell on Windows, but the review commands and the
+		// rules are written for a POSIX shell. It resolves this to Git Bash.
+		config["shell"] = json.RawMessage(`"bash"`)
+	}
+	if inv.TaskPromptRoot != "" && !inv.Capabilities.LiveTesting {
+		if err := addGuard(config, inv); err != nil {
+			return nil, "", err
+		}
+	}
 	data, err := json.Marshal(config)
 	if err != nil {
 		return nil, "", errors.Errorf("opencode-v2 reviewer: encode inline config: %w", err)
@@ -270,6 +332,58 @@ func applyReviewerPolicy(argv []string, taskPromptRoot string) ([]string, string
 	content := string(data)
 	argv[contentIndex] = configContentPrefix + content
 	return argv, content, nil
+}
+
+// addGuard loads the review guard after every plugin the caller configured.
+func addGuard(config map[string]json.RawMessage, inv ports.ReviewInvocation) error {
+	var plugins []json.RawMessage
+	if raw, ok := config["plugins"]; ok {
+		if err := json.Unmarshal(raw, &plugins); err != nil {
+			return errors.Errorf("opencode-v2 reviewer: worker inline config plugins must be a list")
+		}
+	}
+	guard, err := json.Marshal(map[string]any{
+		"package": guardDir(inv.TaskPromptRoot),
+		"options": map[string]any{"commands": append([]string{}, inv.Capabilities.Commands...)},
+	})
+	if err != nil {
+		return errors.Errorf("opencode-v2 reviewer: encode guard: %w", err)
+	}
+	config["plugins"], err = json.Marshal(append(plugins, guard))
+	if err != nil {
+		return errors.Errorf("opencode-v2 reviewer: encode plugins: %w", err)
+	}
+	return nil
+}
+
+// capabilityPermissions follows the read-only rules, so it wins over them. A
+// listed command stays "ask", which only the guard turns into an allow: without
+// the guard it never runs.
+func capabilityPermissions(inv ports.ReviewInvocation) []permissionRule {
+	var rules []permissionRule
+	if inv.Capabilities.LiveTesting {
+		rules = append(rules,
+			permissionRule{Action: "shell", Resource: "*", Effect: "allow"},
+			permissionRule{Action: "shell", Resource: "git push*", Effect: "deny"},
+			permissionRule{Action: "shell", Resource: "git commit*", Effect: "deny"},
+			// Files in the checkout are named by relative paths, anything else
+			// by absolute ones. Removing a worktree is an "edit" of its folder.
+			permissionRule{Action: "edit", Resource: "*", Effect: "allow"},
+			permissionRule{Action: "edit", Resource: "/*", Effect: "deny"},
+			permissionRule{Action: "edit", Resource: "?:*", Effect: "deny"},
+			permissionRule{Action: "edit", Resource: filepath.ToSlash(filepath.Join(inv.WorkspacePath, "**")), Effect: "allow"},
+		)
+	} else {
+		for _, command := range inv.Capabilities.Commands {
+			rules = append(rules, permissionRule{Action: "shell", Resource: command, Effect: "ask"})
+		}
+	}
+	if inv.Capabilities.Web {
+		for _, action := range []string{"webfetch", "websearch"} {
+			rules = append(rules, permissionRule{Action: action, Resource: "*", Effect: "allow"})
+		}
+	}
+	return rules
 }
 
 // OpenCode 2 resolves ordered rules by the last match. The catch-all therefore

@@ -340,6 +340,9 @@ the reviewer's tree are found by their launch id or working directory; Windows
 can only find the ones still in the tree. An agent that cannot enforce one of
 these permissions reports why through `GET /api/v1/reviewers/capabilities`, and
 a review that asks for it is refused.
+OpenCode 2 checks each program in a shell command against its rules but never
+variable assignments, so its reviewers also load a small plugin that approves
+only whole commands (`internal/adapters/reviewer/opencodev2/assets/review-guard`).
 
 A reviewer with permissions gets a new process for every review, started with
 its current ones, and reopens its last conversation there, so its clone always
