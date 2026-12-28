@@ -19,6 +19,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 
 	"github.com/fsnotify/fsnotify"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/fspath"
 	aoprocess "github.com/aoagents/agent-orchestrator/backend/internal/process"
@@ -33,6 +34,8 @@ import (
 // remains reachable through the other invalidation paths instead of the whole
 // SSE subscription failing.
 var maxWatchedDirectories = 4096
+
+const maxConcurrentRootSetups = 4
 
 // dirWatchLimiter keeps the number of concurrently registered directory
 // watches at or below maxWatchedDirectories for the lifetime of one workspace
@@ -142,14 +145,18 @@ func Watch(ctx context.Context, roots ...string) (<-chan struct{}, error) {
 	}
 
 	watchCtx, cancel := context.WithCancel(ctx)
-	sources := make([]<-chan struct{}, 0, len(uniqueRoots))
-	for _, cleanRoot := range uniqueRoots {
-		source, err := watchRoot(watchCtx, cleanRoot, nil)
-		if err != nil {
-			cancel()
-			return nil, err
-		}
-		sources = append(sources, source)
+	sources := make([]<-chan struct{}, len(uniqueRoots))
+	var setup errgroup.Group
+	setup.SetLimit(maxConcurrentRootSetups)
+	for i, cleanRoot := range uniqueRoots {
+		setup.Go(func() (err error) {
+			sources[i], err = watchRoot(watchCtx, cleanRoot, nil)
+			return err
+		})
+	}
+	if err := setup.Wait(); err != nil {
+		cancel()
+		return nil, err
 	}
 	changes := make(chan struct{}, 1)
 	var group sync.WaitGroup

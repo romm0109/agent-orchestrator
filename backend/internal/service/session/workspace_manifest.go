@@ -68,12 +68,10 @@ func (s *Service) gitWorkspaceManifest(
 	resolve func(context.Context) workspaceCompareTarget,
 	includeSections bool,
 ) (WorkspaceManifest, error) {
-	compare, changes, err := s.resolveWorkspaceChanges(ctx, id, root, resolve)
+	files, truncated, compare, err := s.changedFileSummariesCached(ctx, id, root, prefix, excludePrefixes, resolve)
 	if err != nil {
 		return WorkspaceManifest{}, err
 	}
-	paths, truncated := mergeWorkspaceFilePaths(nil, changes.changedPaths())
-	files := buildWorkspaceFileSummaries(root, prefix, excludePrefixes, paths, changes)
 	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
 	manifest := WorkspaceManifest{
 		SessionID:      id,
@@ -127,70 +125,30 @@ func (s *Service) workspaceProjectManifest(ctx context.Context, rec domain.Sessi
 		return s.gitWorkspaceManifest(ctx, rec.ID, rec.Metadata.WorkspacePath, "", nil, resolve, false)
 	}
 
-	prefixes := workspaceProjectPrefixes(rec.Metadata.WorkspacePath, rows)
-	childPrefixes := nonEmptyWorkspacePrefixes(prefixes)
-	defaultBranch := defaultBranchForProject(project, true)
-	var files, uncommitted []WorkspaceFileSummary
-	var uncommittedErr error
-	truncated := false
-	compares := make([]workspaceCompareTarget, 0, len(rows))
-	for _, row := range rows {
-		if strings.TrimSpace(row.WorktreePath) == "" {
-			continue
-		}
-		prefix, ok := prefixes[row.RepoName]
-		if !ok {
-			continue
-		}
-		exclude := []string(nil)
-		if prefix == "" {
-			exclude = childPrefixes
-		}
-		baseRef := row.BaseRef
-		if strings.TrimSpace(baseRef) == "" {
-			baseRef = defaultBranch
-		}
-		resolve := func(rctx context.Context) workspaceCompareTarget {
-			return resolveWorkspaceProjectCompare(rctx, row.WorktreePath, row.BaseSHA, baseRef)
-		}
-		compare, changes, err := s.resolveWorkspaceChanges(ctx, rec.ID, row.WorktreePath, resolve)
-		if err != nil {
-			return WorkspaceManifest{}, err
-		}
-		paths, repoTruncated := mergeWorkspaceFilePaths(nil, changes.changedPaths())
-		repoFiles := buildWorkspaceFileSummaries(row.WorktreePath, prefix, exclude, paths, changes)
-		compares = append(compares, compare)
-		files, truncated = appendWorkspaceFilesWithCap(files, repoFiles, truncated)
-		truncated = truncated || repoTruncated
-		if uncommittedErr == nil {
-			var repoUncommitted []WorkspaceFileSummary
-			repoUncommitted, uncommittedErr = workspaceUncommittedFiles(ctx, row.WorktreePath, prefix, exclude)
-			uncommitted = append(uncommitted, repoUncommitted...)
-		}
+	scan, err := s.scanWorkspaceProject(ctx, rec, project, rows, s.changedFileSummariesCached)
+	if err != nil {
+		return WorkspaceManifest{}, err
 	}
-	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
-	compare := aggregateWorkspaceCompare(compares)
 	manifest := WorkspaceManifest{
 		SessionID:      rec.ID,
-		CompareBaseSHA: compare.BaseSHA,
-		CompareBaseRef: compare.BaseRef,
-		CompareMode:    compare.Mode,
-		Files:          files,
-		Summary:        workspaceSummaryFromFiles(files),
-		Truncated:      truncated,
+		CompareBaseSHA: scan.compare.BaseSHA,
+		CompareBaseRef: scan.compare.BaseRef,
+		CompareMode:    scan.compare.Mode,
+		Files:          scan.files,
+		Summary:        workspaceSummaryFromFiles(scan.files),
+		Truncated:      scan.truncated,
 	}
 	// listWorkspaceProjectFiles computes the same section, so the manifest and
 	// /files keep one workspaceVersion.
-	if uncommittedErr != nil {
-		if errors.Is(uncommittedErr, ports.ErrWorkspaceRepoUnavailable) {
-			return WorkspaceManifest{}, uncommittedErr
+	if scan.uncommittedErr != nil {
+		if errors.Is(scan.uncommittedErr, ports.ErrWorkspaceRepoUnavailable) {
+			return WorkspaceManifest{}, scan.uncommittedErr
 		}
 		manifest.Degraded = true
-		manifest.DegradedCode = workspaceDegradedCode(uncommittedErr)
+		manifest.DegradedCode = workspaceDegradedCode(scan.uncommittedErr)
 		return finalizeWorkspaceManifest(manifest), nil
 	}
-	sort.Slice(uncommitted, func(i, j int) bool { return uncommitted[i].Path < uncommitted[j].Path })
-	manifest.Sections.Uncommitted = uncommitted
+	manifest.Sections.Uncommitted = scan.uncommitted
 	return finalizeWorkspaceManifest(manifest), nil
 }
 
