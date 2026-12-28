@@ -10988,7 +10988,12 @@ function WelcomeStack({ heading, pageHeading, lead, showPrompts: promptsAllowed 
 				// on every DOM change (style-invalidation.test.ts).
 				className="mb-5 text-balance text-center text-welcome font-bold leading-tight tracking-tight-xl text-foreground transition-opacity duration-normal ease-out motion-reduce:transition-none [[data-chat-composer-box][data-suggest-open]>*>&]:opacity-0"
 			>
-				{heading}
+				{heading.split(" ").map((word, index) => (
+					<Fragment key={`${index}-${word}`}>
+						{index > 0 ? " " : null}
+						<span className="welcome-word" style={{ "--word": index } as CSSProperties}>{word}</span>
+					</Fragment>
+				))}
 			</Heading>
 			<div aria-hidden="true" className="w-full shrink-0" style={{ height: promptsOpen ? "var(--welcome-prompts-height, 0px)" : 0 }} />
 			{showPrompts ? (

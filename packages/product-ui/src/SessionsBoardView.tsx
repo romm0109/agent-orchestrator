@@ -1,10 +1,12 @@
 import {
 	Fragment,
 	forwardRef,
+	useRef,
 	useState,
 	type HTMLAttributes,
 	type ReactNode,
 } from "react";
+import { useBoardMotion } from "./board-motion";
 import type { ExternalLinkComponent } from "./external-link";
 import {
 	CircleDotIcon,
@@ -168,12 +170,15 @@ export function SessionsBoardGridView<TSession extends BoardSessionPresentation>
 		else byColumn.set(column, [session]);
 	}
 
+	const gridRef = useRef<HTMLDivElement>(null);
+	useBoardMotion(gridRef);
+
 	return (
 		<div
 			className="board-horizontal-scrollbar scrollbar-none h-full overflow-x-auto overflow-y-hidden"
 			data-testid="board-horizontal-scroll"
 		>
-			<div className="relative grid h-full min-w-[64rem] grid-cols-4 gap-3 px-3.5 pt-1 xl:min-w-0">
+			<div ref={gridRef} className="relative grid h-full min-w-[64rem] grid-cols-4 gap-3 px-3.5 pt-1 xl:min-w-0">
 				{columns.map((column) => (
 					<BoardColumnView
 						column={column}
@@ -223,9 +228,9 @@ function BoardColumnView<TSession extends BoardSessionPresentation>({
 				<span className={cn("text-subtitle font-bold", column.titleClassName)}>
 					{column.label}
 				</span>
-				<span className={cn("ml-auto text-subtitle font-bold leading-none tabular-nums", column.titleClassName)}>{ordered.length}</span>
+				<span className={cn("ml-auto text-subtitle font-bold leading-none tabular-nums", column.titleClassName)} data-board-count="">{ordered.length}</span>
 			</div>
-			<div className="scrollbar-none min-h-0 flex-1 overflow-y-auto px-2.5 pb-2.5" data-telemetry-zone="board.column_body">
+			<div className="scrollbar-none min-h-0 flex-1 overflow-y-auto px-2.5 pb-2.5" data-board-lane-body="" data-telemetry-zone="board.column_body">
 				<div className="flex min-h-full flex-col gap-2.5">
 					{renderColumnExtra?.(column.column, "start")}
 					{ordered.map((session) => (
@@ -451,10 +456,10 @@ export function SessionCardView({
 				still
 					? // A hover preview: one elevated surface, no outline, no motion.
 						"relative w-full rounded-lg bg-popover text-left"
-					: "group relative w-full overflow-hidden rounded-(--radius-board-card) border text-left transition-[background-color,box-shadow,transform] duration-fast ease-out",
+					: "group relative w-full overflow-hidden rounded-(--radius-board-card) border text-left transition-[background-color,box-shadow,scale] duration-fast ease-out",
 				!still && ((session.plainSurface ? undefined : badge.cardClassName) ?? "border-transparent bg-board-card"),
 				interactive &&
-					"hover:bg-board-card-hover focus-within:bg-board-card-hover active:scale-[0.99] has-[button:active]:scale-100 has-[a:active]:scale-100",
+					"hover:scale-[1.015] hover:bg-board-card-hover focus-within:bg-board-card-hover active:scale-[0.99] motion-reduce:scale-100 has-[button:active]:scale-100 has-[a:active]:scale-100",
 				needsAttention &&
 					(still
 						? "bg-[color-mix(in_srgb,var(--color-status-needs-you)_10%,var(--popover))]"
@@ -462,6 +467,7 @@ export function SessionCardView({
 			)}
 			data-testid="board-session-card"
 			data-session-id={session.id}
+			data-board-card-id={still ? undefined : session.id}
 		>
 			{interactive && onOpen ? (
 				<button

@@ -745,7 +745,7 @@ export function SettingsPane() {
 					ref={entry === layer ? scrollerRef : undefined}
 				>
 					<div
-						className="settings-dialog-body mx-auto flex w-full max-w-6xl flex-col gap-4 px-6 pb-12 pt-6"
+						className="settings-dialog-body page-enter mx-auto flex w-full max-w-6xl flex-col gap-4 px-6 pb-12 pt-6"
 						data-settings-section={entry.activeSection}
 						data-telemetry-surface={entry.telemetrySurface}
 					>
