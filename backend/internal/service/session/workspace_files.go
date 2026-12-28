@@ -1067,14 +1067,56 @@ func (s *Service) listWorkspaceProjectFiles(ctx context.Context, rec domain.Sess
 		return result, nil
 	}
 
+	scan, err := s.scanWorkspaceProject(ctx, rec, project, rows, s.workspaceFileSummariesCached)
+	if err != nil {
+		return WorkspaceFiles{}, err
+	}
+	result := WorkspaceFiles{
+		SessionID:      rec.ID,
+		CompareBaseSHA: scan.compare.BaseSHA,
+		CompareBaseRef: scan.compare.BaseRef,
+		CompareMode:    scan.compare.Mode,
+		Files:          scan.files,
+		Truncated:      scan.truncated,
+	}
+	if scan.uncommittedErr != nil {
+		if errors.Is(scan.uncommittedErr, ports.ErrWorkspaceRepoUnavailable) {
+			return WorkspaceFiles{}, scan.uncommittedErr
+		}
+		result.Degraded = true
+		result.DegradedCode = workspaceDegradedCode(scan.uncommittedErr)
+		return result, nil
+	}
+	result.Sections.Uncommitted = scan.uncommitted
+	return result, nil
+}
+
+const maxConcurrentRepoScans = 4
+
+type workspaceFileSummarizer func(
+	ctx context.Context, id domain.SessionID, root, prefix string, excludePrefixes []string,
+	resolve func(ctx context.Context) workspaceCompareTarget,
+) ([]WorkspaceFileSummary, bool, workspaceCompareTarget, error)
+
+type workspaceProjectScan struct {
+	compare        workspaceCompareTarget
+	files          []WorkspaceFileSummary
+	truncated      bool
+	uncommitted    []WorkspaceFileSummary
+	uncommittedErr error
+}
+
+// scanWorkspaceProject reads a workspace project's repositories concurrently
+// and merges them in row order, so the result does not depend on timing.
+func (s *Service) scanWorkspaceProject(ctx context.Context, rec domain.SessionRecord, project domain.ProjectRecord, rows []domain.SessionWorktreeRecord, summarize workspaceFileSummarizer) (workspaceProjectScan, error) {
 	prefixes := workspaceProjectPrefixes(rec.Metadata.WorkspacePath, rows)
 	childPrefixes := nonEmptyWorkspacePrefixes(prefixes)
 	defaultBranch := defaultBranchForProject(project, true)
-	var files, uncommitted []WorkspaceFileSummary
-	var uncommittedErr error
-	truncated := false
-	compares := make([]workspaceCompareTarget, 0, len(rows))
-	for _, row := range rows {
+	scans := make([]*workspaceProjectScan, len(rows))
+	// No shared cancellation: a file read may be waiting on another repo's load.
+	var repos errgroup.Group
+	repos.SetLimit(maxConcurrentRepoScans)
+	for i, row := range rows {
 		if strings.TrimSpace(row.WorktreePath) == "" {
 			continue
 		}
@@ -1095,40 +1137,43 @@ func (s *Service) listWorkspaceProjectFiles(ctx context.Context, rec domain.Sess
 		resolve := func(rctx context.Context) workspaceCompareTarget {
 			return resolveWorkspaceProjectCompare(rctx, row.WorktreePath, row.BaseSHA, baseRef)
 		}
-		repoFiles, repoTruncated, compare, err := s.workspaceFileSummariesCached(ctx, rec.ID, row.WorktreePath, prefix, exclude, resolve)
-		if err != nil {
-			return WorkspaceFiles{}, err
+		scan := &workspaceProjectScan{}
+		scans[i] = scan
+		repos.Go(func() error {
+			var reads errgroup.Group
+			reads.Go(func() (err error) {
+				scan.files, scan.truncated, scan.compare, err = summarize(ctx, rec.ID, row.WorktreePath, prefix, exclude, resolve)
+				return err
+			})
+			reads.Go(func() error {
+				scan.uncommitted, scan.uncommittedErr = workspaceUncommittedFiles(ctx, row.WorktreePath, prefix, exclude)
+				return nil
+			})
+			return reads.Wait()
+		})
+	}
+	if err := repos.Wait(); err != nil {
+		return workspaceProjectScan{}, err
+	}
+
+	var merged workspaceProjectScan
+	compares := make([]workspaceCompareTarget, 0, len(rows))
+	for _, scan := range scans {
+		if scan == nil {
+			continue
 		}
-		compares = append(compares, compare)
-		files, truncated = appendWorkspaceFilesWithCap(files, repoFiles, truncated)
-		truncated = truncated || repoTruncated
-		if uncommittedErr == nil {
-			var repoUncommitted []WorkspaceFileSummary
-			repoUncommitted, uncommittedErr = workspaceUncommittedFiles(ctx, row.WorktreePath, prefix, exclude)
-			uncommitted = append(uncommitted, repoUncommitted...)
+		compares = append(compares, scan.compare)
+		merged.files, merged.truncated = appendWorkspaceFilesWithCap(merged.files, scan.files, merged.truncated)
+		merged.truncated = merged.truncated || scan.truncated
+		merged.uncommitted = append(merged.uncommitted, scan.uncommitted...)
+		if merged.uncommittedErr == nil {
+			merged.uncommittedErr = scan.uncommittedErr
 		}
 	}
-	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
-	compare := aggregateWorkspaceCompare(compares)
-	result := WorkspaceFiles{
-		SessionID:      rec.ID,
-		CompareBaseSHA: compare.BaseSHA,
-		CompareBaseRef: compare.BaseRef,
-		CompareMode:    compare.Mode,
-		Files:          files,
-		Truncated:      truncated,
-	}
-	if uncommittedErr != nil {
-		if errors.Is(uncommittedErr, ports.ErrWorkspaceRepoUnavailable) {
-			return WorkspaceFiles{}, uncommittedErr
-		}
-		result.Degraded = true
-		result.DegradedCode = workspaceDegradedCode(uncommittedErr)
-		return result, nil
-	}
-	sort.Slice(uncommitted, func(i, j int) bool { return uncommitted[i].Path < uncommitted[j].Path })
-	result.Sections.Uncommitted = uncommitted
-	return result, nil
+	merged.compare = aggregateWorkspaceCompare(compares)
+	sort.Slice(merged.files, func(i, j int) bool { return merged.files[i].Path < merged.files[j].Path })
+	sort.Slice(merged.uncommitted, func(i, j int) bool { return merged.uncommitted[i].Path < merged.uncommitted[j].Path })
+	return merged, nil
 }
 
 func (s *Service) resolveWorkspaceProjectFileTarget(ctx context.Context, rec domain.SessionRecord, project domain.ProjectRecord, rel string, withCompare bool) (workspaceFileTarget, error) {
@@ -1218,6 +1263,20 @@ func (s *Service) workspaceFileSummariesCached(
 	paths, truncated := mergeWorkspaceFilePaths(lsParts, changes.changedPaths())
 	files := buildWorkspaceFileSummaries(root, prefix, excludePrefixes, paths, changes)
 	return files, truncated, compare, nil
+}
+
+// changedFileSummariesCached is workspaceFileSummariesCached without the
+// unmodified files, so it skips listing the whole repository.
+func (s *Service) changedFileSummariesCached(
+	ctx context.Context, id domain.SessionID, root, prefix string, excludePrefixes []string,
+	resolve func(ctx context.Context) workspaceCompareTarget,
+) ([]WorkspaceFileSummary, bool, workspaceCompareTarget, error) {
+	compare, changes, err := s.resolveWorkspaceChanges(ctx, id, root, resolve)
+	if err != nil {
+		return nil, false, workspaceCompareTarget{}, err
+	}
+	paths, truncated := mergeWorkspaceFilePaths(nil, changes.changedPaths())
+	return buildWorkspaceFileSummaries(root, prefix, excludePrefixes, paths, changes), truncated, compare, nil
 }
 
 func buildWorkspaceFileSummaries(root, prefix string, excludePrefixes, paths []string, changes workspaceChangeSet) []WorkspaceFileSummary {
