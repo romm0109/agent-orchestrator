@@ -317,7 +317,7 @@ The shell has one gap, the window inset (`--size-center-panel-inset-mac`, 8px in
   - When the padding is larger than the outer radius the formula goes to zero or below; the inner element then takes `--radius-control`, not a square corner.
   - No radius literals: never `rounded-[7px]`. Use `rounded-xs`, `rounded-sm`, `rounded-md`, `rounded-lg` (steps of `--radius`, 14px) or a named radius token.
   - A chat message's bubble, a bot's question card and its setup card take `--radius-chat-bubble`: the corner of the option rows inside a card plus the card's 6px padding. It is one value for the user's and the bot's bubbles, in a bot's chat and in every other session chat.
-- `--radius-xs` and `--radius-sm` suit tiny marks and chips; `--radius-lg` is the maximum routine component radius.
+- `--radius-xs` and `--radius-sm` suit tiny marks and chips. A checkbox takes `--radius-xs`: `--radius-sm` turns a 16px box into a circle, which reads as a radio button. `--radius-lg` is the maximum routine component radius.
 - `--radius-panel` is reserved for route-level framed surfaces and larger dialogs.
 - `--radius-full` is for avatars, dots, buttons and the other pills named above.
 - Shadows are elevation cues for transient layers only: dialogs, menus, and tooltips. Filled buttons use inset shading plus a barely-there 1% outer shadow (see Buttons), never a visible lift or glow. No permanent card shadows, glow, or decorative drop shadow.

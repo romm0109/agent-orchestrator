@@ -39,11 +39,11 @@ function PermissionRow({ checked, disabled, hint, label, onChange, problem, chil
 	return (
 		<div className="flex flex-col gap-2 px-3 py-2.5">
 			<div className="flex items-start gap-2.5">
-				<Checkbox id={id} className="mt-0.5" checked={checked} disabled={disabled} aria-describedby={`${id}-hint`} onCheckedChange={(next) => onChange(next === true)} />
-				<div className="min-w-0 flex-1">
-					<Label htmlFor={id} className="mb-1 mt-0.5">{label}</Label>
-					<p id={`${id}-hint`} className={cn("text-pretty text-caption leading-4", checked && problem ? "text-error" : "text-settings-muted")}>{problem ?? hint}</p>
-				</div>
+				<Checkbox id={id} className="mt-0.5" checked={checked} disabled={disabled} aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`} onCheckedChange={(next) => onChange(next === true)} />
+				<Label htmlFor={id} className="mt-0.5 block min-w-0 flex-1">
+					<span id={`${id}-label`} className={cn("mb-1 block", disabled && "text-settings-muted")}>{label}</span>
+					<span id={`${id}-hint`} className={cn("block text-pretty text-caption font-normal leading-4", checked && problem ? "text-error" : "text-settings-muted")}>{problem ?? hint}</span>
+				</Label>
 			</div>
 			{children}
 		</div>
