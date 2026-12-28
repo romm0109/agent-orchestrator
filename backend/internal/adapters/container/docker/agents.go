@@ -372,7 +372,7 @@ ln -s /opt/mastracode/node_modules/.bin/mastracode /usr/local/bin/mastracode`,
 		sessionDirs: []string{"data:agent-launches/memcode/<session>"},
 	},
 	domain.HarnessFreebuff: {
-		command: "freebuff", why: "Orchestrator cannot start Freebuff at all yet, with or without a container: it does not accept standing instructions.",
+		command: "freebuff", why: "PullCrew cannot start Freebuff at all yet, with or without a container: it does not accept standing instructions.",
 	},
 	domain.HarnessDeepSeek: {
 		command: "dsh", npm: "@deepseek-ai/dsh", node: "24", keys: []string{"DEEPSEEK_API_KEY", "DEEPSEEK_BASE_URL"},

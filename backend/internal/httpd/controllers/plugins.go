@@ -80,7 +80,7 @@ func (c *PluginsController) userOnly(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if caller.From(r.Context()) != "" {
 			envelope.WriteAPIError(w, r, http.StatusForbidden, "forbidden", "PLUGIN_USER_ONLY",
-				"Only the user can do this with a plugin. Ask them to do it in Orchestrator or in their own terminal.", nil)
+				"Only the user can do this with a plugin. Ask them to do it in PullCrew or in their own terminal.", nil)
 			return
 		}
 		next(w, r)

@@ -38,7 +38,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 			return errors.Errorf("amp.GetAgentHooks: %w", err)
 		}
 		if !managed {
-			return errors.Errorf("amp.GetAgentHooks: refusing to overwrite non-Orchestrator file at %s", pluginPath)
+			return errors.Errorf("amp.GetAgentHooks: refusing to overwrite non-PullCrew file at %s", pluginPath)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return errors.Errorf("amp.GetAgentHooks: stat plugin: %w", err)

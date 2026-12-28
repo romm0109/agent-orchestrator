@@ -85,7 +85,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 			return errors.Errorf("kilocode.GetAgentHooks: %w", err)
 		}
 		if !managed {
-			return errors.Errorf("kilocode.GetAgentHooks: refusing to overwrite non-Orchestrator file at %s — move it so Orchestrator can install its plugin", pluginPath)
+			return errors.Errorf("kilocode.GetAgentHooks: refusing to overwrite non-PullCrew file at %s — move it so PullCrew can install its plugin", pluginPath)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return errors.Errorf("kilocode.GetAgentHooks: stat plugin: %w", err)

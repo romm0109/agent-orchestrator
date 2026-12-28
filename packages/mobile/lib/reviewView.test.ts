@@ -200,7 +200,7 @@ describe("reviewers to ask again", () => {
 		expect(rerequestableReviewers(value, undefined)).toEqual([{ reviewerId: "dana", count: 1 }]);
 	});
 
-	it("leaves out the review the Orchestrator posted", () => {
+	it("leaves out the review the PullCrew posted", () => {
 		const value = pr({ review: { decision: "changes_requested", hasUnresolvedHumanComments: false, unresolvedBy: [], reviews: [
 			entry("prasad", { reviewUrl: `${PR}#pullrequestreview-77`, body: "Changes requested" }),
 		] } });

@@ -135,7 +135,7 @@ describe("moveSession", () => {
 				? { error: { code: "TRANSFER_INCOMPLETE", message: "projectId, transfer.transferId, transfer.branch and transfer.headSha are required" } }
 				: post(path, options);
 		const old = (await moveSession(late.input).catch((e: unknown) => e)) as MoveError;
-		expect(old.message).toBe("MacBook B runs an AO version that cannot receive this session; update AO there first");
+		expect(old.message).toBe("MacBook B runs a PullCrew version that cannot receive this session; update PullCrew there first");
 	});
 
 	it("names this computer by hostname on the other daemon, not as This computer", async () => {

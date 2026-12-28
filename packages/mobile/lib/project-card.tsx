@@ -357,7 +357,7 @@ export function ProjectPageHeader({
 					</Text>
 				</View>
 				<Text style={styles.orchestratorTitle} numberOfLines={1}>
-					Orchestrator
+					PullCrew
 				</Text>
 				<View style={styles.summaryRow}>
 					<Dot color={status.color} size={6} breathing={status.breathing} />

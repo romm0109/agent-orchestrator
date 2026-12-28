@@ -146,7 +146,7 @@ function ArtifactVersionContent() {
 		</View>
 	) : null;
 	// An older machine serves the live file under a media version's label: nothing to show.
-	if (mediaKind && history && (!history.media || !backend?.savedVersionSource)) return <View style={styles.center}><EmptyState icon="history" title="This version can't be shown here" message="Update Orchestrator on that machine to see earlier versions of media files." /></View>;
+	if (mediaKind && history && (!history.media || !backend?.savedVersionSource)) return <View style={styles.center}><EmptyState icon="history" title="This version can't be shown here" message="Update PullCrew on that machine to see earlier versions of media files." /></View>;
 	// A media version is read from the list, which may no longer keep it.
 	const failure = loadError ?? (mediaKind && history && !summary ? "This version is no longer kept on this machine." : undefined);
 	if (!summary && failure) {

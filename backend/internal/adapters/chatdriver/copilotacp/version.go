@@ -26,7 +26,7 @@ const (
 // `copilot --version`, which would start a second CLI process per probe.
 func validateInitialize(init acpsdk.InitializeResponse) error {
 	if init.AgentInfo == nil {
-		return errors.Errorf("ACP agent did not identify itself; Orchestrator requires GitHub Copilot CLI %s or newer",
+		return errors.Errorf("ACP agent did not identify itself; PullCrew requires GitHub Copilot CLI %s or newer",
 			minimumCopilotVersion)
 	}
 	if init.AgentInfo.Name != copilotAgentName {
@@ -34,7 +34,7 @@ func validateInitialize(init acpsdk.InitializeResponse) error {
 	}
 	installed, ok := parseVersion(init.AgentInfo.Version)
 	if !ok {
-		return errors.Errorf("unrecognized GitHub Copilot CLI version %q (Orchestrator requires %s or newer)",
+		return errors.Errorf("unrecognized GitHub Copilot CLI version %q (PullCrew requires %s or newer)",
 			init.AgentInfo.Version, minimumCopilotVersion)
 	}
 	return checkVersion(installed, init.AgentInfo.Version)

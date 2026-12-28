@@ -76,7 +76,7 @@ func canvasSessionPath() (string, error) {
 
 func canvasSessionPathFor(sessionID string) (string, error) {
 	if sessionID == "" {
-		return "", errors.New("ao mcp must run inside an Orchestrator chat session (AO_SESSION_ID is not set)")
+		return "", errors.New("ao mcp must run inside a PullCrew chat session (AO_SESSION_ID is not set)")
 	}
 	return "sessions/" + url.PathEscape(sessionID) + "/canvas", nil
 }
@@ -544,7 +544,7 @@ var canvasTools = []*mcp.Tool{
 	},
 	{
 		Name: "canvas_screenshot", Title: "Screenshot a canvas frame",
-		Description: "Renders one frame at its own width in the Orchestrator desktop app and returns a PNG screenshot, " +
+		Description: "Renders one frame at its own width in the PullCrew desktop app and returns a PNG screenshot, " +
 			"the page's content height, and its console messages. Look at every frame you draw and fix what is off: spacing, " +
 			"alignment, contrast, text that overflows or wraps badly, content taller than the frame. It only works while the desktop app is running.",
 		InputSchema: map[string]any{

@@ -716,7 +716,7 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 			return TriggerResult{}, errors.Errorf("%w: a reviewer that runs project code reviews one pull request at a time; choose one with --pr", ErrInvalid)
 		}
 		if capabilities.LiveTesting && strings.Contains(due[0].PRURL, "/-/merge_requests/") {
-			return TriggerResult{}, errors.Errorf("%w: Orchestrator can post a live tester's review on GitHub only", ErrInvalid)
+			return TriggerResult{}, errors.Errorf("%w: PullCrew can post a live tester's review on GitHub only", ErrInvalid)
 		}
 		if ownCheckout && hasReview {
 			if err := e.removeEndedEnvironments(ctx, reviewRow); err != nil {
@@ -978,7 +978,7 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 
 	queueRuns := append([]domain.ReviewRun{}, restarted...)
 	queueRuns = append(queueRuns, created...)
-	queue := reviewQueue(queueRuns)
+	queue := reviewQueue(queueRuns, trackedPRs)
 	launchRun := queueRuns[0]
 	freshReviewer := replaceConversation || (modelChanged && !keepServingReviewer)
 	launchAgentSessionID := reviewRow.AgentSessionID
@@ -1244,9 +1244,9 @@ func autoReviewSessionReason(worker domain.SessionRecord, now time.Time) string 
 func noTrackedPRMessage(worker domain.SessionRecord, branchLookupFoundNone bool) string {
 	retry := fmt.Sprintf("`ao review trigger %s --pr <url>`", worker.ID)
 	if branch := strings.TrimSpace(worker.Metadata.Branch); branch != "" && branchLookupFoundNone {
-		return fmt.Sprintf("Orchestrator is not tracking an open PR for worker %q yet and found no open PR from its branch %q; if you just opened one, run %s with that PR's URL", worker.ID, branch, retry)
+		return fmt.Sprintf("PullCrew is not tracking an open PR for worker %q yet and found no open PR from its branch %q; if you just opened one, run %s with that PR's URL", worker.ID, branch, retry)
 	}
-	return fmt.Sprintf("Orchestrator is not tracking an open PR for worker %q yet; if you just opened one, run %s with that PR's URL", worker.ID, retry)
+	return fmt.Sprintf("PullCrew is not tracking an open PR for worker %q yet; if you just opened one, run %s with that PR's URL", worker.ID, retry)
 }
 
 // headHasReview reports whether any reviewer has a running or completed pass
@@ -2037,14 +2037,20 @@ func reviewLaunchSpec(
 	}
 }
 
-func reviewQueue(runs []domain.ReviewRun) []ports.ReviewTask {
+func reviewQueue(runs []domain.ReviewRun, prs []domain.PullRequest) []ports.ReviewTask {
 	queue := make([]ports.ReviewTask, 0, len(runs))
 	for _, run := range runs {
-		queue = append(queue, ports.ReviewTask{
+		task := ports.ReviewTask{
 			RunID:     run.ID,
 			PRURL:     run.PRURL,
 			TargetSHA: run.TargetSHA,
-		})
+		}
+		for _, pr := range prs {
+			if isGitLabMergeRequest(pr.URL) && pr.URL == run.PRURL && pr.HeadSHA == run.TargetSHA {
+				task.BaseSHA = pr.BaseSHA
+			}
+		}
+		queue = append(queue, task)
 	}
 	return queue
 }

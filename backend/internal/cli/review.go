@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -29,21 +30,24 @@ const (
 
 // reviewRun mirrors the daemon's domain.ReviewRun for the CLI client.
 type reviewRun struct {
-	ID             string     `json:"id"`
-	ReviewID       string     `json:"reviewId"`
-	SessionID      string     `json:"sessionId"`
-	BatchID        string     `json:"batchId"`
-	Harness        string     `json:"harness"`
-	ProfileID      string     `json:"profileId,omitempty"`
-	ReviewerName   string     `json:"reviewerName,omitempty"`
-	PRURL          string     `json:"prUrl"`
-	TargetSHA      string     `json:"targetSha"`
-	Status         string     `json:"status"`
-	Verdict        string     `json:"verdict"`
-	Body           string     `json:"body"`
-	GithubReviewID string     `json:"githubReviewId"`
-	CreatedAt      time.Time  `json:"createdAt"`
-	DeliveredAt    *time.Time `json:"deliveredAt,omitempty"`
+	ID             string          `json:"id"`
+	ReviewID       string          `json:"reviewId"`
+	SessionID      string          `json:"sessionId"`
+	BatchID        string          `json:"batchId"`
+	Harness        string          `json:"harness"`
+	ProfileID      string          `json:"profileId,omitempty"`
+	ReviewerName   string          `json:"reviewerName,omitempty"`
+	PRURL          string          `json:"prUrl"`
+	TargetSHA      string          `json:"targetSha"`
+	Status         string          `json:"status"`
+	Verdict        string          `json:"verdict"`
+	Body           string          `json:"body"`
+	GithubReviewID string          `json:"githubReviewId"`
+	Findings       []reviewComment `json:"findings,omitempty"`
+	PublishState   string          `json:"publishState,omitempty"`
+	PublishError   string          `json:"publishError,omitempty"`
+	CreatedAt      time.Time       `json:"createdAt"`
+	DeliveredAt    *time.Time      `json:"deliveredAt,omitempty"`
 	// Worker notice fields mirror domain.ReviewRun: the "review done" message
 	// state and its last failed delivery.
 	WorkerNotice            string     `json:"workerNotice,omitempty"`
@@ -150,12 +154,21 @@ type reviewRunResponse struct {
 	ReviewerHandleID string      `json:"reviewerHandleId"`
 }
 
+// reviewComment mirrors domain.ReviewFinding.
+type reviewComment struct {
+	Path string `json:"path"`
+	Line int    `json:"line"`
+	Side string `json:"side,omitempty"`
+	Body string `json:"body"`
+}
+
 // submitReviewItem mirrors controllers.SubmitReviewItem.
 type submitReviewItem struct {
-	RunID          string `json:"runId"`
-	Verdict        string `json:"verdict"`
-	Body           string `json:"body,omitempty"`
-	GithubReviewID string `json:"githubReviewId,omitempty"`
+	RunID          string          `json:"runId"`
+	Verdict        string          `json:"verdict"`
+	Body           string          `json:"body,omitempty"`
+	Comments       []reviewComment `json:"comments,omitempty"`
+	GithubReviewID string          `json:"githubReviewId,omitempty"`
 }
 
 // submitReviewRequest mirrors controllers.SubmitReviewInput.
@@ -163,19 +176,23 @@ type submitReviewRequest struct {
 	RunID          string             `json:"runId,omitempty"`
 	Verdict        string             `json:"verdict,omitempty"`
 	Body           string             `json:"body,omitempty"`
+	Comments       []reviewComment    `json:"comments,omitempty"`
 	GithubReviewID string             `json:"githubReviewId,omitempty"`
 	Reviews        []submitReviewItem `json:"reviews,omitempty"`
 	LiveTest       json.RawMessage    `json:"liveTest,omitempty"`
 }
 
 type reviewSubmitOptions struct {
-	session  string
-	runID    string
-	verdict  string
-	body     string
-	bodyJSON string
-	reviewID string
-	reviews  string
+	session       string
+	runID         string
+	verdict       string
+	body          string
+	bodyJSON      string
+	reviewID      string
+	reviews       string
+	commentPaths  []string
+	commentLines  []string
+	commentBodies []string
 
 	reportJSON string
 }
@@ -226,7 +243,7 @@ type reviewListOptions struct {
 func newReviewCommand(ctx *commandContext) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "review",
-		Short: "Manage Orchestrator code reviews of a worker's PR",
+		Short: "Manage PullCrew code reviews of a worker's PR",
 	}
 	cmd.AddCommand(newReviewListCommand(ctx))
 	cmd.AddCommand(newReviewSubmitCommand(ctx))
@@ -370,7 +387,7 @@ func newReviewListCommand(ctx *commandContext) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			session := reviewTargetSession(args, "")
 			if session == "" {
-				return usageError{errors.New("usage: worker session id is required outside an Orchestrator-managed session")}
+				return usageError{errors.New("usage: worker session id is required outside a PullCrew-managed session")}
 			}
 			var res listReviewsResponse
 			path := "sessions/" + url.PathEscape(session) + "/reviews"
@@ -408,8 +425,11 @@ func newReviewSubmitCommand(ctx *commandContext) *cobra.Command {
 	cmd.Flags().StringVar(&opts.body, "body", "", "Review body: a path to a Markdown file, or - to read from stdin (so nothing is written into the worktree)")
 	cmd.Flags().StringVar(&opts.bodyJSON, "body-json", "", "Review body as one JSON string (a path, or - to read from stdin), so a shell-restricted reviewer can escape any character")
 	cmd.Flags().StringVar(&opts.reviewID, "review-id", "", "Id of the GitHub PR review just posted (the .id from the gh api POST that created the review)")
-	cmd.Flags().StringVar(&opts.reportJSON, "report-json", "", "A live tester's report as JSON (a path, or - to read from stdin); Orchestrator posts it to the PR")
+	cmd.Flags().StringVar(&opts.reportJSON, "report-json", "", "A live tester's report as JSON (a path, or - to read from stdin); PullCrew posts it to the PR")
 	cmd.Flags().StringVar(&opts.reviews, "reviews", "", "JSON review results array or object: a path, or - to read from stdin")
+	cmd.Flags().StringArrayVar(&opts.commentPaths, "comment-path", nil, "File of one inline comment; repeat with --comment-line and --comment-body for each comment")
+	cmd.Flags().StringArrayVar(&opts.commentLines, "comment-line", nil, "Line in the PR's version of the file for the matching --comment-path, or LEFT:<n> for a deleted line")
+	cmd.Flags().StringArrayVar(&opts.commentBodies, "comment-body", nil, "Text of the matching inline comment")
 	return markJSON(cmd)
 }
 
@@ -486,10 +506,14 @@ func (c *commandContext) submitReview(cmd *cobra.Command, args []string, opts re
 			body = *decoded
 		}
 	}
+	comments, err := reviewComments(opts)
+	if err != nil {
+		return err
+	}
 	reviewID := strings.TrimSpace(opts.reviewID)
 	path := "sessions/" + url.PathEscape(session) + "/reviews/submit"
 	var res reviewRunResponse
-	if err := c.postReviewJSON(cmd.Context(), path, submitReviewRequest{RunID: runID, Verdict: verdict, Body: body, GithubReviewID: reviewID}, &res); err != nil {
+	if err := c.postReviewJSON(cmd.Context(), path, submitReviewRequest{RunID: runID, Verdict: verdict, Body: body, Comments: comments, GithubReviewID: reviewID}, &res); err != nil {
 		return err
 	}
 	// A submit response always carries the recorded run's ID and verdict; a
@@ -498,7 +522,56 @@ func (c *commandContext) submitReview(cmd *cobra.Command, args []string, opts re
 	if strings.TrimSpace(res.Review.ID) == "" || strings.TrimSpace(res.Review.Verdict) == "" {
 		return fmt.Errorf("daemon returned empty review result for %s", session)
 	}
-	return c.printResult(cmd.OutOrStdout(), res, fmt.Sprintf("recorded %s review for %s", res.Review.Verdict, session))
+	recorded, unposted := publishOutcome(fmt.Sprintf("recorded %s review for %s", res.Review.Verdict, session), res.Review)
+	if unposted != nil && !c.json {
+		return unposted
+	}
+	if err := c.printResult(cmd.OutOrStdout(), res, recorded); err != nil {
+		return err
+	}
+	return unposted
+}
+
+// publishOutcome adds PullCrew's GitHub post to a recorded-review line. A
+// refused post is an error, so the reviewer corrects its comments and resubmits.
+func publishOutcome(recorded string, run reviewRun) (string, error) {
+	provider := "GitHub"
+	if strings.Contains(run.PRURL, "/-/merge_requests/") {
+		provider = "GitLab"
+	}
+	switch run.PublishState {
+	case "published":
+		return recorded + "; posted " + provider + " review " + run.GithubReviewID, nil
+	case "uncertain":
+		return recorded + "; the " + provider + " post may or may not have gone through, so do not submit again: " + run.PublishError, nil
+	case "pending", "publishing":
+		return "", fmt.Errorf("%s, but its %s post is still in progress. Wait a few seconds and run the same command again", recorded, provider)
+	case "failed":
+		return "", fmt.Errorf("%s, but %s refused the review: %s. If it names an inline comment, fix that comment (its line must be in the PR diff) and run the same command again", recorded, provider, run.PublishError)
+	}
+	return recorded, nil
+}
+
+// reviewComments pairs the repeated --comment-* flags into inline comments.
+func reviewComments(opts reviewSubmitOptions) ([]reviewComment, error) {
+	n := len(opts.commentPaths)
+	if len(opts.commentLines) != n || len(opts.commentBodies) != n {
+		return nil, usageError{errors.New("usage: give --comment-path, --comment-line and --comment-body once for each inline comment")}
+	}
+	comments := make([]reviewComment, 0, n)
+	for i := range n {
+		comment := reviewComment{Path: opts.commentPaths[i], Body: strings.TrimSpace(opts.commentBodies[i])}
+		line, deleted := strings.CutPrefix(strings.TrimSpace(opts.commentLines[i]), "LEFT:")
+		if deleted {
+			comment.Side = "LEFT"
+		}
+		comment.Line, _ = strconv.Atoi(line)
+		if strings.TrimSpace(comment.Path) == "" || comment.Line <= 0 || comment.Body == "" {
+			return nil, usageError{fmt.Errorf("usage: inline comment %d needs a file, a line above 0 and a body", i+1)}
+		}
+		comments = append(comments, comment)
+	}
+	return comments, nil
 }
 
 func (c *commandContext) submitLiveTest(cmd *cobra.Command, session, runID string, opts reviewSubmitOptions) error {
@@ -539,8 +612,8 @@ func (c *commandContext) submitLiveTest(cmd *cobra.Command, session, runID strin
 }
 
 func (c *commandContext) submitReviewBatch(cmd *cobra.Command, session string, opts reviewSubmitOptions) error {
-	if strings.TrimSpace(opts.runID) != "" || strings.TrimSpace(opts.verdict) != "" || strings.TrimSpace(opts.body) != "" || strings.TrimSpace(opts.bodyJSON) != "" || strings.TrimSpace(opts.reviewID) != "" || strings.TrimSpace(opts.reportJSON) != "" {
-		return usageError{errors.New("usage: --reviews cannot be combined with --run, --verdict, --body, --body-json, --report-json, or --review-id")}
+	if strings.TrimSpace(opts.runID) != "" || strings.TrimSpace(opts.verdict) != "" || strings.TrimSpace(opts.body) != "" || strings.TrimSpace(opts.bodyJSON) != "" || strings.TrimSpace(opts.reviewID) != "" || strings.TrimSpace(opts.reportJSON) != "" || len(opts.commentPaths)+len(opts.commentLines)+len(opts.commentBodies) > 0 {
+		return usageError{errors.New("usage: --reviews cannot be combined with --run, --verdict, --body, --body-json, --report-json, --review-id, or --comment-*; put comments in each review's \"comments\"")}
 	}
 	reviews, err := readReviewItems(cmd, strings.TrimSpace(opts.reviews))
 	if err != nil {
@@ -568,7 +641,23 @@ func (c *commandContext) submitReviewBatch(cmd *cobra.Command, session string, o
 	if count == 0 {
 		count = len(reviews)
 	}
-	return c.printResult(cmd.OutOrStdout(), res, fmt.Sprintf("recorded %d review(s) for %s", count, session))
+	recorded := fmt.Sprintf("recorded %d review(s) for %s", count, session)
+	var unposted []error
+	for _, run := range res.Reviews {
+		if run.PublishState == "" {
+			continue
+		}
+		outcome, err := publishOutcome(fmt.Sprintf("recorded %s review run %s", run.Verdict, run.ID), run)
+		if err != nil {
+			unposted = append(unposted, err)
+			continue
+		}
+		recorded += "\n" + outcome
+	}
+	if err := c.printResult(cmd.OutOrStdout(), res, recorded); err != nil {
+		return err
+	}
+	return errors.Join(unposted...)
 }
 
 // getReviewJSON retries transport-level daemon unavailability while checking
@@ -578,7 +667,7 @@ func (c *commandContext) getReviewJSON(ctx context.Context, path string, out any
 	return c.retryReviewDaemon(ctx, func(attemptCtx context.Context) error {
 		return c.getJSON(attemptCtx, path, out)
 	}, func(lastErr error) error {
-		return fmt.Errorf("%w; Orchestrator remained temporarily unavailable after retrying for %s", lastErr, reviewSubmitRetryWindow)
+		return fmt.Errorf("%w; PullCrew remained temporarily unavailable after retrying for %s", lastErr, reviewSubmitRetryWindow)
 	})
 }
 
@@ -600,7 +689,8 @@ func (c *commandContext) retryReviewDaemon(ctx context.Context, call func(contex
 
 	var lastErr error
 	for {
-		err := call(retryCtx)
+		// The window limits retries, not a submit that is still posting to GitHub.
+		err := call(ctx)
 		if err == nil {
 			return nil
 		}
@@ -707,7 +797,7 @@ func (c *commandContext) changeReviewRound(cmd *cobra.Command, args []string, op
 	}
 	session := reviewTargetSession(args, opts.session)
 	if session == "" {
-		return usageError{errors.New("usage: worker session id is required (positional or --session) outside an Orchestrator-managed session")}
+		return usageError{errors.New("usage: worker session id is required (positional or --session) outside a PullCrew-managed session")}
 	}
 	var body any = struct{}{}
 	if action != "release" {
@@ -779,13 +869,13 @@ func newReviewTriggerCommand(ctx *commandContext) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "trigger [worker-session-id]",
 		Aliases: []string{"execute", "restart"},
-		Short:   "Start an Orchestrator review of a worker's PR (default: this session's PR)",
-		Long: `Start an independent Orchestrator reviewer on the worker session's open PR heads.
+		Short:   "Start a PullCrew review of a worker's PR (default: this session's PR)",
+		Long: `Start an independent PullCrew reviewer on the worker session's open PR heads.
 
-With no session argument the calling Orchestrator-managed session is reviewed, so a
-worker can request a review of its own PR. Orchestrator fetches the session's
+With no session argument the calling PullCrew-managed session is reviewed, so a
+worker can request a review of its own PR. PullCrew fetches the session's
 PRs fresh from the provider first, so the pass reviews the commit really on the
-PR. Right after opening a PR, pass --pr <url>: Orchestrator attaches it to the
+PR. Right after opening a PR, pass --pr <url>: PullCrew attaches it to the
 session if it does not track it yet (never taking it from another active
 session) and reviews only it. The reviewer defaults to the session's reviewer
 choice, then the project's reviewer config, then the project's default worker
@@ -803,7 +893,7 @@ again, or to add a different --agent alongside one that is still running.
 
 The worker session's review auto-inject is turned on so the reviewer's inline
 review comments are delivered to the worker; pass --no-inject to leave that
-setting unchanged. Orchestrator's review is internal: an approval is not a
+setting unchanged. PullCrew's review is internal: an approval is not a
 GitHub approval and does not authorize merging.`,
 		Args: atMostOneArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -817,8 +907,8 @@ GitHub approval and does not authorize merging.`,
 		}
 		return pflag.NormalizedName(name)
 	})
-	f.StringVar(&opts.session, "session", "", "Worker session id (or pass it positionally; default: this Orchestrator-managed session)")
-	f.StringVar(&opts.prURL, "pr", "", "Review only this pull request URL, attaching it to the session if Orchestrator does not track it yet (default: every eligible PR on the session)")
+	f.StringVar(&opts.session, "session", "", "Worker session id (or pass it positionally; default: this PullCrew-managed session)")
+	f.StringVar(&opts.prURL, "pr", "", "Review only this pull request URL, attaching it to the session if PullCrew does not track it yet (default: every eligible PR on the session)")
 	f.StringVar(&opts.harness, "harness", "", "Reviewer agent / --agent for this pass only (e.g. claude-code, codex)")
 	f.StringVar(&opts.model, "model", "", "Reviewer model for this pass only")
 	f.StringVar(&opts.effort, "effort", "", "Reviewer reasoning effort for this pass only")
@@ -835,7 +925,7 @@ func (c *commandContext) triggerReview(cmd *cobra.Command, args []string, opts r
 	}
 	session := reviewTargetSession(args, opts.session)
 	if session == "" {
-		return usageError{errors.New("usage: worker session id is required (positional or --session) outside an Orchestrator-managed session")}
+		return usageError{errors.New("usage: worker session id is required (positional or --session) outside a PullCrew-managed session")}
 	}
 	req := triggerReviewRequest{
 		Harness:            strings.TrimSpace(opts.harness),
@@ -942,7 +1032,7 @@ func shortReviewSHA(sha string) string {
 func (c *commandContext) stopReview(cmd *cobra.Command, args []string, opts reviewSessionOptions) error {
 	session := reviewTargetSession(args, opts.session)
 	if session == "" {
-		return usageError{errors.New("usage: worker session id is required (positional or --session) outside an Orchestrator-managed session")}
+		return usageError{errors.New("usage: worker session id is required (positional or --session) outside a PullCrew-managed session")}
 	}
 	path := "sessions/" + url.PathEscape(session) + "/reviews/cancel"
 	if err := c.postJSON(cmd.Context(), path, struct{}{}, nil); err != nil {

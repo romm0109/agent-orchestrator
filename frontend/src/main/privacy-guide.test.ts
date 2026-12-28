@@ -69,7 +69,7 @@ function guide() {
 		createWindow: vi.fn(() => window),
 		openExternal: vi.fn().mockResolvedValue(undefined),
 		appFor: vi.fn((target: PrivacyGuideTarget): PrivacyGuideApp | undefined => (target === "orchestrator"
-			? { name: "Orchestrator", path: "/Applications/Agent Orchestrator.app" }
+			? { name: "PullCrew", path: "/Applications/PullCrew.app" }
 			: { name: "CuaDriver", path: "/Applications/CuaDriver.app" })),
 		readIcon: vi.fn().mockResolvedValue("data:image/png;base64,AAAA"),
 		watchSettings: vi.fn((onSnapshot: typeof emit, onError: () => void) => {
@@ -180,8 +180,8 @@ describe("renderPrivacyGuideHtml", () => {
 	});
 
 	it("names the app it was given on the tile", () => {
-		const html = renderPrivacyGuideHtml({ ...request, target: "orchestrator" }, "Orchestrator <dev>");
-		expect(html).toContain("<span>Orchestrator &#60;dev&#62;</span></div>");
+		const html = renderPrivacyGuideHtml({ ...request, target: "orchestrator" }, "PullCrew <dev>");
+		expect(html).toContain("<span>PullCrew &#60;dev&#62;</span></div>");
 		expect(html).not.toContain("<span>CuaDriver</span>");
 	});
 
@@ -308,13 +308,13 @@ describe("PrivacyGuide", () => {
 		expect(window.close).toHaveBeenCalled();
 	});
 
-	it("offers Orchestrator itself when asked for it, and drags whichever app is up", async () => {
+	it("offers PullCrew itself when asked for it, and drags whichever app is up", async () => {
 		const { guide: subject, deps, window } = guide();
 		expect(subject.currentApp()).toBeUndefined();
 		await subject.show({ ...request, target: "orchestrator" });
-		expect(deps.readIcon).toHaveBeenCalledWith("/Applications/Agent Orchestrator.app");
-		expect(subject.currentApp()).toEqual({ name: "Orchestrator", path: "/Applications/Agent Orchestrator.app" });
-		await vi.waitFor(() => expect(window.html()).toContain("<span>Orchestrator</span>"));
+		expect(deps.readIcon).toHaveBeenCalledWith("/Applications/PullCrew.app");
+		expect(subject.currentApp()).toEqual({ name: "PullCrew", path: "/Applications/PullCrew.app" });
+		await vi.waitFor(() => expect(window.html()).toContain("<span>PullCrew</span>"));
 
 		await subject.show(request);
 		expect(subject.currentApp()?.path).toBe("/Applications/CuaDriver.app");
@@ -341,7 +341,7 @@ describe("PrivacyGuide", () => {
 		await expect(subject.update("cuaDriver", { accessibility: true, screenRecording: true })).resolves.toBe(true);
 		await switching;
 		expect(window.close).not.toHaveBeenCalled();
-		expect(subject.currentApp()?.name).toBe("Orchestrator");
+		expect(subject.currentApp()?.name).toBe("PullCrew");
 
 		await expect(subject.update("orchestrator", { accessibility: true, screenRecording: true })).resolves.toBe(false);
 		expect(window.close).toHaveBeenCalled();

@@ -42,7 +42,7 @@ func shortShipItReason(_ message: String) -> String {
         return "The disk ran out of space while installing the update"
     }
     if message.contains("Permission denied") || message.contains("EACCES") || message.contains("Operation not permitted") {
-        return "macOS denied permission to replace Orchestrator"
+        return "macOS denied permission to replace PullCrew"
     }
     if message.contains("Failed to copy bundle") || message.contains("doesn’t exist") || message.contains("doesn't exist") || message.contains("No such file") {
         return "The staged update files could not be copied"
@@ -311,9 +311,9 @@ struct UpdateProgressState {
         if !parentAlive, !shipItActive, diskBundleVersion != request.version {
             switch shipItEvent {
             case .cancelledAppRunning(let atMs) where now - atMs >= shipItFailureGraceMs && atMs >= waitingSince - 2_000:
-                return .shipItFailed("The macOS installer stopped because another copy of Orchestrator was running. Quit all copies of Orchestrator, then reopen and retry the update.")
+                return .shipItFailed("The macOS installer stopped because another copy of PullCrew was running. Quit all copies of PullCrew, then reopen and retry the update.")
             case .failed(let atMs, let reason) where now - atMs >= shipItFailureGraceMs && atMs >= waitingSince - 2_000:
-                return .shipItFailed("\(reason). Reopen Orchestrator to retry, or download the latest app.")
+                return .shipItFailed("\(reason). Reopen PullCrew to retry, or download the latest app.")
             default:
                 break
             }
@@ -325,14 +325,14 @@ struct UpdateProgressState {
             }
             return parentAlive ? .closing : .installing
         }
-        // The updated Orchestrator is back on screen, so there is nothing left to
+        // The updated PullCrew is back on screen, so there is nothing left to
         // report even if its acknowledgement never arrived. Exit quietly instead
         // of showing "not reopened yet" over the app the user is looking at. An
         // old build reopened after a failed install keeps the recovery window.
         if !parentAlive, let legacy, legacy.reopened(request), legacy.visibleWindow,
            legacy.bundleVersion == request.version { return .legacyComplete }
         return .recovery(parentAlive
-            ? "Orchestrator is taking longer than expected to close. The update will continue when Orchestrator has closed."
-            : "Orchestrator has not reopened yet. The installer may still be working. You can keep waiting or download the latest app.")
+            ? "PullCrew is taking longer than expected to close. The update will continue when PullCrew has closed."
+            : "PullCrew has not reopened yet. The installer may still be working. You can keep waiting or download the latest app.")
     }
 }

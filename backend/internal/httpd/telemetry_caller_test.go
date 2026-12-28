@@ -65,7 +65,7 @@ func TestTelemetryCountsTokenAndSessionCallersAsAgents(t *testing.T) {
 	}{
 		{"a terminal with no token", nil, "user", "none"},
 		{"an agent token", map[string]string{"Authorization": "Bearer " + secret}, "agent", "token"},
-		{"an Orchestrator session", map[string]string{caller.Header: "ao-1"}, "agent", "session"},
+		{"a PullCrew session", map[string]string{caller.Header: "ao-1"}, "agent", "session"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sink.events = nil

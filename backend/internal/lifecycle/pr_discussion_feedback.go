@@ -28,7 +28,7 @@ type reviewRunLister interface {
 	ListReviewRunsBySession(ctx context.Context, id domain.SessionID) ([]domain.ReviewRun, error)
 }
 
-const discussionFeedbackClosing = "\n\nIf this asks for a code change, make it; otherwise reply on the PR. Do not push only to acknowledge it. You should not need to re-fetch it unless you need additional context beyond what Orchestrator has provided here."
+const discussionFeedbackClosing = "\n\nIf this asks for a code change, make it; otherwise reply on the PR. Do not push only to acknowledge it. You should not need to re-fetch it unless you need additional context beyond what PullCrew has provided here."
 
 // maxDiscussionRevisions is how many revisions of one comment or review are
 // sent: an edit after that (a reporter's sticky comment, say) is not.

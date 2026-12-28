@@ -202,6 +202,32 @@ type SCMCommenter interface {
 	PostComment(ctx context.Context, request SCMCommentRequest) (SCMCommentResult, error)
 }
 
+// ErrSCMOutcomeUnknown reports that a mutation may or may not have happened:
+// the connection failed or the provider answered with a server error.
+var ErrSCMOutcomeUnknown = errors.New("scm: mutation outcome unknown")
+
+// SCMReviewPublishRequest is one pull-request review AO posts for its reviewer.
+type SCMReviewPublishRequest struct {
+	PR SCMPRRef
+	// RunID identifies the review run, so a provider that posts a review in
+	// several calls can find what an earlier attempt already posted.
+	RunID    string
+	CommitID string
+	Body     string
+	Findings []domain.ReviewFinding
+}
+
+// SCMReviewPublishResult identifies a posted review: on GitLab, its summary note.
+type SCMReviewPublishResult struct {
+	ID  string
+	URL string
+}
+
+// SCMReviewPublisher posts pull-request reviews through an SCM provider.
+type SCMReviewPublisher interface {
+	PublishReview(ctx context.Context, request SCMReviewPublishRequest) (SCMReviewPublishResult, error)
+}
+
 // SCMAttachmentFile is one file attached to a pull-request comment. Name is
 // already a safe file name, ContentType the validated media type, and Data the
 // decoded file bytes.

@@ -103,7 +103,7 @@ describe("archived session retention", () => {
 	});
 });
 
-describe("Orchestrator attribution beta switch", () => {
+describe("PullCrew attribution beta switch", () => {
 	it("only appears in Developer Mode", () => {
 		settingsMock.mockReturnValue(settings({}));
 		useUiStore.setState({ developerMode: false });

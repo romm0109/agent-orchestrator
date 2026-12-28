@@ -211,7 +211,7 @@ function createOtherHostRunner(host: Host, previous: HostSnapshot | undefined, p
 				const incompatible = !result.ok && result.reason === "incompatible";
 				// An incompatible host answered; nothing answering at all is a failed race.
 				record(incompatible ? "answered-error" : "no-answer");
-				move("unanswered", { config: null, error: incompatible ? "Orchestrator versions are incompatible. Update Orchestrator on this phone and the machine." : "Host is unreachable", errorStatus: incompatible ? 426 : null });
+				move("unanswered", { config: null, error: incompatible ? "PullCrew versions are incompatible. Update PullCrew on this phone and the machine." : "Host is unreachable", errorStatus: incompatible ? 426 : null });
 				// An incompatible machine answered: it is not out, and trying sooner
 				// cannot change its version. If it stops answering later (restarting
 				// to update), that is a new outage.

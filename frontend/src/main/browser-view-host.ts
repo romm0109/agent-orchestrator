@@ -1549,7 +1549,7 @@ export function createBrowserViewHost(
         if (tabCommand) return;
         throw browserError(
           "BROWSER_TARGET_MISMATCH",
-          `Browser automation could not target Orchestrator tab ${tabId}`,
+          `Browser automation could not target PullCrew tab ${tabId}`,
         );
       }
       await entry.ready;
@@ -1599,7 +1599,7 @@ export function createBrowserViewHost(
           // stable AO error and the next command may make a fresh bounded attempt.
           throw browserError(
             "BROWSER_TARGET_MISMATCH",
-            `Browser automation could not target Orchestrator tab ${tabId}`,
+            `Browser automation could not target PullCrew tab ${tabId}`,
           );
         }
       }

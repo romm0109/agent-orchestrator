@@ -11,10 +11,10 @@ import (
 func newMCPCommand(_ *commandContext) *cobra.Command {
 	return &cobra.Command{
 		Use:   "mcp",
-		Short: "Serve Orchestrator's tools to an agent over stdio MCP",
-		Long: `Serve Orchestrator's tools to an agent over stdio MCP.
+		Short: "Serve PullCrew's tools to an agent over stdio MCP",
+		Long: `Serve PullCrew's tools to an agent over stdio MCP.
 
-An agent started outside the app gets Orchestrator's tools when its MCP client
+An agent started outside the app gets PullCrew's tools when its MCP client
 starts this command. Add it with the agent's own command:
 
   claude mcp add orchestrator -- ao mcp
@@ -29,7 +29,7 @@ token with "ao token create" and pass it as AO_TOKEN:
 An agent started inside an Orchestrator session acts as that session, and
 AO_TOKEN is not used.
 
-The tools reach the Orchestrator on this machine, which must be running.
+The tools reach the PullCrew on this machine, which must be running.
 "ao skills install" gives the same agent the guide to the ao commands.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

@@ -282,7 +282,7 @@ export const mockV2Workspaces: WorkspaceSummary[] = [
 		path: "/demo/web-app",
 		type: "main",
 		orchestratorAgent: "claude-code",
-		identity: { name: "Atlas", color: "violet", nameSet: true, setUp: true, objective: "Ship the web app's Q1 roadmap" },
+		identity: { name: "Atlas", color: "orange", nameSet: true, setUp: true, objective: "Ship the web app's Q1 roadmap" },
 		sessions: [
 			v2Home(webApp, {
 				title: "Atlas",

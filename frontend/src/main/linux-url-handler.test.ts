@@ -20,7 +20,7 @@ const HOME = "/home/dev";
 const ENTRY_FILE = `${HOME}/.local/share/applications/${LINUX_URL_HANDLER_ENTRY}`;
 const APPIMAGE = "/home/dev/Apps/agent-orchestrator.AppImage";
 const MOUNT_EXEC = "/tmp/.mount_agentaacDpP/agent-orchestrator";
-const DEB_EXEC = "/opt/Agent Orchestrator/agent-orchestrator";
+const DEB_EXEC = "/opt/PullCrew/agent-orchestrator";
 
 function fakeSystem(options: {
 	env?: Record<string, string | undefined>;
@@ -109,7 +109,7 @@ describe("linuxUrlHandlerEntry", () => {
 	});
 
 	it("reads back the path it wrote", () => {
-		for (const file of [APPIMAGE, '/home/dev/My "Apps"/a$b`c%d\\e.AppImage', "/tmp/Agent Orchestrator 100%.AppImage"]) {
+		for (const file of [APPIMAGE, '/home/dev/My "Apps"/a$b`c%d\\e.AppImage', "/tmp/PullCrew 100%.AppImage"]) {
 			expect(execPathFromEntry(linuxUrlHandlerEntry(file))).toBe(file);
 		}
 		expect(execPathFromEntry(`[Desktop Entry]\nExec="${APPIMAGE}" %u\n`)).toBe(APPIMAGE);
@@ -196,7 +196,7 @@ describe("ensureLinuxUrlHandler", () => {
 		expect(system.files.get(ENTRY_FILE)).toBe(foreign);
 	});
 
-	it.each(["/home/dev/a\nb.AppImage", "/home/dev/Agent Orchestrator 100%.AppImage"])(
+	it.each(["/home/dev/a\nb.AppImage", "/home/dev/PullCrew 100%.AppImage"])(
 		"refuses a path no launcher can run from an Exec line (%j)",
 		async (unsafe) => {
 			const system = fakeSystem({ env: { APPIMAGE: unsafe }, existing: [unsafe] });

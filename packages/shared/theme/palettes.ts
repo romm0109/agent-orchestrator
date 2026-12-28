@@ -44,18 +44,18 @@ export const THEMES = [
 		// Owned by tokens.css on desktop and by the hand-tuned palette in
 		// packages/mobile/lib/theme.ts; these values only feed the picker swatch.
 		id: "orchestrate",
-		label: "Orchestrate",
+		label: "PullCrew",
 		dark: {
-			bg: "#1c1b1a", sidebar: "#151413", panel: "#252423", element: "#2f2e2d",
-			text: "#f6f5f4", muted: "#a9a7a6", accent: "#338ad3", primary: "#e0dfde",
-			red: "#ff6467", orange: "#f06445", yellow: "#facc15", green: "#4ade80",
-			blue: "#60a5fa", purple: "#c084fc", cyan: "#56b6c2",
+			bg: "#05282c", sidebar: "#083a3f", panel: "#0f474c", element: "#11505a",
+			text: "#fff6ea", muted: "#a5cdc8", accent: "#ff7657",
+			red: "#ff8078", orange: "#ff9177", yellow: "#ffc65c", green: "#5fe0a8",
+			blue: "#6fd8ff", purple: "#c9b8ff", cyan: "#6fd8e0",
 		},
 		light: {
-			bg: "#fbfaf9", sidebar: "#f5f4f3", panel: "#ffffff", element: "#f1f0ef",
-			text: "#121111", muted: "#5f5d5c", accent: "#338ad3", primary: "#201f1e",
-			red: "#e7000b", orange: "#c2412d", yellow: "#ca8a04", green: "#16a34a",
-			blue: "#2563eb", purple: "#9333ea", cyan: "#3d7a7a",
+			bg: "#eef5f3", sidebar: "#dcebe8", panel: "#ffffff", element: "#e2eeeb",
+			text: "#05282c", muted: "#41605f", accent: "#ff7657",
+			red: "#b3261e", orange: "#c22a12", yellow: "#855300", green: "#12704a",
+			blue: "#0b679c", purple: "#6b3fb5", cyan: "#0f6b6b",
 		},
 	},
 	{

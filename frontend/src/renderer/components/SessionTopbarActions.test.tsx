@@ -521,7 +521,7 @@ describe("SessionTopbarActions orchestrator actions", () => {
 		expect(buttons.filter((button) => button.classList.contains("[--button-color:var(--primary)]"))).toEqual([newTask]);
 	});
 
-	it("keeps the worker's Orchestrator link quiet and drops the Archive button", () => {
+	it("keeps the worker's PullCrew link quiet and drops the Archive button", () => {
 		renderTopbarSessions([worker, orchestrator], worker.id);
 
 		expect(screen.getByRole("button", { name: "Open orchestrator" })).toHaveClass("before:bg-interactive-hover");

@@ -187,7 +187,7 @@ func (s *Service) openAny(ctx context.Context, id domain.SessionID, req OpenRequ
 	maker, ok := s.cfg.Provider.(ports.DeviceMaker)
 	if !ok {
 		if own {
-			return Lease{}, apierr.Conflict("DEVICE_MAKE_UNSUPPORTED", "Orchestrator cannot make devices here.", nil)
+			return Lease{}, apierr.Conflict("DEVICE_MAKE_UNSUPPORTED", "PullCrew cannot make devices here.", nil)
 		}
 		return s.open(ctx, id, req, nil)
 	}
@@ -217,7 +217,7 @@ func (s *Service) openAny(ctx context.Context, id domain.SessionID, req OpenRequ
 	}
 	if !local.Available {
 		if own {
-			return Lease{}, apierr.Conflict("DEVICE_MAKE_UNSUPPORTED", "Orchestrator cannot make an "+platformLabel(platform)+" device here. "+local.Reason, nil)
+			return Lease{}, apierr.Conflict("DEVICE_MAKE_UNSUPPORTED", "PullCrew cannot make an "+platformLabel(platform)+" device here. "+local.Reason, nil)
 		}
 		return s.open(ctx, id, OpenRequest{Platform: platform}, nil)
 	}
@@ -272,7 +272,7 @@ func (s *Service) openAny(ctx context.Context, id domain.SessionID, req OpenRequ
 		var none, why *apierr.Error
 		errors.As(err, &none)
 		errors.As(makeErr, &why)
-		message := "No free " + platformLabel(platform) + " device, and Orchestrator could not make one: " + why.Message
+		message := "No free " + platformLabel(platform) + " device, and PullCrew could not make one: " + why.Message
 		if phone, _ := none.Details["connectedPhone"].(string); phone != "" {
 			message += " " + phone
 		}
@@ -284,7 +284,7 @@ func (s *Service) openAny(ctx context.Context, id domain.SessionID, req OpenRequ
 	}
 	lease, err = s.open(ctx, id, OpenRequest{Platform: platform, DeviceID: got.device.ID}, nil)
 	if note == "" {
-		note = "No device was free, so Orchestrator made this one for the session"
+		note = "No device was free, so PullCrew made this one for the session"
 	}
 	if lease.SessionID != "" {
 		lease.Reason = note

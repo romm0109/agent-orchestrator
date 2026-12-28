@@ -27,12 +27,12 @@ func newUpdateCommand(ctx *commandContext) *cobra.Command {
 		Long: "Run the CLI installer again: it downloads the newest release (the newest nightly\n" +
 			"when the installed ao is one), checks it, and switches ao to it. On a self-hosted\n" +
 			"host it runs the host's upgrade, which also restarts the service. An ao that\n" +
-			"comes with the Orchestrator app updates with the app instead.",
+			"comes with the PullCrew app updates with the app instead.",
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			current, ok := ctx.installedByScript()
 			if !ok {
-				return errors.New("the CLI installer did not install this ao. If it came with the Orchestrator app, update the app")
+				return errors.New("the CLI installer did not install this ao. If it came with the PullCrew app, update the app")
 			}
 			version, err := ctx.deps.CommandOutput(cmd.Context(), current, "version")
 			if err != nil {

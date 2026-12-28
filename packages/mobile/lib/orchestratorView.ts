@@ -526,7 +526,7 @@ export function projectPageStats(
 /** No orchestrator agent is set for the project, so the machine can't pick one. */
 export const ORCHESTRATOR_AGENT_REQUIRED = {
 	title: "No orchestrator agent",
-	message: "Choose an Orchestrator agent in this project's settings in Orchestrator on your computer, then start it again.",
+	message: "Choose an Orchestrator agent in this project's settings in PullCrew on your computer, then start it again.",
 } as const;
 
 /**

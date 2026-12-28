@@ -270,7 +270,7 @@ export default function ProjectsScreen() {
 							<EmptyState
 								icon="folder"
 								title="No projects"
-								message={[freeHourLead, canCreateLocalProject ? (canCreateCloudProject ? "Add a folder from your computer, clone a repository, or start a cloud project." : "Add a folder from your computer or clone a repository.") : canCreateCloudProject ? "Create a cloud project from a GitHub repository, or add one in Orchestrator on your computer." : "Add a project in Orchestrator to get started."].filter(Boolean).join(" ")}
+								message={[freeHourLead, canCreateLocalProject ? (canCreateCloudProject ? "Add a folder from your computer, clone a repository, or start a cloud project." : "Add a folder from your computer or clone a repository.") : canCreateCloudProject ? "Create a cloud project from a GitHub repository, or add one in PullCrew on your computer." : "Add a project in PullCrew to get started."].filter(Boolean).join(" ")}
 								action={canCreateLocalProject || canCreateCloudProject ? <Button title={newProjectLabel} icon={canCreateLocalProject ? "plus" : "cloud"} onPress={newProject} /> : undefined}
 							/>
 						)

@@ -24,7 +24,7 @@ describe("the desktop's import rules", () => {
 		expect(importState(validation({ nextStep: "prepare_git", required: ["create_remote_repository"] }))).toEqual({ kind: "setup", actions: ["create_remote_repository"] });
 		expect(importState(validation({ isValid: false, nextStep: "error", blockingErrors: ["DETACHED_HEAD", "IMPORT_PATH_UNSAFE"] }))).toEqual({
 			kind: "blocked",
-			message: "This repository is checked out in detached HEAD state. Check out a named branch before importing it. Choose a specific project folder outside Orchestrator's own state directories.",
+			message: "This repository is checked out in detached HEAD state. Check out a named branch before importing it. Choose a specific project folder outside PullCrew's own state directories.",
 		});
 		expect(importState(validation({ nextStep: "choose_import_kind" }))).toEqual({ kind: "blocked", message: WORKSPACE_ONLY });
 	});

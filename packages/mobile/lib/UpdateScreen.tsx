@@ -15,13 +15,13 @@ import { useTheme, useThemeState } from "./ThemeProvider";
 import { space, type } from "./tokens";
 import { Button } from "./ui";
 import { UpdateMascot } from "./UpdateMascot";
-import { FINALE_MS } from "./updateMascotPose";
 import {
 	applyUpdate,
 	dismissUpdateScreen,
 	getUpdateScreen,
 	subscribeUpdateScreen,
 	type UpdateScreenPhase,
+	RESTART_HOLD_MS,
 } from "./updateScreenState";
 import { reloadIntoUpdate } from "./updateResumeStore";
 import { useReducedMotion } from "./useReducedMotion";
@@ -31,8 +31,8 @@ const SEGMENT_W = 48;
 
 /**
  * Full-screen "update ready" moment: once an over-the-air update has downloaded,
- * Ruto stands over a Restart button, breathing, blinking, a sheen passing over
- * it (tap Ruto and it squishes). The app restarts only on that tap, after Ruto
+ * The mark stands over a Restart button, breathing, a sheen passing over
+ * it (tap the mark and it squishes). The app restarts only on that tap, after the mark
  * nods; Not now (or Android back) returns to the app. Mounted once in the root
  * layout; raised through updateScreenState.ts.
  *
@@ -61,11 +61,11 @@ function UpdateScreenBody({ phase }: { phase: UpdateScreenPhase }) {
 	const { width } = useWindowDimensions();
 	const insets = useSafeAreaInsets();
 	const restarting = phase === "restarting";
-	// The words fade out with Ruto (the last 40% of the finale), so nothing is
+	// The words fade out with the mark (the last 40% of the finale), so nothing is
 	// left on screen alone before the reload.
 	const copy = useSharedValue(1);
 	useEffect(() => {
-		if (restarting) copy.value = withDelay(FINALE_MS * 0.6, withTiming(0, { duration: FINALE_MS * 0.4 }));
+		if (restarting) copy.value = withDelay(RESTART_HOLD_MS * 0.6, withTiming(0, { duration: RESTART_HOLD_MS * 0.4 }));
 	}, [restarting, copy]);
 	const copyStyle = useAnimatedStyle(() => ({ opacity: copy.value }));
 

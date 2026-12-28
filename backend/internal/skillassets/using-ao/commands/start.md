@@ -1,6 +1,6 @@
 # ao start
 
-Fetch (if needed) and open the Orchestrator desktop app. The desktop app owns the daemon, state, and updates. `ao start` no longer runs a daemon: it resolves the installed app (or downloads the latest release), opens it, and exits.
+Fetch (if needed) and open the PullCrew desktop app. The desktop app owns the daemon, state, and updates. `ao start` no longer runs a daemon: it resolves the installed app (or downloads the latest release), opens it, and exits.
 
 ## Syntax
 
@@ -17,7 +17,7 @@ ao start [flags]
 ## Examples
 
 ```bash
-# Open the Orchestrator desktop app
+# Open the PullCrew desktop app
 ao start
 ```
 

@@ -319,7 +319,7 @@ export function useAddNewOrchestratorRepos(cloudOrgId: string | undefined, hostI
 		for (const url of paths) {
 			const grant = grants.find((repo) => sameRepository(repo.htmlUrl, url));
 			if (!grant) {
-				failures.push({ repo: url, error: new AoError("CLOUD_REPO_NOT_GRANTED", `Orchestrator can't see ${url} on GitHub. Give the Orchestrator GitHub App access to it, then add it again.`) });
+				failures.push({ repo: url, error: new AoError("CLOUD_REPO_NOT_GRANTED", `PullCrew can't see ${url} on GitHub. Give the Orchestrator GitHub App access to it, then add it again.`) });
 				continue;
 			}
 			const id = grant.githubRepositoryId;

@@ -306,7 +306,7 @@ func waitTasksDone(ctx context.Context, s *server, ids []string) (any, error) {
 				var status daemonStatusError
 				answered := errors.As(err, &status)
 				if answered && status.status == http.StatusNotFound && strings.Contains(status.text, "has no handler") {
-					err = errors.New(`the Orchestrator on this machine is too old for until "done"; update it, or call session_wait without until`)
+					err = errors.New(`the PullCrew on this machine is too old for until "done"; update it, or call session_wait without until`)
 				}
 				round = append(round, map[string]any{"id": id, "error": err.Error()})
 				if !answered || status.status >= 500 && status.status != http.StatusNotImplemented {
@@ -423,7 +423,7 @@ func resolveProjectID(ctx context.Context, s *server, args map[string]any) (stri
 	}
 	caller := s.cfg.callerSession()
 	if caller == "" {
-		return "", errors.New("projectId is required outside an Orchestrator session")
+		return "", errors.New("projectId is required outside a PullCrew session")
 	}
 	var own struct {
 		Session struct {

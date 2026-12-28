@@ -1,6 +1,6 @@
 # In-app links
 
-Put these links in Orchestrator Chat (or the Orchestrator terminal) to say "open this"
+Put these links in PullCrew Chat (or the Orchestrator terminal) to say "open this"
 instead of describing where to click. A click opens the place inside the running
 desktop app, in place. Session and artifact links are in [session.md](session.md).
 An Orchestrator V2 orchestrator does not link the Automations page or project
@@ -45,6 +45,6 @@ When the section is not found, the page still opens and the person is told so.
 - A link to something that no longer exists (a deleted project, an unknown section)
   opens the nearest page and tells the person so; prefer links you know exist.
 - The links only navigate. They never change a setting or run anything, and they
-  work only inside the running Orchestrator desktop app, not from a browser or other apps.
+  work only inside the running PullCrew desktop app, not from a browser or other apps.
 - Write them as Markdown links with a short label, for example
   `[Mobile settings](ao://settings/mobile)`, or as the bare link.

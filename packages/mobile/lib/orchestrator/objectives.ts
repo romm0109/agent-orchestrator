@@ -53,7 +53,7 @@ export function nextOrchestratorColor(used: readonly string[]): BotColor {
 export function nextOrchestratorName(taken: readonly string[]): string {
 	const names = new Set(taken.map((name) => name.trim().toLowerCase()));
 	for (let n = taken.length + 1; ; n++) {
-		const name = `Orchestrator ${n}`;
+		const name = `PullCrew ${n}`;
 		if (!names.has(name.toLowerCase())) return name;
 	}
 }

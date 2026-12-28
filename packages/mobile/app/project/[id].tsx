@@ -247,7 +247,7 @@ function ProjectScreenContent() {
 						<MachineOfflineState message="This project loads once the app reconnects." />
 					)
 				) : (
-					<EmptyState icon="folder" title="Project not found" message="It may have been removed from Orchestrator." action={<Button title="Open projects" icon="folder" onPress={() => router.dismissTo("/projects")} />} />
+					<EmptyState icon="folder" title="Project not found" message="It may have been removed from PullCrew." action={<Button title="Open projects" icon="folder" onPress={() => router.dismissTo("/projects")} />} />
 				)
 			) : (
 				<WorkerBoardList

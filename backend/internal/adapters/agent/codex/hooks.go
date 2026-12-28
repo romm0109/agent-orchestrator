@@ -90,12 +90,12 @@ var codexManagedHooks = []codexHookSpec{
 func appendSessionHookFlags(cmd *[]string) error {
 	executable, err := agentlaunch.Executable()
 	if err != nil {
-		return errors.Errorf("resolve Orchestrator hook executable: %w", err)
+		return errors.Errorf("resolve PullCrew hook executable: %w", err)
 	}
 	if !filepath.IsAbs(executable) {
 		executable, err = filepath.Abs(executable)
 		if err != nil {
-			return errors.Errorf("make Orchestrator hook executable absolute: %w", err)
+			return errors.Errorf("make PullCrew hook executable absolute: %w", err)
 		}
 	}
 	appendSessionHookFlagsForExecutable(cmd, executable)

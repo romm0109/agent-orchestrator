@@ -761,7 +761,7 @@ describe("NotificationCenter", () => {
 		await userEvent.click(screen.getByRole("button", { name: /notifications/i }));
 
 		expect(await screen.findByText("No notifications yet")).toBeInTheDocument();
-		expect(document.querySelector('[data-ruto-scene="notifications"]')).not.toBeNull();
+		expect(document.querySelector('[data-empty-drawing]')).not.toBeNull();
 		expect(screen.getByRole("button", { name: "Clear all" })).toBeDisabled();
 	});
 
@@ -1775,7 +1775,7 @@ describe("NotificationCenter with the Notifications revamp", () => {
 		["needs_input", "api-retries needs your input", "Your agent is waiting on you to continue.", null],
 		["pr_merged", "PR #12 merged", "Retry failed webhooks is now on main.", "Retry failed webhooks"],
 		["pr_closed_unmerged", "PR #12 closed", "Retry failed webhooks was closed without merging. Reopen it if this wasn't intended.", "Retry failed webhooks"],
-		["review_completed", "Review complete for PR #12", "Orchestrator finished reviewing this pull request and approved it.", "Approved"],
+		["review_completed", "Review complete for PR #12", "PullCrew finished reviewing this pull request and approved it.", "Approved"],
 		["ready_to_merge", "Retry failed webhooks · PR #12", "CI passed with no blocking review feedback.", "Ready to merge"],
 	] as const)("keeps only what the %s body adds to its title", async (type, title, body, detail) => {
 		notificationQueryMock.mockImplementation((status: NotificationListStatus) => ({

@@ -20,7 +20,7 @@ func writeJSON(w io.Writer, v any) error {
 const jsonAnnotation = "ao.json"
 
 const (
-	jsonRefusedInternal = "it is an internal process that Orchestrator starts"
+	jsonRefusedInternal = "it is an internal process that PullCrew starts"
 	jsonRefusedGroup    = "it only lists its subcommands; run one of them with --json"
 )
 

@@ -113,7 +113,7 @@ export function ConnectorsSection({ titleHidden }: { titleHidden?: boolean }) {
 					<div className="settings-row-bar text-caption text-error" role="alert">{query.error.message}</div>
 				) : connectors.length === 0 ? (
 					all.length === 0 ? (
-						<EmptyState className="px-6 py-8" scene="connectors" size="panel" title={t("settings.connectors.empty")} />
+						<EmptyState className="px-6 py-8" drawing size="panel" title={t("settings.connectors.empty")} />
 					) : (
 						<div className="settings-row-bar text-caption text-settings-muted">{t("settings.connectors.noMatch")}</div>
 					)

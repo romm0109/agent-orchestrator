@@ -1,6 +1,6 @@
 # ao follow-up
 
-Have Orchestrator wake you later, the moment a worker reports, or when a pull
+Have PullCrew wake you later, the moment a worker reports, or when a pull
 request changes. Only an
 Orchestrator V2 orchestrator can set follow-ups, from its own session.
 
@@ -25,7 +25,7 @@ characters.
 
 ## When it fires
 
-- `in`: when the time passes, Orchestrator wakes you with the instruction. If
+- `in`: when the time passes, PullCrew wakes you with the instruction. If
   you are idle it waits about 20 seconds more, so events landing together
   reach you as one wake. With no live orchestrator in the project it waits
   until there is one. `--worker` names who it is about; the worker is not
@@ -36,10 +36,10 @@ characters.
   The first report in that state from that worker wakes you at once, with the
   instruction beside it, even a done report that would otherwise wait. A report
   that names the watch with `--follow-up` fires it too.
-  `silent` is the report Orchestrator writes when the worker's turn ended
+  `silent` is the report PullCrew writes when the worker's turn ended
   mid-task without a report.
 - `watch --state checkpoint|any`: the text is a **condition**, such as "CI
-  passes on your PR". Orchestrator sends the worker one message asking it to
+  passes on your PR". PullCrew sends the worker one message asking it to
   run `ao report --done --follow-up <id> --note ...` once the condition is
   true. Only that report fires the watch and closes it; the worker's other
   reports do not. If the worker can't be sent that message, the command fails and no
@@ -92,7 +92,7 @@ user's GitHub account can see. `<pr-event>` is:
   started for about 10 minutes.
 - `closed`: it was merged or closed.
 
-Orchestrator looks about every 5 minutes, or 15 and more when GitHub's hourly
+PullCrew looks about every 5 minutes, or 15 and more when GitHub's hourly
 allowance runs low, because workers' PRs come first. The wake says what happened
 and carries your instruction. A watch fires once: set it again to keep
 watching. When the PR is merged or closed, every watch on it other than

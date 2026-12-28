@@ -303,11 +303,14 @@ func (s *Service) roundSettled(ctx context.Context, round domain.ReviewRound, pr
 // provider had time to reach the round's batch.
 func (s *Service) postedReviewSeen(ctx context.Context, runID string, now time.Time) (bool, error) {
 	run, ok, err := s.store.GetReviewRun(ctx, runID)
-	if err != nil || !ok || run.GithubReviewID == "" {
+	if err != nil || !ok || (run.GithubReviewID == "" && !run.AwaitsPublication()) {
 		return true, err
 	}
 	if run.EndedAt == nil || !now.Before(run.EndedAt.Add(reviewObserveGrace)) {
 		return true, nil
+	}
+	if run.AwaitsPublication() {
+		return false, nil
 	}
 	if at, ok := s.rounds.observed[runID]; ok {
 		return !now.Before(at.Add(s.rounds.settleDelay)), nil
@@ -388,7 +391,7 @@ func (s *Service) applyRun(entry *domain.RoundReviewer, run domain.ReviewRun, no
 			endReviewer(entry, domain.RoundReviewerSkipped, now)
 			return
 		}
-		entry.Detail = "Orchestrator was closed while it was reviewing"
+		entry.Detail = "PullCrew was closed while it was reviewing"
 		endReviewer(entry, domain.RoundReviewerCancelled, now)
 	case domain.ReviewRunSuperseded:
 		endReviewer(entry, domain.RoundReviewerCancelled, now)
@@ -931,7 +934,7 @@ func (s *Service) queueReviews(ctx context.Context, workerID domain.SessionID, o
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.frozen {
-		return nil, nil, errors.Errorf("%w: Orchestrator is closing", ErrConflict)
+		return nil, nil, errors.Errorf("%w: PullCrew is closing", ErrConflict)
 	}
 	all, err := r.store.ListReviewRoundsBySession(ctx, workerID)
 	if err != nil {

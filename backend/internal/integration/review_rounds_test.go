@@ -94,6 +94,7 @@ type roundWorld struct {
 	prURL    string
 	mode     domain.SessionMode
 	reviewer map[string]string
+	poster   ports.SCMReviewPublisher
 }
 
 func (w *roundWorld) clock() time.Time {
@@ -138,7 +139,7 @@ func (w *roundWorld) restart() {
 	engine := reviewcore.New(reviewcore.Deps{Store: w.store, Sessions: w.store, PRs: w.store, Projects: w.store, Launcher: w.launcher, Clock: w.clock})
 	w.reviews = reviewsvc.New(engine, w.store,
 		reviewsvc.WithClock(w.clock), reviewsvc.WithCustomReviewers(w.profiles), reviewsvc.WithNotificationSink(w.notices),
-		reviewsvc.WithReviewDoneNotifier(w.lcm), reviewsvc.WithRounds(w.store, w.lcm))
+		reviewsvc.WithReviewDoneNotifier(w.lcm), reviewsvc.WithRounds(w.store, w.lcm), reviewsvc.WithReviewPublisher(w.poster))
 	w.auto = autoreview.New(w.store, w.reviews, autoreview.Config{Clock: w.clock})
 }
 
@@ -321,6 +322,31 @@ func TestReviewRoundSendsOneMessageUnderTheReviewerLimit(t *testing.T) {
 	}
 }
 
+type scriptedPoster struct{ errs []error }
+
+func (p *scriptedPoster) PublishReview(context.Context, ports.SCMReviewPublishRequest) (ports.SCMReviewPublishResult, error) {
+	err := p.errs[0]
+	p.errs = p.errs[1:]
+	return ports.SCMReviewPublishResult{ID: "555"}, err
+}
+
+func TestReviewRoundWaitsForARefusedReviewToBePosted(t *testing.T) {
+	w := newRoundWorld(t, 0)
+	w.poster = &scriptedPoster{errs: []error{ports.ErrSCMRejected, ports.ErrSCMUnsupported, nil}}
+	w.restart()
+	w.sweep()
+	w.submit("Security", domain.VerdictApproved, "Looks good.")
+	w.submit("Performance", domain.VerdictApproved, "Looks good.")
+	w.failCI()
+	w.advance()
+	w.wantSent(0)
+	w.submit("Security", domain.VerdictApproved, "Looks good.")
+	w.wantSent(0)
+	w.wait(4 * time.Minute)
+	w.advance()
+	w.wantSent(1)
+}
+
 func TestReviewRoundSendsNothingWhenEveryoneApproves(t *testing.T) {
 	w := newRoundWorld(t, 0)
 	w.sweep()
@@ -478,7 +504,7 @@ func TestReviewRoundSurvivesARestart(t *testing.T) {
 	if text := w.inbox.sent[0]; !strings.Contains(text, "undefined: foo") || !strings.Contains(text, "The loop is slow.") {
 		t.Fatalf("batch = %s", text)
 	}
-	if len(w.notices.sent) != 1 || !strings.Contains(w.notices.sent[0].Body, "Security: Orchestrator was closed") {
+	if len(w.notices.sent) != 1 || !strings.Contains(w.notices.sent[0].Body, "Security: PullCrew was closed") {
 		t.Fatalf("notices = %+v", w.notices.sent)
 	}
 	if got := w.combined(); got.State != domain.CombinedReviewChangesRequested || len(got.Missing) != 1 {

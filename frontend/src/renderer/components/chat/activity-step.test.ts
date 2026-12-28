@@ -326,7 +326,7 @@ describe("describeCommandStep", () => {
 	});
 });
 
-describe("Orchestrator CLI", () => {
+describe("PullCrew CLI", () => {
 	it("names ao commands for what they do, never as ao", () => {
 		expect(done("ao preview /data/artifacts/s-1/hello.html")).toBe("Previewed hello.html");
 		expect(done("ao browser console | grep -c 'Button clicked'")).toBe("Checked the browser console for Button clicked");
@@ -341,7 +341,7 @@ describe("Orchestrator CLI", () => {
 		expect(done("ao session claim-pr https://github.com/o/r/pull/12")).toBe("Took over PR #12");
 		expect(done("ao session kill market-place-7 2>&1 | tail -2; sleep 5; ao session get standalone-2")).toBe("Terminated market-place-7");
 		expect(live("ao session kill market-place-7")).toBe("Terminating market-place-7");
-		expect(done("/Users/me/app/daemon/ao frobnicate")).toBe("Used Orchestrator");
+		expect(done("/Users/me/app/daemon/ao frobnicate")).toBe("Used PullCrew");
 		expect(live("ao preview README.md")).toBe("Previewing README.md");
 	});
 
@@ -426,7 +426,7 @@ describe("Orchestrator CLI", () => {
 		);
 	});
 
-	it("treats reading Orchestrator's guides and ao --help as plumbing", () => {
+	it("treats reading PullCrew's guides and ao --help as plumbing", () => {
 		const guide = "/Users/me/.ao/data/skills/using-ao/commands/preview.md";
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `cat ${guide}` } }))).toBe(true);
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `sed -n 1,80p ${guide}` } }))).toBe(true);

@@ -74,7 +74,7 @@ func (m *Service) CheckCloneDestination(ctx context.Context, in CloneInput) (Clo
 		return result, nil
 	}
 	if err != nil {
-		return result, apierr.Invalid("CLONE_DESTINATION_UNAVAILABLE", "Orchestrator could not inspect this destination. Choose another folder.", nil)
+		return result, apierr.Invalid("CLONE_DESTINATION_UNAVAILABLE", "PullCrew could not inspect this destination. Choose another folder.", nil)
 	}
 	result.Exists = true
 	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
@@ -233,7 +233,7 @@ func (m *Service) rollBackWorkspaceClone(ctx context.Context, root string, prepa
 }
 
 func errCloneEmptyRepository() error {
-	return apierr.Invalid("CLONE_EMPTY_REPOSITORY", "Orchestrator needs a repository with at least one commit.", nil)
+	return apierr.Invalid("CLONE_EMPTY_REPOSITORY", "PullCrew needs a repository with at least one commit.", nil)
 }
 
 func nameCloneError(repository string, err error) error {
@@ -290,7 +290,7 @@ func (m *Service) cleanupPreparedCloneLocked(ctx context.Context, path string, i
 	}
 	if in.KeepCheckout {
 		if err := os.Remove(filepath.Join(path, ".git", clonePreparationMarker)); err != nil {
-			return apierr.Invalid("CLONE_CLEANUP_FAILED", "Orchestrator could not release this checkout. Retry before leaving this flow.", nil)
+			return apierr.Invalid("CLONE_CLEANUP_FAILED", "PullCrew could not release this checkout. Retry before leaving this flow.", nil)
 		}
 		return nil
 	}
@@ -342,11 +342,11 @@ func (m *Service) prepareClone(ctx context.Context, in CloneInput, onProgress fu
 	}
 
 	if err := os.MkdirAll(parent, 0o750); err != nil {
-		return ClonePreparationResult{}, apierr.Invalid("CLONE_DESTINATION_UNAVAILABLE", "Orchestrator could not create the destination folder.", nil)
+		return ClonePreparationResult{}, apierr.Invalid("CLONE_DESTINATION_UNAVAILABLE", "PullCrew could not create the destination folder.", nil)
 	}
 	temporaryPath, err := os.MkdirTemp(parent, ".ao-clone-")
 	if err != nil {
-		return ClonePreparationResult{}, apierr.Invalid("CLONE_DESTINATION_UNAVAILABLE", "Orchestrator could not prepare the selected clone destination.", nil)
+		return ClonePreparationResult{}, apierr.Invalid("CLONE_DESTINATION_UNAVAILABLE", "PullCrew could not prepare the selected clone destination.", nil)
 	}
 	cleanupPath := temporaryPath
 	defer func() {
@@ -389,7 +389,7 @@ func (m *Service) prepareClone(ctx context.Context, in CloneInput, onProgress fu
 			}
 			// Only discard this attempt's private staging folder, never target.
 			if err := os.RemoveAll(temporaryPath); err != nil {
-				return ClonePreparationResult{}, apierr.Invalid("CLONE_DESTINATION_UNAVAILABLE", "Orchestrator could not reset the temporary clone. Choose another destination.", nil)
+				return ClonePreparationResult{}, apierr.Invalid("CLONE_DESTINATION_UNAVAILABLE", "PullCrew could not reset the temporary clone. Choose another destination.", nil)
 			}
 			if onProgress != nil {
 				onProgress(CloneProgress{Phase: ClonePhaseRetrying, Attempt: attempt + 2})
@@ -410,10 +410,10 @@ func (m *Service) prepareClone(ctx context.Context, in CloneInput, onProgress fu
 	}
 	preparationID, err := newClonePreparationID()
 	if err != nil {
-		return ClonePreparationResult{}, apierr.Internal("CLONE_PREPARATION_FAILED", "Orchestrator could not identify the prepared clone")
+		return ClonePreparationResult{}, apierr.Internal("CLONE_PREPARATION_FAILED", "PullCrew could not identify the prepared clone")
 	}
 	if err := os.WriteFile(filepath.Join(temporaryPath, ".git", clonePreparationMarker), []byte(preparationID+"\n"), 0o600); err != nil {
-		return ClonePreparationResult{}, apierr.Invalid("CLONE_PREPARATION_FAILED", "Orchestrator could not mark the prepared clone for cleanup.", nil)
+		return ClonePreparationResult{}, apierr.Invalid("CLONE_PREPARATION_FAILED", "PullCrew could not mark the prepared clone for cleanup.", nil)
 	}
 	if err := os.Rename(temporaryPath, target); err != nil {
 		return ClonePreparationResult{}, apierr.Conflict("CLONE_DESTINATION_EXISTS", "The clone destination became unavailable before the repository could be created.", map[string]any{"path": target})

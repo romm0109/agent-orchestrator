@@ -43,7 +43,7 @@ func (s *Service) PostContainerReview(ctx context.Context, reviewer reviewcore.C
 		return "", err
 	}
 	if liveTest {
-		return "", errors.Errorf("%w: submit a live test with --report-json; Orchestrator posts it", ErrInvalid)
+		return "", errors.Errorf("%w: submit a live test with --report-json; PullCrew posts it", ErrInvalid)
 	}
 	if review.Event != "COMMENT" {
 		return "", errors.Errorf("%w: expected a GitHub COMMENT review", ErrInvalid)

@@ -132,7 +132,7 @@ export function useRestoreSession(): (sessionId: string, hostId?: string, cloudO
 						.show({
 							id: `restore-fallback:${hostId ?? "local"}:${sessionId}:${Date.now()}`,
 							title: "Started from saved prompt",
-							body: "Orchestrator could not resume the native agent session, so it started a new conversation from the saved prompt.",
+							body: "PullCrew could not resume the native agent session, so it started a new conversation from the saved prompt.",
 						})
 						.catch((err) => {
 							console.warn("Unable to show restore fallback notification", err);

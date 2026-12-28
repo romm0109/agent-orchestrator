@@ -39,7 +39,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 		return errors.Errorf("opencodev2.GetAgentHooks: inspect plugin: %w", err)
 	}
 	if exists && !managed {
-		return errors.Errorf("opencodev2.GetAgentHooks: refusing to overwrite non-Orchestrator file at %s", path)
+		return errors.Errorf("opencodev2.GetAgentHooks: refusing to overwrite non-PullCrew file at %s", path)
 	}
 	if err := removeV2ManagedPlugin(filepath.Join(filepath.Dir(path), v1PluginFileName), v1PluginSentinel); err != nil {
 		return errors.Errorf("opencodev2.GetAgentHooks: remove managed OpenCode 1 plugin: %w", err)

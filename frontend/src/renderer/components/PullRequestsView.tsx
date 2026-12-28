@@ -66,12 +66,12 @@ function PullRequestsTabs({ rows, onOpen }: { rows: readonly PullRequestListRow[
 			<div aria-labelledby={tabId(status)} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pt-2 pb-4" id={panelId} role="tabpanel">
 				{shown.length === 0 ? (
 					rows.length === 0 && (status === "all" || status === "open") ? (
-						// No pull requests at all gets Ruto; a filter that hides some keeps the plain line.
+						// No pull requests at all gets the drawing; a filter that hides some keeps the plain line.
 						<EmptyState
 							className="flex-1 justify-center px-3 pb-empty-offset-y"
 							data-pull-requests-empty=""
 							description={t("pullRequests.emptyState.description")}
-							scene="pullRequests"
+							drawing
 							size="panel"
 							title={t("pullRequests.emptyState.title")}
 						/>

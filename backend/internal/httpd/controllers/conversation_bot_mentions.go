@@ -32,7 +32,7 @@ func (c *ConversationsController) prepareBotMentions(r *http.Request, req SendCo
 	kind := access.CallerFrom(r.Context()).Kind
 	switch {
 	case c.BotMentions == nil:
-		return botmention.Plan{}, apierr.Invalid("BOT_MENTIONS_UNSUPPORTED", "This Orchestrator cannot mention other orchestrators.", nil)
+		return botmention.Plan{}, apierr.Invalid("BOT_MENTIONS_UNSUPPORTED", "This PullCrew cannot mention other orchestrators.", nil)
 	case kind == access.CallerToken || kind == access.CallerSession:
 		return botmention.Plan{}, apierr.Forbidden("BOT_MENTIONS_USER_ONLY", "Only the user can mention another orchestrator. Use ao send.")
 	case len(req.Attachments)+len(req.Resources)+len(req.FileReferences)+len(req.Excerpts) > 0:

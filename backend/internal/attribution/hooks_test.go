@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-const testCoAuthor = "Orchestrator <1+orchestrator-test[bot]@users.noreply.github.com>"
+const testCoAuthor = "PullCrew <1+orchestrator-test[bot]@users.noreply.github.com>"
 
 func TestIdentityTrailer(t *testing.T) {
 	id := Identity{Name: "Orchestrator", Slug: "orchestrator", UserID: 42}
@@ -123,8 +123,8 @@ func TestHookKeepsOtherCoAuthors(t *testing.T) {
 		t.Fatalf("want both co-authors, got:\n%s", msg)
 	}
 	lines := strings.Split(msg, "\n")
-	if !strings.HasPrefix(lines[len(lines)-1], "Co-authored-by: Orchestrator") || !strings.HasPrefix(lines[len(lines)-2], "Co-Authored-By: Agent") {
-		t.Fatalf("want one trailer block with Orchestrator last, got:\n%s", msg)
+	if !strings.HasPrefix(lines[len(lines)-1], "Co-authored-by: PullCrew") || !strings.HasPrefix(lines[len(lines)-2], "Co-Authored-By: Agent") {
+		t.Fatalf("want one trailer block with PullCrew last, got:\n%s", msg)
 	}
 }
 

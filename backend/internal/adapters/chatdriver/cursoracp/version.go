@@ -35,7 +35,7 @@ func versionProbe(ctx context.Context, bin string) error {
 	}
 	installed, ok := parseCursorVersion(string(output))
 	if !ok {
-		return errors.Errorf("unrecognized Cursor Agent version %q (Orchestrator requires %s or newer)",
+		return errors.Errorf("unrecognized Cursor Agent version %q (PullCrew requires %s or newer)",
 			strings.TrimSpace(string(output)), minimumCursorVersion)
 	}
 	return requireMinimumCursorVersion(installed)
@@ -46,7 +46,7 @@ func requireMinimumCursorVersion(installed cursorVersion) error {
 	if !installed.less(minimum) {
 		return nil
 	}
-	return errors.Errorf("cursor-agent %s is older than Orchestrator's tested minimum %s",
+	return errors.Errorf("cursor-agent %s is older than PullCrew's tested minimum %s",
 		installed, minimumCursorVersion)
 }
 

@@ -4454,7 +4454,7 @@ describe("ChatWorkspace timeline", () => {
 		expect(dock.getAllByText("Which direction should we take?").length).toBeGreaterThan(0);
 		expect(dock.getByText("Use the native protocol")).toBeVisible();
 		expect(dock.getByText("Keep the bridge")).toBeVisible();
-		expect(screen.queryByText("The agent offered no decisions Orchestrator can present")).not.toBeInTheDocument();
+		expect(screen.queryByText("The agent offered no decisions PullCrew can present")).not.toBeInTheDocument();
 		expect(screen.queryByText("Do you want to run this command?")).not.toBeInTheDocument();
 		await user.click(dock.getByRole("radio", { name: /Native/ }));
 		await user.click(dock.getByRole("button", { name: "Continue" }));
@@ -7451,7 +7451,7 @@ describe("ChatWorkspace timeline", () => {
 	it("centers an empty-chat welcome heading above the shortcut hint", () => {
 		render(<ChatWorkspace snapshot={chatFixtureEmpty} />);
 		expect(screen.queryByRole("log")).not.toBeInTheDocument();
-		expect(screen.getByRole("heading", { name: chatWelcomeHeadingPattern() })).toHaveClass("font-normal");
+		expect(screen.getByRole("heading", { name: chatWelcomeHeadingPattern() })).toHaveClass("font-bold");
 		expect(screen.getByLabelText("Message the agent")).toHaveAccessibleDescription("Ask anything, / for skills, @ for context");
 		expect(
 			screen
@@ -8097,7 +8097,7 @@ Requested visual changes:
 Reference screenshots:
 - .ao/attachments/browser.png
 
-Task: Address the feedback below according to its wording. Visual adjustments are already previewed in Orchestrator's shared browser and describe the intended result.
+Task: Address the feedback below according to its wording. Visual adjustments are already previewed in PullCrew's shared browser and describe the intended result.
 </browser_annotations>`,
 		};
 

@@ -90,15 +90,15 @@ beforeEach(() => {
 	delete document.documentElement.dataset.aoPlatform;
 });
 
-describe("Orchestrator's own permissions", () => {
-	const appGear = () => screen.findByRole("button", { name: "Open Orchestrator's permissions in System Settings" });
+describe("PullCrew's own permissions", () => {
+	const appGear = () => screen.findByRole("button", { name: "Open PullCrew's permissions in System Settings" });
 
 	it("are not shown off macOS", async () => {
 		daemon({ status: () => installed });
 		renderSection();
 		expect(await screen.findByText("Installed")).toBeInTheDocument();
 		expect(screen.queryByText("Native computer use")).not.toBeInTheDocument();
-		expect(screen.queryByText("Grant macOS permissions to Orchestrator")).not.toBeInTheDocument();
+		expect(screen.queryByText("Grant macOS permissions to PullCrew")).not.toBeInTheDocument();
 		expect(bridgeMocks.getAppPrivacy).not.toHaveBeenCalled();
 	});
 
@@ -109,7 +109,7 @@ describe("Orchestrator's own permissions", () => {
 		renderSection();
 
 		expect(await screen.findByText("Native computer use")).toBeInTheDocument();
-		expect(await screen.findByText("Grant macOS permissions to Orchestrator")).toBeInTheDocument();
+		expect(await screen.findByText("Grant macOS permissions to PullCrew")).toBeInTheDocument();
 		await userEvent.click(await appGear());
 		expect(bridgeMocks.requestAppPrivacy).not.toHaveBeenCalled();
 		expect(bridgeMocks.showPrivacyGuide).toHaveBeenCalledWith(expect.objectContaining({
@@ -119,7 +119,7 @@ describe("Orchestrator's own permissions", () => {
 		}));
 	});
 
-	it("asks macOS for missing grants, docks the guide on Orchestrator's missing pane, and follows the grants", async () => {
+	it("asks macOS for missing grants, docks the guide on PullCrew's missing pane, and follows the grants", async () => {
 		document.documentElement.dataset.aoPlatform = "darwin";
 		daemon({ status: () => notInstalled });
 		let grants = { accessibility: false, screenRecording: false };
@@ -134,7 +134,7 @@ describe("Orchestrator's own permissions", () => {
 			target: "orchestrator",
 			pane: "screenRecording",
 			granted: { accessibility: true, screenRecording: false },
-			text: expect.objectContaining({ drag: "Drag Orchestrator into the list above", allowed: "Orchestrator is allowed here" }),
+			text: expect.objectContaining({ drag: "Drag PullCrew into the list above", allowed: "PullCrew is allowed here" }),
 		}));
 
 		grants = { accessibility: true, screenRecording: true };
@@ -206,7 +206,7 @@ describe("Orchestrator's own permissions", () => {
 		const alert = await screen.findByRole("alert");
 		expect(alert).toHaveTextContent("System Settings did not open");
 		// Below the native section's row, so it reads as that section's error.
-		expect(screen.getByText("Grant macOS permissions to Orchestrator").compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(screen.getByText("Grant macOS permissions to PullCrew").compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
 	it("keep Cua Driver's failures under Cua Driver, above their section", async () => {
@@ -226,7 +226,7 @@ describe("Orchestrator's own permissions", () => {
 		document.documentElement.dataset.aoPlatform = "darwin";
 		daemon({ status: () => notInstalled });
 		renderSection();
-		expect(await screen.findByText("Could not check Orchestrator's permissions.")).toBeInTheDocument();
+		expect(await screen.findByText("Could not check PullCrew's permissions.")).toBeInTheDocument();
 		expect(await appGear()).toBeDisabled();
 	});
 });
@@ -238,7 +238,7 @@ describe("ComputerUseSection", () => {
 		renderSection();
 
 		const install = await screen.findByRole("button", { name: "Install · Official installer" });
-		expect(screen.getByText("Powers Orchestrator's computer use tools, so agents in chat sessions can see the screen and operate desktop apps.")).toBeInTheDocument();
+		expect(screen.getByText("Powers PullCrew's computer use tools, so agents in chat sessions can see the screen and operate desktop apps.")).toBeInTheDocument();
 		expect(screen.queryByText("Background service")).not.toBeInTheDocument();
 
 		await userEvent.click(install);

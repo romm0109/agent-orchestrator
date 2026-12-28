@@ -765,7 +765,7 @@ func (m *Manager) failInterruptedProvisioningRecords(ctx context.Context, recs [
 			continue
 		}
 		if _, err := m.setProvisionState(ctx, rec.ID, domain.SessionProvisionFailed,
-			"Orchestrator restarted before this session finished starting"); err != nil {
+			"PullCrew restarted before this session finished starting"); err != nil {
 			failures = append(failures, errors.Errorf("session %s: %w", rec.ID, err))
 			retries = append(retries, rec)
 		}

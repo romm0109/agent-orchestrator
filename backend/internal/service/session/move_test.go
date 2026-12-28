@@ -932,7 +932,7 @@ func TestImportMoveTellsTheAgentAboutTheWIPCommit(t *testing.T) {
 		if _, err := NewWithDeps(Deps{Manager: fc, Store: moveStore{fakeStore: st}}).ImportMove(context.Background(), in); err != nil {
 			t.Fatal(err)
 		}
-		want := "as commit " + tip + " on branch feat/move. Orchestrator made that commit, not you or the user."
+		want := "as commit " + tip + " on branch feat/move. PullCrew made that commit, not you or the user."
 		if withTranscript {
 			if spawned.Transfer == nil || !strings.Contains(spawned.Transfer.SystemNote, want) || !strings.Contains(spawned.Transfer.FallbackPrompt, want) {
 				t.Fatalf("transfer = %+v, want the WIP commit in its system note and fallback", spawned.Transfer)

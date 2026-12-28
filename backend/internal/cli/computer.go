@@ -20,7 +20,7 @@ func newComputerCommand(c *commandContext) *cobra.Command {
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if callerSession() == "" {
-				return usageError{errors.New("ao computer requires an Orchestrator session")}
+				return usageError{errors.New("ao computer requires a PullCrew session")}
 			}
 			ctx := cmd.Context()
 			var out json.RawMessage

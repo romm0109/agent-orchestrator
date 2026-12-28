@@ -250,13 +250,13 @@ func (c *commandContext) printSendDelivery(opts sendOptions, delivery string) {
 	var line string
 	switch delivery {
 	case "seen_active":
-		line = "Orchestrator delivered the message to %s, and the agent was seen taking it up."
+		line = "PullCrew delivered the message to %s, and the agent was seen taking it up."
 	case "dispatched":
-		line = "Orchestrator started a new turn in %s with the message; the agent has not been seen taking it up yet."
+		line = "PullCrew started a new turn in %s with the message; the agent has not been seen taking it up yet."
 	case "queued":
-		line = "Orchestrator queued the message for %s; delivery to the agent is not confirmed."
+		line = "PullCrew queued the message for %s; delivery to the agent is not confirmed."
 	default:
-		line = "Orchestrator accepted the message for %s; delivery to the agent is not confirmed."
+		line = "PullCrew accepted the message for %s; delivery to the agent is not confirmed."
 	}
 	_, _ = fmt.Fprintf(c.deps.Out, line+"\n", session)
 }

@@ -951,7 +951,7 @@ export const SessionCanvasView = memo(function SessionCanvasView({
 						<EmptyState
 							className="pointer-events-none absolute inset-0 justify-center px-8"
 							description={t("canvas.empty.body")}
-							scene="canvas"
+							drawing
 							size="panel"
 							title={t("canvas.empty.title")}
 						/>

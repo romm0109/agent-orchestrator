@@ -10,7 +10,7 @@ const SKILLS: ChatSkill[] = [
 ];
 const COMMANDS: ChatSkill[] = [{ name: "compact", displayName: "compact", description: "Summarize earlier history", source: "AO" }];
 const FEATURES: ComposerFeatureEntry[] = [
-	{ id: "browser", label: "Browser", description: "Check it in the browser", chip: { kind: "feature", id: "browser", label: "Browser", wire: "Check it in the Orchestrator Browser panel." } },
+	{ id: "browser", label: "Browser", description: "Check it in the browser", chip: { kind: "feature", id: "browser", label: "Browser", wire: "Check it in the PullCrew Browser panel." } },
 ];
 const SLASH_LABELS = { skills: "Skills", skillCount: (count: number) => `${count} skills` };
 const slash = (level: readonly string[], query = "") =>
@@ -34,11 +34,11 @@ const mention = (level: readonly string[], overrides: Partial<Parameters<typeof 
 	mentionTree({ filePaths: FILES, sessions: [], pullRequests: [], artifacts: [], people: [], ...overrides }, level, MENTION_LABELS);
 
 describe("the / tree", () => {
-	it("opens on Skills, then Orchestrator's features, then its own commands", () => {
+	it("opens on Skills, then PullCrew's features, then its own commands", () => {
 		const rows = slash([]);
 		expect(rows.map((row) => row.label)).toEqual(["Skills", "Browser", "Compact"]);
 		expect(rows[0]).toMatchObject({ opens: ["skills"], detail: "3 skills" });
-		expect(rows[1]?.feature?.wire).toBe("Check it in the Orchestrator Browser panel.");
+		expect(rows[1]?.feature?.wire).toBe("Check it in the PullCrew Browser panel.");
 		expect(rows.every((row) => !row.section && !row.badge)).toBe(true);
 	});
 

@@ -80,7 +80,7 @@ for (const width of [1000, 720]) {
 		await page.keyboard.press("Space");
 		await expect(wrap).toHaveAttribute("aria-pressed", "false");
 		await page.keyboard.press("Tab");
-		await expect(page.getByRole("button", { name: "Open in Orchestrator Browser" })).toBeFocused();
+		await expect(page.getByRole("button", { name: "Open in PullCrew Browser" })).toBeFocused();
 		await page.keyboard.press("Tab");
 		await expect(expand).toBeFocused();
 		await page.keyboard.press("Enter");

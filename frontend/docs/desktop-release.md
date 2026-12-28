@@ -144,7 +144,7 @@ diagnosis. Treat the files as local diagnostics and inspect them before sharing.
 
 For a preparation failure, preserve both files before retrying. Correlate their
 timestamps, process IDs, running/target versions, and operation/request context
-with `~/Library/Caches/dev.agent-orchestrator.desktop.ShipIt/ShipIt_stderr.log`
+with `~/Library/Caches/dev.pullcrew.desktop.ShipIt/ShipIt_stderr.log`
 and `ShipItState.plist`. `native-preparation-watchdog` identifies the exact
 timeout branch and last progress sample; `native-error` preserves an original
 native error before its message is rewritten for the UI. Preparation samples
@@ -207,7 +207,7 @@ identity.
 
 The repair `.pkg` is a separate, user-initiated installation path for Macs whose
 installed updater cannot complete an update. It replaces
-`/Applications/Agent Orchestrator.app` using macOS Installer; it does not invoke
+`/Applications/PullCrew.app` using macOS Installer; it does not invoke
 Electron's updater, download a payload at install time, or touch AO user data.
 It is an additional release artifact: the existing ZIP and update feeds remain
 required. It does not add a remote repair button to old installed versions.
@@ -232,7 +232,7 @@ Example invocation from the private conductor after configuring its keychain:
 
 ```bash
 node public/frontend/scripts/build-mac-repair-installer.mjs \
-  --app '/path/to/Agent Orchestrator.app' \
+  --app '/path/to/PullCrew.app' \
   --output '/path/to/dist/Agent.Orchestrator-repair-arm64.pkg' \
   --identity "$APPLE_INSTALLER_SIGNING_IDENTITY" \
   --keychain-profile AO_REPAIR_NOTARY

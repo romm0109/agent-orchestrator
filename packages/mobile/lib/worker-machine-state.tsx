@@ -44,8 +44,8 @@ export function WorkerMachineState({ host, environments, onSelectEnvironment, on
 				{connecting ? "Workers will appear once this machine connects."
 					: phoneOffline ? "Workers load once this phone is back online."
 					: reconnecting ? "Still trying to reach this machine. Workers will appear once it answers."
-					: host.errorStatus === 426 ? "Update Orchestrator on this phone and the machine to load its workers."
-						: "Check that Orchestrator is running and this machine is reachable to load its workers."}
+					: host.errorStatus === 426 ? "Update PullCrew on this phone and the machine to load its workers."
+						: "Check that PullCrew is running and this machine is reachable to load its workers."}
 			</Text>
 			<View style={styles.actions}>
 				{!connecting && !phoneOffline ? <Button title="Retry" icon="refresh" variant="secondary" loading={retrying} onPress={onRetry} /> : null}

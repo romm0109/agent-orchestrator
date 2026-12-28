@@ -229,7 +229,7 @@ func TestRoutineMissedForDaysCatchesUpOnceAndSaysItIsLate(t *testing.T) {
 	if len(wakes) != 2 {
 		t.Fatalf("wakes = %+v, want the first run and one catch-up", f.delivery.sent)
 	}
-	if msg := wakes[1].message; !strings.Contains(msg, "is due late: it was due at 9:00 am and runs late because Orchestrator wasn't running then") {
+	if msg := wakes[1].message; !strings.Contains(msg, "is due late: it was due at 9:00 am and runs late because PullCrew wasn't running then") {
 		t.Fatalf("catch-up wake = %q, want it marked late", msg)
 	}
 	if got := f.routineRun("rt_brief"); got.LastResult != domain.RoutineRunWoke || got.MissedCount != 2 {
@@ -245,7 +245,7 @@ func TestRoutineFarPastTheOldCatchUpWindowStillRunsOnce(t *testing.T) {
 	f.at(h, 14, 23, 0)
 	f.at(h, 14, 23, 1)
 	wakes := f.routineWakes()
-	if len(wakes) != 1 || !strings.Contains(wakes[0].message, "it was due at 6:30 pm and runs late because Orchestrator wasn't running then") {
+	if len(wakes) != 1 || !strings.Contains(wakes[0].message, "it was due at 6:30 pm and runs late because PullCrew wasn't running then") {
 		t.Fatalf("wakes = %+v, want one late catch-up run", f.delivery.sent)
 	}
 	if got := f.routineRun("rt_dance"); got.LastResult != domain.RoutineRunWoke || got.MissedCount != 1 {

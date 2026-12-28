@@ -176,7 +176,7 @@ function PairingPicture() {
 		<View
 			accessible
 			accessibilityRole="image"
-			accessibilityLabel="Your computer, connected to this phone through Orchestrator"
+			accessibilityLabel="Your computer, connected to this phone through PullCrew"
 			style={styles.picture}
 		>
 			<View style={styles.device}>

@@ -103,7 +103,7 @@ func newConnectorCommand(ctx *commandContext) *cobra.Command {
 		Use:     "connector",
 		Aliases: []string{"connectors"},
 		Short:   "Add an MCP server once for every agent",
-		Long: "Add, list and remove connectors. A connector is an MCP server that Orchestrator gives to every agent session.\n\n" +
+		Long: "Add, list and remove connectors. A connector is an MCP server that PullCrew gives to every agent session.\n\n" +
 			"Sessions that are already open keep the connectors they started with.",
 	}
 	cmd.AddCommand(

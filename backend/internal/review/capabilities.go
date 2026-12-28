@@ -8,7 +8,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
-const capabilityUnconfirmed = "Orchestrator hasn't confirmed that this agent can enforce this permission."
+const capabilityUnconfirmed = "PullCrew hasn't confirmed that this agent can enforce this permission."
 
 // capabilityLauncher is the optional launcher side of reviewer permissions.
 type capabilityLauncher interface {

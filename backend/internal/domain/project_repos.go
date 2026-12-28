@@ -56,7 +56,7 @@ func ValidateWorkspaceRepoName(name string) error {
 func ProjectReposFileText(projectName string, repos []WorkspaceRepoRecord) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Repos in %s\n\n", projectName)
-	b.WriteString("Orchestrator keeps this file up to date. Each repo is a folder next to this file; work inside those folders. The folder holding this file is Orchestrator's own root and only holds its files.\n\n")
+	b.WriteString("PullCrew keeps this file up to date. Each repo is a folder next to this file; work inside those folders. The folder holding this file is PullCrew's own root and only holds its files.\n\n")
 	if len(repos) == 0 {
 		b.WriteString("There are no repos yet. Ask the user to add one.\n")
 		return b.String()

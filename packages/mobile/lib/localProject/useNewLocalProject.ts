@@ -282,7 +282,7 @@ export function useNewLocalProject({ initialHostId, onCreated }: {
 			try {
 				await cleanupClone(clone.config, { path: clone.path, preparationId: clone.preparationId });
 			} catch {
-				if (mounted.current) setError(`Orchestrator couldn't remove the unused clone at ${clone.path}. Create tries again.`);
+				if (mounted.current) setError(`PullCrew couldn't remove the unused clone at ${clone.path}. Create tries again.`);
 				return false;
 			} finally {
 				removing.current.delete(clone);
@@ -367,7 +367,7 @@ export function useNewLocalProject({ initialHostId, onCreated }: {
 		const sending = resuming && resume ? resume.request : outgoing;
 		while (current.nextStep === "prepare_git") {
 			const action = nextAction(current);
-			if (!action) throw new Error("Orchestrator couldn't finish setting up Git for this folder.");
+			if (!action) throw new Error("PullCrew couldn't finish setting up Git for this folder.");
 			if (mounted.current) setRunningAction(action);
 			const { events, validation } = await prepareImportGit(cfg, {
 				path: current.root.repoPath,
@@ -389,7 +389,7 @@ export function useNewLocalProject({ initialHostId, onCreated }: {
 			}
 			const state = importState(validation);
 			if (state.kind === "blocked") throw new Error(state.message);
-			if (nextAction(validation) === action) throw new Error("Orchestrator couldn't finish setting up Git for this folder.");
+			if (nextAction(validation) === action) throw new Error("PullCrew couldn't finish setting up Git for this folder.");
 			current = validation;
 		}
 		if (mounted.current) setRunningAction(null);

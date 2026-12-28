@@ -420,7 +420,7 @@ function WorkspaceFileTree({
 			) : null}
 			{(rootQuery.data?.truncated || directoryQueries.some(query=>query.data?.truncated)) ? <p className="p-3 text-xs text-muted-foreground">{t("files.treeTruncated")}</p> : null}
 			{isEmpty && normalizedFilter ? <p className="p-3 text-xs text-muted-foreground">{t("files.explorer.noFilterMatches")}</p> : null}
-			{drawsEmpty ? <EmptyState className="min-h-0 flex-1 justify-center p-6 pb-empty-offset-y" scene="emptyFolder" size="panel" title={t("files.explorer.empty")} /> : null}
+			{drawsEmpty ? <EmptyState className="min-h-0 flex-1 justify-center p-6 pb-empty-offset-y" drawing size="panel" title={t("files.explorer.empty")} /> : null}
 			{!isPending && !activeError && !isEmpty ? (
 				<PierreTreeSurface
 					data={data}

@@ -381,7 +381,7 @@ export function AutomationsView() {
 							className="mt-8 flex-1 justify-center border-t border-border pt-10 pb-8"
 							description={t("automations.empty.description")}
 							// A failed list keeps its error above; no drawing in a failed state.
-							scene={cloud.error || remoteFailed ? undefined : "automations"}
+							drawing={!(cloud.error || remoteFailed)}
 							title={t("automations.empty.title")}
 						/>
 					) : null}

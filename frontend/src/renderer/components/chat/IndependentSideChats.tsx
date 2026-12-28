@@ -1230,7 +1230,7 @@ export function useIndependentSideChats(
 	const create = useCallback(
 		async (excerpt?: ChatDraftExcerptReference, forceNew = false, idempotencyKey: string = crypto.randomUUID(),
 			options?: { isCurrent?: () => boolean; shouldActivate: () => boolean }) => {
-			if (!enabled) throw new Error("Side chats are currently available only for local Orchestrator-managed sessions.");
+			if (!enabled) throw new Error("Side chats are currently available only for local PullCrew-managed sessions.");
 			if (!canCreate) throw new Error("The current provider does not support resumable side chats.");
 			if (excerpt) {
 				const sizeError = excerptSizeError([excerpt]);

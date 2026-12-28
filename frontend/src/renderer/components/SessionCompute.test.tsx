@@ -74,7 +74,7 @@ describe("a session on the org's own compute", () => {
 			/>,
 		);
 		expect(await screen.findByText("The AO worker never checked in.")).toBeInTheDocument();
-		await waitFor(() => expect(screen.getByText("Orchestrator failed here, not your Daytona account.")).toBeInTheDocument());
+		await waitFor(() => expect(screen.getByText("PullCrew failed here, not your Daytona account.")).toBeInTheDocument());
 		expect(screen.queryByRole("button", { name: "Open connection" })).toBeNull();
 	});
 

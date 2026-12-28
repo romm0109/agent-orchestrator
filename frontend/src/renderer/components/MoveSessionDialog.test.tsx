@@ -344,7 +344,7 @@ it.each([
 	["a live Cloud session is on the branch", () => { cloud.sessions = [{ id: "cloud-1", projectId: "cloud-proj", branch: "feat/x", isTerminated: false, displayName: "Fix login" }]; }, "The Cloud session Fix login is already on feat/x. Archive it first."],
 	["the agent is not connected in AO Cloud", () => { cloud.connections = []; }, "Claude Code isn't connected in Orchestrator Cloud. Connect it in Settings, then move."],
 	["the session is on the Cloud project's default branch", () => { cloud.projects = [{ id: "cloud-proj", displayName: "app", repositoryUrl: "https://github.com/Acme/App", defaultBranch: "feat/x" }]; }, "feat/x is the Cloud project's default branch. Only a session on its own branch can move."],
-	["the repository's default branch is unknown", () => { daemon.repo = "git@github.com:acme/other.git"; daemon.defaultBranch = "auto"; cloud.connections = [...cloud.connections, savedGitHubToken]; }, "Orchestrator can't tell the repository's default branch, so it can't create the Cloud project. Set the project's default branch in its settings, then move."],
+	["the repository's default branch is unknown", () => { daemon.repo = "git@github.com:acme/other.git"; daemon.defaultBranch = "auto"; cloud.connections = [...cloud.connections, savedGitHubToken]; }, "PullCrew can't tell the repository's default branch, so it can't create the Cloud project. Set the project's default branch in its settings, then move."],
 ])("explains, and offers no Move, when %s", async (_, setup, message) => {
 	setup();
 	renderDialog();
@@ -367,7 +367,7 @@ it("creates the Cloud project on the default branch origin names when the projec
 	expect(cloud.createProject.mock.calls[0][1]).toMatchObject({ defaultBranch: "trunk" });
 });
 
-it("does not say the session is unchanged when this computer's Orchestrator does not answer", async () => {
+it("does not say the session is unchanged when this computer's PullCrew does not answer", async () => {
 	daemon.posts = {
 		...moveReplies,
 		"/api/v1/sessions/{sessionId}/move/export": () => {
@@ -807,7 +807,7 @@ it("keeps recording the move on this computer when that last step fails", async 
 	renderDialog();
 	const user = userEvent.setup();
 	await user.click(await screen.findByRole("button", { name: "Move to cloud" }));
-	expect(await screen.findByText(/Orchestrator keeps trying/)).toBeTruthy();
+	expect(await screen.findByText(/PullCrew keeps trying/)).toBeTruthy();
 	expect(useUnfinishedMoveStore.getState().moves).toEqual([
 		expect.objectContaining({ kind: "complete", sessionId: "app-1", orgId: "org-1", cloudSessionId: "cloud-9" }),
 	]);
@@ -1027,7 +1027,7 @@ describe("moving a Cloud session to this computer", () => {
 		cloud.previewSessionMove.mockResolvedValue({ branch: "feat/login", changes: [], repositories });
 		daemon.targets = { data: { targets: [] } };
 		const { unmount } = renderHere();
-		expect(await screen.findByText("This session has several repositories. Restart Orchestrator to finish its update, then move the session.")).toBeTruthy();
+		expect(await screen.findByText("This session has several repositories. Restart PullCrew to finish its update, then move the session.")).toBeTruthy();
 		unmount();
 		daemon.targets = { data: { targets: [], repositories: true } };
 		daemon.posts = { "/api/v1/projects/clone": { error: { code: "CLONE_FAILED", message: "other/api could not be cloned." } } };
@@ -1150,11 +1150,11 @@ describe("moving a Cloud session to this computer", () => {
 
 	it("says nothing moved when the clone fails", async () => {
 		daemon.targets = { data: { targets: [] } };
-		daemon.posts = { "/api/v1/projects/clone": { error: { code: "CLONE_EMPTY_REPOSITORY", message: "Orchestrator needs a repository with at least one commit." } } };
+		daemon.posts = { "/api/v1/projects/clone": { error: { code: "CLONE_EMPTY_REPOSITORY", message: "PullCrew needs a repository with at least one commit." } } };
 		renderHere();
 		const user = userEvent.setup();
 		await user.click(await screen.findByRole("button", { name: "Move to this computer" }));
-		expect(await screen.findByText("Orchestrator needs a repository with at least one commit.")).toBeTruthy();
+		expect(await screen.findByText("PullCrew needs a repository with at least one commit.")).toBeTruthy();
 		expect(screen.getByText("Clone acme/app into ~/ao/projects")).toBeTruthy();
 		expect(screen.getByText("Nothing moved. The session stays in the cloud as it was.")).toBeTruthy();
 		expect(cloud.exportSessionMove).not.toHaveBeenCalled();
@@ -1204,7 +1204,7 @@ describe("moving a Cloud session to this computer", () => {
 		renderHere();
 		const user = userEvent.setup();
 		await user.click(await screen.findByRole("button", { name: "Move to this computer" }));
-		expect(await screen.findByText(/Fix login runs on this computer\. .*Orchestrator keeps trying/)).toBeTruthy();
+		expect(await screen.findByText(/Fix login runs on this computer\. .*PullCrew keeps trying/)).toBeTruthy();
 		expect(useUnfinishedMoveStore.getState().moves).toEqual([expect.objectContaining({ kind: "delete-cloud", orgId: "org-1", cloudSessionId: "cloud-1" })]);
 		await user.click(screen.getByRole("button", { name: "Open session" }));
 		expect(navigate).toHaveBeenCalledWith("app", "local-9");
@@ -1435,7 +1435,7 @@ describe("moving a Cloud session to this computer", () => {
 		await user.click(await screen.findByRole("button", { name: "Move to this computer" }));
 		await waitFor(() => expect(navigate).toHaveBeenCalledWith("app", "local-9"));
 		expect(cloud.deleteSession).toHaveBeenCalledWith("org-1", "cloud-1", { moveId: "exp-1" });
-		expect(useUiStore.getState().globalToast?.body).toContain("The Cloud session was used again after the move, so Orchestrator kept it.");
+		expect(useUiStore.getState().globalToast?.body).toContain("The Cloud session was used again after the move, so PullCrew kept it.");
 		expect(useUnfinishedMoveStore.getState().moves.filter((move) => move.kind === "delete-cloud")).toEqual([]);
 	});
 

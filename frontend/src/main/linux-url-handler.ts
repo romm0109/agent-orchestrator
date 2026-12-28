@@ -87,7 +87,7 @@ export function linuxUrlHandlerEntry(appPath: string): string {
 	return [
 		"[Desktop Entry]",
 		"Type=Application",
-		"Name=Orchestrator",
+		"Name=PullCrew",
 		`Exec=${desktopExecPath(appPath)} %u`,
 		"Terminal=false",
 		"NoDisplay=true",
@@ -100,7 +100,7 @@ function isOurEntry(entry: string): boolean {
 	const lines = entry.split("\n");
 	return (
 		lines[0] === "[Desktop Entry]" &&
-		lines.includes("Name=Orchestrator") &&
+		(lines.includes("Name=PullCrew") || lines.includes("Name=Orchestrator")) &&
 		lines.includes("NoDisplay=true") &&
 		lines.some((l) => l.startsWith("MimeType=") && l.includes("x-scheme-handler/ao-app;"))
 	);

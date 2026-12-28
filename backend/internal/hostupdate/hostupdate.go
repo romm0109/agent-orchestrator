@@ -39,7 +39,7 @@ var installerURL = "https://raw.githubusercontent.com/OrchestratorInc/agent-orch
 
 // Start refuses with these.
 var (
-	ErrUnsupported = errors.New("this host was not installed as a self-hosted service; update Orchestrator on that computer")
+	ErrUnsupported = errors.New("this host was not installed as a self-hosted service; update PullCrew on that computer")
 	ErrInProgress  = errors.New("an update is already running on this host")
 	ErrNoCheck     = errors.New("this host installs the newest release of its channel and names no version first")
 )
@@ -345,7 +345,7 @@ func (u *Updater) installerArgs() []string {
 func (u *Updater) startArgs() []string {
 	env := u.installerEnv()
 	args := make([]string, 0, 4+len(env))
-	args = append(args, "--user", "--unit="+updateUnit, "--description=Orchestrator self-hosted update", "--property=RuntimeMaxSec=30min")
+	args = append(args, "--user", "--unit="+updateUnit, "--description=PullCrew self-hosted update", "--property=RuntimeMaxSec=30min")
 	for _, pair := range env {
 		args = append(args, "--setenv="+pair)
 	}

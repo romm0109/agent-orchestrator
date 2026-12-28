@@ -34,7 +34,7 @@ type FilesWriter interface {
 	WriteProjectFiles(ctx context.Context, projectID domain.ProjectID) error
 }
 
-const workspaceIgnoresCommitMessage = "chore: configure Orchestrator workspace ignores"
+const workspaceIgnoresCommitMessage = "chore: configure PullCrew workspace ignores"
 
 // reposFileIgnore keeps REPOS.md out of an owned root's history: it is
 // rewritten on every change and must never dirty a session's root checkout.
@@ -242,7 +242,7 @@ func (m *Service) addOwned(ctx context.Context, in AddInput) (Project, error) {
 // its data dir, with zero or more repos.
 func (m *Service) createOwnedProject(ctx context.Context, in AddInput, id domain.ProjectID, name string, cfg domain.ProjectConfig) (Project, error) {
 	if m.dataDir == "" {
-		return Project{}, apierr.Internal("PROJECT_ROOT_UNAVAILABLE", "Orchestrator has no data folder to create the project root in")
+		return Project{}, apierr.Internal("PROJECT_ROOT_UNAVAILABLE", "PullCrew has no data folder to create the project root in")
 	}
 	now := time.Now()
 	row := domain.ProjectRecord{
@@ -471,7 +471,7 @@ func (m *Service) addRepos(ctx context.Context, row domain.ProjectRecord, existi
 		// REPOS.md already there is the user's, and owning the root would
 		// overwrite it.
 		if _, err := os.Lstat(filepath.Join(row.Path, domain.ProjectReposFileName)); err == nil {
-			return row, apierr.Conflict("PROJECT_ROOT_FILE_TAKEN", "The project folder already has a "+domain.ProjectReposFileName+", which Orchestrator writes in a folder it owns", map[string]any{
+			return row, apierr.Conflict("PROJECT_ROOT_FILE_TAKEN", "The project folder already has a "+domain.ProjectReposFileName+", which PullCrew writes in a folder it owns", map[string]any{
 				"path":         filepath.Join(row.Path, domain.ProjectReposFileName),
 				"suggestedFix": "Rename or move that file, then add the repo again.",
 			})
@@ -582,7 +582,7 @@ func convertedRepoName(path string, existing []domain.WorkspaceRepoRecord) strin
 // folder, then moves it into place, so a failure leaves nothing half made.
 func (m *Service) buildOwnedRoot(ctx context.Context, id domain.ProjectID, repos []domain.WorkspaceRepoRecord) (string, error) {
 	if m.dataDir == "" {
-		return "", apierr.Internal("PROJECT_ROOT_UNAVAILABLE", "Orchestrator has no data folder to create the project root in")
+		return "", apierr.Internal("PROJECT_ROOT_UNAVAILABLE", "PullCrew has no data folder to create the project root in")
 	}
 	return m.buildOwnedRootAt(ctx, domain.OwnedProjectRoot(m.dataDir, id), topLevelRepos(repos))
 }
@@ -688,7 +688,7 @@ func (m *Service) ensureOwnedRootOnDisk(ctx context.Context, row domain.ProjectR
 // from this commit.
 func (m *Service) commitRootIgnores(ctx context.Context, root string, add, remove []string) error {
 	if resolveGitOriginURL(root) != "" {
-		return apierr.Conflict("PROJECT_ROOT_HAS_REMOTE", "The project root has a remote, so Orchestrator will not commit to it", map[string]any{
+		return apierr.Conflict("PROJECT_ROOT_HAS_REMOTE", "The project root has a remote, so PullCrew will not commit to it", map[string]any{
 			"path":         root,
 			"suggestedFix": "Remove the remote from the project root folder.",
 		})
@@ -786,11 +786,15 @@ func (m *Service) refreshProjectFiles(ctx context.Context, row domain.ProjectRec
 // would show the file Orchestrator writes there as untracked. Every worktree
 // of the root reads the one info/exclude, whatever its branch.
 func excludeReposFile(ctx context.Context, root string) {
-	common, err := gitOutput(ctx, root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	common, err := gitOutput(ctx, root, "rev-parse", "--git-common-dir")
 	if err != nil {
 		return
 	}
-	info := filepath.Join(strings.TrimSpace(common), "info")
+	common = strings.TrimSpace(common)
+	if !filepath.IsAbs(common) {
+		common = filepath.Join(root, common)
+	}
+	info := filepath.Join(common, "info")
 	path := filepath.Join(info, "exclude")
 	existing, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {

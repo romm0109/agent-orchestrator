@@ -171,7 +171,7 @@ function StandaloneArchiveEmpty() {
 			<EmptyState
 				className="w-full max-w-preview-content px-6 pb-empty-offset-y"
 				description={t("standalone.archive.empty.body")}
-				scene="archive"
+				drawing
 				title={t("standalone.archive.empty.title")}
 			/>
 		</div>

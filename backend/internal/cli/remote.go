@@ -136,8 +136,8 @@ func newRemoteHostAliasCommand(ctx *commandContext) *cobra.Command {
 			return ctx.runRemoteOn(cmd, opts)
 		},
 	}
-	enable.Flags().BoolVar(&tunnel, "tunnel", false, "Start Orchestrator's managed Cloudflare tunnel for access beyond the LAN")
-	enable.Flags().BoolVar(&tunnelOnly, "tunnel-only", false, "Bind only to loopback and start Orchestrator's managed Cloudflare tunnel")
+	enable.Flags().BoolVar(&tunnel, "tunnel", false, "Start PullCrew's managed Cloudflare tunnel for access beyond the LAN")
+	enable.Flags().BoolVar(&tunnelOnly, "tunnel-only", false, "Bind only to loopback and start PullCrew's managed Cloudflare tunnel")
 	enable.MarkFlagsMutuallyExclusive("tunnel", "tunnel-only")
 	disable := &cobra.Command{
 		Use: "disable", Args: noArgs,
@@ -386,7 +386,7 @@ func (c *commandContext) printRemoteStatusJSON(cmd *cobra.Command, status remote
 
 func remoteHostDaemonError(err error) error {
 	if errors.Is(err, errDaemonNotRunning) {
-		return daemonUnavailableError{message: "Orchestrator daemon is not running", cause: errDaemonNotRunning, hint: "run `ao daemon` on this machine"}
+		return daemonUnavailableError{message: "PullCrew daemon is not running", cause: errDaemonNotRunning, hint: "run `ao daemon` on this machine"}
 	}
 	return err
 }

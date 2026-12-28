@@ -1,11 +1,11 @@
 ---
 name: agent-orchestrator-design-system
-description: "Use for any renderer UI, visual polish, component, layout, theme, motion, or interaction change in Agent Orchestrator. Read before proposing or implementing visual work."
+description: "Use for any renderer UI, visual polish, component, layout, theme, motion, or interaction change in PullCrew. Read before proposing or implementing visual work."
 ---
 
-# Design system — Agent Orchestrator
+# Design system — PullCrew
 
-Agent Orchestrator (AO) is serious desktop software for supervising parallel AI coding work. It makes the state of a project legible: what is running, what needs a human, what is safe to ship, and where intervention will have the most leverage.
+PullCrew (AO in code and older notes) is serious desktop software for supervising parallel AI coding work. It makes the state of a project legible: what is running, what needs a human, what is safe to ship, and where intervention will have the most leverage.
 
 This is a product UI, not a marketing site. It must feel calm under sustained use, reward scanning, and preserve the terminal as a first-class working surface.
 
@@ -108,14 +108,14 @@ Never use visual polish to obscure a state transition, destructive action, conne
 
 ## 2. Visual thesis
 
-**Dark-first precision instrument.** AO is a low-glare, near-neutral control surface with calm typography, disciplined color, and dense but breathable information. The visual result should feel more like a thoughtful desktop tool than a generic SaaS dashboard.
+**A warm crew room.** PullCrew is deep teal with a coral lead color, big friendly headings and rounded, filled surfaces around dense, readable work. Dark and light are equal: both are designed, and both are checked.
 
 - **Decoration:** minimal. Type, alignment, spacing, surface tone, and only necessary one-pixel boundaries establish hierarchy.
-- **Material:** layered charcoal surfaces—not pure black—with small tonal shifts reserved for nesting, hover, and elevation.
-- **Color:** rare, semantic, and stateful. A colored element must answer “what does this mean?”
-- **Shape:** modest radius, not a field of pills. A rounded control should read as a control; a panel should read as one composed container; ordinary metadata should remain text.
+- **Material:** layered teal surfaces in dark, white cards on a pale teal wash in light. The sidebar and each board column are filled panels; cards sit on them one step lighter. Fill separates things, not outlines.
+- **Color:** coral marks the one main action and the selected place in the sidebar. Every other color is a status and must answer “what does this mean?”
+- **Shape:** generous. Buttons, selects, tabs and sidebar rows are pills; cards, columns and panels have large corners. Ordinary metadata stays text.
 - **Density:** compact by default. AO is used all day and needs high information capacity without cramped target sizes.
-- **Personality:** quiet competence. No gradients, glass, glow, stock imagery, decorative textures, emoji, or novelty visual language in the working UI, except the transient glass surfaces defined below.
+- **Personality:** friendly and capable. No gradients, glass, glow, stock imagery, decorative textures, emoji, or novelty visual language in the working UI, except the transient glass surfaces defined below.
 
 ## 3. App architecture expressed visually
 
@@ -164,7 +164,7 @@ The sidebar is a compact directory, not a second dashboard.
 - Expanded sessions are visibly children through indentation, reduced contrast and the muted tree rail (`.sidebar-tree` in `styles.css`), never through heavy nesting or decorative rails.
 - In Left sidebar v2, an expanded orchestrator's row stays at the top of the Orchestrators list, on the sidebar's own surface, while its workers scroll under it; the next orchestrator's row pushes it out. A collapsed orchestrator never sticks.
 - When V2's orchestrators run in more than one place (this computer and the cloud, or any remote machine), the list groups them under a passive caption label per place: This computer, Cloud, then each machine by name. Rows carry no host pill or Cloud mark then. A machine's label says Reconnecting… or Offline, with Retry, and an offline machine's rows dim to 75%. Sort and drag work within a place. With one place there are no labels.
-- The active project/session uses restrained surface contrast plus a clear selection cue; blue is acceptable for focus/active edge, not as a broad row fill.
+- The active project/session uses restrained surface contrast plus a clear selection cue; the selected sidebar row is a coral pill (`--color-bg-nav-selected`) with dark ink, and its status marks take that ink too. Only one row is filled at a time.
 - Row actions appear on hover or focus without moving the label. Actions must not change the row's measured width or trigger navigation.
 - The collapsed rail is icon-first and keeps tooltips, keyboard focus, and fixed titlebar controls usable.
 - Interactive nav rows share `NavRowHighlight`: host backgrounds stay transparent on hover/active/focus; the growing pill owns the fill. Keyboard focus uses `:focus-visible` (not `:focus-within`) so mouse click focus does not stick the pill on.
@@ -178,14 +178,16 @@ Status is derived from durable runtime, PR, CI, and review facts. The renderer c
 
 | Meaning | Token / visual treatment | Use |
 | --- | --- | --- |
-| Working | `--color-status-working` / #60a5fa | active spinner, live activity, progress that is currently observed |
-| Needs human input | `--color-status-needs-you` / #f06445 | blocked, question, actionable interruption |
-| Validating | `--color-status-validating` / #e58bb5 | AO is turning the PR: checks, review pass, or fixing feedback |
-| Review / caution | `--color-status-in-review` / #f59e0b | review pending, changes requested |
-| Ready / success | `--color-status-ready` / #4ade80 | mergeable, approved, completed actionable success |
-| Merged | `--color-status-merged` / #c084fc | historical terminal completion state |
+| Working | `--color-status-working` / #6fd8ff | active spinner, live activity, progress that is currently observed |
+| Needs human input | `--color-status-needs-you` / #ff9177 | blocked, question, actionable interruption |
+| Validating | `--color-status-validating` / #ffb199 | AO is turning the PR: checks, review pass, or fixing feedback |
+| Review / caution | `--color-status-in-review` / #ffc65c | review pending, changes requested |
+| Ready / success | `--color-status-ready` / #5fe0a8 | mergeable, approved, completed actionable success |
+| Merged | `--color-status-merged` / #c9b8ff | historical terminal completion state |
 | Failure | `--color-status-exited` / `--destructive` | failed CI, destructive or failed operation |
 | Idle / unknown | muted or passive tokens | neutral, not a hidden failure |
+
+The values are the dark theme's. The light theme uses darker versions of the same colors, each at least 4.5:1 on its own surface.
 
 ### Status glyph rules
 
@@ -197,10 +199,10 @@ Use one fixed status slot where status belongs. Prefer an icon/glyph over a pros
 
 Sidebar session rows apply these rules with distinct shapes, so colour is never the only signal:
 
-- Working: blue radial spoke-fading spinner (`--color-status-working`). While actively fixing CI failures (`displayStatus === "Fixing CI failures"`), the same spinner takes the validating rose token (`--color-status-validating`) with a `Fixing CI` label in detailed rows. The title sweep is tinted toward the same status token at low strength (40% mixed into the foreground). The open row keeps the spinner without the sweep, and reduced motion stops both.
+- Working: sky radial spoke-fading spinner (`--color-status-working`). While actively fixing CI failures (`displayStatus === "Fixing CI failures"`), the same spinner takes the validating peach token (`--color-status-validating`) with a `Fixing CI` label in detailed rows. The title sweep is tinted toward the same status token at low strength (40% mixed into the foreground). The open row keeps the spinner without the sweep, and reduced motion stops both.
 - Waiting on the user (a question, a decision or a permission prompt): amber question mark with no circle (`--color-status-in-review`). A question is not an error, so it never takes the red.
 - CI failing, merge conflicts, changes requested: red alert icon. A person's review next: amber alert icon. The question mark and the review alert share the amber and differ only by shape: `?` is the agent asking you, `!` is a review that is yours.
-- Ready to merge: green pull-request icon. Merged: dimmed purple merge icon.
+- Ready to merge: green pull-request icon. Merged: dimmed lavender merge icon.
 - A session that changed since the user last opened it: filled muted dot. Once opened: hollow muted ring. The dots stay grey so the sidebar's colour goes to working and to what needs the user.
 - A collapsed project shows its strongest state, in this order: an amber question mark in place of its icon when any session waits on the user (an amber corner dot in the icon rail); otherwise its icon keeps the orchestrator button's corner dot, breathing muted while any agent works and solid accent for an unopened finished turn.
 
@@ -216,7 +218,8 @@ Do not introduce one-off hex values, arbitrary radius, or unreviewed spacing. Us
 - Raised card / grouped content: `--color-bg-secondary`
 - Hover or selected sub-surface: `--color-bg-tertiary` or `--color-interactive-active`
 - Popover / modal elevation: `--color-bg-elevated`
-- Sidebar: `--color-bg-sidebar`
+- Sidebar panel: `--color-bg-panel` on the canvas, with `--radius-side-panel` corners
+- Board: columns `--color-bg-panel`, cards `--color-bg-board-card`, the status strip under a card `--color-bg-board-strip`
 - Terminal: `--color-bg-terminal-opaque` as a painted surface; preserve terminal-specific text colors
 - Boundaries: `--color-border` for ordinary hairlines; `--color-border-strong` only when separation must survive dense content
 
@@ -243,11 +246,11 @@ Contrast rules (hard):
 
 ## 7. Typography
 
-Use the font tokens. On macOS they resolve to the system faces (SF Pro / SF Mono); elsewhere to the bundled Geist families. Do not add a new web font or substitute a generic font for visual novelty.
+Use the font tokens. Do not add another web font or substitute a generic font for visual novelty.
 
-- **UI and body:** `--font-family-base` (`-apple-system` on macOS, `Geist Variable` elsewhere).
+- **UI and body:** `--font-family-base` (`Figtree Variable`, bundled, on every platform).
 - **Code, terminal, compact labels:** `--font-family-mono` (`SF Mono` on macOS, `Geist Mono Variable` elsewhere).
-- **Weights:** 500 medium for controls and small hierarchy; 600 only for headings, selected values, and genuinely primary emphasis.
+- **Weights:** 500 medium for controls and small hierarchy; 600 for selected values and genuinely primary emphasis; 700 (`font-bold`) for page titles, board column names and the home question.
 - **Numbers:** use tabular figures for metrics, timestamps, diffs, and columns where alignment matters.
 
 ### Type scale
@@ -260,12 +263,13 @@ Use the font tokens. On macOS they resolve to the system faces (SF Pro / SF Mono
 | Body | 14px | `text-sm` / `text-body` | chat prose and normal UI content |
 | Title | 16px | `text-subtitle` | dialog and section titles |
 | Heading | 18px | `text-heading-sm` / `text-dialog-title` | empty-state and first-run headings |
-| Page heading | 22px | `text-heading` | route-level title only |
+| Page heading | 24px | `text-heading` | route-level title only |
+| Welcome | 22 to 46px | `text-welcome` | the home question; it scales with its column |
 | Display | 24 / 30px | `text-2xl` / `text-3xl` | the new-chat greeting and one headline number (a price, a usage total); never chrome |
 
 Type rules (hard):
 
-- Chrome text is one of the four sizes 11, 12, 13, 14. Titles are 16, 18 or 22. That is the whole scale; a screen should rarely show more than three of them at once.
+- Chrome text is one of the four sizes 11, 12, 13, 14. Titles are 16, 18 or 24, and the home question alone goes to 46. That is the whole scale; a screen should rarely show more than three of them at once.
 - No half-steps and no pixel literals: never `text-[12.5px]`, `text-[11px]` or a new `--font-size-*` token. If a size is missing, the design is asking for a size it should not have.
 - The first-run illustrations (`components/onboarding/Onboarding{Schematic,Previews,Phone}.tsx`) are miniature drawings of the app, not interface; their literal sizes and radii are the one exception to the type, icon and radius rules.
 - Nothing a person reads is below 11px. `text-glyph`, `text-glyph-xs` and `text-nano` (9, 7, 8px) exist only for a mark drawn inside an icon, avatar or count badge.
@@ -305,16 +309,17 @@ The shell has one gap, the window inset (`--size-center-panel-inset-mac`, 8px in
 - A hairline is 1px and may separate durable regions: shell panes, a modal from its backdrop, a shared list's adjacent rows, a board lane boundary, or an input's hit area when contrast needs it.
 - Do not give every card, row, input group, and nested region its own outline. Never add a border simply because a component is rectangular.
 - Radius rules (hard). Corners nest by one formula: **outer radius = inner radius + the gap between them** (equivalently, inner = outer - padding). It is the only relation that keeps the gap even round the curve, so a container's radius is always derived from what it holds, never chosen separately.
-  - `--radius-control` is the one corner for every control: buttons, icon buttons, inputs, select triggers, tabs and menu rows. Do not give a control any other radius. `shape="pill"` is only for chips.
-  - The one exception is `--radius-control-nested` (`--radius-md`, 8px), one step under it, for a control set close inside a container whose own corner is near the control's: a dialog footer's buttons sit 12px in from its 14px corner, where the full control corner reads as round as the dialog.
+  - Buttons, icon buttons, select triggers and tabs take `--radius-button` (a full pill). Inputs and menu rows take `--radius-control`. Do not give a control any other radius.
+  - The board: a column is `--radius-board-column` (22px) and a card `--radius-board-card` (16px), its 6px-plus padding inside. The sidebar panel is `--radius-side-panel`.
+  - The one exception is `--radius-control-nested` (`--radius-md`, 8px), one step under it, for an input or row set close inside a container whose own corner is near the control's.
   - A menu, select or popover panel is `--radius-overlay`, which is `--radius-overlay-row` (the control radius) plus its 1px edge and 4px padding. Its rows are `--radius-overlay-row`. Never round a row and its panel by the same amount.
   - The centre panel is the window radius minus the window inset (`--radius-center-panel`); a dialog is `--radius-dialog`; the composer's inner controls are the composer radius minus its inset.
   - When the padding is larger than the outer radius the formula goes to zero or below; the inner element then takes `--radius-control`, not a square corner.
-  - No radius literals: never `rounded-[7px]`. Use `rounded-xs` (4), `rounded-sm` (6), `rounded-md` (8), `rounded-lg` (10) or a named radius token.
-  - A chat message's bubble, a bot's question card and its setup card take `--radius-chat-bubble` (14px): the 8px of the option rows inside a card plus the card's 6px padding. It is one value for the user's and the bot's bubbles, in a bot's chat and in every other session chat.
+  - No radius literals: never `rounded-[7px]`. Use `rounded-xs`, `rounded-sm`, `rounded-md`, `rounded-lg` (steps of `--radius`, 14px) or a named radius token.
+  - A chat message's bubble, a bot's question card and its setup card take `--radius-chat-bubble`: the corner of the option rows inside a card plus the card's 6px padding. It is one value for the user's and the bot's bubbles, in a bot's chat and in every other session chat.
 - `--radius-xs` and `--radius-sm` suit tiny marks and chips; `--radius-lg` is the maximum routine component radius.
 - `--radius-panel` is reserved for route-level framed surfaces and larger dialogs.
-- `--radius-full` is only for avatars, dots, and intentional pills.
+- `--radius-full` is for avatars, dots, buttons and the other pills named above.
 - Shadows are elevation cues for transient layers only: dialogs, menus, and tooltips. Filled buttons use inset shading plus a barely-there 1% outer shadow (see Buttons), never a visible lift or glow. No permanent card shadows, glow, or decorative drop shadow.
 - Focus is not decoration: use the semantic focus ring/outline with sufficient contrast. Never remove it or replace it with a barely visible background shift.
 - Avoid cards inside cards. If hierarchy is weak, fix spacing, typography, or surface contrast before adding another border.
@@ -328,10 +333,10 @@ The shell has one gap, the window inset (`--size-center-panel-inset-mac`, 8px in
 - Secondary actions use a quiet surface; tertiary actions are text/icon controls. An outline is a contrast fallback, not the default secondary-button style.
 - Icon-only buttons require an accessible label and tooltip when their meaning is not universally obvious.
 - Destructive actions require destructive color and confirmation when the operation is difficult to reverse.
-- Destructive color is shared across palettes: Gruvbox red, `#fb4934` in dark mode and `#9d0006` in light mode.
+- Destructive color is `--destructive`: `#ff8078` in dark mode and `#b3261e` in light mode. It is red where coral is orange, and always comes with a word or a trash icon, so the two are not confused.
 - Disabled states explain why when the missing prerequisite is not obvious.
 - Every action is a `Button` (`components/ui/button.tsx`); never a raw `<button>` outside `components/ui/`. Rows, cards, tabs and disclosure toggles use `Pressable` (`components/ui/pressable.tsx`); a dialog ✕ uses `CloseButton`.
-- Pick the variant for what the action means, not for a look: `primary` (the one main action), `accent` (brand-blue decision the turn waits on: approve, open link), `secondary` (quiet surface), `ghost`, `quiet` (muted toolbar/row actions), `destructive` (danger fill), `destructive-ghost` (remove/delete/kill), `link` (inline text), `outline` (contrast fallback only). Sizes: `xs` 24, `sm` 28, `default` 32, plus `icon-xs`/`icon-sm`/`icon`; `shape="pill"` only for chips. A `className` adjusts layout, never the variant's color, height or hover.
+- Pick the variant for what the action means, not for a look: `primary` (the one main action), `accent` (brand-coral decision the turn waits on: approve, open link), `secondary` (quiet surface), `ghost`, `quiet` (muted toolbar/row actions), `destructive` (danger fill), `destructive-ghost` (remove/delete/kill), `link` (inline text), `outline` (contrast fallback only). Sizes: `xs` 24, `sm` 28, `default` 32, plus `icon-xs`/`icon-sm`/`icon`; `shape="pill"` only for chips. A `className` adjusts layout, never the variant's color, height or hover.
 - A button whose action is running sets `loading` and `loadingLabel`: the session-row spoke spinner and a working word without an ellipsis, at full contrast. Clicks are blocked at once, but the working state waits 200ms so a quick action does not flicker. If its width changes, it eases there once over `normal`; neighbours move with it.
 - Ghost-family buttons (`ghost`, `quiet`, `destructive-ghost`) hover with the sidebar's growing pill. On-states come from `aria-pressed`, `data-state="open"` or `data-active="true"`, not from swapping variants. Tabs keep `role="tab"` + `aria-selected` and add `data-active` for the look.
 - Topbars, settings, and modal footers use the same `Button` variants as the rest of the app. Topbar icons use `quiet` with `size="icon-sm"`; there is no separate topbar button family.
@@ -358,8 +363,8 @@ The shell has one gap, the window inset (`--size-center-panel-inset-mac`, 8px in
   | `size-icon-display` | 24px | the one icon that heads an empty state or a choice tile |
 
   Pick by the text the icon sits with, so an icon and its label always read as one line. Icons in one row or one toolbar are all the same size. Do not enlarge an icon merely to fill empty space. A wrapper that only holds an icon takes the icon's `size-icon-*` class too. A descendant selector sizes icons the same way: `[&_svg]:size-icon-sm`, never `[&_svg]:size-4`.
-- Keep stroke weight, optical size, and alignment consistent with nearby controls. Do not mix filled, multicolor, emoji, or custom illustration styles into the working UI. The one exception is the Ruto empty-state drawings below.
-- Empty-state drawings: a few empty pages and panels show one ink sketch of Ruto, the mascot, doing that surface's job (`components/illustrations/RutoIllustration.tsx`). These are the board, Automations, Artifacts, the Canvas tab, Pull requests (All and Open only), the Files tab with no changes, an empty folder in the file tree, the file preview with nothing selected, the empty notification list, the Connectors settings list with no connectors, an agent's "Your servers" list with none, Shortcuts with no custom shortcuts, the Computer use preview before its first screenshot, a pull request with no description, the iOS simulator list with none installed, a background task that has printed nothing, a Browser tab with no page open, and the empty Archive (the archive page and the archive search dialog). There is at most one drawing per surface. It sits centred above the empty state's heading and replaces the state's icon. Pages use `size="page"`; the right sidebar and canvas use `size="panel"`. The drawings mix their tones from `--primary`, `--foreground`, and the surface, so neutral themes stay grey while coloured themes tint Ruto and his props. Never put one in a row, menu, toast or chat, in any popover other than the notification list, or in any dialog other than the archive search, and never in a filtered or failed state: those keep their plain line. A new scene is generated from the sketch source, not hand-edited.
+- Keep stroke weight, optical size, and alignment consistent with nearby controls. Do not mix filled, multicolor, emoji, or custom illustration styles into the working UI. The one exception is the empty-state drawing below.
+- Empty-state drawing: a few empty pages and panels show the brand's three paths joining into one (`components/illustrations/EmptyDrawing.tsx`), the same drawing everywhere. These are the board, Automations, Artifacts, the Canvas tab, Pull requests (All and Open only), the Files tab with no changes, an empty folder in the file tree, the file preview with nothing selected, the empty notification list, the Connectors settings list with no connectors, an agent's "Your servers" list with none, Shortcuts with no custom shortcuts, the Computer use preview before its first screenshot, a pull request with no description, the iOS simulator list with none installed, a background task that has printed nothing, a Browser tab with no page open, and the empty Archive (the archive page and the archive search dialog). There is at most one drawing per surface. It sits centred above the empty state's heading and replaces the state's icon. Pages use `size="page"`; the right sidebar and canvas use `size="panel"`. It takes its three colors from the theme. Never put one in a row, menu, toast or chat, in any popover other than the notification list, or in any dialog other than the archive search, and never in a filtered or failed state: those keep their plain line.
 - Empty states share one layout, `components/EmptyState.tsx`, whatever the surface: the drawing (when the state has one), an 18px semibold title, one muted 13px line and the buttons, 16px under the line. The title names what is missing in a few words, "No pull requests yet", with no full stop. The line says where things will show up, "Pull requests your sessions open show up here.", not how the feature works. Buttons are `size="sm"`; the main action is primary and a second one secondary. The surface only decides where the block sits (centred on a page, under the automation templates, inside a panel).
 - A tooltip names an icon-only action, disambiguates a truncated value, or reveals a compact metric. It must be a short phrase, not a paragraph, help article, or duplicate of visible text.
 - Tooltips appear after the existing deliberate hover delay, never block pointer interaction, and remain available to keyboard focus. They should use elevated surface contrast and at most a subtle transient elevation—no dramatic shadow, animation, or callout treatment.
@@ -387,7 +392,7 @@ Cmd+K, the board's archive, the keyboard shortcuts list (Cmd+/), and the cloud N
 
 - **Clone Repository:** compact back, title, and close controls establish its place in the Add Project sequence. Repository URL is code-like and uses mono; owner/provider identity may be an unobtrusive visual cue. Destination is one full-width chooser row with its action embedded at the trailing edge. Validate after intent to continue and place field errors directly below the field; do not turn errors into a large alarm card.
 - **Add Project:** present one decision at a time. With Cloud on, the first step is two tiles, On this computer and the cloud tile, with one line each saying where agents run; the local sources come only after On this computer. The cloud tile's copy is a per-install experiment: Cloud with where it runs, or Orchestrator Cloud with what it does for you and a price badge (the free hour, or Starter; never Pro) after the label in the outline `Badge`. The sources (Import a repo, Open a local folder, Open a workspace, Start a standalone agent) are a 2×2 grid of the same tiles, matching the Home grid. A tile is borderless: a faint `interactive-hover` fill at rest, `interactive-active` on hover with no transition, a bare muted icon aligned with the title, and one short line saying why you would pick it, not restating the label. Steps cross-fade in place while the panel springs to the new height; nothing slides sideways. Cloud sign-in and project creation remain part of this same flow rather than a competing dashboard.
-- **Settings:** use one modal split into a quiet navigation rail and a content pane. The rail is a list of compact icon-and-text rows with a restrained selected surface; it is not a collection of pills. The content pane gives the active section one sentence-case title, fields in logical groups, and no redundant introduction. Each group is one card with no outline: a filled background groups it and hairline dividers separate its items (rows fit their content with 10px vertical padding); the page title and section headings share the rows' 16px text inset. For project settings, keep the persistent save action anchored in the rail/footer position so it is predictable and does not float beside every field.
+- **Settings:** use one modal split into a quiet navigation rail and a content pane. The rail is a list of compact icon-and-text rows with a restrained selected surface; only the selected row is filled. The content pane gives the active section one sentence-case title, fields in logical groups, and no redundant introduction. Each group is one card with no outline: a filled background groups it and hairline dividers separate its items (rows fit their content with 10px vertical padding); the page title and section headings share the rows' 16px text inset. For project settings, keep the persistent save action anchored in the rail/footer position so it is predictable and does not float beside every field.
 - **Errors and status:** show error text close to the failed action or field. Reserve a full-width alert region for a blocking, form-level failure; it is a state treatment, not a permanently outlined component.
 
 #### Settings language and agent-management rules
@@ -418,8 +423,8 @@ Cmd+K, the board's archive, the keyboard shortcuts list (Cmd+/), and the cloud N
 
 - The board is the project’s operational overview, not a KPI dashboard. The canonical delivery lanes are Working, Needs you, In review, and Ready to merge; archive is a separate history state.
 - The archive is not part of the board surface. A quiet Archived sessions button with its count sits under the lanes (30px, with an even 4px gap to the row's divider and the panel's bottom and left edges, so its label sits on the sidebar account row's line) and opens the archive in the Cmd+K surface: a modal as wide as Cmd+K and taller (it keeps its size however few rows match) with a focused search field over a list of the archived sessions, newest first. Each is one Cmd+K row (32px): the agent's logo, the title, then in muted text the project (only when the list holds more than one) and the branch, up to two PR links in their state's colour with "+N more" after them, and when it was last updated at the end. It carries no Terminated status, since everything here is archived; a restore error or where a moved session went sits on a second line under the title. One selection lights one row with Cmd+K's highlight, instantly: Up and Down, Home/End and PageUp/PageDown move it, Left and Right stay the search field's caret, and the pointer takes it only when it actually moves. The selected row shows Restore and Delete in the time's place, in a slot of fixed width so nothing shifts; copying the branch is in the right-click menu, which is the session menu. The search field keeps focus and points at the selected row (a combobox over a one-column grid, since a row holds its own links and buttons). Enter or a click opens the session; ⌘↵ restores the selected row; ⌘⌫ asks to delete it through the same confirm as its trash button (from the search only when there is no text before the caret, so it never takes over text editing). Tab walks the selected row's own controls, then the close ✕, then back to the search. The search bar ends in the dialog's close ✕, and Cmd+K's Archived sessions (current project) and Archived sessions in a sidebar project's ⋮ and right-click menu (one shared list, with the count trailing, hidden while the archive is empty) open the same modal. Every entry point to it is named Archived sessions, a place, never a bare Archive, which reads as archiving the project; Archive stays the verb for archiving one session. It opens over whatever page is showing, never navigating there (only opening or restoring a session from it moves the user), and closing it leaves the page as it was.
-- Lanes are one continuous grid separated by shared vertical dividers, with a compact header: semantic dot, sentence-case name, and count. Do not turn every lane into a rounded panel.
-- A board card represents one session—the legitimate exception to “no individual borders.” It is an actionable object with a bounded, draggable/clickable area. Keep its edge quiet; attention is expressed by the single semantic status treatment, not extra colored strips, badges, or shadows.
+- Each lane is a filled, rounded column with a gap between columns and a header in the lane's status color: a bold sentence-case name and its count. An empty lane keeps its column.
+- A board card represents one session—the legitimate exception to “no individual borders.” It is an actionable object with a bounded, draggable/clickable area. It has no outline or shadow. A strip across its foot, one shade darker than the card, holds the status line in the status color, with the PR beside it; that strip is the card's only status treatment.
 - Card information order: agent avatar + task title; branch only when it adds identity; PR/review evidence only when present; one derived status line; then compact time/usage metadata. Avoid duplicate status words, repeated provider names, and metric clutter.
 - Title gets the visual weight. Avatar is small and recognisable, branch is mono and muted, PRs are compact evidence links, and timestamps/numbers use tabular figures where they scan in columns.
 - One fixed action slot may appear on hover/focus without shifting the title. Destructive action remains visually quiet until intentional hover/focus but always keyboard reachable.
@@ -500,7 +505,7 @@ Reject these patterns in renderer work unless a specific exception is approved:
 - A rainbow of status colors, decorative accent borders, or color-only meaning.
 - Oversized avatars or icons that compete with task names and state.
 - Large empty padding that lowers operational density without aiding comprehension.
-- Uniform rounded cards separated by gaps when a shared container with dividers better expresses a list.
+- Outside the board, uniform rounded cards separated by gaps when a shared container with dividers better expresses a list.
 - A border around every row, field, option, card, and nested panel; stacks of outlined containers; or a drop shadow on permanent content.
 - Repeated labels, helper paragraphs, captions, or subtext that merely restate an obvious control or choice.
 - A new button, select, tooltip, menu, dialog, or icon treatment when the matching shared primitive already exists.
@@ -546,6 +551,7 @@ This log is history: it records why a rule was made, in the order decisions were
 
 | Date | Decision | Rationale |
 | --- | --- | --- |
+| 2026-12-27 | **PullCrew look.** Deep teal and coral in dark and light, Figtree on every platform, pill buttons and tabs, a floating rounded sidebar with a coral selected row, filled board columns, and a status strip along the foot of each card. Rows below that name Geist, SF Pro, neutral surfaces, blue accents, Ruto or `--radius-control` buttons describe the design before it. | The person asked for a new name, logo and look for this fork, so it cannot be mistaken for the app it is based on, and chose this one from four. |
 | 2026-09-03 | Dark-first, token-led, compact operational UI | Matches AO's long-running desktop workflow and renderer source of truth. |
 | 2026-09-03 | Geist/Geist Mono remain the typographic system | They are bundled, legible at dense sizes, and already define renderer hierarchy. |
 | 2026-10-09 | macOS uses SF Pro / SF Mono; Geist stays the bundled default elsewhere | System faces match native macOS chrome and get optical sizing for free. |

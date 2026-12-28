@@ -129,7 +129,7 @@ describe("the iOS settings form", () => {
 	// is the button (the whole row, as a list row is on iOS), Sign in at its end.
 	// Seen on an iPhone: the Share page's "Can't publish" reason ended in "…".
 	it("shows a wrapping value in full under its label", () => {
-		const reason = "Update Orchestrator on that machine to share its files.";
+		const reason = "Update PullCrew on that machine to share its files.";
 		const root = render(<SettingsValueRow icon="cancel" label="Can't publish" value={reason} tone="bad" wraps />);
 		expect(root.findAllByType("LabeledContent" as never)).toHaveLength(0);
 		const value = root.findAllByType("Text" as never).find((text) => text.props.children === reason)!;

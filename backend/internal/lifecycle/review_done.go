@@ -394,6 +394,10 @@ func (m *Manager) sendChatReviewFeedback(ctx context.Context, chat reviewNoticeC
 // Use the persisted completion time so a restart cannot extend the grace period.
 func (m *Manager) reviewDoneMessage(ctx context.Context, run domain.ReviewRun) (string, bool, error) {
 	msg := formatReviewDoneNotice(run)
+	// The reviewer may still correct a refused post, and the notice should name the posted review.
+	if run.AwaitsPublication() && run.EndedAt != nil && m.clock().Before(run.EndedAt.Add(reviewNoticeObserveGrace)) {
+		return "", false, nil
+	}
 	if run.Status != domain.ReviewRunCompleted || run.GithubReviewID == "" {
 		return msg, true, nil
 	}
@@ -430,7 +434,7 @@ func (m *Manager) reviewDoneMessage(ctx context.Context, run domain.ReviewRun) (
 		msg += "\nReview ID: " + domain.SanitizeControlChars(run.GithubReviewID)
 	}
 	if !observed {
-		return msg + "\nInline comments: unknown. Orchestrator has not observed the posted review yet. Check the review before acting on this verdict.", true, nil
+		return msg + "\nInline comments: unknown. PullCrew has not observed the posted review yet. Check the review before acting on this verdict.", true, nil
 	}
 	comments, err := m.store.ListPRComments(ctx, run.PRURL)
 	if err != nil {

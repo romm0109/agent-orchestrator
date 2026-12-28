@@ -75,7 +75,7 @@ func linuxExecutable(executable string) (string, error) {
 	if runtime.GOOS == "linux" {
 		return executable, nil
 	}
-	return "", errors.Errorf("this build of Orchestrator has no Linux ao for containers at %s", bundled)
+	return "", errors.Errorf("this build of PullCrew has no Linux ao for containers at %s", bundled)
 }
 
 func copyAssets(dir, linuxAO, acp string) error {

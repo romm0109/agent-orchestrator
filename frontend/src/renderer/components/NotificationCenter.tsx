@@ -1294,7 +1294,7 @@ export function NotificationCenter({ className, placement = "topbar", size = "ic
 				) : localLoading || (remoteLoading && isEmpty) ? (
 					<NotificationEmpty icon={LoaderCircle} message={t("notify.loading")} />
 				) : isEmpty && !hasEarlier ? (
-					<EmptyState className="px-6 py-8" scene="notifications" size="panel" title={t("notify.emptyAll")} />
+					<EmptyState className="px-6 py-8" drawing size="panel" title={t("notify.emptyAll")} />
 					) : (
 						<>
 						<div
@@ -2272,6 +2272,8 @@ const REDUNDANT_BODIES = new Set([
 	"Your agent is waiting on you to continue.",
 	"The pull request was merged.",
 	"Closed without merging. Reopen it if this wasn't intended.",
+	"PullCrew finished reviewing this pull request and found changes to address.",
+	// Saved before the rename to PullCrew.
 	"Orchestrator finished reviewing this pull request and found changes to address.",
 ]);
 
@@ -2287,7 +2289,7 @@ function notificationDetail(notification: NotificationDTO, title: string, t: TFu
 		case "pr_closed_unmerged":
 			return body.replace(/ was closed without merging\. Reopen it if this wasn't intended\.$/, "");
 		case "review_completed":
-			return body === "Orchestrator finished reviewing this pull request and approved it." ? t("pr.review.approved") : body;
+			return /^(?:PullCrew|Orchestrator) finished reviewing this pull request and approved it\.$/.test(body) ? t("pr.review.approved") : body;
 		default:
 			return body;
 	}

@@ -89,8 +89,8 @@ func pluginPath(id, suffix string) string { return "plugins/" + url.PathEscape(i
 func newPluginCommand(ctx *commandContext) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "plugin",
-		Short: "Write, check and run plugins that add to Orchestrator",
-		Long: "Write, check and run plugins that add to Orchestrator.\n\n" +
+		Short: "Write, check and run plugins that add to PullCrew",
+		Long: "Write, check and run plugins that add to PullCrew.\n\n" +
 			"A plugin is a folder with a plugin.json and a TypeScript file. A new plugin is\n" +
 			"off until the user turns it on. It runs with the user's access to this computer.",
 		Example: `  ao plugin new rom.hello
@@ -230,8 +230,8 @@ func newPluginAddCommand(ctx *commandContext) *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "add [folder]",
-		Short: "Copy a plugin into Orchestrator, turned off",
-		Long: "Copy a plugin into Orchestrator, turned off.\n\n" +
+		Short: "Copy a plugin into PullCrew, turned off",
+		Long: "Copy a plugin into PullCrew, turned off.\n\n" +
 			"Adding a plugin that is already there replaces its code. If it is on, the new\n" +
 			"code waits for the user's approval.",
 		Args: atMostOneArg,
@@ -314,7 +314,7 @@ func newPluginOnCommand(ctx *commandContext) *cobra.Command {
 		Use:   "on <id>",
 		Short: "Approve a plugin's current code and run it",
 		Long: "Approve a plugin's current code and run it.\n\n" +
-			"Only the user can do this. When an agent runs it, Orchestrator asks the user\n" +
+			"Only the user can do this. When an agent runs it, PullCrew asks the user\n" +
 			"and the command exits with code 3.",
 		Args: usageArgs(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {

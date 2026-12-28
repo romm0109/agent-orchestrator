@@ -95,7 +95,7 @@ func newCloudCommand(ctx *commandContext) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "cloud",
 		Short: "Check whether Orchestrator Cloud would help, and suggest it to the user",
-		Long: `Check whether this computer is strained and moving work to Orchestrator
+		Long: `Check whether this computer is strained and moving work to PullCrew
 Cloud would help, and ask the desktop app to suggest it to the user.
 
 The app decides: it applies the user's switch, snoozes and caps, and the user

@@ -200,7 +200,7 @@ func (s *Service) checkStartupHarness(ctx context.Context) Requirement {
 		// a session still verifies its agent before it launches.
 		return Requirement{
 			ID: "harness", Label: label,
-			Detail: "Orchestrator could not finish checking for an agent CLI in time. It keeps checking in the background.",
+			Detail: "PullCrew could not finish checking for an agent CLI in time. It keeps checking in the background.",
 		}
 	}
 	if search != agentsvc.PresenceFound {
@@ -220,7 +220,7 @@ func (s *Service) checkGH() Requirement {
 	if err != nil || path == "" {
 		return Requirement{
 			ID: "gh", Label: "gh",
-			Detail: "gh was not found on PATH. It lets agent sessions open pull requests and read issues, but Orchestrator runs fine without it.",
+			Detail: "gh was not found on PATH. It lets agent sessions open pull requests and read issues, but PullCrew runs fine without it.",
 		}
 	}
 	return Requirement{ID: "gh", Label: "gh", Satisfied: true, Detail: path}

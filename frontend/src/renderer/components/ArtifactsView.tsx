@@ -1124,7 +1124,7 @@ function EmptyArtifacts({ workspaces, illustration = true, className }: { worksp
 			)}
 			className={className}
 			description={t("artifacts.empty.description")}
-			scene={illustration ? "artifacts" : undefined}
+			drawing={illustration}
 			title={t("artifacts.empty.title")}
 		/>
 	);

@@ -31,7 +31,7 @@ characters.
 
 ## Who runs it
 
-- `--run-as worker` (the default): Orchestrator starts a hidden worker in a
+- `--run-as worker` (the default): PullCrew starts a hidden worker in a
   fresh checkout of the project's repositories, with the instruction as its
   task. The user never sees it. Its `ao report --done` note wakes the
   orchestrator with the result: the whole note (up to 4000 characters), the
@@ -60,13 +60,13 @@ characters.
 - A routine runs at every scheduled time. With `--only-if-changed` a run is
   skipped when nothing changed since the last run: no new report, no worker's latest report changed, and
   the open follow-ups are the same.
-- A run missed because the computer was asleep or Orchestrator was off always
-  happens when Orchestrator is back, however late. Several missed times
+- A run missed because the computer was asleep or PullCrew was off always
+  happens when PullCrew is back, however late. Several missed times
   collapse into one catch-up run, not one per missed time.
 - `--catch-up` (and `catchUp` in a project's config) is deprecated and ignored:
   it is still accepted so older commands keep working, but a missed run is
   never skipped for being too late.
-- A late run says it is late ("due at 6:30 pm, runs late because Orchestrator
+- A late run says it is late ("due at 6:30 pm, runs late because PullCrew
   wasn't running"); pass that on to the user.
 - Like other background wakes, a routine waits 20 seconds after its time while
   the orchestrator is idle, so wakes that land together go out as one.

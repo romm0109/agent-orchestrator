@@ -324,8 +324,8 @@ func newRootCommand(deps Deps) (*cobra.Command, *commandContext) {
 
 	root := &cobra.Command{
 		Use:   "ao",
-		Short: "Orchestrator",
-		Long: "Orchestrator manages the local daemon that supervises parallel coding-agent sessions.\n\n" +
+		Short: "PullCrew",
+		Long: "PullCrew manages the local daemon that supervises parallel coding-agent sessions.\n\n" +
 			"Start here:\n" +
 			"  ao setup --json                  Get this repository ready: daemon, agent, GitHub, project\n" +
 			"  ao task start \"<brief>\" --wait   Hand the project a task and confirm it started\n" +
@@ -581,7 +581,7 @@ func atMostOneArg(cmd *cobra.Command, args []string) error {
 func newDaemonCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:    "daemon",
-		Short:  "Run the Orchestrator backend daemon",
+		Short:  "Run the PullCrew backend daemon",
 		Hidden: true,
 		Args:   noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {

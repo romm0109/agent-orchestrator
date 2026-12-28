@@ -79,7 +79,7 @@ export function MachineDetail({ host, activeConfig, isDefault, status, switching
 					{onOrchestratorNotifications ? (
 						<Section modifiers={sectionModifiers(t)}>
 							<Button
-								label="Orchestrator notifications"
+								label="PullCrew notifications"
 								systemImage={symbols.notifications.ios}
 								onPress={onOrchestratorNotifications}
 								testID={`environment-orchestrator-notifications-${host.id}`}

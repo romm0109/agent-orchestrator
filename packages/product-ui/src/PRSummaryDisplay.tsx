@@ -39,7 +39,7 @@ export function PRSummaryMeta({
 	hideDiffCounts = false,
 	inline = false,
 	leading,
-	openedViaLabel = "via Orchestrator",
+	openedViaLabel = "via PullCrew",
 	pr,
 }: {
 	className?: string;

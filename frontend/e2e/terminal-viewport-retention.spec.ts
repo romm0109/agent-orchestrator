@@ -190,7 +190,7 @@ async function installHarness(page: Page): Promise<void> {
 		[handleD]: "D short replay",
 		[handleE]: "E short replay",
 		[handleF]: "F short replay",
-		[orchestratorHandle]: "Orchestrator ready",
+		[orchestratorHandle]: "PullCrew ready",
 	});
 	await page.goto(`/#/projects/fake-proj/sessions/${sessionA.id}`);
 	await expect(activeTerminal(page)).toBeVisible();

@@ -115,7 +115,7 @@ func (e *Engine) installedAgents(ctx context.Context) []domain.AgentHarness {
 func (e *Engine) SyncAgents(ctx context.Context, only []domain.AgentHarness) (ports.DockerAgentReport, error) {
 	for _, harness := range only {
 		if _, ok := recipes[harness]; !ok {
-			return ports.DockerAgentReport{}, errors.Errorf("%w: Orchestrator has no agent named %q", ports.ErrDockerAgentNotReady, harness)
+			return ports.DockerAgentReport{}, errors.Errorf("%w: PullCrew has no agent named %q", ports.ErrDockerAgentNotReady, harness)
 		}
 	}
 	if err := e.Check(ctx); err != nil {
@@ -193,7 +193,7 @@ func (e *Engine) tryAgent(ctx context.Context, harness domain.AgentHarness, inte
 		return ports.DockerAgent{State: ports.DockerAgentFailed, Reason: step + ": " + lastLines(err.Error())}
 	}
 	if _, err := e.syncAssets(ctx); err != nil {
-		return failed("Orchestrator could not prepare its own files", err)
+		return failed("PullCrew could not prepare its own files", err)
 	}
 	if err := e.syncGitHub(ctx); err != nil {
 		return failed("Your GitHub login could not be copied", err)

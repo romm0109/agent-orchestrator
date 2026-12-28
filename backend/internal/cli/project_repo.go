@@ -36,7 +36,7 @@ func newProjectRepoCommand(ctx *commandContext) *cobra.Command {
 		Use:   "repo",
 		Short: "List, add and remove a project's repos",
 		Long: "A project can hold repos from anywhere on disk. Adding a repo to a project whose " +
-			"folder is your own repo moves the project onto a root Orchestrator owns, with your " +
+			"folder is your own repo moves the project onto a root PullCrew owns, with your " +
 			"repo as one of its folders.",
 	}
 	cmd.AddCommand(newProjectRepoListCommand(ctx))

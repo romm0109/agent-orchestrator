@@ -193,7 +193,7 @@ func (a *agent) Initialize(context.Context, acpsdk.InitializeRequest) (acpsdk.In
 		},
 		AgentInfo: &acpsdk.Implementation{
 			Name:    "ao-chat-bridge-" + string(a.cfg.Recipe.Harness),
-			Title:   ptr("Orchestrator headless Chat bridge"),
+			Title:   ptr("PullCrew headless Chat bridge"),
 			Version: "1",
 		},
 	}, nil

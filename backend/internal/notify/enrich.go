@@ -96,9 +96,9 @@ func bodyForIntent(intent Intent) string {
 		}
 		return "Closed without merging. Reopen it if this wasn't intended."
 	case domain.NotificationReviewCompleted:
-		return "Orchestrator finished reviewing this pull request and approved it."
+		return "PullCrew finished reviewing this pull request and approved it."
 	case domain.NotificationReviewChangesRequested:
-		return "Orchestrator finished reviewing this pull request and found changes to address."
+		return "PullCrew finished reviewing this pull request and found changes to address."
 	case domain.NotificationReviewIncomplete:
 		return cmp.Or(strings.TrimSpace(intent.Body), "Some reviews did not finish.")
 	case domain.NotificationOrchestratorMessage, domain.NotificationDockerWaiting, domain.NotificationPluginQuestion, domain.NotificationPluginFailed:

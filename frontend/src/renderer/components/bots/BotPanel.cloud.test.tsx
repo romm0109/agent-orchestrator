@@ -33,7 +33,7 @@ describe("a cloud orchestrator's repos in the panel", () => {
 	});
 
 	it("leaves a failed add to the card or picker that made it, so the error shows once and goes with the card", () => {
-		ops.current = { ...ops.current, reposError: new Error("Orchestrator can't see acme/notes on GitHub.") };
+		ops.current = { ...ops.current, reposError: new Error("PullCrew can't see acme/notes on GitHub.") };
 		render(<TooltipProvider><BotReposSection bot={bot} /></TooltipProvider>);
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 	});

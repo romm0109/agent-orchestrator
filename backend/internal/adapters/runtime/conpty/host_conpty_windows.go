@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
+	aoprocess "github.com/aoagents/agent-orchestrator/backend/internal/process"
 
 	gopty "github.com/aymanbagabas/go-pty"
 	"golang.org/x/sys/windows"
@@ -48,7 +49,8 @@ func newConPTY(cwd, shellCmd string, shellArgs []string, cols, rows uint16) (pty
 		return nil, errors.Errorf("conpty: initial resize: %w", err)
 	}
 
-	cmd := cp.Command(shellCmd, shellArgs...)
+	argv := aoprocess.UnwrapNPMShim(append([]string{shellCmd}, shellArgs...))
+	cmd := cp.Command(argv[0], argv[1:]...)
 	cmd.Dir = cwd
 	// Inherit parent env so PATH, HOME, etc. are available.
 	cmd.Env = os.Environ()

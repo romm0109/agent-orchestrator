@@ -12,7 +12,7 @@ export type BotColor = (typeof BOT_COLORS)[number];
 
 /**
  * The band: one body, each character holding a different instrument that says
- * what it is good at. Conductor (Ruto with the baton) comes first and is the default.
+ * what it is good at. Conductor (with the baton) comes first and is the default.
  */
 export const BOT_CHARACTERS = [
 	"conductor",

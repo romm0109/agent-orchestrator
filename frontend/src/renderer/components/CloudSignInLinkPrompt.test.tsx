@@ -68,7 +68,7 @@ describe("CloudSignInLinkPrompt", () => {
 		await waitForBrowser(LINK_PROMPT_DELAY_MS);
 		const dialog = await screen.findByRole("dialog");
 		expect(dialog).toHaveAccessibleName("Finish signing in");
-		expect(screen.getByText(/Right-click "Return to Agent Orchestrator"/)).toBeInTheDocument();
+		expect(screen.getByText(/Right-click "Return to PullCrew"/)).toBeInTheDocument();
 		expect(events("ao.renderer.cloud_sign_in_link_prompt_shown")).toEqual([{}]);
 
 		const finish = screen.getByRole("button", { name: "Finish sign-in" });

@@ -354,7 +354,7 @@ class DaemonNotReadyError extends Error {
 		return "DAEMON_NOT_READY_ERROR";
 	}
 	constructor() {
-		super("Orchestrator daemon API is not ready");
+		super("PullCrew daemon API is not ready");
 		markApiError(this);
 	}
 }

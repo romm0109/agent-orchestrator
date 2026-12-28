@@ -109,7 +109,7 @@ func (c *commandContext) recordedLinks(ctx context.Context, session string) ([]l
 		return nil, err
 	}
 	if err != nil {
-		return nil, deleteBlocked(session, fmt.Errorf("its published links can't be checked: %w", err), "update Orchestrator there and try again, "+keepFilesInstead, nil)
+		return nil, deleteBlocked(session, fmt.Errorf("its published links can't be checked: %w", err), "update PullCrew there and try again, "+keepFilesInstead, nil)
 	}
 	shares := records.ofSession(session)
 	if len(shares) > 0 {
@@ -132,7 +132,7 @@ func (c *commandContext) recordedLinks(ctx context.Context, session string) ([]l
 		return links, nil
 	}
 	if err != nil {
-		return nil, deleteBlocked(session, fmt.Errorf("the links published from this computer can't be checked: %w", err), "start Orchestrator on this computer and try again, "+keepFilesInstead, nil)
+		return nil, deleteBlocked(session, fmt.Errorf("the links published from this computer can't be checked: %w", err), "start PullCrew on this computer and try again, "+keepFilesInstead, nil)
 	}
 	for _, share := range records.ofSession(local.recordSession) {
 		links = append(links, linkToClose{share, local})

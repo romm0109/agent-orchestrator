@@ -1923,7 +1923,7 @@ describe("CommandPalette session-text search", () => {
 		const remoteItem = remoteRow.closest("[cmdk-item]");
 		expect(remoteItem?.querySelector('[data-slot="command-item-machine"]')?.textContent).toBe("AzureLinux");
 		expect(remoteItem?.textContent).toContain("you · app · codex");
-		expect(screen.getByTestId("palette-machines-not-searched").textContent).toBe("Not searched on Old desk (update AO there to search it).");
+		expect(screen.getByTestId("palette-machines-not-searched").textContent).toBe("Not searched on Old desk (update PullCrew there to search it).");
 
 		fireEvent.click(remoteRow);
 		expect(navigateMock).toHaveBeenCalledWith({

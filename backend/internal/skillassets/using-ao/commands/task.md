@@ -1,8 +1,8 @@
 # ao task
 
-Hand a task to Orchestrator and learn from the exit code whether the agent
+Hand a task to PullCrew and learn from the exit code whether the agent
 really picked it up. Use it from scripts or from a coding agent outside
-Orchestrator, for example when a user says "send this task to Orchestrator".
+PullCrew, for example when a user says "send this task to PullCrew".
 
 By default the project's orchestrator receives the task, plans it, and starts
 workers. With `--worker`, a single worker session takes it directly; use that

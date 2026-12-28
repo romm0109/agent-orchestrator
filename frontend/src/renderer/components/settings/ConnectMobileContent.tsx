@@ -32,13 +32,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 const QR_CODE_SIZE = 240;
 const STORE_QR_SIZE = 140;
 
-// Public App Store listing for the Agent Orchestrator iOS app. No storefront
+// Public App Store listing for the PullCrew iOS app. No storefront
 // segment ("/us/") on purpose: Apple redirects a bare /app/ link to the
 // visitor's own storefront, while a pinned one sends everyone outside that
 // country to a "not available" page.
 const IOS_APP_STORE_URL = "https://apps.apple.com/app/ao-mobile/id6792552173";
 
-/** Public Google Play listing for the Agent Orchestrator Android app. */
+/** Public Google Play listing for the PullCrew Android app. */
 const ANDROID_PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=aoagents.dev&pcampaignid=web_share";
 
 const STORE_LINKS = [
@@ -1013,7 +1013,7 @@ export function ConnectMobileContent({ active }: { active: boolean }) {
 
 				{qrValue && signInConfigured && !signedIn && !status.useTailscale && !status?.tunnel?.fixed && (
 					<p className="mt-4 text-xs leading-5 text-settings-muted" data-testid="mobile-sign-in-hint" role="status">
-						{t("mobile.signInForFixedAddress", "Sign in to Orchestrator to give this computer an address that stays the same after restarts.")}
+						{t("mobile.signInForFixedAddress", "Sign in to PullCrew to give this computer an address that stays the same after restarts.")}
 					</p>
 				)}
 
@@ -1115,7 +1115,7 @@ function KeepAwakeRow({
 	const status = keepAwake.lidActive && keepAwake.enabled
 		? t("mobile.keepAwake.lidActive", "Closed-lid keep awake is armed.")
 		: keepAwake.lidReason || lidUnavailable
-			? t(`mobile.keepAwake.lidReason.${keepAwake.lidReason || "unsupported"}`, "Closed-lid keep awake is unavailable. Update or restart the Orchestrator desktop app to retry.")
+			? t(`mobile.keepAwake.lidReason.${keepAwake.lidReason || "unsupported"}`, "Closed-lid keep awake is unavailable. Update or restart the PullCrew desktop app to retry.")
 			: t("mobile.keepAwake.lidIdle", "Closed-lid wake is starting.");
 	const row = (
 		<SettingsRow

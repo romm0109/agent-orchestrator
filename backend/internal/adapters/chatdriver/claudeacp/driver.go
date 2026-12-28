@@ -756,7 +756,7 @@ func packagedNode() (runtimeDir, node string, err error) {
 		runtimeDir = runtimeDirectoryBesideExecutable()
 	}
 	if runtimeDir == "" {
-		return "", "", errors.New("the Orchestrator ACP runtime is not installed")
+		return "", "", errors.New("the PullCrew ACP runtime is not installed")
 	}
 	node = filepath.Join(runtimeDir, "node", "bin", "node")
 	if runtime.GOOS == "windows" {
@@ -784,7 +784,7 @@ func SandboxLauncher(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	if launch.dir == "" {
-		return nil, errors.New("walled sessions need the packaged Orchestrator runtime")
+		return nil, errors.New("walled sessions need the packaged PullCrew runtime")
 	}
 	script := filepath.Join(launch.dir, "sandbox-launcher.mjs")
 	if err := requireFile(script, "sandbox launcher"); err != nil {

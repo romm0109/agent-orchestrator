@@ -31,7 +31,7 @@ func versionProbe(ctx context.Context, bin string) error {
 func validateVersionOutput(output string) error {
 	installed, ok := parseVersion(output)
 	if !ok {
-		return errors.Errorf("unrecognized Qwen Code version %q (Orchestrator requires %s or newer)",
+		return errors.Errorf("unrecognized Qwen Code version %q (PullCrew requires %s or newer)",
 			strings.TrimSpace(output), minimumQwenVersion)
 	}
 	minimum, _ := parseVersion(minimumQwenVersion)

@@ -74,7 +74,7 @@ func (c *AttentionController) attentionClientID(w http.ResponseWriter, r *http.R
 	}
 	if !fromDesktop(r) {
 		envelope.WriteAPIError(w, r, http.StatusForbidden, "forbidden", "ATTENTION_REQUIRES_DESKTOP",
-			"Only an Orchestrator desktop app can report that the person is using it", nil)
+			"Only a PullCrew desktop app can report that the person is using it", nil)
 		return "", false
 	}
 	id := chi.URLParam(r, "clientId")

@@ -391,14 +391,14 @@ describe("FileContentPane", () => {
 	it("prompts for a selection when no path is chosen", () => {
 		renderWithQuery(<FileContentPane annotation={noopAnnotation()} path={null} sessionId="sess-1" split={false} />);
 		expect(screen.getByText("Select a file to preview")).toBeInTheDocument();
-		expect(document.querySelector('[data-ruto-scene="selectFile"]')).not.toBeNull();
+		expect(document.querySelector('[data-empty-drawing]')).not.toBeNull();
 		expect(getMock).not.toHaveBeenCalled();
 	});
 
 	it("stays blank when the tree beside it has no file to select", () => {
 		renderWithQuery(<FileContentPane annotation={noopAnnotation()} nothingToSelect path={null} sessionId="sess-1" split={false} />);
 		expect(screen.queryByText("Select a file to preview")).not.toBeInTheDocument();
-		expect(document.querySelector("[data-ruto-scene]")).toBeNull();
+		expect(document.querySelector("[data-empty-drawing]")).toBeNull();
 	});
 
 	it("explains an outside-workspace path without fetching or offering Retry", () => {
@@ -519,7 +519,7 @@ describe("FileContentPane", () => {
 			</AppBrowserLinkContext.Provider>,
 		);
 
-		await userEvent.click(await screen.findByRole("button", { name: "Open in Orchestrator Browser" }));
+		await userEvent.click(await screen.findByRole("button", { name: "Open in PullCrew Browser" }));
 		expect(openInBrowser).toHaveBeenCalledExactlyOnceWith("reports/index.html");
 	});
 

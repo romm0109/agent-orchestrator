@@ -293,7 +293,7 @@ func TestAnAgentThatExitsOnItsOwnIsReportedOnceAsDied(t *testing.T) {
 	}{
 		{name: "killed or crashed", event: "process-failed", want: "[s-1]"},
 		{name: "exited cleanly", event: "process-exited", want: "[]"},
-		{name: "stopped by an Orchestrator operation", event: "process-failed", operation: true, want: "[]"},
+		{name: "stopped by a PullCrew operation", event: "process-failed", operation: true, want: "[]"},
 		{name: "chat provider died", event: "chat.controller.failed", want: "[s-1]"},
 		{name: "chat controller closed", event: "chat.controller.stopped", want: "[]"},
 	} {

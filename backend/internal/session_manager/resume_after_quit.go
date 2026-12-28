@@ -24,7 +24,7 @@ import (
 
 // resumeAfterQuitMessage is what an agent the quit cut off is told once it is
 // running again.
-const resumeAfterQuitMessage = "Orchestrator or Docker restarted while you were working, which stopped your last turn before it finished. Pick up where you left off."
+const resumeAfterQuitMessage = "PullCrew or Docker restarted while you were working, which stopped your last turn before it finished. Pick up where you left off."
 
 // resumeAfterQuitFor bounds how long a launch keeps trying a session's resume
 // or start: an agent that has not come back by then is left for a person

@@ -170,9 +170,9 @@ export function describeConnectionFailure(
 	switch (reason) {
 		case "incompatible-host":
 			return {
-				title: "Orchestrator versions are incompatible",
+				title: "PullCrew versions are incompatible",
 				icon: "download-cloud",
-				message: "Update Orchestrator on this phone and the machine, then reconnect.",
+				message: "Update PullCrew on this phone and the machine, then reconnect.",
 				showLocalNetworkHint: false,
 			};
 		case "tunnel-rotated":
@@ -180,22 +180,22 @@ export function describeConnectionFailure(
 				title: "Your machine's address changed",
 				icon: "route-off",
 				message:
-					"Orchestrator restarted on that machine, so it has a new address. Open Orchestrator \u2192 Settings \u2192 Connect Mobile there and scan the new code.",
+					"PullCrew restarted on that machine, so it has a new address. Open PullCrew \u2192 Settings \u2192 Connect Mobile there and scan the new code.",
 				showLocalNetworkHint: false,
 			};
 		case "outdated-desktop":
 			return {
-				title: "Update Orchestrator on your machine",
+				title: "Update PullCrew on your machine",
 				icon: "download-cloud",
 				message:
-					"That code came from an older version of Orchestrator. Update Orchestrator on that machine, then generate a new code.",
+					"That code came from an older version of PullCrew. Update PullCrew on that machine, then generate a new code.",
 				showLocalNetworkHint: false,
 			};
 		case "not-ao-qr":
 			return {
-				title: "Not an Orchestrator pairing code",
+				title: "Not a PullCrew pairing code",
 				icon: "alert-circle",
-				message: "That QR code isn't an Orchestrator pairing code.",
+				message: "That QR code isn't a PullCrew pairing code.",
 				showLocalNetworkHint: false,
 			};
 		case "unreachable": {
@@ -228,7 +228,7 @@ export function describeConnectionFailure(
 					: "Check you're on the same Wi-Fi.",
 				message: isTailscaleHost(target.host)
 					? messagePrefix +
-						"Make sure Tailscale is connected on this phone and that machine, and that Orchestrator is running there."
+						"Make sure Tailscale is connected on this phone and that machine, and that PullCrew is running there."
 					: messagePrefix +
 						"Is Connect Mobile still on, and is your phone on the same Wi-Fi?",
 				showLocalNetworkHint,
@@ -265,7 +265,7 @@ export function describeConnectionFailure(
 			return {
 				title: "Your machine returned an error",
 				icon: "monitor-cog",
-				message: `${target.host}:${target.port} answered, but with an error. Check the Orchestrator logs on that machine.`,
+				message: `${target.host}:${target.port} answered, but with an error. Check the PullCrew logs on that machine.`,
 				showLocalNetworkHint: false,
 			};
 	}
@@ -301,8 +301,8 @@ export function describeUnreachableCode(
 		// permission fails both probes, and granting the permission recovers.
 		return {
 			...base,
-			hint: "Make sure Orchestrator is running on that machine.",
-			message: "Make sure Orchestrator is running there with Connect Mobile on.",
+			hint: "Make sure PullCrew is running on that machine.",
+			message: "Make sure PullCrew is running there with Connect Mobile on.",
 		};
 	}
 	// Tailscale is a remote path too, just not a public one: it works from any
@@ -348,7 +348,7 @@ export class UnreachableError extends Error {
 
 /** Shown when a request never reached the desktop. */
 export const UNREACHABLE_ACTION_COPY =
-	"Couldn't reach your machine. Make sure Orchestrator is running there, then try again.";
+	"Couldn't reach your machine. Make sure PullCrew is running there, then try again.";
 
 /**
  * Shown for an action taken while a paired machine's connection is being
@@ -359,7 +359,7 @@ export const RECONNECTING_ACTION_COPY =
 
 /** Shown in place of a missing server config ("No AO server configured"). */
 export const NOT_PAIRED_ACTION_COPY =
-	"This phone isn't paired with a machine. Scan its Orchestrator pairing code.";
+	"This phone isn't paired with a machine. Scan its PullCrew pairing code.";
 
 // The fields an ApiError carries, read structurally so this module stays free of
 // `api.ts` (and with it AsyncStorage) and remains unit-testable.
@@ -432,7 +432,7 @@ export function userFacingError(error: unknown, fallback = "Something went wrong
 		if (status >= 500) {
 			if (status === 503) return "Your machine is busy or still starting up. Try again in a moment.";
 			const ref = typeof failure.requestId === "string" && failure.requestId ? ` (Reference: ${failure.requestId})` : "";
-			return `Something went wrong on your machine. Try again, or check the Orchestrator logs there.${ref}`;
+			return `Something went wrong on your machine. Try again, or check the PullCrew logs there.${ref}`;
 		}
 		const detail = daemonDetail(error);
 		if (detail) return sentence(detail);

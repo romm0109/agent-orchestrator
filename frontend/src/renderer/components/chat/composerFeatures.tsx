@@ -44,7 +44,7 @@ const FEATURES: readonly FeatureDef[] = [
 		description: (t) => t("composerMenu.feature.canvas"),
 		icon: Frame,
 		strokeWidth: GRID_24_STROKE,
-		wire: "Use the Orchestrator design canvas for this.",
+		wire: "Use the PullCrew design canvas for this.",
 		offered: (available) => available.canvas,
 	},
 	{
@@ -52,7 +52,7 @@ const FEATURES: readonly FeatureDef[] = [
 		label: (t) => t("inspector.browser"),
 		description: (t) => t("composerMenu.feature.browser"),
 		icon: BrowserIcon,
-		wire: "Check it in the Orchestrator Browser panel.",
+		wire: "Check it in the PullCrew Browser panel.",
 	},
 	{
 		id: "computerUse",
@@ -68,28 +68,28 @@ const FEATURES: readonly FeatureDef[] = [
 		description: (t) => t("composerMenu.feature.review"),
 		icon: CheckWaves,
 		strokeWidth: GRID_24_STROKE,
-		wire: "Start Orchestrator's built-in review of this session's pull request.",
+		wire: "Start PullCrew's built-in review of this session's pull request.",
 	},
 	{
 		id: "artifact",
 		label: (t) => t("composerMenu.createArtifact"),
 		description: (t) => t("composerMenu.feature.artifact"),
 		icon: Package,
-		wire: "Create an Orchestrator artifact with the result.",
+		wire: "Create a PullCrew artifact with the result.",
 	},
 	{
 		id: "automation",
 		label: (t) => t("composerMenu.automation"),
 		description: (t) => t("composerMenu.feature.automation"),
 		icon: CalendarClock,
-		wire: "Set this up as an Orchestrator automation.",
+		wire: "Set this up as a PullCrew automation.",
 	},
 	{
 		id: "newSession",
 		label: (t) => t("shell.newSession"),
 		description: (t) => t("composerMenu.feature.newSession"),
 		icon: Plus,
-		wire: "Hand this off to a new Orchestrator session.",
+		wire: "Hand this off to a new PullCrew session.",
 	},
 ];
 

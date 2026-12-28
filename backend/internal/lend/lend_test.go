@@ -298,7 +298,7 @@ func TestExecuteNotConnected(t *testing.T) {
 	if !errors.As(err, &ce) {
 		t.Fatalf("err = %v, want CommandError", err)
 	}
-	if ce.Code != "LEND_NOT_CONNECTED" || ce.Message != "MacBook Pro is not connected. Open Orchestrator on MacBook Pro, or turn off its row." {
+	if ce.Code != "LEND_NOT_CONNECTED" || ce.Message != "MacBook Pro is not connected. Open PullCrew on MacBook Pro, or turn off its row." {
 		t.Fatalf("err = %#v", ce)
 	}
 }

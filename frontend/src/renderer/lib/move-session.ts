@@ -123,7 +123,7 @@ export function exportPollDelay(retryAfterMs: number | undefined): number {
 }
 
 /** The message of a move whose call to this computer's Orchestrator got no answer. */
-const NO_ANSWER = "This computer's Orchestrator did not answer, so the outcome is unknown. Check the session before trying again.";
+const NO_ANSWER = "This computer's PullCrew did not answer, so the outcome is unknown. Check the session before trying again.";
 
 /**
  * Makes a daemon call that may throw (no answer, a dropped connection) into
@@ -300,7 +300,7 @@ export async function moveSession(
 		if (create.kind === "token") {
 			const defaultBranch = create.request.defaultBranch?.trim();
 			if (!defaultBranch || defaultBranch === "auto") {
-				throw new MoveError("Orchestrator could not tell the repository's default branch, so it cannot create the Cloud project.", "project", undefined, true);
+				throw new MoveError("PullCrew could not tell the repository's default branch, so it cannot create the Cloud project.", "project", undefined, true);
 			}
 		}
 		// The agent here has not stopped yet, so a failure leaves the session as it was.
@@ -493,7 +493,7 @@ export async function moveSession(
 
 	const m = exported.data.manifest;
 	if (input.repositories && !(m.repositories && m.repositories.length > 1 && m.repositories.every((repo) => repo.tip))) {
-		return rollback("export", undefined, "This computer's Orchestrator did not say where every repository is, so nothing moved.");
+		return rollback("export", undefined, "This computer's PullCrew did not say where every repository is, so nothing moved.");
 	}
 	// The preview's zero may be old by now: the agent ran until the stop.
 	artifacts = exported.data.artifacts ?? (artifacts?.files ? artifacts : undefined);
@@ -611,7 +611,7 @@ async function carryTranscript(
 		if (!answer.data) return { warnings: [{ kind: "transcript", reason: apiErrorMessage(answer.error, "This computer could not read the conversation.") }] };
 		transcript = answer.data;
 	} catch {
-		return { warnings: [{ kind: "transcript", reason: "This computer's Orchestrator did not answer." }] };
+		return { warnings: [{ kind: "transcript", reason: "This computer's PullCrew did not answer." }] };
 	}
 	try {
 		await deps.uploadTranscript(importId, harness, transcript.agentSessionId, decode(transcript.transcriptGzip));
@@ -884,7 +884,7 @@ export async function moveSessionHere(
 	const imported = await importing.catch(() => {
 		deps.onImportUnsettled?.();
 		throw new MoveError(
-			"This computer's Orchestrator did not answer, so the session may already be starting here. The Cloud agent stays stopped; Try again finishes the move.",
+			"This computer's PullCrew did not answer, so the session may already be starting here. The Cloud agent stays stopped; Try again finishes the move.",
 			"import",
 			undefined,
 			false,

@@ -60,7 +60,7 @@ it("shows the last saved projects of a host that is offline or connecting", () =
 	expect(screen.getByTestId("project-box-b")).toHaveTextContent("Project B");
 });
 
-const dead: RemoteHost = { hostId: "h_dead", label: "Orchestrator", url: "https://dead.example.test", status: "offline", unreachable: true };
+const dead: RemoteHost = { hostId: "h_dead", label: "PullCrew", url: "https://dead.example.test", status: "offline", unreachable: true };
 
 function renderHosts(hosts: RemoteHost[], onRetry: () => Promise<void> | void = vi.fn()) {
 	const view = render(<SidebarProvider><SidebarMenu><RemoteHostsSection hosts={hosts} workspaces={[]} renderProject={() => null} onRetry={onRetry} /></SidebarMenu></SidebarProvider>);
@@ -81,30 +81,30 @@ it("shows Connecting… for a Retry that fails at once, then says why it failed"
 	const onRetry = vi.fn(async () => undefined);
 	renderHosts([dead], onRetry);
 	expect(screen.queryByTestId("remote-host-failure")).toBeNull();
-	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry Orchestrator" })); });
+	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry PullCrew" })); });
 	expect(onRetry).toHaveBeenCalledOnce();
 	// The connect already failed, but the click still visibly registers.
-	const row = screen.getByText("Orchestrator").closest("button")!;
+	const row = screen.getByText("PullCrew").closest("button")!;
 	expect(row).toBeDisabled();
 	expect(row).toHaveAttribute("aria-busy", "true");
 	expect(row).toHaveTextContent("Connecting");
 	await act(async () => { await vi.advanceTimersByTimeAsync(RETRY_FEEDBACK_MS - 1); });
 	expect(row).toHaveTextContent("Connecting");
 	await act(async () => { await vi.advanceTimersByTimeAsync(1); });
-	expect(screen.getByRole("button", { name: "Retry Orchestrator" })).toHaveTextContent(/Retry$/);
-	expect(screen.getByTestId("remote-host-failure")).toHaveTextContent("Couldn't reach Orchestrator. It isn't answering at its address.");
-	expect(screen.getByRole("button", { name: "Retry Orchestrator" })).toHaveAttribute("title", expect.stringContaining("isn't answering"));
+	expect(screen.getByRole("button", { name: "Retry PullCrew" })).toHaveTextContent(/Retry$/);
+	expect(screen.getByTestId("remote-host-failure")).toHaveTextContent("Couldn't reach PullCrew. It isn't answering at its address.");
+	expect(screen.getByRole("button", { name: "Retry PullCrew" })).toHaveAttribute("title", expect.stringContaining("isn't answering"));
 });
 
 it("ignores clicks while a Retry is still showing, and recovers when the retry itself throws", async () => {
 	vi.useFakeTimers();
 	const onRetry = vi.fn(async () => { throw new Error("boom"); });
 	renderHosts([dead], onRetry);
-	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry Orchestrator" })); });
-	await act(async () => { fireEvent.click(screen.getByText("Orchestrator").closest("button")!); });
+	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry PullCrew" })); });
+	await act(async () => { fireEvent.click(screen.getByText("PullCrew").closest("button")!); });
 	expect(onRetry).toHaveBeenCalledOnce();
 	await act(async () => { await vi.advanceTimersByTimeAsync(RETRY_FEEDBACK_MS); });
-	expect(screen.getByRole("button", { name: "Retry Orchestrator" })).toBeEnabled();
+	expect(screen.getByRole("button", { name: "Retry PullCrew" })).toBeEnabled();
 });
 
 it.each([
@@ -122,7 +122,7 @@ it.each([
 it("drops the failure line once the host connects, and shows nothing before a Retry", async () => {
 	vi.useFakeTimers();
 	const { rerenderHosts } = renderHosts([dead]);
-	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry Orchestrator" })); });
+	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry PullCrew" })); });
 	await act(async () => { await vi.advanceTimersByTimeAsync(RETRY_FEEDBACK_MS); });
 	expect(screen.getByTestId("remote-host-failure")).toBeVisible();
 	rerenderHosts([{ ...dead, status: "connected", unreachable: undefined }]);
@@ -134,7 +134,7 @@ it("drops the failure line once the host connects, and shows nothing before a Re
 it("leaves no failure line behind when the Retry connected before its feedback ended", async () => {
 	vi.useFakeTimers();
 	const { rerenderHosts } = renderHosts([dead]);
-	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry Orchestrator" })); });
+	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry PullCrew" })); });
 	rerenderHosts([{ ...dead, status: "connected", unreachable: undefined }]);
 	await act(async () => { await vi.advanceTimersByTimeAsync(RETRY_FEEDBACK_MS); });
 	// A later automatic check finds it offline again: the Retry that worked says nothing.
@@ -145,7 +145,7 @@ it("leaves no failure line behind when the Retry connected before its feedback e
 it("says nothing for a Retry that connected, even if the host dropped again before its feedback ended", async () => {
 	vi.useFakeTimers();
 	const { rerenderHosts } = renderHosts([dead]);
-	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry Orchestrator" })); });
+	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry PullCrew" })); });
 	rerenderHosts([{ ...dead, status: "connected", unreachable: undefined }]);
 	rerenderHosts([dead]);
 	await act(async () => { await vi.advanceTimersByTimeAsync(RETRY_FEEDBACK_MS); });
@@ -155,7 +155,7 @@ it("says nothing for a Retry that connected, even if the host dropped again befo
 it("says nothing for a Retry whose host left the list and came back before its feedback ended", async () => {
 	vi.useFakeTimers();
 	const { rerenderHosts } = renderHosts([dead]);
-	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry Orchestrator" })); });
+	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry PullCrew" })); });
 	rerenderHosts([]);
 	rerenderHosts([dead]);
 	await act(async () => { await vi.advanceTimersByTimeAsync(RETRY_FEEDBACK_MS); });
@@ -166,7 +166,7 @@ it("says why when a Retry outlasts its feedback and the host settles offline aft
 	vi.useFakeTimers();
 	let finish!: () => void;
 	const { rerenderHosts } = renderHosts([dead], () => new Promise<void>((resolve) => { finish = resolve; }));
-	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry Orchestrator" })); });
+	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry PullCrew" })); });
 	rerenderHosts([{ ...dead, status: "connecting", unreachable: undefined }]);
 	await act(async () => { await vi.advanceTimersByTimeAsync(RETRY_FEEDBACK_MS + 50); });
 	await act(async () => { finish(); });
@@ -177,7 +177,7 @@ it("says why when a Retry outlasts its feedback and the host settles offline aft
 it("still says why when a newer refresh took over the Retry and failed after its feedback ended", async () => {
 	vi.useFakeTimers();
 	const { rerenderHosts } = renderHosts([dead]);
-	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry Orchestrator" })); });
+	await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry PullCrew" })); });
 	rerenderHosts([{ ...dead, status: "connecting", unreachable: undefined }]);
 	await act(async () => { await vi.advanceTimersByTimeAsync(RETRY_FEEDBACK_MS); });
 	expect(screen.queryByTestId("remote-host-failure")).toBeNull();
@@ -188,7 +188,7 @@ it("still says why when a newer refresh took over the Retry and failed after its
 it("does not say a host that refused this device could not be reached", async () => {
 	vi.useFakeTimers();
 	renderHosts([{ ...dead, unreachable: undefined, failureReason: "unauthorized" }]);
-	await act(async () => { fireEvent.click(screen.getByText("Orchestrator").closest("button")!); });
+	await act(async () => { fireEvent.click(screen.getByText("PullCrew").closest("button")!); });
 	await act(async () => { await vi.advanceTimersByTimeAsync(RETRY_FEEDBACK_MS); });
 	expect(screen.getByTestId("remote-host-failure")).toHaveTextContent(/^The host rejected this device\. Pair again/);
 });
@@ -196,10 +196,10 @@ it("does not say a host that refused this device could not be reached", async ()
 it("removes an offline host from its row, from the account when this desktop syncs with it", async () => {
 	const user = userEvent.setup();
 	renderHosts([dead]);
-	await user.click(screen.getByRole("button", { name: "Actions for Orchestrator" }));
-	await user.click(await screen.findByRole("menuitem", { name: "Remove Orchestrator" }));
+	await user.click(screen.getByRole("button", { name: "Actions for PullCrew" }));
+	await user.click(await screen.findByRole("menuitem", { name: "Remove PullCrew" }));
 	const dialog = await screen.findByRole("dialog");
-	expect(dialog).toHaveTextContent("removes Orchestrator from your account");
+	expect(dialog).toHaveTextContent("removes PullCrew from your account");
 	await user.click(within(dialog).getByRole("button", { name: "Remove" }));
 	await waitFor(() => expect(mocks.removeRemoteHost).toHaveBeenCalledWith(dead, "https://cloud.example.test"));
 	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -209,8 +209,8 @@ it("keeps the dialog open with the reason when removing fails", async () => {
 	const user = userEvent.setup();
 	mocks.removeRemoteHost.mockRejectedValueOnce(new Error("Orchestrator Cloud host sync failed (503)."));
 	renderHosts([dead]);
-	await user.click(screen.getByRole("button", { name: "Actions for Orchestrator" }));
-	await user.click(await screen.findByRole("menuitem", { name: "Remove Orchestrator" }));
+	await user.click(screen.getByRole("button", { name: "Actions for PullCrew" }));
+	await user.click(await screen.findByRole("menuitem", { name: "Remove PullCrew" }));
 	const dialog = await screen.findByRole("dialog");
 	await user.click(within(dialog).getByRole("button", { name: "Remove" }));
 	expect(await within(dialog).findByText("Orchestrator Cloud host sync failed (503).")).toBeVisible();
@@ -220,8 +220,8 @@ it("says a removal only forgets the host here when this desktop does not sync wi
 	mocks.cloudBaseUrl = "";
 	const user = userEvent.setup();
 	renderHosts([dead]);
-	await user.click(screen.getByRole("button", { name: "Actions for Orchestrator" }));
-	await user.click(await screen.findByRole("menuitem", { name: "Remove Orchestrator" }));
+	await user.click(screen.getByRole("button", { name: "Actions for PullCrew" }));
+	await user.click(await screen.findByRole("menuitem", { name: "Remove PullCrew" }));
 	expect(await screen.findByRole("dialog")).toHaveTextContent("This forgets the connection on this computer.");
 });
 
@@ -229,7 +229,7 @@ it("opens Remote hosts settings from the row menu", async () => {
 	const openGlobalSettings = vi.spyOn(useUiStore.getState(), "openGlobalSettings").mockImplementation(() => undefined);
 	const user = userEvent.setup();
 	renderHosts([dead]);
-	await user.click(screen.getByRole("button", { name: "Actions for Orchestrator" }));
+	await user.click(screen.getByRole("button", { name: "Actions for PullCrew" }));
 	await user.click(await screen.findByRole("menuitem", { name: "Remote hosts" }));
 	expect(openGlobalSettings).toHaveBeenCalledWith("remoteHosts", { preserveProject: true });
 	openGlobalSettings.mockRestore();
@@ -237,13 +237,13 @@ it("opens Remote hosts settings from the row menu", async () => {
 
 it("offers no row menu while a host is connecting", () => {
 	renderHosts([{ ...dead, status: "connecting", unreachable: undefined }]);
-	expect(screen.queryByRole("button", { name: "Actions for Orchestrator" })).toBeNull();
+	expect(screen.queryByRole("button", { name: "Actions for PullCrew" })).toBeNull();
 });
 
 it("says a removal only forgets a host saved before host IDs here, even with an account", async () => {
 	const user = userEvent.setup();
 	renderHosts([{ ...dead, hostId: "" }]);
-	await user.click(screen.getByRole("button", { name: "Actions for Orchestrator" }));
-	await user.click(await screen.findByRole("menuitem", { name: "Remove Orchestrator" }));
+	await user.click(screen.getByRole("button", { name: "Actions for PullCrew" }));
+	await user.click(await screen.findByRole("menuitem", { name: "Remove PullCrew" }));
 	expect(await screen.findByRole("dialog")).toHaveTextContent("This forgets the connection on this computer.");
 });

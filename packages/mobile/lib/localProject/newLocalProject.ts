@@ -125,8 +125,8 @@ export function filterDirectories(entries: readonly DirectoryEntry[], filter: st
 	return matched.sort((a, b) => Number(b.gitRepo) - Number(a.gitRepo) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 }
 
-export const UNSUPPORTED_MACHINE = "Update Orchestrator on this machine to add projects from your phone.";
-export const UNSUPPORTED_NEW_PROJECT = "Update Orchestrator on this machine to create new projects from your phone.";
+export const UNSUPPORTED_MACHINE = "Update PullCrew on this machine to add projects from your phone.";
+export const UNSUPPORTED_NEW_PROJECT = "Update PullCrew on this machine to create new projects from your phone.";
 
 /**
  * A machine from before new projects could be created rejects the request's
@@ -150,7 +150,7 @@ export function localProjectErrorMessage(error: unknown): string {
 	if (error instanceof ApiError) {
 		switch (error.code) {
 			case "FS_NOT_FOUND": return "That folder no longer exists on the machine.";
-			case "FS_FORBIDDEN": return "Orchestrator isn't allowed to read that folder.";
+			case "FS_FORBIDDEN": return "PullCrew isn't allowed to read that folder.";
 			case "PATH_ALREADY_REGISTERED": return "This folder is already a project.";
 			case "CLONE_DESTINATION_EXISTS": return "A folder with this repository's name already exists there. Choose another destination.";
 			case "PATH_EXISTS": return "A folder with this name already exists there. Choose another name or location.";

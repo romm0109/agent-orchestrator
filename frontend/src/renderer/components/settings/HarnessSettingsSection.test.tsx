@@ -140,8 +140,8 @@ const plans = {
 		},
 		{
 			agentId: "codewhale", available: false, automatic: false, method: "manual",
-			reason: "AO does not automatically install Codewhale.", documentationUrl: "https://github.com/Hmbown/Codewhale",
-			methods: [{ id: "manual", label: "Manual", available: false, recommended: true, reason: "AO does not automatically install Codewhale.", reinstallAvailable: false }],
+			reason: "PullCrew does not automatically install Codewhale.", documentationUrl: "https://github.com/Hmbown/Codewhale",
+			methods: [{ id: "manual", label: "Manual", available: false, recommended: true, reason: "PullCrew does not automatically install Codewhale.", reinstallAvailable: false }],
 		},
 	],
 };
@@ -407,7 +407,7 @@ describe("HarnessSettingsSection", () => {
 		renderSection();
 		const page = await findAgentRow("gemini");
 		await user.click(await within(page).findByRole("button", { name: "Login" }));
-		expect(await within(page).findByText("AO also gives this key to OpenCode, Pi, which read GEMINI_API_KEY.")).toBeVisible();
+		expect(await within(page).findByText("PullCrew also gives this key to OpenCode, Pi, which read GEMINI_API_KEY.")).toBeVisible();
 		expect(keyLoads).toBe(1);
 
 		await user.type(within(page).getByLabelText("API key"), "sk-gemini");
@@ -438,7 +438,7 @@ describe("HarnessSettingsSection", () => {
 		const user = userEvent.setup();
 		renderSection();
 		const page = await findAgentRow("codex");
-		expect(await within(page).findByText("Saved, ending abcd · Also set outside AO")).toBeVisible();
+		expect(await within(page).findByText("Saved, ending abcd · Also set outside PullCrew")).toBeVisible();
 		await user.click(within(page).getByRole("button", { name: "Remove" }));
 		await user.click(within(page).getByRole("button", { name: "Confirm remove" }));
 		expect(remove).toHaveBeenCalledWith("/api/v1/agents/provider-keys/{name}", { params: { path: { name: "OPENAI_API_KEY" } } });
@@ -998,7 +998,7 @@ describe("HarnessSettingsSection", () => {
 		await waitFor(() => expect(window.ao!.clipboard.writeText).toHaveBeenCalled());
 		const report = vi.mocked(window.ao!.clipboard.writeText).mock.calls.at(-1)![0];
 		expect(report).toContain("Source: keychain");
-		expect(report).toContain("Checks use Orchestrator's process environment on the selected host.");
+		expect(report).toContain("Checks use PullCrew's process environment on the selected host.");
 		expect(within(page).queryByText(/An inconclusive check does not mean you are signed out/)).toBeNull();
 		expect(report).toContain("Auth check: provider_validation (token_renewal_pending)");
 		expect(report).not.toContain("Next step:");
@@ -3248,7 +3248,7 @@ describe("HarnessSettingsSection", () => {
 		vi.mocked(apiClient.GET).mockImplementation(async (path) => {
 			if (path === "/api/v1/agents/readiness") return { data: catalog } as never;
 			if (path === "/api/v1/agents/installers") return { data: plans } as never;
-			if (path === "/api/v1/agents/install-jobs") return { data: { jobs: [{ target: "codex", status: "interrupted", method: "npm", error: "AO restarted", output: "partial output", expectedDestination: "/Users/test/.npm/bin/codex" }] } } as never;
+			if (path === "/api/v1/agents/install-jobs") return { data: { jobs: [{ target: "codex", status: "interrupted", method: "npm", error: "PullCrew restarted", output: "partial output", expectedDestination: "/Users/test/.npm/bin/codex" }] } } as never;
 			return { data: undefined } as never;
 		});
 		vi.mocked(apiClient.POST).mockImplementation(async (path) => {
@@ -3269,7 +3269,7 @@ describe("HarnessSettingsSection", () => {
 		vi.mocked(apiClient.GET).mockImplementation(async (path) => {
 			if (path === "/api/v1/agents/readiness") return { data: { agents: [agentReadiness("codex", "Codex", { authentication: "unauthorized" })] } } as never;
 			if (path === "/api/v1/agents/installers") return { data: plans } as never;
-			if (path === "/api/v1/agents/install-jobs") return { data: { jobs: [{ target: "codex", status: "interrupted", method: "npm", error: "AO restarted", startedAt: "2026-09-19T00:00:00Z" }] } } as never;
+			if (path === "/api/v1/agents/install-jobs") return { data: { jobs: [{ target: "codex", status: "interrupted", method: "npm", error: "PullCrew restarted", startedAt: "2026-09-19T00:00:00Z" }] } } as never;
 			return { data: undefined } as never;
 		});
 		vi.mocked(apiClient.POST).mockImplementation(async (path) => {
@@ -3330,7 +3330,7 @@ describe("HarnessSettingsSection", () => {
 		const copied = vi.mocked(window.ao!.clipboard.writeText).mock.calls.at(-1)![0] as string;
 		// The machine the install died on is part of the report.
 		expect(copied).toContain("permission denied");
-		expect(copied).toContain("Memory: Orchestrator 2.0 GB · available 4.0 GB of 32.0 GB");
+		expect(copied).toContain("Memory: PullCrew 2.0 GB · available 4.0 GB of 32.0 GB");
 		expect(copied).toContain("CPU: 30% of 8 cores · load 1.25");
 		expect(copied).toContain("Live sessions: 1 · 612 MB");
 		// The button confirms the copy, then goes back to its own label.

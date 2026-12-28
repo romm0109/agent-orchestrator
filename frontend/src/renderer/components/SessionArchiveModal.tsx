@@ -566,7 +566,7 @@ export function SessionArchiveModal({
 							<EmptyState
 								className="flex-1 justify-center px-[var(--size-command-pad-x)] pb-empty-offset-y"
 								description={scope ? undefined : t("archiveModal.emptyDescription")}
-								scene="archive"
+								drawing
 								title={t(scope === "workers" ? "worker.emptyArchive" : scope === "all" ? "archive.emptyAll" : "archiveModal.empty")}
 							/>
 						) : shown.length === 0 ? (

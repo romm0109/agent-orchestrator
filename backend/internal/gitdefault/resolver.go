@@ -428,7 +428,7 @@ func (r *Resolver) resolveAOInitialized(ctx context.Context, repo string) (Resol
 		branch, ok = r.legacyAOInitializedBranch(ctx, repo)
 		if !ok {
 			return Resolution{}, unresolvedf(
-				"repository %q has no remote or Orchestrator-recorded default", repo,
+				"repository %q has no remote or PullCrew-recorded default", repo,
 			)
 		}
 		if _, err := r.run(ctx, r.binary, "-C", repo, "config", "--local", ManagedDefaultConfigKey, branch); err != nil {
@@ -474,7 +474,7 @@ func (r *Resolver) legacyAOInitializedBranch(ctx context.Context, repo string) (
 		email := strings.TrimSpace(fields[1])
 		subject := strings.TrimSpace(fields[2])
 		if subject == legacyWorkspaceCommitSubject ||
-			(subject == legacyInitialCommitSubject && name == "Agent Orchestrator" && email == "ao@example.com") {
+			(subject == legacyInitialCommitSubject && (name == "PullCrew" || name == "Agent Orchestrator") && email == "ao@example.com") {
 			return legacyDefaultBranch, true
 		}
 	}

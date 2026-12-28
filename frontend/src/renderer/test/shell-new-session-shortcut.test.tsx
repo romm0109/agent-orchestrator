@@ -1360,7 +1360,7 @@ describe("shell quit confirm subscription", () => {
 		act(() => listener({ keepsRunning: true }));
 		fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
 		expect(shellMocks.resolveQuitConfirm).toHaveBeenLastCalledWith(false);
-		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Quit Orchestrator?" })).not.toBeInTheDocument());
+		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Quit PullCrew?" })).not.toBeInTheDocument());
 
 		act(() => listener({ keepsRunning: true }));
 		fireEvent.click(await screen.findByRole("button", { name: "Quit" }));
@@ -1376,14 +1376,14 @@ describe("shell quit confirm subscription", () => {
 		if (!listener) throw new Error("quit confirm listener was not registered");
 		act(() => listener({ keepsRunning: true }));
 		expect(
-			await screen.findByText("Orchestrator will keep running in the background. You can reopen it from the menu bar."),
+			await screen.findByText("PullCrew will keep running in the background. You can reopen it from the menu bar."),
 		).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Quit" }));
 		expect(shellMocks.resolveQuitConfirm).toHaveBeenCalledExactlyOnceWith(true);
-		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Quit Orchestrator?" })).not.toBeInTheDocument());
+		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Quit PullCrew?" })).not.toBeInTheDocument());
 
 		act(() => listener({ keepsRunning: false }));
-		expect(await screen.findByText("Are you sure you want to quit Orchestrator?")).toBeInTheDocument();
+		expect(await screen.findByText("Are you sure you want to quit PullCrew?")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 		expect(shellMocks.resolveQuitConfirm).toHaveBeenLastCalledWith(false);
 	});

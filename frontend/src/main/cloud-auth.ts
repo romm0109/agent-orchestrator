@@ -71,7 +71,7 @@ function isLoopbackRedirect(redirectUri: string): boolean {
 // Routing through that page (rather than setting ao-app:// as the WorkOS
 // redirect_uri directly) matters for two reasons: the browser lands on a real
 // HTTPS page instead of hanging forever on an unloadable custom-scheme navigation
-// (no stuck "loading" tab), and the OS "open Agent Orchestrator?" prompt is
+// (no stuck "loading" tab), and the OS "open PullCrew?" prompt is
 // attributed to our own domain instead of the opaque WorkOS AuthKit subdomain.
 //
 // A build signing in with the production AuthKit client returns through the
@@ -1061,7 +1061,7 @@ export function signInFailureReason(error: unknown): CloudSignInFailureReason {
 function signInFailureDetail(error: unknown): string {
   switch (signInFailureReason(error)) {
     case "store_unreadable":
-      return "Orchestrator could not read its saved sign-in just now. Nothing was changed. Try again in a moment.";
+      return "PullCrew could not read its saved sign-in just now. Nothing was changed. Try again in a moment.";
     case "cancelled":
       return "The WorkOS sign-in was cancelled. You can try again whenever you are ready.";
     case "expired":
@@ -1069,9 +1069,9 @@ function signInFailureDetail(error: unknown): string {
     case "unverified":
       return "The WorkOS response could not be verified. Start sign-in again to continue.";
     case "network":
-      return "Orchestrator could not reach WorkOS. Check your connection and try again.";
+      return "PullCrew could not reach WorkOS. Check your connection and try again.";
     default:
-      return "Orchestrator could not complete WorkOS sign-in. Please try again.";
+      return "PullCrew could not complete WorkOS sign-in. Please try again.";
   }
 }
 
@@ -1259,7 +1259,7 @@ export function installCloudIPC(
         title: "WorkOS not configured",
         message: "WorkOS sign-in is not configured.",
         detail:
-          "Set VITE_WORKOS_CLIENT_ID and restart Orchestrator to enable sign-in.",
+          "Set VITE_WORKOS_CLIENT_ID and restart PullCrew to enable sign-in.",
       });
       return;
     }

@@ -2349,7 +2349,7 @@ type SetReviewActivityResponse struct {
 
 // OrchestratorIDParam is the {id} path parameter for orchestrator routes.
 type OrchestratorIDParam struct {
-	ID string `path:"id" description:"Orchestrator session identifier, e.g. project-orchestrator."`
+	ID string `path:"id" description:"PullCrew session identifier, e.g. project-orchestrator."`
 }
 
 // ReviewSessionIDParam is the {reviewSessionID} path parameter for reviewer-owned routes.

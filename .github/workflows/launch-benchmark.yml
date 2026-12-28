@@ -159,7 +159,7 @@ jobs:
                 tar -xzf "$src/app.tgz" -C "unpack-$side"
                 dest="/Applications/AO Bench $side.app"
                 sudo rm -rf "$dest"
-                sudo mv "unpack-$side/Agent Orchestrator.app" "$dest"
+                sudo mv "unpack-$side/PullCrew.app" "$dest"
                 sudo chown -R "$(id -un)" "$dest"
                 echo "$side=$dest/Contents/MacOS/agent-orchestrator" >> "$GITHUB_OUTPUT"
                 ;;

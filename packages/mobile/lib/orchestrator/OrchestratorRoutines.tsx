@@ -15,7 +15,7 @@ import type { OrchestratorBackend } from "./backend";
 /** What went wrong with a routine's last run, in the desktop's words; a run that went well says nothing. */
 const WENT_WRONG: Record<string, string> = {
 	failed: "Couldn't run; trying again",
-	missed: "Missed: Orchestrator wasn't running in time",
+	missed: "Missed: PullCrew wasn't running in time",
 };
 
 /** An orchestrator's routines, once it has any: what each does and when, and a switch that pauses it. */

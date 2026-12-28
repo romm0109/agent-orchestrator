@@ -422,6 +422,23 @@ func (m *Provider) PostComment(ctx context.Context, request ports.SCMCommentRequ
 	return commenter.PostComment(ctx, request)
 }
 
+// PublishReview delegates to the sub-provider matching request.PR.Repo.Provider
+// when that provider can post reviews.
+func (m *Provider) PublishReview(ctx context.Context, request ports.SCMReviewPublishRequest) (ports.SCMReviewPublishResult, error) {
+	if m == nil {
+		return ports.SCMReviewPublishResult{}, errors.Errorf("%w: review provider is unavailable", ports.ErrSCMUnsupported)
+	}
+	p, err := m.resolve(request.PR.Repo.Provider)
+	if err != nil {
+		return ports.SCMReviewPublishResult{}, err
+	}
+	publisher, ok := p.(ports.SCMReviewPublisher)
+	if !ok {
+		return ports.SCMReviewPublishResult{}, errors.Errorf("%w: reviews for provider %q", ports.ErrSCMUnsupported, request.PR.Repo.Provider)
+	}
+	return publisher.PublishReview(ctx, request)
+}
+
 // attachmentStore returns the sub-provider for name when it stores comment
 // attachments.
 func (m *Provider) attachmentStore(name string) (ports.SCMAttachmentStore, error) {
