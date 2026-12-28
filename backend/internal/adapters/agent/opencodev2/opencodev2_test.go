@@ -60,7 +60,7 @@ func TestLaunchAndRestoreV2ArgumentsAndOverlay(t *testing.T) {
 				}
 				t.Setenv("OPENCODE_CONFIG", custom)
 				t.Setenv("OPENCODE_CONFIG_CONTENT", `{"providers":{"local":{"name":"mine"}},"permissions":[{"action":"shell","resource":"git push *","effect":"deny"}],"agents":{"user-agent":{"system":"user instructions"},"ao-sess-1":{"description":"preserve me","system":"old"}}}`)
-				cfg := ports.LaunchConfig{Config: ports.AgentConfig{Model: " provider/model "}, SessionID: "sess/1", SystemPrompt: "AO rules", Permissions: tc.mode, Prompt: "--help\n'quoted' $HOME"}
+				cfg := ports.LaunchConfig{Config: ports.AgentConfig{Model: " provider/model ", Effort: "high"}, SessionID: "sess/1", SystemPrompt: "AO rules", Permissions: tc.mode, Prompt: "--help\n'quoted' $HOME"}
 				var cmd []string
 				var err error
 				if restore {
@@ -104,7 +104,7 @@ func TestLaunchAndRestoreV2ArgumentsAndOverlay(t *testing.T) {
 					t.Fatal(err)
 				}
 				agent := config.Agents["ao-sess-1"]
-				if config.DefaultAgent != "ao-sess-1" || agent.System != "AO rules" || agent.Model != "provider/model" || agent.Mode != "primary" || agent.Description != "preserve me" {
+				if config.DefaultAgent != "ao-sess-1" || agent.System != "AO rules" || agent.Model != "provider/model#high" || agent.Mode != "primary" || agent.Description != "preserve me" {
 					t.Fatalf("AO config = %+v", config)
 				}
 				var gotPerm, wantPerm any

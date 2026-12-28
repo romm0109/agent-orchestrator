@@ -4,6 +4,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { agentReadiness } from "../test/agent-readiness-fixtures";
+import { apiClient } from "../lib/api-client";
 import { useUiStore } from "../stores/ui-store";
 import { ReviewerSelect } from "./ReviewerSelect";
 import { ReviewerPicker } from "./ReviewerPicker";
@@ -39,6 +40,19 @@ describe("ReviewerPicker", () => {
 		await userEvent.click(screen.getByRole("menuitem", { name: /^Effort/ }));
 		await userEvent.click(screen.getByRole("menuitemradio", { name: "Low" }));
 		expect(onConfigChange).toHaveBeenCalledWith({ model: "gemini-4-neon-low" });
+	});
+
+	it("offers the levels of an OpenCode 2 model that is not the agent's current one", async () => {
+		const probe = vi.spyOn(apiClient, "GET").mockResolvedValue({ data: { efforts: ["low", "high"] } } as never);
+		const onConfigChange = renderPicker("opencode-v2", [
+			{ id: "local/glm", label: "GLM", isDefault: true, efforts: ["low"] },
+			{ id: "local/qwen", label: "Qwen" },
+		], { model: "local/qwen" });
+		await userEvent.click(screen.getByRole("button", { name: /^Reviewer:/ }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: /^Effort/ }));
+		await userEvent.click(screen.getByRole("menuitemradio", { name: "High" }));
+		expect(onConfigChange).toHaveBeenCalledWith({ model: "local/qwen", effort: "high" });
+		probe.mockRestore();
 	});
 
 	it("keeps every Cursor variant in the flat model list", async () => {
