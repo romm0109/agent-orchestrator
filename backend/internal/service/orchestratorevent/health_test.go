@@ -264,10 +264,10 @@ func TestLoggedSilentStopRidesAlongOncePerTurn(t *testing.T) {
 	f.turn(worker, f.now, f.now.Add(5*time.Minute))
 	h := f.healthLoop(domain.OrchestratorModeV2)
 
-	f.now = f.now.Add(14 * time.Minute)
+	f.now = f.now.Add(9 * time.Minute)
 	f.tick(h)
 	if got := f.silentReports(worker); len(got) != 0 {
-		t.Fatalf("reported before 10 minutes: %+v", got)
+		t.Fatalf("reported before 5 minutes: %+v", got)
 	}
 	f.now = f.now.Add(2 * time.Minute)
 	f.tick(h)
@@ -283,7 +283,7 @@ func TestLoggedSilentStopRidesAlongOncePerTurn(t *testing.T) {
 	f.report(asker, domain.ReportNeedsInput, "which region?")
 	f.afterGather()
 	if len(f.delivery.sent) != 1 || !strings.Contains(f.delivery.sent[0].message, "[silent] ") ||
-		!strings.Contains(f.delivery.sent[0].message, "Stopped mid-task without reporting; its turn ended 11m ago.") {
+		!strings.Contains(f.delivery.sent[0].message, "Stopped mid-task without reporting; its turn ended 6m ago.") {
 		t.Fatalf("submissions = %+v", f.delivery.sent)
 	}
 }
@@ -297,7 +297,7 @@ func TestSilentStopSkipsExpectedQuiet(t *testing.T) {
 			f.report(worker, domain.ReportWaiting, "CI running")
 		},
 		"user wrote to it recently": func(f *flow, worker domain.SessionID) {
-			if _, err := f.store.RecordSessionLatestUserPrompt(f.ctx, worker, "try again", f.now.Add(10*time.Minute)); err != nil {
+			if _, err := f.store.RecordSessionLatestUserPrompt(f.ctx, worker, "try again", f.now.Add(12*time.Minute)); err != nil {
 				f.t.Fatal(err)
 			}
 		},

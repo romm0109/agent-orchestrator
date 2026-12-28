@@ -2392,7 +2392,7 @@
 	"settings.orchestrator.nameTooLong": "名前は {{max}} 文字以内にしてください。",
 	"settings.orchestrator.workers": "ワーカー",
 	"settings.orchestrator.silentWorkers": "ワーカーが沈黙したら起動",
-	"settings.orchestrator.silentWorkersDescription": "起動したワーカーが報告せずに 10 分間止まると、オーケストレーターが起動して確認します。オフの場合は、次に起動したときに知ります。",
+	"settings.orchestrator.silentWorkersDescription": "起動したワーカーが報告せずに 5 分間止まると、オーケストレーターが起動して確認します。オフの場合は、次に起動したときに知ります。",
 	"settings.orchestrator.chat": "チャット",
 	"settings.orchestrator.summary": "バックグラウンドの更新を表示",
 	"settings.orchestrator.summaryDescription": "ワーカーの完了など、あなたなしで処理したことがチャットに表示されます。質問と依頼した結果は常に表示されます。",

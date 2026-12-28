@@ -281,7 +281,7 @@ func TestWaitingPastItsDurationIsFlaggedOnce(t *testing.T) {
 	}
 }
 
-// A short wait runs on its own clock, not after the ten-minute silent-stop grace.
+// A short wait runs on its own clock, not after the five-minute silent-stop grace.
 func TestShortWaitIsFlaggedBeforeTheSilentGrace(t *testing.T) {
 	f := newFlow(t)
 	worker := f.session(domain.KindWorker)
