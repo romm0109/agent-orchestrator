@@ -1,6 +1,6 @@
 /**
  * The orchestrator chat draws a spawned worker as a row in a spawn tree under its
- * turn until it answers, and worker traffic as rows. These pin what a reader keeps when it does:
+ * turn until it answers, and what workers send as messages. These pin what a reader keeps when it does:
  * a quiet reply still copies and rolls back, a reply that asks something stays a
  * full reply, and a turn with no reply still shows its work.
  */
@@ -14,7 +14,7 @@ import { ChatWorkspace } from "./ChatWorkspace";
 import { daemonTurnIds } from "./background-turns";
 import { botChatItems } from "../../lib/bot-chat";
 import { ChatLinkProvider, useChatLinkWorkspaces } from "./ChatMarkdown";
-import { BotEraLook, BubbleReplies, ChatBotIdentity, formatMessageTimestamp, formatTime } from "./ChatTimelineItems";
+import { BotEraLook, BubbleReplies, ChatBotIdentity } from "./ChatTimelineItems";
 import type { SubagentPanelHost } from "./SubagentPanel";
 import { usePlainReferences } from "./WorkerUpdates";
 import { workspaceQueryKey } from "../../hooks/useWorkspaceQuery";
@@ -467,28 +467,21 @@ describe("orchestrator worker updates", () => {
 		expect(line?.querySelector('[data-testid="lattice-loader"]') !== null).toBe(spinning);
 	});
 
-	it("draws a report batch as one line that opens to its rows, and the orchestrator's answer as a normal reply", async () => {
+	it("draws each report of a batch as its own message, and the answer as a normal reply", () => {
 		renderOrchestrator([
-			report("t1", 1, "[done] [Check regressions](ao://sessions/proj/proj-288)\nOne strong candidate: #7043\nScreened 58 PRs."),
+			report("t1", 1, "[done] [Check regressions](ao://sessions/proj/proj-288)\nOne strong candidate: #7043\n\n[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."),
 			command("t1", 1, "gh pr merge 7054"),
 			reply("t1", 2, "Merged [#7054](https://github.com/o/r/pull/7054). Close #7043 too?"),
 		]);
 
-		const line = screen.getByRole("button", { name: "1 Agent Report" });
-		expect(line).toHaveAttribute("aria-expanded", "false");
-		expect(screen.queryByTestId("worker-update")).not.toBeInTheDocument();
-		await userEvent.click(line);
-		const row = screen.getByTestId("worker-update");
-		expect(row).toHaveTextContent("Check regressions");
-		expect(row).toHaveTextContent("One strong candidate: #7043");
-		// The line has no date of its own, so a row from before today shows its date.
-		expect(within(row).getByText(formatMessageTimestamp(at(1)))).toBeInTheDocument();
+		expect(screen.getAllByTestId("worker-message").map((message) => message.textContent)).toEqual([
+			expect.stringContaining("Check regressions"), expect.stringContaining("Menus"),
+		]);
 		expect(screen.queryByText(/Reports since your previous turn/)).not.toBeInTheDocument();
-
-		expect(screen.queryByTestId("orchestrator-reply")).not.toBeInTheDocument();
 		expect(screen.getByRole("button", { name: /^Worked for/ })).toBeInTheDocument();
 		expect(screen.getByText("#7054").closest("[data-chat-message-role]")).toHaveAttribute("data-chat-message-role", "assistant");
 	});
+
 
 	it("opens a subagent's report in an ordinary chat", async () => {
 		renderOrchestrator([
@@ -523,26 +516,25 @@ describe("orchestrator worker updates", () => {
 			reply("t1", 2, "Should I free some disk?"),
 		], vi.fn(), workspaces);
 
-		const row = screen.getByTestId("worker-update");
+		const row = screen.getByTestId("worker-message");
 		expect(row).toHaveTextContent("PR 5051 rebase");
 		expect(row).toHaveTextContent("Rebased #5051");
 		expect(row).not.toHaveTextContent("[from");
 		expect(within(row).getByRole("link", { name: "PR 5051 rebase" })).toHaveAttribute("href", "ao://sessions/proj/proj-187");
 	});
 
-	it("folds AO's task-naming prompt into a row that names the task it produced", async () => {
+	it("folds AO's task-naming prompt into a row that names the task it produced", () => {
 		renderOrchestrator([
 			automation("t1", 1, "AO TASK TITLE UPDATE\nChoose a concise task title from the brief and run:\nao session rename proj-150 \"<title>\""),
 			command("t1", 1, 'ao session rename proj-150 "Chat Link Browser"'),
 			reply("t1", 2, "Renamed the worker task to **Chat Link Browser**."),
 		]);
 
-		await userEvent.click(screen.getByRole("button", { name: /^1 background update/ }));
-		expect(screen.getByTestId("background-turn")).toHaveTextContent("New task named Chat Link Browser");
+		expect(screen.getByText(/New task named/)).toHaveTextContent("New task named Chat Link Browser");
 		expect(screen.queryByText(/AO TASK TITLE UPDATE/)).not.toBeInTheDocument();
 	});
 
-	it("draws only the reports sent with a human message that still need the user", async () => {
+	it("draws the reports sent with a human message under it", () => {
 		const envelope = [
 			"Reports since your previous turn:", "",
 			"[needs_input] [iOS pages](ao://sessions/proj/proj-286)", "Tunnel or loopback?", "",
@@ -555,15 +547,13 @@ describe("orchestrator worker updates", () => {
 		renderOrchestrator([human, reply("t1", 2, "Both moved.")]);
 
 		expect(screen.getByText("How is it going?")).toBeInTheDocument();
-		const line = screen.getByTestId("worker-reports");
-		expect(line).toHaveTextContent("1 needs you");
-		await userEvent.click(within(line).getByRole("button"));
-		expect(screen.getAllByTestId("worker-update")).toHaveLength(1);
-		expect(screen.getByText("iOS pages")).toBeInTheDocument();
-		expect(screen.queryByText(/Menus/)).not.toBeInTheDocument();
+		expect(screen.getAllByTestId("worker-message")).toHaveLength(2);
+		expect(screen.getByText("needs you")).toBeInTheDocument();
+		expect(screen.queryByText(/ao-worker-reports/)).not.toBeInTheDocument();
 	});
 
-	it("keeps reports a worker's steer carried under that steer after the turn settles", async () => {
+
+	it("keeps reports a worker's steer carried under that steer after the turn settles", () => {
 		const prompt: ConversationMessage = {
 			kind: "message", id: "run-human", turnId: "run", sequence: 10, revision: 0, role: "user", origin: "human",
 			streaming: false, createdAt: at(1), text: "How are the workers doing?",
@@ -593,11 +583,10 @@ describe("orchestrator worker updates", () => {
 			</QueryClientProvider>,
 		);
 
-		await userEvent.click(screen.getByRole("button", { name: /^1 Agent Report/ }));
 		expect(screen.getByText("iOS pages")).toBeInTheDocument();
 	});
 
-	it("draws a report the user's steer carried while that worker still needs them", () => {
+	it("draws a report the user's steer carried", () => {
 		const prompt: ConversationMessage = {
 			kind: "message", id: "run-human", turnId: "run", sequence: 10, revision: 0, role: "user", origin: "human",
 			streaming: false, createdAt: at(1), text: "How are the workers doing?",
@@ -614,26 +603,16 @@ describe("orchestrator worker updates", () => {
 			batchedDeliveries: [{ turnId: "t-report", deliveredWithTurnId: "run", steerActivityId: "steer-1" }],
 		});
 
-		expect(screen.getByTestId("worker-reports")).toHaveTextContent("1 needs you");
+		expect(screen.getByTestId("worker-message")).toHaveTextContent("needs you");
 	});
 
-	it("draws one logo per sender on the reports line", () => {
-		const entries = [1, 2, 3, 4].map((n) => `[done] [Menus](ao://sessions/proj/proj-285)\nStep ${n}.`).join("\n\n");
-		renderOrchestrator([report("t1", 1, entries), reply("t1", 2, "Which one first?")]);
-		const line = screen.getByRole("button", { name: /^4 Agent Reports/ });
-		expect(line.querySelectorAll("[data-report-logo]")).toHaveLength(1);
-		expect(line).not.toHaveTextContent("...");
-	});
-
-	it("still shows the work of a turn that answered with tools only", async () => {
+	it("still shows the work of a turn that answered with tools only", () => {
 		renderOrchestrator([
 			report("t1", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render above the browser"),
 			command("t1", 1, "gh pr merge 7054"),
 		]);
 
-		await userEvent.click(screen.getByRole("button", { name: /^1 background update/ }));
-		await userEvent.click(within(screen.getByTestId("background-turn")).getAllByRole("button")[0]!);
-		expect(screen.getByTestId("worker-update")).toHaveTextContent("Menus");
+		expect(screen.getByTestId("worker-message")).toHaveTextContent("Menus");
 		expect(screen.queryByTestId("orchestrator-reply")).not.toBeInTheDocument();
 		expect(screen.getByRole("button", { name: /^Worked for/ })).toBeInTheDocument();
 	});
@@ -670,43 +649,29 @@ function renderSnapshot(value: ConversationSnapshot) {
 	);
 }
 
-describe("background turns in the orchestrator chat", () => {
-	it("folds worker turns the orchestrator handled on its own into one line per run, around the user's turns", async () => {
+describe("worker turns in the orchestrator chat", () => {
+	it("shows each worker message on one line that opens, with the orchestrator's answer under it as a normal reply", async () => {
 		renderOrchestrator([
-			report("t1", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render above the browser."),
-			reply("t1", 2, "Noted."),
+			report("t1", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render.\nThey open above the browser."),
+			reply("t1", 2, "Menus are done."),
 			automation("t2", 3, "[from proj-187] Rebased #5051 cleanly."),
 			reply("t2", 4, "Merged the rebased #5051 after CI went green."),
 			human("t3", 5, "How is the browser work going?"),
-			reply("t3", 6, "Menus are done and #5051 is merged."),
-			report("t4", 7, "[done] [iOS pages](ao://sessions/proj/proj-286)\nPages load over the tunnel."),
-			reply("t4", 8, "Noted."),
+			reply("t3", 6, "Both are in."),
 		]);
 
-		expect(screen.getByText("How is the browser work going?")).toBeInTheDocument();
-		expect(screen.getByText("Menus are done and #5051 is merged.")).toBeInTheDocument();
-		expect(screen.queryByText("Noted.")).not.toBeInTheDocument();
-		const lines = screen.getAllByTestId("background-updates");
-		expect(lines).toHaveLength(2);
-		expect(lines[0]).toHaveTextContent(/^2 background updates · 1 done · /);
-		expect(lines[1]).toHaveTextContent(/^1 background update · 1 done · /);
-
-		await userEvent.click(within(lines[0]!).getByRole("button", { name: /^2 background updates/ }));
-		const rows = within(lines[0]!).getAllByTestId("background-turn");
-		expect(rows).toHaveLength(2);
-		expect(rows[0]).toHaveTextContent("Menus");
-		expect(rows[0]).toHaveTextContent("done");
-		expect(rows[0]).not.toHaveTextContent("Noted.");
-		expect(rows[1]).toHaveTextContent("Merged the rebased #5051 after CI went green");
-
-		await userEvent.click(within(rows[0]!).getAllByRole("button")[0]!);
-		expect(within(rows[0]!).getByText("Menus render above the browser.")).toBeInTheDocument();
-		expect(within(rows[0]!).getByText("Noted.")).toBeInTheDocument();
-		// The line's header carries the date, so worker update rows under it show only the time.
-		const update = within(rows[0]!).getByTestId("worker-update");
-		expect(within(update).getByText(formatTime(at(1)))).toBeInTheDocument();
-		expect(within(update).queryByText(formatMessageTimestamp(at(1)))).toBeNull();
+		const shown = ["Menus render.", "Menus are done.", "Rebased #5051 cleanly", "Merged the rebased #5051 after CI went green.", "How is the browser work going?", "Both are in."].map((text) => screen.getByText(text));
+		for (const [index, node] of shown.slice(1).entries()) {
+			expect(shown[index]!.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		}
+		expect(screen.queryByTestId("background-updates")).not.toBeInTheDocument();
+		const message = screen.getAllByTestId("worker-message")[0]!;
+		expect(message).toHaveTextContent(/Menusdone/);
+		expect(within(message).queryByText(/They open above the browser/)).not.toBeInTheDocument();
+		await userEvent.click(within(message).getByRole("button"));
+		expect(within(message).getByText(/They open above the browser/)).toBeInTheDocument();
 	});
+
 
 	// A worker's report often finishes the user's plan: the turn it opens shows the
 	// checklist ticked off, which is how the user sees the task is done.
@@ -724,60 +689,6 @@ describe("background turns in the orchestrator chat", () => {
 		expect(screen.queryByTestId("background-updates")).not.toBeInTheDocument();
 		expect(screen.getByText("Worker paperclip-42 is idle; close-out sent.")).toBeInTheDocument();
 		expect(screen.getByText("Strip the palette")).toBeInTheDocument();
-	});
-
-	it("folds a worker turn that only moves the plan along", () => {
-		const value = snapshot([
-			human("t1", 1, "Strip the fixed palette."),
-			reply("t1", 2, "Started paperclip-42 on it."),
-			report("t2", 3, "[done] [Palette](ao://sessions/proj/proj-42)\nPalette stripped."),
-			reply("t2", 4, "Noted."),
-		]);
-		value.turns[1]!.plan = { spansTurns: true, steps: [{ text: "Strip the palette", status: "completed", worked: true }, { text: "Update the docs", status: "pending" }] };
-		render(orchestratorView()(value));
-
-		expect(screen.getByTestId("background-updates")).toHaveTextContent(/^1 background update · 1 done · /);
-		expect(screen.queryByText("Noted.")).not.toBeInTheDocument();
-	});
-
-	it("still folds a worker turn whose plan copy only repeats finished steps", () => {
-		const value = snapshot([
-			human("t1", 1, "Strip the fixed palette."),
-			reply("t1", 2, "Done."),
-			report("t2", 3, "[done] [Palette](ao://sessions/proj/proj-42)\nPalette stripped."),
-			reply("t2", 4, "Noted."),
-		]);
-		value.turns[0]!.plan = { spansTurns: true, superseded: true, steps: [{ text: "Strip the palette", status: "completed", worked: true }] };
-		value.turns[1]!.plan = { spansTurns: true, steps: [{ text: "Strip the palette", status: "completed" }] };
-		render(orchestratorView()(value));
-
-		expect(screen.getByTestId("background-updates")).toHaveTextContent(/^1 background update · 1 done · /);
-		expect(screen.queryByText("Noted.")).not.toBeInTheDocument();
-	});
-
-	it("keeps a report that still needs the user in view, and folds it once that worker moves on", () => {
-		renderOrchestrator([
-			report("t1", 1, "[needs_input] [iOS pages](ao://sessions/proj/proj-286)\nTunnel or loopback?"),
-			reply("t1", 2, "Noted."),
-		]);
-		expect(screen.getByTestId("worker-reports")).toHaveTextContent("1 needs you");
-		expect(screen.queryByTestId("background-updates")).not.toBeInTheDocument();
-	});
-
-	it("keeps a background turn in view while a subagent it launched still works", () => {
-		renderOrchestrator([
-			report("t1", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render above the browser."),
-			{
-				kind: "activity", id: "t1-launch", turnId: "t1", sequence: 15, revision: 0, providerItemId: "tool-launch", activityKind: "reasoning", status: "completed", summary: "Audit pages",
-				detail: { providerToolName: "Agent", nestedAgent: true, input: { description: "Audit pages", prompt: "Audit.", subagent_type: "Explore" } } as ConversationActivity["detail"], createdAt: at(1),
-			},
-			{
-				kind: "activity", id: "t1-step", turnId: "t1", sequence: 16, revision: 0, providerItemId: "tool-step", activityKind: "command", status: "running", summary: "grep -rn menu src",
-				detail: { parentProviderItemId: "tool-launch", command: "grep -rn menu src" }, createdAt: at(1),
-			},
-			reply("t1", 2, "Noted."),
-		]);
-		expect(screen.queryByTestId("background-updates")).not.toBeInTheDocument();
 	});
 
 	// The orchestrator answers a report by spawning another worker. That worker's line
@@ -799,14 +710,13 @@ describe("background turns in the orchestrator chat", () => {
 		expect(screen.getByTestId("spawned-agent")).toHaveTextContent("Fix CI");
 	});
 
-	it("folds that turn once the worker it spawned reports", () => {
+	it("drops that row once the worker it spawned reports", () => {
 		renderOrchestrator([
 			...spawnedInBackground,
 			report("t2", 3, "[done] [Fix CI](ao://sessions/proj/proj-290)\nCI is green."),
 			reply("t2", 4, "Noted."),
 		]);
 		expect(screen.queryByTestId("spawned-agent")).not.toBeInTheDocument();
-		expect(screen.getByTestId("background-updates")).toHaveTextContent(/^2 background updates · 2 done · /);
 	});
 
 	// A worker that is killed, exits, never starts or is deleted sends no report, so nothing
@@ -828,8 +738,6 @@ describe("background turns in the orchestrator chat", () => {
 	] as const)("lets go of a worker that %s without reporting once a later turn starts", (_case, session) => {
 		renderOrchestrator([...spawnedInBackground, ...laterTurn], vi.fn(), fixCi(session));
 		expect(screen.queryByTestId("spawned-agent")).not.toBeInTheDocument();
-		// Its turn folds with the one after it.
-		expect(screen.getByTestId("background-updates")).toHaveTextContent(/^2 background updates · /);
 	});
 
 	it("puts the spawn of a worker that ended without reporting back into its turn's work", async () => {
@@ -873,107 +781,13 @@ describe("background turns in the orchestrator chat", () => {
 		expect(await screen.findByText("Terminated an agent")).toBeInTheDocument();
 	});
 
-	it("folds a needs-you report a newer update from the same worker overtook", () => {
-		renderOrchestrator([
-			report("t1", 1, "[needs_input] [iOS pages](ao://sessions/proj/proj-286)\nTunnel or loopback?"),
-			reply("t1", 2, "Noted."),
-			report("t2", 3, "[done] [iOS pages](ao://sessions/proj/proj-286)\nWent with the tunnel."),
-			reply("t2", 4, "Noted."),
-		]);
-		expect(screen.queryByTestId("worker-reports")).not.toBeInTheDocument();
-		expect(screen.getByTestId("background-updates")).toHaveTextContent(/^2 background updates · 1 done · /);
-	});
-
-	it("names where each worker got to on the line, and opens to one row per worker", async () => {
-		renderOrchestrator([
-			report("t1", 1, "[checkpoint] [iOS pages](ao://sessions/proj/proj-286)\nPages render."),
-			reply("t1", 2, "Noted."),
-			report("t2", 3, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."),
-			reply("t2", 4, "Noted."),
-			report("t3", 5, "[done] [iOS pages](ao://sessions/proj/proj-286)\nPages ship."),
-			reply("t3", 6, "Noted."),
-		]);
-		const line = screen.getByTestId("background-updates");
-		expect(line).toHaveTextContent(/^3 background updates · 2 done · /);
-
-		await userEvent.click(within(line).getByRole("button", { name: /^3 background updates/ }));
-		const rows = within(line).getAllByTestId(/^background-(turn|worker)$/);
-		expect(rows).toHaveLength(2);
-		expect(rows[0]).toHaveTextContent("Menus");
-		expect(rows[1]).toHaveAttribute("data-testid", "background-worker");
-		expect(rows[1]).toHaveTextContent(/iOS pagesdone · 2 updatesPages ship/);
-
-		await userEvent.click(within(rows[1]!).getByRole("button", { name: /iOS pages/ }));
-		expect(within(rows[1]!).getAllByTestId("background-turn")).toHaveLength(2);
-	});
-
-	it("folds account failures into the background line, with one notice for the newest", () => {
-		const base = snapshot([
-			report("t1", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."),
-			reply("t1", 2, "Noted."),
-			report("t2", 3, "[checkpoint] [iOS pages](ao://sessions/proj/proj-286)\nPages render."),
-			report("t3", 5, "[done] [Docs](ao://sessions/proj/proj-287)\nDocs build."),
-			reply("t3", 6, "Noted."),
-			report("t4", 7, "[checkpoint] [iOS pages](ao://sessions/proj/proj-286)\nPages ship."),
-		]);
-		renderSnapshot({
-			...base,
-			turns: base.turns.map((turn) => turn.id === "t2" || turn.id === "t4"
-				? { ...turn, state: "failed", errorMessage: "You've hit your usage limit.", usageLimit: { autoResume: false } }
-				: turn),
-		});
-
-		const lines = screen.getAllByTestId("background-updates");
-		expect(lines).toHaveLength(1);
-		expect(lines[0]).toHaveTextContent(/^4 background updates · 2 not handled · 2 done · /);
+	it("merges account failures in a row under one notice", () => {
+		const base = snapshot([1, 3].map((minute) => report(`t${minute}`, minute, `[checkpoint] [iOS pages](ao://sessions/proj/proj-286)\nStep ${minute}.`)));
+		renderSnapshot({ ...base, turns: base.turns.map((turn) => ({ ...turn, state: "failed", errorMessage: "You've hit your usage limit.", usageLimit: { autoResume: false } })) });
+		expect(screen.getByRole("button", { name: /^1 earlier update failed the same way/ })).toBeInTheDocument();
 		expect(screen.getAllByTestId("usage-limit-marker")).toHaveLength(1);
-		expect(screen.getAllByText("You've hit your usage limit.")).toHaveLength(1);
 	});
 
-	it("drops the account notice once a later background turn in the run went through", () => {
-		const base = snapshot([
-			report("t1", 1, "[done] [iOS pages](ao://sessions/proj/proj-286)\nPages render."),
-			report("t2", 3, "[done] [Docs](ao://sessions/proj/proj-287)\nDocs build."),
-			reply("t2", 4, "Noted."),
-		]);
-		renderSnapshot({
-			...base,
-			turns: base.turns.map((turn) => turn.id === "t1"
-				? { ...turn, state: "failed", errorMessage: "Signed out.", failureCode: "auth_required" }
-				: turn),
-		});
-
-		expect(screen.getByTestId("background-updates")).toHaveTextContent(/^2 background updates · 1 not handled · 1 done · /);
-		expect(screen.queryByText("Signed out.")).not.toBeInTheDocument();
-	});
-
-	it("folds an agent stopped between background turns into their line", () => {
-		const stopped: ConversationActivity = {
-			kind: "activity", id: "ao-action:session.terminated:proj-9", sequence: 25, revision: 0, activityKind: "ao_action",
-			status: "completed", summary: "Terminated an agent", createdAt: at(2),
-			detail: { action: "session.terminated", operationId: "proj-9", targetSessionId: "proj-9" },
-		};
-		renderOrchestrator([
-			report("t1", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."),
-			reply("t1", 2, "Noted."),
-			stopped,
-			report("t3", 3, "[done] [iOS pages](ao://sessions/proj/proj-286)\nPages ship."),
-			reply("t3", 4, "Noted."),
-		]);
-
-		const lines = screen.getAllByTestId("background-updates");
-		expect(lines).toHaveLength(1);
-		expect(lines[0]).toHaveTextContent(/^2 background updates · 2 done · 1 agent stopped · /);
-		expect(screen.queryByText("Terminated an agent")).not.toBeInTheDocument();
-	});
-
-	it("counts every worker a batch of reports came from on the line", () => {
-		renderOrchestrator([
-			report("t1", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render.\n\n[done] [Docs](ao://sessions/proj/proj-287)\nDocs build."),
-			reply("t1", 2, "Noted."),
-		]);
-		expect(screen.getByTestId("background-updates")).toHaveTextContent(/^2 background updates · 2 done · /);
-	});
 
 	it("keeps a background turn that asked the user something in view when it then failed on the account", () => {
 		const base = snapshot([
@@ -987,72 +801,6 @@ describe("background turns in the orchestrator chat", () => {
 			turns: base.turns.map((turn) => turn.id === "t1" ? { ...turn, state: "failed", errorMessage: "You've hit your usage limit.", usageLimit: { autoResume: false } } : turn),
 		});
 		expect(screen.getByText("Should I close #8906?")).toBeInTheDocument();
-	});
-
-	it("still says how many workers reported when the line only names agent notices", () => {
-		const stopped: ConversationActivity = {
-			kind: "activity", id: "ao-action:session.terminated:proj-9", sequence: 25, revision: 0, activityKind: "ao_action",
-			status: "completed", summary: "Terminated an agent", createdAt: at(2),
-			detail: { action: "session.terminated", operationId: "proj-9", targetSessionId: "proj-9" },
-		};
-		renderOrchestrator([
-			report("t1", 1, "[checkpoint] [Menus](ao://sessions/proj/proj-285)\nMenus render."),
-			reply("t1", 2, "Noted."),
-			stopped,
-			report("t3", 3, "[checkpoint] [iOS pages](ao://sessions/proj/proj-286)\nPages render."),
-			reply("t3", 4, "Noted."),
-		]);
-		expect(screen.getByTestId("background-updates")).toHaveTextContent(/^2 background updates · 2 workers · 1 agent stopped · /);
-	});
-
-	it("leaves an agent stopped after the last background turn in view", () => {
-		const stopped: ConversationActivity = {
-			kind: "activity", id: "ao-action:session.terminated:proj-9", sequence: 25, revision: 0, activityKind: "ao_action",
-			status: "completed", summary: "Terminated an agent", createdAt: at(2),
-			detail: { action: "session.terminated", operationId: "proj-9", targetSessionId: "proj-9" },
-		};
-		renderOrchestrator([
-			report("t1", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."),
-			reply("t1", 2, "Noted."),
-			stopped,
-			human("t3", 3, "What next?"),
-			reply("t3", 4, "The docs."),
-		]);
-		expect(screen.getByTestId("background-updates")).toHaveTextContent(/^1 background update · 1 done · /);
-		expect(screen.getByText("Terminated an agent")).toBeInTheDocument();
-	});
-
-	it("keeps a turn the user opened open when a newer report from that worker joins it", async () => {
-		const first = [report("t1", 1, "[checkpoint] [iOS pages](ao://sessions/proj/proj-286)\nPages render."), reply("t1", 2, "Noted.")];
-		const view = orchestratorView();
-		const { rerender } = render(view(snapshot(first)));
-		await userEvent.click(screen.getByRole("button", { name: /^1 background update/ }));
-		await userEvent.click(within(screen.getByTestId("background-turn")).getAllByRole("button")[0]!);
-		expect(within(screen.getByTestId("background-turn")).getAllByRole("button")[0]).toHaveAttribute("aria-expanded", "true");
-
-		rerender(view(snapshot([...first, report("t2", 3, "[done] [iOS pages](ao://sessions/proj/proj-286)\nPages ship."), reply("t2", 4, "Noted.")])));
-		const worker = screen.getByTestId("background-worker");
-		expect(worker).toHaveTextContent(/done · 2 updates/);
-		const rows = within(worker).getAllByTestId("background-turn");
-		expect(rows).toHaveLength(2);
-		expect(within(rows[0]!).getAllByRole("button")[0]).toHaveAttribute("aria-expanded", "true");
-	});
-
-	it("leaves a failed stop between background turns in view", () => {
-		const failed: ConversationActivity = {
-			kind: "activity", id: "ao-action:session.terminated:proj-9", sequence: 25, revision: 0, activityKind: "ao_action",
-			status: "failed", summary: "Terminated an agent", createdAt: at(2),
-			detail: { action: "session.terminated", operationId: "proj-9", targetSessionId: "proj-9" },
-		};
-		renderOrchestrator([
-			report("t1", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."),
-			reply("t1", 2, "Noted."),
-			failed,
-			report("t3", 3, "[done] [iOS pages](ao://sessions/proj/proj-286)\nPages ship."),
-			reply("t3", 4, "Noted."),
-		]);
-		expect(screen.getAllByTestId("background-updates")).toHaveLength(2);
-		expect(screen.queryByText(/agent stopped/)).not.toBeInTheDocument();
 	});
 
 	it("merges repeated failures with the same error into one line above the latest", async () => {
@@ -1103,7 +851,7 @@ describe("background turns in the orchestrator chat", () => {
 		]);
 		renderSnapshot({ ...base, turns: base.turns.map((turn) => ({ ...turn, state: "failed", errorMessage: "You've hit your usage limit." })) });
 		expect(screen.queryByRole("button", { name: /failed the same way/ })).not.toBeInTheDocument();
-		expect(screen.getByText(/1 needs you/)).toBeInTheDocument();
+		expect(screen.getByText("needs you")).toBeInTheDocument();
 	});
 
 	it("keeps a failed turn whose reply asks the user out of the merged failures", () => {
@@ -1135,100 +883,13 @@ describe("background turns in the orchestrator chat", () => {
 		expect(screen.getByRole("button", { name: /^1 earlier update failed the same way/ })).toBeInTheDocument();
 	});
 
-	it("leaves a worker turn where the user answered an approval in view", () => {
-		const approval: ConversationActivity = {
-			kind: "activity", id: "t1-approval", turnId: "t1", sequence: 15, revision: 0, activityKind: "approval", status: "completed",
-			summary: "gh pr merge 7054", createdAt: at(1), detail: { decision: "accept" },
-		};
-		renderOrchestrator([report("t1", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."), approval, reply("t1", 2, "Merged.")]);
-		expect(screen.queryByTestId("background-updates")).not.toBeInTheDocument();
-	});
-
-	it("keeps an open background line open when an older background turn joins its front", async () => {
-		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-		queryClient.setQueryData(workspaceQueryKey, []);
-		const view = (items: ConversationItem[]) => (
-			<QueryClientProvider client={queryClient}>
-				<TooltipProvider>
-					<ChatWorkspace snapshot={snapshot(items)} sessionRole="orchestrator" />
-				</TooltipProvider>
-			</QueryClientProvider>
-		);
-		const newer = [report("t3", 3, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."), reply("t3", 4, "Noted."), human("t5", 5, "Status?"), reply("t5", 6, "All good.")];
-		const { rerender } = render(view(newer));
-		await userEvent.click(screen.getByRole("button", { name: /^1 background update/ }));
-		expect(screen.getAllByTestId("background-turn")).toHaveLength(1);
-		rerender(view([report("t1", 1, "[done] [iOS pages](ao://sessions/proj/proj-286)\nPages load."), reply("t1", 2, "Noted."), ...newer]));
-		expect(screen.getByRole("button", { name: /^2 background updates/ })).toBeInTheDocument();
-		expect(screen.getAllByTestId("background-turn")).toHaveLength(2);
-	});
-
-	it("keeps a background line's key as turns join it at either end", () => {
-		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-		queryClient.setQueryData(workspaceQueryKey, []);
-		const view = (items: ConversationItem[]) => (
-			<QueryClientProvider client={queryClient}>
-				<TooltipProvider>
-					<ChatWorkspace snapshot={snapshot(items)} sessionRole="orchestrator" />
-				</TooltipProvider>
-			</QueryClientProvider>
-		);
-		const turn = (id: string, minute: number) => [report(id, minute, `[done] [Menus](ao://sessions/proj/proj-285)\nStep ${minute}.`), reply(id, minute + 1, "Noted.")];
-		const you = [human("t9", 9, "Status?"), reply("t9", 10, "All good.")];
-		const lineKey = () => screen.getByTestId("background-updates").closest("[data-chat-turn]")!.getAttribute("data-chat-turn");
-		const { rerender } = render(view([...turn("t3", 3), ...you]));
-		const key = lineKey();
-		rerender(view([...turn("t1", 1), ...turn("t3", 3), ...you]));
-		expect(screen.getByRole("button", { name: /^2 background updates/ })).toBeInTheDocument();
-		expect(lineKey()).toBe(key);
-		rerender(view([...turn("t1", 1), ...turn("t3", 3), ...turn("t5", 5), ...you]));
-		expect(screen.getByRole("button", { name: /^3 background updates/ })).toBeInTheDocument();
-		expect(lineKey()).toBe(key);
-	});
-
-	it("leaves a background turn in view when a worker's steer carried in a report that still needs the user", () => {
-		const steer: ConversationActivity = {
-			kind: "activity", id: "steer-1", turnId: "run", sequence: 12, revision: 0, activityKind: "system", status: "completed",
-			summary: "Steer", createdAt: at(1), detail: { event: "steer", senderSessionId: "proj-7", senderDisplayName: "Menus", text: "Rebased." },
-		};
-		const carried = report("t-report", 1, "[needs_input] [iOS pages](ao://sessions/proj/proj-286)\nTunnel or loopback?");
-		const items: ConversationItem[] = [
-			report("run", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."),
-			{ ...command("run", 1, "ao status"), sequence: 11 }, steer, { ...carried, sequence: 13 }, reply("run", 2, "Noted."),
-		];
-		renderSnapshot({
-			...chatFixtureEmpty, latestSequence: 22, items,
-			turns: [{ id: "run", state: "completed", providerTurnId: "provider-run", requestedAt: at(1), completedAt: at(2) }],
-			batchedDeliveries: [{ turnId: "t-report", deliveredWithTurnId: "run", steerActivityId: "steer-1" }],
-		});
-		expect(screen.queryByTestId("background-updates")).not.toBeInTheDocument();
-	});
-
-	it("counts a worker's steer and the reports it carried on the background line", () => {
-		const steer: ConversationActivity = {
-			kind: "activity", id: "steer-1", turnId: "run", sequence: 12, revision: 0, activityKind: "system", status: "completed",
-			summary: "Steer", createdAt: at(1), detail: { event: "steer", senderSessionId: "proj-7", senderDisplayName: "Docs", text: "Rebased." },
-		};
-		const carried = report("t-report", 1, "[done] [iOS pages](ao://sessions/proj/proj-286)\nPages ship.");
-		const items: ConversationItem[] = [
-			report("run", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."),
-			{ ...command("run", 1, "ao status"), sequence: 11 }, steer, { ...carried, sequence: 13 }, reply("run", 2, "Noted."),
-		];
-		renderSnapshot({
-			...chatFixtureEmpty, latestSequence: 22, items,
-			turns: [{ id: "run", state: "completed", providerTurnId: "provider-run", requestedAt: at(1), completedAt: at(2) }],
-			batchedDeliveries: [{ turnId: "t-report", deliveredWithTurnId: "run", steerActivityId: "steer-1" }],
-		});
-		expect(screen.getByRole("button", { name: /^3 background updates · 2 done/ })).toBeInTheDocument();
-	});
-
 	it("keeps failures apart when the field after a timestamp differs", () => {
 		const base = snapshot([1, 3].flatMap((minute) => [report(`t${minute}`, minute, `[done] [Menus](ao://sessions/proj/proj-285)\nStep ${minute}.`)]));
 		renderSnapshot({ ...base, turns: base.turns.map((turn, index) => ({ ...turn, state: "failed", errorMessage: `Provider error: {"time":"2026-11-22T10:0${index}:00Z","status":${index ? 500 : 429}}` })) });
 		expect(screen.queryByRole("button", { name: /failed the same way/ })).not.toBeInTheDocument();
 	});
 
-	it("keeps paging back to a quote while an older page folds into the first line", async () => {
+	it("keeps paging back to a quote while older pages load", async () => {
 		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 		queryClient.setQueryData(workspaceQueryKey, []);
 		const onLoadOlder = vi.fn();
@@ -1249,7 +910,7 @@ describe("background turns in the orchestrator chat", () => {
 		expect(screen.queryByText(/no longer available/)).not.toBeInTheDocument();
 	});
 
-	it("ends a background line at the gap before a distant find result", async () => {
+	it("keeps worker turns apart at the gap before a distant find result", async () => {
 		const turn = (minute: number, text = "Noted.") => [report(`t${minute}`, minute, `[done] [Menus](ao://sessions/proj/proj-285)\nStep ${minute}.`), reply(`t${minute}`, minute, text)];
 		const old = snapshot(turn(1, "Found the needle."));
 		const recent: ConversationSnapshot = { ...snapshot([...turn(5), ...turn(6)]), hasMoreBefore: true, oldestSequence: 50 };
@@ -1267,17 +928,8 @@ describe("background turns in the orchestrator chat", () => {
 			fireEvent.keyDown(log, { key: "f", ctrlKey: true });
 			fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "needle" } });
 			await screen.findByText("Messages in between aren't loaded");
-			expect(screen.getAllByTestId("background-updates")).toHaveLength(2);
+			expect(screen.getAllByTestId("worker-message")).toHaveLength(3);
 		} finally { vi.restoreAllMocks(); }
-	});
-
-	it("leaves a turn whose loaded part starts at a worker steer in view", () => {
-		const steer: ConversationActivity = {
-			kind: "activity", id: "t1-steer", turnId: "t1", sequence: 5, revision: 0, activityKind: "system", status: "completed",
-			summary: "[from proj-187] Also rebase #5051.", createdAt: at(1), detail: { event: "steer", text: "[from proj-187] Also rebase #5051.", senderSessionId: "proj-187" },
-		};
-		renderOrchestrator([steer, reply("t1", 2, "Noted.")]);
-		expect(screen.queryByTestId("background-updates")).not.toBeInTheDocument();
 	});
 
 	it("leaves worker turns that stopped short in view without calling them failed", () => {
@@ -1292,42 +944,6 @@ describe("background turns in the orchestrator chat", () => {
 		expect(screen.getByText(/Authentication required/)).toBeInTheDocument();
 	});
 
-	it("leaves a worker turn the user steered in view", () => {
-		const steer: ConversationActivity = {
-			kind: "activity", id: "t2-steer", turnId: "t2", sequence: 35, revision: 0, activityKind: "system", status: "completed",
-			summary: "Also rebase #5051.", createdAt: at(3), detail: { event: "steer", text: "Also rebase #5051." },
-		};
-		renderOrchestrator([
-			report("t1", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."),
-			reply("t1", 2, "Noted."),
-			report("t2", 3, "[done] [iOS pages](ao://sessions/proj/proj-286)\nPages ship."),
-			{ ...reply("t2", 3, "Checking the iOS pages."), id: "t2-early" },
-			steer,
-			reply("t2", 4, "Rebased #5051 too."),
-		]);
-		expect(screen.getByTestId("background-updates")).toHaveTextContent(/^1 background update · 1 done · /);
-		expect(screen.getByText("Checking the iOS pages.")).toBeInTheDocument();
-	});
-
-	it("folds a worker message AO delivered inside another turn", () => {
-		const base = snapshot([
-			report("t1", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."),
-			reply("t1", 2, "Noted."),
-			automation("t2", 3, "[from proj-187] Rebased #5051 cleanly."),
-		]);
-		renderSnapshot({ ...base, turns: base.turns.filter((turn) => turn.id !== "t2") });
-		expect(screen.queryByTestId("worker-update")).not.toBeInTheDocument();
-		expect(screen.getByTestId("background-updates")).toHaveTextContent(/^2 background updates · 1 done · /);
-	});
-
-	it("leaves a turn a tool sent for the user in view", () => {
-		renderOrchestrator([
-			automation("t1", 1, "[via Grok Bot #c1] What's the status?"),
-			reply("t1", 2, "Noted."),
-		]);
-		expect(screen.queryByTestId("background-updates")).not.toBeInTheDocument();
-		expect(screen.getByText("Noted.")).toBeInTheDocument();
-	});
 });
 
 describe("agent messages around the user's turns", () => {
@@ -1344,7 +960,6 @@ describe("agent messages around the user's turns", () => {
 				: states[turn.id] === "running" ? { ...turn, state: "running" as const, completedAt: undefined } : turn),
 		};
 	};
-	const lines = () => screen.queryAllByTestId("background-updates").map((line) => line.textContent?.replace(/ · Oct.*$/, ""));
 	const turnItems = (): ConversationItem[] => [
 		human("h", 1, "Ship the shop changes."),
 		{ ...command("h", 1, "ao status"), sequence: 11 },
@@ -1361,101 +976,25 @@ describe("agent messages around the user's turns", () => {
 		steer("s5", 27, "Final head pushed.", "proj-7"),
 	];
 
-	it("folds agent messages that reach the user's running turn into one line between anything the user acts on", async () => {
+	it("shows agent messages that reach the user's running turn where they arrived", () => {
 		renderSnapshot(withStates(turnItems(), { h: "running" }));
-		expect(lines()).toEqual(["2 background updates · 2 workers", "2 background updates · 1 worker"]);
+		expect(screen.getAllByTestId("worker-message")).toHaveLength(5);
 		expect(screen.getByText("Also check the logo link.")).toBeInTheDocument();
 		expect(screen.getByText("npm test")).toBeInTheDocument();
-		expect(screen.getAllByTestId("worker-update").filter((row) => !row.closest("[data-testid=background-updates]"))).toHaveLength(1);
-
-		await userEvent.click(within(screen.getAllByTestId("background-updates")[0]!).getAllByRole("button")[0]!);
-		expect(screen.getByText(/Draft PR created/)).toBeInTheDocument();
 	});
 
-	it("keeps a message the user wrote in view between agent messages in their turn", () => {
-		const mine = (id: string, sequence: number, text: string, authoredByUser?: boolean): ConversationMessage => ({
-			...automation("h", 2, text), id, sequence, ...(authoredByUser ? { authoredByUser } : {}),
-		});
+
+	it("shows agent messages waiting behind the user's turn as queued", () => {
 		renderSnapshot(withStates([
-			human("h", 1, "Ship the shop changes."),
-			mine("a1", 20, "[from proj-7] Design checkpoint verified."),
-			mine("a2", 21, "[from proj-8] Fix the footer too.", true),
-			mine("a3", 22, "[from proj-7] Draft PR created."),
-		], { h: "running" }));
-		expect(screen.queryAllByTestId("background-updates")).toHaveLength(0);
-		expect(screen.getByText(/Fix the footer too/)).toBeInTheDocument();
-	});
-
-	it("opens the line holding a message the user navigates to", async () => {
-		render(orchestratorView()(withStates(turnItems(), { h: "running" }), { id: "quote:1", text: "Draft PR created.", messageId: "s2" }));
-		await waitFor(() => expect(within(screen.getAllByTestId("background-updates")[0]!).getAllByRole("button")[0]).toHaveAttribute("aria-expanded", "true"));
-		expect(screen.getByText(/Draft PR created/)).toBeInTheDocument();
-	});
-
-	it("keeps those lines once the user's turn settles, joining what an answered approval no longer splits", () => {
-		renderSnapshot(snapshot([...turnItems(), reply("h", 3, "Shipped.")]));
-		expect(lines()).toEqual(["2 background updates · 2 workers", "3 background updates · 1 worker"]);
-		expect(screen.getByText("Also check the logo link.")).toBeInTheDocument();
-		expect(screen.getByText("Shipped.")).toBeInTheDocument();
-	});
-
-	it("spans a line from its earliest to its latest message when delivery order differs", () => {
-		const today = (hour: number) => new Date(new Date().setHours(hour, 0, 0, 0)).toISOString();
-		renderSnapshot(withStates([
-			human("h", 1, "Ship the shop changes."),
-			{ ...steer("s1", 20, "Fixes pushed.", "proj-7"), createdAt: today(11) },
-			{ ...steer("s2", 21, "Final head pushed.", "proj-8"), createdAt: today(10) },
-		], { h: "running" }));
-		expect(screen.getByTestId("background-updates").querySelector("button")).toHaveTextContent(/10:00.*–.*11:00/);
-	});
-
-	it("folds a batch of agent messages into one line while the orchestrator handles it", () => {
-		const items = [
-			automation("b", 1, "[from proj-7] Checkpoint one."),
-			automation("c1", 2, "[from proj-8] Checkpoint two."),
-			automation("c2", 3, "[from proj-7] Checkpoint three."),
-		];
-		const value = withStates(items, { b: "running" }, { batchedDeliveries: [{ turnId: "c1", deliveredWithTurnId: "b" }, { turnId: "c2", deliveredWithTurnId: "b" }] });
-		renderSnapshot({ ...value, turns: value.turns.filter((turn) => turn.id === "b") });
-		expect(lines()).toEqual(["3 background updates · 2 workers"]);
-		expect(screen.queryAllByTestId("worker-update")).toHaveLength(0);
-	});
-
-	it("folds agent messages waiting behind the user's turn into a line of their own, apart from handled ones", () => {
-		renderSnapshot(withStates([
-			automation("d1", 1, "[from proj-7] Earlier checkpoint."),
-			reply("d1", 2, "Noted."),
 			human("h", 3, "Ship the shop changes."),
 			automation("a1", 4, "[from proj-7] Checkpoint one."),
-			automation("a2", 5, "[from proj-8] Checkpoint two."),
-			automation("v", 6, "[via Slack #c1] Is the shop live?"),
-			automation("a3", 7, "[from proj-7] Checkpoint three."),
-		], { h: "running", a1: "queued", a2: "queued", v: "queued", a3: "queued" }));
-		expect(lines()).toEqual(["1 background update · 1 worker", "2 updates waiting · 2 workers", "1 update waiting · 1 worker"]);
-		expect(screen.getByText("Is the shop live?")).toBeInTheDocument();
+		], { h: "running", a1: "queued" }));
+		expect(screen.getByTestId("worker-message")).toHaveTextContent("Checkpoint one");
+		expect(screen.getByText(/^Queued/)).toBeInTheDocument();
 	});
 
-	it("keeps a waiting report that needs the user out of the waiting line", () => {
-		renderSnapshot(withStates([
-			human("h", 1, "Ship the shop changes."),
-			report("a1", 2, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."),
-			report("a2", 3, "[needs_input] [iOS pages](ao://sessions/proj/proj-286)\nTunnel or loopback?"),
-		], { h: "running", a1: "queued", a2: "queued" }));
-		expect(lines()).toEqual(["1 update waiting · 1 done"]);
-		expect(screen.getByTestId("worker-reports")).toHaveTextContent("1 needs you");
-	});
 
-	it("keeps a worker turn that carried a review result in view", () => {
-		renderOrchestrator([
-			automation("t1", 1, "[from proj-7] Checkpoint one."),
-			{ ...automation("t1", 1, "AO review done: approved\nPR: https://github.com/acme/shop/pull/53"), id: "t1-review", sequence: 11 },
-			reply("t1", 2, "Recorded."),
-		]);
-		expect(lines()).toEqual([]);
-		expect(screen.getByText("Recorded.")).toBeInTheDocument();
-	});
-
-	it("shows the user's steer without the reports it carried", () => {
+	it("shows the reports a steer carried as messages under it", () => {
 		renderSnapshot(withStates([
 			human("h", 1, "Ship the shop changes."),
 			{ ...command("h", 1, "ao status"), sequence: 11 },
@@ -1464,6 +1003,7 @@ describe("agent messages around the user's turns", () => {
 		], { h: "running" }));
 		expect(screen.getByText("Please continue")).toBeInTheDocument();
 		expect(screen.getByText(/Is the shop live\?/)).toBeInTheDocument();
+		expect(screen.getAllByTestId("worker-message")).toHaveLength(2);
 		expect(screen.queryByText(/ao-worker-reports/)).not.toBeInTheDocument();
 	});
 });
@@ -1815,18 +1355,53 @@ describe("Orchestrator V2 chat", () => {
 		);
 	}
 
-	it("shows only the user's turns: no reports, wakes or replies to them", () => {
+	it("shows worker messages and the answers to them, and no other wakes", () => {
 		renderInMode("v2");
-		expect(screen.getByText("All quiet so far.")).toBeInTheDocument();
-		for (const hidden of ["Noted the merge.", "usage audit merged", "Your follow-up fu_1 is due: check CI", "CI is green."]) {
-			expect(screen.queryByText(hidden)).not.toBeInTheDocument();
-		}
+		for (const shown of ["All quiet so far.", "usage audit merged", "Noted the merge."]) expect(screen.getByText(shown)).toBeInTheDocument();
+		for (const hidden of ["Your follow-up fu_1 is due: check CI", "CI is green."]) expect(screen.queryByText(hidden)).not.toBeInTheDocument();
 	});
 
-	it("never shows a wake turn's own reply, even one that asks or concerns a worker needing the user; a turn that failed on the user's account still shows", () => {
+	const wake = (turnId: string, minute: number, news: string) => automation(turnId, minute, `Why you woke: Reports came in.\nWake key: wk_${turnId}\n\nWhat's new:\n\n${news}\n\nStatus:\n- [Menus](ao://sessions/proj/proj-285): working; last report done 1m ago\nRepos: web\n\nWhat you write after your last command reaches the user in your chat.`);
+
+	it("reads the reports of a wake on the orchestrator's own page, and says its answer once", async () => {
+		const answer = "Menus are ready in #12. Which color for the charts?";
+		const all: ConversationItem[] = [
+			human("t1", 1, "What is happening?"), reply("t1", 1, "All quiet so far."),
+			wake("t2", 2, "[Menus](ao://sessions/proj/proj-285):\n- [done] Menus render.\n  \n  - [x] tested\n  Your follow-up for this: merge it\n\n[Charts](ao://sessions/proj/proj-286):\n- [blocked] Which color?"),
+			reply("t2", 2, answer),
+			{ kind: "activity", id: "t2-told", turnId: "t2", sequence: 23, revision: 0, activityKind: "system", status: "completed", summary: answer, detail: { event: "orchestrator_message", orchestratorMessage: { kind: "tell", text: answer } }, createdAt: at(2) },
+			wake("t3", 3, "[Docs](ao://sessions/proj/proj-287):\n- [done] Docs build."),
+			reply("t3", 3, "[digest] Docs are done."),
+			wake("t4", 4, "[Docs](ao://sessions/proj/proj-287):\n- [done] Docs shipped."),
+			reply("t4", 4, "[digest]"),
+			{ kind: "activity", id: "t5-digest", turnId: "t5", sequence: 50, revision: 0, activityKind: "system", status: "completed", summary: "While you were away", detail: { event: "orchestrator_message", orchestratorMessage: { kind: "digest", text: "While you were away", items: ["Docs are done.", "Nightly check passed."] } }, createdAt: at(5) },
+		];
+		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		queryClient.setQueryData(workspaceQueryKey, []);
+		render(
+			<QueryClientProvider client={queryClient}>
+				<TooltipProvider>
+					<BubbleReplies.Provider value>
+						<ChatWorkspace snapshot={snapshot(botChatItems(all))} wakeTurnIds={daemonTurnIds(all)} sessionRole="orchestrator" orchestratorV2 />
+					</BubbleReplies.Provider>
+				</TooltipProvider>
+			</QueryClientProvider>,
+		);
+		const messages = screen.getAllByTestId("worker-message");
+		expect(messages).toHaveLength(4);
+		expect(messages[1]).toHaveTextContent(/Chartsblocked/);
+		expect(screen.getAllByText(/Menus are ready in/)).toHaveLength(1);
+		expect(screen.getAllByText("Docs are done.")).toHaveLength(1);
+		expect(screen.getByText("Nightly check passed.")).toBeInTheDocument();
+		expect(screen.queryByText(/\[digest\]|Why you woke/)).not.toBeInTheDocument();
+		await userEvent.click(within(messages[0]!).getByRole("button"));
+		expect(within(messages[0]!).getByText("tested")).toBeInTheDocument();
+		expect(within(messages[0]!).queryByText(/Your follow-up/)).not.toBeInTheDocument();
+	});
+
+
+	it("hides the reply of a wake no worker sent, except in a turn that failed on the user's account", () => {
 		const needing: ConversationItem[] = [
-			report("t4", 4, "[done] [Audit usage](ao://sessions/proj/proj-288)\nmerged"), reply("t4", 4, "Merged. Should I start the release now?"),
-			report("t5", 5, "[needs_input] [Checkout](ao://sessions/proj/proj-290)\nwhich region?"), reply("t5", 5, "Checkout is waiting on a region."),
 			automation("t6", 6, "Your follow-up fu_2 is due: check the deploy"), reply("t6", 6, "Looked at the deploy."),
 			automation("t7", 7, "Your follow-up fu_3 is due: nothing to say"), reply("t7", 7, "Nothing new."),
 		];
@@ -1841,8 +1416,6 @@ describe("Orchestrator V2 chat", () => {
 				</TooltipProvider>
 			</QueryClientProvider>,
 		);
-		expect(screen.queryByText("Merged. Should I start the release now?")).not.toBeInTheDocument();
-		expect(screen.queryByText("Checkout is waiting on a region.")).not.toBeInTheDocument();
 		expect(screen.getByText("Looked at the deploy.")).toBeInTheDocument();
 		expect(screen.queryByText("Nothing new.")).not.toBeInTheDocument();
 	});
@@ -1912,7 +1485,7 @@ describe("Orchestrator V2 chat", () => {
 		expect(screen.getByText("The audit from the earlier chat is merged.")).toBeInTheDocument();
 	});
 
-	it.each([false, true])("hides the reply of a wake turn that started a worker and ended in a digest (bubbles %s)", (bubbles) => {
+	it.each([false, true])("shows the reply of a worker wake that started a worker and ended in a digest (bubbles %s)", (bubbles) => {
 		const turn = "t9";
 		renderInMode("v2", [
 			...items,
@@ -1923,7 +1496,7 @@ describe("Orchestrator V2 chat", () => {
 			{ kind: "activity", id: "t9-told", turnId: turn, sequence: 94, revision: 0, activityKind: "system", status: "completed", summary: "While you were away", detail: { event: "orchestrator_message", orchestratorMessage: { kind: "digest", text: "While you were away", items: ["Seconds fix is up for review."] } }, createdAt: at(10) },
 		], bubbles);
 		expect(screen.getByText("Seconds fix is up for review.")).toBeInTheDocument();
-		expect(screen.queryByText(/The seconds fix is ready for review/)).not.toBeInTheDocument();
+		expect(screen.getByText(/The seconds fix is ready for review/)).toBeInTheDocument();
 	});
 
 	it("draws the link of a tell that an older daemon cut inside it", () => {

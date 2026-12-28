@@ -1,16 +1,16 @@
+import { workerUpdatesOf } from "../components/chat/WorkerUpdates";
 import { isOrchestratorV2Marker, isUserQueuePrompt, orchestratorModeMarker, type ConversationItem } from "../types/conversation";
 
 /**
- * What a bot's chat shows: the user's own messages and everything the bot
- * does (its replies, and activity such as approvals it waits on). Messages
- * delivered on the user's side that the user did not write are hidden:
- * worker reports, context updates when the bot's focus or repos change, and
- * messages other sessions send. The test is the durable message origin
- * (`human`, or `automation` the user authored), never the message text.
+ * What a bot's chat shows: the user's own messages, what workers and other
+ * sessions sent it, and everything the bot does (its replies, and activity such
+ * as approvals it waits on). Anything else delivered on the user's side that the
+ * user did not write is hidden, such as context updates when the bot's focus or
+ * repos change.
  */
 export function isBotChatItemVisible(item: ConversationItem): boolean {
 	if (item.kind !== "message" || item.role !== "user") return true;
-	return isUserQueuePrompt(item);
+	return isUserQueuePrompt(item) || workerUpdatesOf(item).length > 0;
 }
 
 /**

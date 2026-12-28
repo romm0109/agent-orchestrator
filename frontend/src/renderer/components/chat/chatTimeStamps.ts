@@ -33,16 +33,23 @@ function dayOf(at: number): number {
  * first one, the first of each day, and any that follows a quiet spell. Each
  * opens a new group of bubbles. `items` are the ones the chat draws, in order,
  * without relayed messages (relayedVia);
+ * `showsOwnTime` marks messages that carry their time in their own line (a
+ * worker's), so they are never stamped but the next message follows them;
  * `since` is a time already shown above them (TimelineStartTime).
  */
-export function timeStampedMessageIds(items: readonly ConversationItem[], since?: string): ReadonlySet<string> {
+export function timeStampedMessageIds(items: readonly ConversationItem[], since?: string, showsOwnTime?: (item: ConversationItem) => boolean): ReadonlySet<string> {
 	const stamped = new Set<string>();
 	const start = since ? Date.parse(since) : Number.NaN;
 	let last: number | undefined = Number.isNaN(start) ? undefined : start;
 	for (const item of items) {
-		if (!drawnAsMessage(item)) continue;
+		const ownTime = showsOwnTime?.(item) ?? false;
+		if (!ownTime && !drawnAsMessage(item)) continue;
 		const at = Date.parse(item.createdAt);
 		if (Number.isNaN(at)) continue;
+		if (ownTime) {
+			last = at;
+			continue;
+		}
 		if (last === undefined || at - last >= QUIET_SPELL_MS || dayOf(at) !== dayOf(last)) stamped.add(item.id);
 		last = at;
 	}

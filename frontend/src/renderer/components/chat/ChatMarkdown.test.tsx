@@ -35,7 +35,7 @@ import {
 import { ChatPathMenuContext } from "../ChatPathMenu";
 import { ChatEntrance, createChatEntranceGate, STREAM_OPEN_QUIET_MS } from "./chat-entrance";
 import { TurnResults } from "./ChatTimelineItems";
-import { WorkerUpdateRows } from "./WorkerUpdates";
+import { WorkerMessages } from "./WorkerUpdates";
 import { ChatImageSourceProvider } from "./chat-image-source";
 
 const sessionPreview = vi.hoisted(() => vi.fn());
@@ -1202,12 +1202,13 @@ describe("ChatMarkdown", () => {
 		linkSource.workspaces = [{ id: "project", sessions: [{ id: "worker-1", artifactFiles: [{ path: "issue#42.md" }, { path: "why?.md" }] }] }];
 		renderWithQueries(<ChatLinkProvider onSessionLinkOpen={vi.fn()}>
 			<ChatMarkdown text="See `worker-1/why?.md`." />
-			<WorkerUpdateRows updates={[{
+			<WorkerMessages updates={[{
 				key: "report-1", state: "done", name: "Worker", sessionId: "worker-1", projectId: "project",
 				body: "Filed it\nartifact: issue#42.md", createdAt: "2026-10-28T12:00:00Z",
 			}]} />
 		</ChatLinkProvider>);
 		expect(screen.getByRole("link", { name: "worker-1/why?.md" })).toHaveAttribute("href", "ao://sessions/project/worker-1/artifacts/why%3F.md");
+		fireEvent.click(screen.getByRole("button", { name: /Filed it/ }));
 		expect(screen.getByRole("link", { name: "issue#42.md" })).toHaveAttribute("href", "ao://sessions/project/worker-1/artifacts/issue%2342.md");
 	});
 
@@ -1280,16 +1281,17 @@ describe("ChatMarkdown", () => {
 	it("keeps a worker report renderable when its artifact is removed from the catalog", async () => {
 		linkSource.workspaces = [{ id: "project", sessions: [{ id: "worker-1", artifactFiles: [{ path: "plan.md" }] }] }];
 		const copy = vi.spyOn(aoBridge.clipboard, "writeText").mockResolvedValue(undefined);
-		const report = () => <ChatLinkProvider onSessionLinkOpen={vi.fn()}><WorkerUpdateRows updates={[{
+		const report = () => <ChatLinkProvider onSessionLinkOpen={vi.fn()}><WorkerMessages updates={[{
 			key: "report-1", state: "done", name: "Worker", sessionId: "worker-1", projectId: "project",
 			body: "Finished planning\nartifact: plan.md", createdAt: "2026-10-28T12:00:00Z",
 		}]} /></ChatLinkProvider>;
 		try {
 			const view = renderWithQueries(report());
+			fireEvent.click(screen.getByRole("button", { name: /Finished planning/ }));
 			expect(screen.getByRole("link", { name: "plan.md" })).toHaveAttribute("href", "ao://sessions/project/worker-1/artifacts/plan.md");
 			linkSource.workspaces = [];
 			view.rerender(report());
-			expect(screen.getByTestId("worker-update")).toHaveTextContent("Finished planning");
+			expect(screen.getByTestId("worker-message")).toHaveTextContent("Finished planning");
 			expect(screen.queryByRole("link", { name: "plan.md" })).not.toBeInTheDocument();
 			fireEvent.contextMenu(screen.getByText("plan.md"));
 			await userEvent.click(screen.getByRole("menuitem", { name: "Copy path" }));
