@@ -657,6 +657,9 @@ const (
 	// message. Some providers take the turn asynchronously and can still refuse
 	// it, so this does not say the provider has it.
 	MessageDeliveryDispatched MessageDeliveryState = "dispatched"
+	// MessageDeliverySteered means the agent's running Chat turn took the message
+	// as guidance.
+	MessageDeliverySteered MessageDeliveryState = "steered"
 	// MessageDeliveryQueued means AO holds the message durably behind a running
 	// turn, a sleeping session, or an interface handoff. Delivery is not confirmed.
 	MessageDeliveryQueued MessageDeliveryState = "queued"

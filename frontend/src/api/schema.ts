@@ -14562,10 +14562,10 @@ export interface components {
         };
         SendSessionMessageResponse: {
             /**
-             * @description What the daemon knew when it answered: seen_active, a terminal agent was seen taking the message up; dispatched, a Chat turn was started with it, which the provider can still refuse; queued, it is held behind the running turn, a sleeping session, or an interface handoff, and its delivery is not confirmed; accepted, it was written or recorded with no signal that the agent took it up. None of these means the agent acted on it.
+             * @description What the daemon knew when it answered: seen_active, a terminal agent was seen taking the message up; dispatched, a Chat turn was started with it, which the provider can still refuse; steered, it joined the running Chat turn; queued, it is held behind the running turn, a sleeping session, or an interface handoff, and its delivery is not confirmed; accepted, it was written or recorded with no signal that the agent took it up. None of these means the agent acted on it.
              * @enum {string}
              */
-            delivery?: "seen_active" | "dispatched" | "queued" | "accepted";
+            delivery?: "seen_active" | "dispatched" | "steered" | "queued" | "accepted";
             message: string;
             ok: boolean;
             sessionId: string;

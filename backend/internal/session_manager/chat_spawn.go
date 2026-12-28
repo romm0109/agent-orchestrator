@@ -621,6 +621,8 @@ func chatDeliveryState(state domain.TurnState) ports.MessageDeliveryState {
 		return ports.MessageDeliveryQueued
 	case domain.TurnStateRunning:
 		return ports.MessageDeliveryDispatched
+	case domain.TurnStateCompleted:
+		return ports.MessageDeliverySteered
 	default:
 		return ports.MessageDeliveryAccepted
 	}

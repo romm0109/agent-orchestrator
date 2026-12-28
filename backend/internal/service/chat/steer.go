@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
@@ -286,6 +287,16 @@ func (c *Controller) PromoteQueuedTurn(
 ) (PromoteQueuedTurnResult, error) {
 	c.sendMu.Lock()
 	defer c.sendMu.Unlock()
+	return c.promoteQueuedLocked(ctx, turnID, false)
+}
+
+// promoteQueuedLocked is PromoteQueuedTurn under sendMu. relayed admits an
+// orchestrator's message, which only joins a running turn and never starts one.
+func (c *Controller) promoteQueuedLocked(
+	ctx context.Context,
+	turnID string,
+	relayed bool,
+) (PromoteQueuedTurnResult, error) {
 	if c.handoffActive() {
 		return PromoteQueuedTurnResult{}, ErrControllerHandoff
 	}
@@ -306,6 +317,9 @@ func (c *Controller) PromoteQueuedTurn(
 	}
 
 	if !c.busy() {
+		if relayed {
+			return PromoteQueuedTurnResult{}, ErrNoActiveTurn
+		}
 		return c.startQueueLocked(ctx, turnID)
 	}
 
@@ -329,7 +343,7 @@ func (c *Controller) PromoteQueuedTurn(
 	}
 	// Only the user's own queued words can be promoted: typed messages, and
 	// user-authored content AO relayed as automation (Browser annotations).
-	if queued.Origin != domain.MessageOriginHuman && !queued.AuthoredByUser {
+	if !relayed && queued.Origin != domain.MessageOriginHuman && !queued.AuthoredByUser {
 		release()
 		return PromoteQueuedTurnResult{}, errors.Errorf("%w: %s", ErrTurnNotQueued, turnID)
 	}
@@ -356,9 +370,13 @@ func (c *Controller) PromoteQueuedTurn(
 	msg := ports.ChatUserMessage{
 		Text: queued.Text, Content: content, Origin: queued.Origin,
 		AuthoredByUser: queued.AuthoredByUser, ClientMessageID: queued.ClientMessageID,
+		SenderSessionID: queued.SenderSessionID, SenderProjectID: queued.SenderProjectID,
 		SenderDisplayName: queued.SenderDisplayName,
 	}
 	providerMessage := c.withSharedSkillInstructions(ctx, msg)
+	if relayed {
+		providerMessage = c.fitAgentMessage(ctx, providerMessage)
+	}
 	ref, err := steerer.Steer(ctx, target, excerptDeliveryMessage(providerMessage))
 	if err != nil {
 		classified := classify(err)
@@ -398,6 +416,99 @@ func (c *Controller) PromoteQueuedTurn(
 	return PromoteQueuedTurnResult{
 		SourceTurnID: turnID, ProviderTurnID: landed, ActivityID: activityID,
 	}, nil
+}
+
+// relayedSteerRetry spaces the attempts to steer a waiting orchestrator message:
+// Qwen Code, for one, takes guidance only between tool calls.
+const relayedSteerRetry = 2 * time.Second
+
+// relayedSteerTimeout bounds one background attempt, which holds sendMu.
+const relayedSteerTimeout = 30 * time.Second
+
+// SendIntoTurn is Send for an orchestrator's message to its worker: it joins the
+// running turn instead of waiting for it to end. The message is queued first, so
+// one the agent does not take still goes out as the next turn. A steered message
+// is returned completed.
+func (c *Controller) SendIntoTurn(ctx context.Context, msg ports.ChatUserMessage) (domain.ConversationTurn, error) {
+	c.sendMu.Lock()
+	defer c.sendMu.Unlock()
+	turn, err := c.sendLocked(ctx, msg, true, nil, nil, nil)
+	if err != nil || turn.State != domain.TurnStateQueued || msg.Parked || !c.busy() {
+		return turn, err
+	}
+	c.relayedSteers = append(c.relayedSteers, turn.ID)
+	if c.relayedSteerRetrying {
+		return turn, nil
+	}
+	if err := c.steerRelayedLocked(ctx); err != nil {
+		return turn, err
+	}
+	if len(c.relayedSteers) > 0 {
+		c.relayedSteerRetrying = true
+		go c.retryRelayedSteers()
+		return turn, nil
+	}
+	if current, readErr := c.store.TurnByID(ctx, turn.ID); readErr == nil {
+		turn.State = current.State
+	}
+	return turn, nil
+}
+
+// steerRelayedLocked steers the waiting orchestrator messages in order. It keeps
+// the ones worth another attempt and leaves the rest to the queue. The error
+// reports a message that may or may not have reached the agent.
+func (c *Controller) steerRelayedLocked(ctx context.Context) error {
+	held, err := c.queueHeld(ctx)
+	if err != nil {
+		c.log.Warn("read queue hold failed; orchestrator messages stay queued", "session", c.sessionID, "error", err)
+	}
+	if held || err != nil {
+		c.relayedSteers = nil
+		return nil //nolint:nilerr // The messages are safely queued, so the send succeeded.
+	}
+	var uncertain error
+	for len(c.relayedSteers) > 0 {
+		turnID := c.relayedSteers[0]
+		_, err := c.promoteQueuedLocked(ctx, turnID, true)
+		switch {
+		case errors.Is(err, ErrTurnNotSteerable):
+			return uncertain
+		case errors.Is(err, ErrNoActiveTurn), errors.Is(err, ErrControllerHandoff), errors.Is(err, ErrSteerUnsupported):
+			c.relayedSteers = nil
+			return uncertain
+		case errors.Is(err, ErrPromotionUncertain):
+			uncertain = err
+		case err != nil:
+			c.log.Info("orchestrator message stays queued", "session", c.sessionID, "turn", turnID, "error", err)
+		}
+		c.relayedSteers = c.relayedSteers[1:]
+	}
+	return uncertain
+}
+
+func (c *Controller) retryRelayedSteers() {
+	for {
+		select {
+		case <-c.stopped:
+			return
+		case <-time.After(relayedSteerRetry):
+		}
+		if !c.retryRelayedSteersOnce() {
+			return
+		}
+	}
+}
+
+func (c *Controller) retryRelayedSteersOnce() bool {
+	c.sendMu.Lock()
+	defer c.sendMu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), relayedSteerTimeout)
+	defer cancel()
+	if err := c.steerRelayedLocked(ctx); err != nil {
+		c.log.Warn("orchestrator message delivery is uncertain", "session", c.sessionID, "error", err)
+	}
+	c.relayedSteerRetrying = len(c.relayedSteers) > 0
+	return c.relayedSteerRetrying
 }
 
 // startQueueLocked sends the next queued turn when no turn is running, so there
