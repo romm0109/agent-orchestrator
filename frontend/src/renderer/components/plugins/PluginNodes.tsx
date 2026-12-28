@@ -2,6 +2,7 @@ import { createContext, type ReactNode, useContext, useId, useState } from "reac
 import { useTranslation } from "react-i18next";
 import { AoError } from "../../../../../packages/shared/telemetry/ao-error";
 import { actOnPlugin, type PluginContext } from "../../lib/plugin-ui";
+import { textDragProps } from "../../lib/reference-drag";
 import { cn } from "../../lib/utils";
 import { useUiStore } from "../../stores/ui-store";
 import type { PluginButtonKind, PluginCall, PluginChild, PluginField, PluginFieldValue, PluginListItem, PluginNode, PluginTone } from "../../types/plugin-ui";
@@ -243,7 +244,7 @@ function ListRow({ item }: { item: PluginListItem }) {
 		</>
 	);
 	return (
-		<li className="flex min-w-0 items-center gap-2 py-2">
+		<li {...textDragProps(item.drag)} className={cn("flex min-w-0 items-center gap-2 py-2", item.drag && "cursor-grab")}>
 			{onClick
 				? <Pressable aria-busy={busy || undefined} className="group flex min-w-0 flex-1 items-center gap-2" disabled={busy} onClick={() => void run(onClick)}>{body}</Pressable>
 				: <div className="flex min-w-0 flex-1 items-center gap-2">{body}</div>}

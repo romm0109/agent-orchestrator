@@ -348,6 +348,10 @@ export default async (ao: Ao) => {
 
 - Parts: `text`, `link`, `icon`, `badge`, `button`, `row`, `column`, `card`,
   `list`, `table`, `form`, `menu`, `tabs`, `progress`, `dialog` and `web`.
+- To let the user drag something into a chat, give a `list` item `drag`, the text
+  to put in the message box: `{ title: "SHOP-12", detail: "Fix login", drag: "SHOP-12: Fix login\nhttps://example.com/SHOP-12" }`.
+  Nothing is sent until the user sends it. Use a place beside the chat, such as
+  `panel`, `worker.panel` or `floating`. It doesn't work from a dialog or `web`.
 - All parts are drawn again after the user uses a control in one of them. When
   anything else changes what they show, such as an event, call
   `ui.refresh("<id>")`, or `ui.refresh()` for all.
