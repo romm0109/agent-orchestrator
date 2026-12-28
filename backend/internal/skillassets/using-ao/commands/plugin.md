@@ -13,19 +13,19 @@ on a schedule, and a normal change to the repository for the user's own code.
 
 | Kind | Name in `uses` | What it does |
 |---|---|---|
-| Event | `worker.started` | A worker was created |
+| Event | `worker.started` | A new worker's folder is ready |
 | Event | `worker.finished` | A worker did some work and was then idle for 1 minute. Once each time it stops |
 | Event | `worker.needsInput` | A worker waits for the user |
 | Event | `pr.opened`, `pr.updated`, `pr.merged` | A worker's pull request was opened, got new commits, or was merged |
 | Event | `ci.failed`, `ci.passed` | How the CI checks of its newest commit ended |
 | Event | `review.finished` | A review round ended: every reviewer of the pull request is done. `review` has the outcome, and `review.reviews` what each one said |
-| Action | `run` | Runs a shell command in the worker's folder. 30 minutes at most, unless you set `timeoutMinutes` |
+| Action | `run` | Runs a shell command in the worker's folder, or in its container if it has one. 30 minutes at most, unless you set `timeoutMinutes` (up to 1440) |
 | Action | `review` | Has a custom reviewer of the project look at the worker's open pull request, and waits for its verdict. See [Review rounds](#review-rounds) |
-| Action | `ask` | Shows the user a question with up to 6 buttons, on the worker and in their notifications, and waits for the answer |
+| Action | `ask` | Shows the user a question with up to 6 buttons (60 characters each, no typed answer), on the worker and in their notifications, and waits for the answer |
 | Action | `sendBack` | Sends the worker back to work with a message and ends the workflow |
-| Action | `message` | Sends a message to a worker |
-| Action | `startWorker` | Starts a worker with a prompt |
-| Action | `notify` | Shows the user a notification that opens the worker |
+| Action | `message` | Sends a message to a worker or an orchestrator. It is sent at once, not left as a draft |
+| Action | `startWorker` | Starts a worker with a prompt, and returns before it is ready. You can't choose its model, effort or branch |
+| Action | `notify` | Shows the user a notification that opens the worker. It always needs a `workerId`; an orchestrator's works too |
 | Always there | - | `ao.projects()`, `ao.workers()` and `ao.worker(id)` read the projects the plugin is on for, their workers, pull requests and reviews |
 | Screen | `page`, `panel`, `settings` or a named place | `ao.ui` adds to the desktop app. See [What it shows](#what-it-shows) |
 | Always there | - | `ao.storage` saves up to 5 MB of JSON, `ao.log` writes to the plugin's log |
@@ -34,10 +34,30 @@ Every event is about one worker and has `workerId`, `workerName` and
 `projectId`; the pull request, CI and review events also have `pr`. A plugin
 can't merge a pull request or approve one.
 
+- Only workers cause events, never orchestrators or routine runs.
+- Turning a plugin on, or changing its projects, is a new starting point: what
+  was already true sends nothing. A pull request that was already open sends
+  `pr.updated` on its next commit, never `pr.opened`.
+- `pr.opened` also comes for a draft. `ao.worker(id)` has the `state`.
+- `worker.needsInput` doesn't say what the worker asks, and nothing is sent when
+  a pull request is closed without a merge.
+- `ao.workers()` leaves out orchestrators, closed workers and routine runs.
+  `ao.worker(id)` also takes an orchestrator's id, and doesn't say that it is one.
+
 That is the whole list. [plugin/ao-plugin.d.ts](../plugin/ao-plugin.d.ts) has
 the exact types. If the user wants something that is not on it, say so before
 you write anything. Never invent an event, action or place, and don't call `ao`, the
 daemon's API or its database from a plugin to get around the list.
+
+A plugin can't:
+
+- write in the message box from code, or read messages
+- take a drop, or let the user drag something out of a `ui.web`
+- open a page, worker, tab or dialog from code
+- add a keyboard shortcut, slash command or Command Center entry
+- add a panel or a top bar button to an orchestrator
+- show a password field or an image part, or react to a form before it is sent
+- run at a set time through an event
 
 A plugin is a normal Node program, so it can also read files and use the
 internet. Do that only when the task needs it, and tell the user.
@@ -85,6 +105,11 @@ internet. Do that only when the task needs it, and tell the user.
      --result 'Ask the user="Leave it"'
    ```
 
+   `test` draws each part once and never clicks, storage starts empty, and it
+   can't tell whether a place exists on the screen the user means. `check` only
+   finds names written out like `ao.ui.panel(`, not `ui.panel(`, so always run
+   both. For what happens after a click, see [Test clicks](#test-clicks).
+
    Repeat `--data` to send the event several times in a row to the same running
    plugin. Files your code writes and requests it makes are real, so clean up after.
 
@@ -101,8 +126,11 @@ internet. Do that only when the task needs it, and tell the user.
    `ao plugin on`, it only asks them and exits with 3. Never look for a way around that.
 
 To change a plugin later, edit your folder (or a copy of the one `ao plugin
-list --json` shows as `path`), raise `version`, and repeat steps 3 to 6. New
-code of a plugin that is on waits until the user approves it.
+list --json` shows as `path`), raise `version`, and repeat steps 3 to 6. **If the
+plugin is on, adding new code stops it at once** and cancels its open workflows.
+It does nothing until the user approves the code under **Settings > Plugins >
+Review changes**. Tell them so. If they turned on "Reload when its files change",
+new code runs without that, but not when `uses` lists more than before.
 
 ## plugin.json
 
@@ -120,7 +148,8 @@ code of a plugin that is on waits until the user approves it.
 
 - `uses` lists every event, action and place (`"ui": ["page", "board.card"]`) the code uses. Anything else is refused
   while it runs, and `check` reports it. List nothing you don't use.
-- `api` is 1. `minAppVersion` is optional.
+- `api` is 1. `minAppVersion` is optional. Any other field is an error.
+- The folder can have up to 20 MB and 1,000 files, and no links.
 
 ## index.ts
 
@@ -249,24 +278,40 @@ export default (ao: Ao) => {
 
 `ao.ui` adds to the desktop app. It never changes, hides or reads what is
 already there. The app draws every part itself, so it follows the user's theme:
-describe what to show, never colors or sizes. It shows on the computer that runs
+describe what to show, never colors or sizes. A plugin shows in standalone chats
+only when it is on for all projects. It shows on the computer that runs
 Orchestrator, not on the phone, and not for Cloud workers or other computers.
 
-| In `uses.ui` | Made with | Where it is |
-|---|---|---|
-| `page` | `ui.page({ id, title, icon, render })` | A page with its own entry in the sidebar |
-| `panel` | `ui.panel({ id, title, icon, render })` | A tab the user opens with + beside a worker |
-| `settings` | `ui.settings({ render })` | This plugin's own section in Settings > Plugins |
-| `sidebar.nav`, `sidebar.footer` | `ui.add({ id, near, render })` | Under the sidebar's pages, and above its bottom row |
-| `sidebar.project`, `sidebar.worker` | `ui.add` | Under each project or worker in the sidebar |
-| `page.header` | `ui.add` | The top bar of pages; `page` says which |
-| `board.column`, `board.card` | `ui.add` | The top or end of each column (`building`, `validating`, `needs_review`, `ready`), and the end of each card |
-| `worker.header`, `worker.panel`, `worker.pr` | `ui.add` | A worker's top bar, its Summary tab (its details card when the sidebar lists orchestrators), and each of its pull requests |
-| `chat.message` | `ui.add` | Under each message of the user, and under each finished answer |
-| `chat.composer` | `ui.add` | Above the message box, or in its bottom row with `position: "inside-end"` |
-| `settings.page` | `ui.add` | The end of each settings page; `page` says which |
-| `anywhere` | `ui.add({ id, nearElement, position, render })` | Next to anything else. See [Anywhere else](#anywhere-else) |
-| `floating` | `ui.floating({ id, title, icon, render })` | A small box over every page that the user can drag and collapse |
+| In `uses.ui` | Made with | Where it is | Worker or orchestrator |
+|---|---|---|---|
+| `page` | `ui.page({ id, title, icon, render })` | A page with its own entry in the sidebar | - |
+| `panel` | `ui.panel({ id, title, icon, render })` | A tab the user opens with + beside a worker | Workers |
+| `settings` | `ui.settings({ render })` | This plugin's own section in Settings > Plugins | - |
+| `sidebar.nav`, `sidebar.footer` | `ui.add({ id, near, render })` | Under the sidebar's pages, and above its bottom row | - |
+| `sidebar.project` | `ui.add` | Under each project in the sidebar | - |
+| `sidebar.worker` | `ui.add` | Under each worker in the sidebar | Workers |
+| `page.header` | `ui.add` | The top bar of a page: `board`, `artifacts`, `automations`, `threads`, `archive`, `usage` or `profile`; `page` says which | - |
+| `board.column` | `ui.add` | The top or end of each column (`building`, `validating`, `needs_review`, `ready`) | - |
+| `board.card` | `ui.add` | The end of each card | Workers |
+| `worker.header` | `ui.add` | A worker's top bar | Workers |
+| `worker.panel` | `ui.add` | A worker's Summary tab (its details card when the sidebar lists orchestrators) | Workers |
+| `worker.pr` | `ui.add` | The tab of each pull request | Both |
+| `chat.message` | `ui.add` | Under each message of the user, and under each finished answer. You get its id, not its text | Both, in the chat view |
+| `chat.composer` | `ui.add` | Above the message box, or in its bottom row with `position: "inside-end"` | Both, in the chat view |
+| `settings.page` | `ui.add` | The end of each settings page; `page` says which | - |
+| `anywhere` | `ui.add({ id, nearElement, position, render })` | Next to anything else. See [Anywhere else](#anywhere-else) | Both |
+| `floating` | `ui.floating({ id, title, icon, render })` | A small box over every page that the user can drag and collapse. 288 px wide, up to 384 px high | - |
+
+- **For a button on an orchestrator's page**, use `chat.composer` with
+  `position: "inside-end"`, and put the rest in a `ui.dialog`. It shows on workers
+  too: return `null` when `ao.workers()` has the `workerId`. A session shown as a
+  terminal has no chat view.
+- **`settings` is hard to find.** It shows only while the plugin is on. Tell the
+  user: open **Settings > Plugins** and click the arrow beside the plugin's name.
+  Offer a first-time setup where the plugin is used too, such as in its dialog.
+- `page`, `floating`, `settings`, `settings.page`, `sidebar.nav`,
+  `sidebar.footer` and `page.header` (except a project's board) don't know a
+  project or worker. They show whenever the plugin is on, whatever its projects.
 
 `render` gets where this copy is (`workerId`, `projectId`, `page` and so on) and
 returns what to show, or `null` for nothing there:
@@ -303,18 +348,66 @@ export default async (ao: Ao) => {
 
 - Parts: `text`, `link`, `icon`, `badge`, `button`, `row`, `column`, `card`,
   `list`, `table`, `form`, `menu`, `tabs`, `progress`, `dialog` and `web`.
-- A part is drawn again after one of its own controls is used. When anything
-  else changes what it shows, such as an event or another part, call
+- All parts are drawn again after the user uses a control in one of them. When
+  anything else changes what they show, such as an event, call
   `ui.refresh("<id>")`, or `ui.refresh()` for all.
 - `render` runs once for each worker, card or message on the screen. Keep it
   quick: load files and web data elsewhere, keep the result in a variable, then refresh.
-- A button is busy until its function is done. An error it throws is shown to the user.
+  After 10 seconds it fails. One drawn part can have at most 1 MB.
+- A button is busy until its function is done, for at most 10 seconds. An error it
+  throws in that time is shown to the user; a later one only goes to the log. The
+  same goes for forms, menus and `onMessage`: after 10 seconds a form counts as
+  sent and its dialog closes. For longer work, return at once, show the progress
+  or the error yourself, and call `ui.refresh()`.
+- A list of parts becomes a row. Use `ui.column([…])` to put them under each other.
+- `text` shows no Markdown and turns line breaks into spaces. Use one `text` for each line.
+- `dialog` opens only from its own button. Its content is drawn before that, so to
+  load something on opening, put a `ui.web` in it that calls `ao.send` when it starts.
+- `form` has no password field: what the user types is visible. It checks only
+  `required`. For anything else, throw in `onSubmit`: the user sees the message and
+  keeps the input. After success each field goes back to its `value`.
+- `tabs` starts on the first tab, `table` rows can't be clicked (put a button in a
+  cell), and `list` cuts its texts to one line.
+- Code can't write in the message box. When the user wants text there, offer a
+  Copy button (see [Your own HTML](#your-own-html)), or send it with `ao.message`.
 - Named places have little room: use one short text, badge or small button. Put
   the rest on a page, a panel or in a dialog.
-- `ui.web` shows your own HTML in a locked frame, for charts and drawings. Put
-  everything it needs inside `html`, so it also works offline. Use the theme's
-  CSS variables. In a card, set `body { background: var(--card) }`.
-- `ao plugin test` draws every part once with made-up workers and prints the result.
+
+### Your own HTML
+
+`ui.web` shows your own HTML in a locked frame, for charts, pictures, live search
+and drawings. Put everything it needs inside `html`, so it also works offline.
+
+- Keep `html` the same and pass what changes in `data`. New HTML reloads the page,
+  and the user loses their place. `ao.onData(listener)` gets the data, and
+  `ao.send(value)` calls `onMessage`.
+- Put data from elsewhere in with `textContent`, never `innerHTML`.
+- The frame is as high as its content, from 80 to 2000 px.
+- Colors: `--background`, `--foreground`, `--muted`, `--muted-foreground`, `--card`,
+  `--card-foreground`, `--popover`, `--primary`, `--primary-foreground`, `--accent`,
+  `--accent-foreground`, `--border`, `--border-strong`, `--link`, `--code`,
+  `--success`, `--warning`, `--destructive` and `--chart-1` to `--chart-6`. Also
+  `--radius`, `--font-sans` and `--font-mono`. In a card, set
+  `body { background: var(--card) }`.
+
+| Does not work in the frame | Use instead |
+|---|---|
+| Dragging something out of it | A Copy button |
+| Links | Send the choice with `ao.send`, then show a `ui.link` beside the frame |
+| `navigator.clipboard` | `document.execCommand("copy")` in a click, as below |
+| `alert`, `confirm`, `prompt`, downloads | Show it in the page |
+| `localStorage`, cookies | `ao.storage`, through `ao.send` |
+| Web workers | Do the work in the plugin |
+
+```js
+button.onclick = () => {
+  document.addEventListener("copy", (event) => {
+    event.clipboardData.setData("text/plain", text)
+    event.preventDefault()
+  }, { once: true })
+  document.execCommand("copy")
+}
+```
 
 ### Anywhere else
 
@@ -330,6 +423,7 @@ ui.add({
 })
 ```
 
+- It stops after 200 matches, and a selector can have up to 1000 characters.
 - `position` is `after` (when you leave it out), `before`, `inside-start` or `inside-end`.
 - You can't see the user's screen, so don't guess a selector. These are safe:
   `[data-session-row]` (a worker in the sidebar), `[data-testid="board-session-card"]`
@@ -344,9 +438,86 @@ ui.add({
 - Plugins can't add to a browser page, a terminal, an agent's own page, the
   window's buttons, another plugin's part, or a Cloud or remote worker.
 
+## Passwords and tokens
+
+Never write one in the code, and never ask for one in the chat. Ask once in a
+form, check it with the service, then save it:
+
+```ts
+import type { Ao } from "./ao-plugin.d.ts"
+import { readToken, saveToken } from "./secret.ts"
+
+export default async (ao: Ao) => {
+  const { ui } = ao
+  let token = await readToken()
+
+  const setup = () => ui.form({
+    fields: [{ name: "token", label: "API token", required: true, help: "Visible while you type." }],
+    submit: token ? "Replace" : "Connect",
+    onSubmit: async ({ token: typed }) => {
+      const answer = await fetch("https://api.example.com/me", {
+        headers: { authorization: `Bearer ${typed}` }, signal: AbortSignal.timeout(8000),
+      })
+      if (!answer.ok) throw new Error("The service refused this token.")
+      await saveToken(String(typed))
+      token = String(typed)
+    },
+  })
+
+  ui.settings({ render: setup })
+  ui.add({
+    id: "tickets",
+    near: "chat.composer",
+    position: "inside-end",
+    render: () => ui.dialog("Tickets", { title: "Tickets", children: token ? ui.text("Connected") : setup() }),
+  })
+}
+```
+
+`ao.storage` is not encrypted. Write `secret.ts` with `node:child_process` and the
+computer's own store. Send the token on the command's input, never as an argument,
+because other programs can read arguments:
+
+- macOS: run `/usr/bin/security -i` and write `add-generic-password -U -a <account>
+  -s <plugin id> -w "<token>"` to its input. Read it with `security
+  find-generic-password -a <account> -s <plugin id> -w`.
+- Linux: `secret-tool store --label=<name> plugin <plugin id>`, with the token as
+  its input and no line break after it. Read it with `secret-tool lookup plugin
+  <plugin id>`. It needs libsecret and a desktop keyring, so say so when it is missing.
+- Windows: PowerShell's `ConvertTo-SecureString -AsPlainText -Force |
+  ConvertFrom-SecureString` gives text that only this Windows user can decrypt.
+  That text can go in `ao.storage`.
+
+## Test clicks
+
+`ao plugin test` never runs `onClick`, `onSubmit` or `onMessage`. Call them from a
+small script outside the plugin's folder, with a stand-in for `ao`. This one
+presses the button of the Starred example above. Run it with Node 22.18 or newer:
+
+```js
+import setup from "./my.starred/index.ts"
+
+const parts = {}, saved = new Map()
+const put = (part) => (parts[part.id ?? "settings"] = part)
+const own = { add: put, page: put, panel: put, floating: put, settings: put, refresh() {}, remove() {} }
+const ui = new Proxy(own, { get: (known, type) => known[type] ?? ((...args) => ({ type, args })) })
+const storage = {
+  get: async (key) => saved.get(key), set: async (key, value) => void saved.set(key, value),
+  delete: async (key) => void saved.delete(key), keys: async () => [...saved.keys()],
+}
+await setup({ ui, storage, on() {}, log: console.log })
+
+const button = await parts.star.render({ workerId: "w-1" })
+await button.args[1]()
+console.log(saved.get("starred"), (await parts.star.render({ workerId: "w-1" })).args[0])
+```
+
 ## Rules of the code
 
 - The default export is a function, and may be `async`. Orchestrator calls it once, when the plugin starts.
+  It must finish in 30 seconds, so don't wait for slow requests in it.
+- The plugin runs from a private copy that is replaced at every start. A file it
+  writes in its own folder is lost: use `ao.storage`, or a full path elsewhere.
 - `await` every step and every `ao` call. An error you don't catch in an event
   function fails that workflow and goes to the log. One anywhere else stops the plugin.
 - Import your own files with their full name: `import { x } from "./helper.ts"`.
@@ -354,7 +525,8 @@ ui.add({
   or `.tsx`. Import types with `import type`.
 - npm packages are not installed. Use Node's own modules (`node:fs/promises`,
   `fetch`), or bundle a package into a `.js` file in the folder.
-- Never write a password or token into the code.
+- `ao.storage` keys can have up to 200 bytes. A missing key gives `undefined`, and
+  `set` throws when the 5 MB are full.
 - The clock is the one of the computer Orchestrator runs on. When the user's
   request depends on the time or the day, name their time zone as above. Your
   standing instructions may state it; otherwise ask.
@@ -373,7 +545,7 @@ ao plugin logs <id>     # what it printed, with errors
 ao plugin reload <id>   # restart it, also after a pause; never approves new code
 ```
 
-States: `off`, `starting`, `on`, `changed` (new code waits for the user),
+States: `off`, `starting`, `on`, `changed` (stopped until the user approves the new code),
 `paused` (it crashed too often), `needs_update` (needs a newer Orchestrator)
 and `broken` (its folder holds no usable plugin).
 

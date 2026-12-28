@@ -42,13 +42,13 @@ export interface ReviewEvent extends PullRequestEvent {
 
 /** Each event and what your function receives. List the ones you use in uses.events. */
 export interface Events {
-	/** A worker was created. */
+	/** A new worker's folder is ready. */
 	"worker.started": WorkerEvent;
 	/** A worker did some work and was then idle for 1 minute. Once each time it stops. */
 	"worker.finished": WorkerEvent;
-	/** A worker waits for the user, for example for a permission. */
+	/** A worker waits for the user, for example for a permission. It doesn't say what it asks. */
 	"worker.needsInput": WorkerEvent;
-	/** A worker's pull request was opened. */
+	/** A worker's pull request was opened, also as a draft. Not sent for one that was open before the plugin was turned on. */
 	"pr.opened": PullRequestEvent;
 	/** A worker's pull request got new commits. */
 	"pr.updated": PullRequestEvent;
@@ -70,7 +70,9 @@ export interface RunResult {
 }
 
 export interface NewWorker {
+	/** Up to 100,000 characters. */
 	prompt: string;
+	/** Up to 80 characters. */
 	name?: string;
 	/** The coding agent, such as "claude-code". Left out, the project's own choice. */
 	agent?: string;
@@ -79,14 +81,18 @@ export interface NewWorker {
 /**
  * The steps of a workflow. Each call of your event function is one workflow.
  * The first argument is always the step's name: the user reads it, and it must
- * be different for each step of the workflow. A step that finished is not done
+ * be different for each step of the workflow. It can have up to 100 characters. A step that finished is not done
  * again after a restart; it returns its saved result.
  */
 export interface Steps {
-	/** Runs your own code and saves what it returns. May run again if Orchestrator closes during it. Limit: 30 minutes. */
+	/** Runs your own code and saves what it returns. Up to 1 MB. May run again if Orchestrator closes during it. Limit: 30 minutes. */
 	step<T extends Json | void>(name: string, work: () => T | Promise<T>, options?: { timeoutMinutes?: number }): Promise<T>;
 
-	/** Runs a shell command in the worker's folder. A command that fails is a normal result. Limit: 30 minutes. Needs "run". */
+	/**
+	 * Runs a shell command of up to 20,000 characters in the worker's folder, or in its container if it has one.
+	 * It uses /bin/sh (cmd.exe on Windows) and gets the project's environment variables, but none named AO_* or NODE_*.
+	 * A command that fails is a normal result. Limit: 30 minutes, or timeoutMinutes up to 1440. Needs "run".
+	 */
 	run(name: string, command: string, options?: { timeoutMinutes?: number }): Promise<RunResult>;
 
 	/**
@@ -95,19 +101,22 @@ export interface Steps {
 	 */
 	review(name: string, reviewer: string): Promise<{ verdict: "approved" | "changes_requested"; body: string }>;
 
-	/** Asks the user and waits, for days if needed. Returns the answer they picked. Up to 6 answers. Needs "ask". */
+	/**
+	 * Asks the user and waits, for days if needed. Returns the answer they picked; they can't type one.
+	 * 1 to 6 different answers of up to 60 characters, and a question of up to 2,000. Needs "ask".
+	 */
 	ask<const Option extends string>(name: string, question: string, options: readonly Option[]): Promise<Option>;
 
-	/** Sends this event's worker back to work with a message, and ends the workflow. Needs "sendBack". */
+	/** Sends this event's worker back to work with a message, and ends the workflow. Up to 100,000 characters. Needs "sendBack". */
 	sendBack(name: string, message: string): Promise<void>;
 
-	/** Sends a message to this event's worker, or to another one. Needs "message". */
+	/** Sends a message of up to 100,000 characters to this event's worker, or to another worker or orchestrator. Throws when it is closed. Needs "message". */
 	message(name: string, message: string, options?: { workerId?: string }): Promise<void>;
 
-	/** Starts a worker, in this event's project unless you name another. Needs "startWorker". */
+	/** Starts a worker, in this event's project unless you name another. Returns before it is ready. Needs "startWorker". */
 	startWorker(name: string, worker: NewWorker & { projectId?: string }): Promise<{ workerId: string }>;
 
-	/** Shows the user a notification that opens this event's worker, or another one. Needs "notify". */
+	/** Shows the user a notification that opens this event's worker, or another one. The title can have up to 200 characters, the body 2,000. Needs "notify". */
 	notify(name: string, input: { title: string; body?: string; workerId?: string }): Promise<void>;
 }
 
@@ -143,13 +152,14 @@ export interface Ao {
 	/** The projects the plugin is on for. */
 	projects(): Promise<Project[]>;
 
-	/** The workers in those projects, with their pull requests and reviews. */
+	/** The open workers in those projects, with their pull requests and reviews. Leaves out orchestrators and routine runs. */
 	workers(filter?: { projectId?: string }): Promise<Worker[]>;
+	/** Also takes an orchestrator's id. Its answer doesn't say that it is one: ao.workers() doesn't have it. */
 	worker(workerId: string): Promise<Worker>;
 
 	/**
 	 * These three are for code outside an event function. They are not saved, so
-	 * inside one use the event's own message, startWorker and notify.
+	 * inside one use the event's own message, startWorker and notify. message sends at once; nothing can leave a draft.
 	 */
 	message(workerId: string, message: string): Promise<void>;
 	startWorker(input: NewWorker & { projectId: string }): Promise<{ workerId: string }>;
@@ -161,7 +171,10 @@ export interface Ao {
 	/** Writes a line to the plugin's log (`ao plugin logs`). console.log does the same. */
 	log(...values: unknown[]): void;
 
-	/** Saved data that belongs to this plugin, up to 5 MB. It outlives restarts and updates. */
+	/**
+	 * Saved data that belongs to this plugin, up to 5 MB; set throws when it is full.
+	 * A key can have up to 200 bytes. It outlives restarts and updates. It is not encrypted.
+	 */
 	readonly storage: {
 		get<T extends Json = Json>(key: string): Promise<T | undefined>;
 		set(key: string, value: Json): Promise<void>;
@@ -185,7 +198,11 @@ export interface UiContext {
 	readonly page?: string;
 }
 
-/** Each named place, the positions it takes (the first is the default), and what its context always has. */
+/**
+ * Each named place, the positions it takes (the first is the default), and what its context always has.
+ * worker.header, worker.panel, board.card and sidebar.worker are for workers only. worker.pr, chat.message and
+ * chat.composer are on orchestrators too: workerId is then the orchestrator's. The chat places need the chat view.
+ */
 export interface Places {
 	"sidebar.nav": { position: "inside-end"; context: UiContext };
 	"sidebar.footer": { position: "inside-start"; context: UiContext };
@@ -197,6 +214,7 @@ export interface Places {
 	"worker.header": { position: "inside-end" | "inside-start"; context: WorkerContext };
 	"worker.panel": { position: "inside-end" | "inside-start"; context: WorkerContext };
 	"worker.pr": { position: "inside-end" | "inside-start"; context: WorkerContext & { prUrl: string; prNumber: number } };
+	/** You get the message's id, not its text. */
 	"chat.message": { position: "after" | "before"; context: WorkerContext & { messageId: string; messageRole: "user" | "agent" } };
 	"chat.composer": { position: "before" | "inside-end"; context: WorkerContext };
 	"settings.page": { position: "inside-end" | "inside-start"; context: UiContext & { page: string } };
@@ -204,12 +222,13 @@ export interface Places {
 export type ProjectContext = UiContext & { projectId: string };
 export type WorkerContext = UiContext & { projectId: string; workerId: string; workerName: string };
 
-/** Something ao.ui made. Text and numbers work too, and null draws nothing. */
+/** Something ao.ui made. Text and numbers work too, and null draws nothing. A list becomes a row. */
 export interface UiNode {
 	readonly type: string;
 }
 export type UiChild = UiNode | string | number | null | undefined | false;
 export type UiContent = UiChild | UiChild[];
+/** Must finish in 10 seconds and give at most 1 MB. */
 export type Render<Context = UiContext> = (context: Context) => UiContent | Promise<UiContent>;
 
 export type Tone = "default" | "muted" | "success" | "warning" | "danger";
@@ -250,41 +269,55 @@ export interface Ui {
 	 * Use a named place when there is one: this part disappears when the app's own layout changes.
 	 */
 	add(part: { id: string; nearElement: string; position?: "after" | "before" | "inside-start" | "inside-end"; render: Render }): Part;
-	/** Adds a box the user can drag, over every page. Needs "floating" in uses.ui. */
+	/** Adds a box the user can drag, over every page. It doesn't know which worker is on the screen. Needs "floating" in uses.ui. */
 	floating(part: { id: string; title: string; icon?: IconName; render: Render }): Part;
 	/** Adds a page with its own entry in the sidebar. Needs "page" in uses.ui. */
 	page(part: { id: string; title: string; icon?: IconName; render: Render }): Part;
-	/** Adds a tab to the panel beside each worker. Needs "panel" in uses.ui. */
+	/** Adds a tab to the panel beside each worker, not beside an orchestrator. Needs "panel" in uses.ui. */
 	panel(part: { id: string; title: string; icon?: IconName; render: Render<WorkerContext> }): Part;
-	/** Adds a section to this plugin in Settings, Plugins. Needs "settings" in uses.ui. */
+	/** Adds a section to this plugin in Settings > Plugins. The user sees it after a click on the arrow beside the plugin's name, while it is on. Needs "settings" in uses.ui. */
 	settings(part: { render: Render }): Part;
-	/** Draws one part again, or all of them. A part is drawn again by itself after one of its controls is used. */
+	/** Draws one part again, or all of them. All are drawn again by themselves after a control in one of them is used. */
 	refresh(id?: string): void;
 	remove(id: string): void;
 
+	/** Shows no Markdown, and line breaks become spaces. */
 	text(text: string | number, options?: { tone?: Tone; size?: "small" | "normal" | "title"; bold?: boolean; code?: boolean }): UiNode;
-	/** Opens in the user's browser. The address must start with https:// or http://. */
+	/** Opens in the user's browser. An address that doesn't start with https:// or http:// is shown as plain text. */
 	link(label: string, url: string): UiNode;
 	icon(name: IconName, options?: { tone?: Tone; label?: string }): UiNode;
 	badge(label: string | number, options?: { tone?: Tone; icon?: IconName }): UiNode;
-	/** The button is busy until onClick is done. An error it throws is shown to the user. */
+	/**
+	 * The button is busy until onClick is done, for at most 10 seconds. An error it throws in that time is shown to the
+	 * user, a later one only goes to the log. The same limit holds for every function of a list, form, menu or web.
+	 */
 	button(label: string, onClick: () => unknown, options?: { icon?: IconName; kind?: "primary" | "secondary" | "quiet" | "danger"; iconOnly?: boolean; disabled?: boolean; help?: string }): UiNode;
 	row(children: UiContent, options?: { gap?: "small" | "normal" | "large"; align?: "start" | "center" | "end" | "between"; wrap?: boolean }): UiNode;
 	column(children: UiContent, options?: { gap?: "small" | "normal" | "large" }): UiNode;
 	card(options: { title?: string; children: UiContent; actions?: UiContent }): UiNode;
+	/** Title and detail are cut to one line each. */
 	list(items: (Listed | false | null | undefined)[]): UiNode;
+	/** A row can't be clicked; put a button in a cell. */
 	table(options: { columns: string[]; rows: UiChild[][] }): UiNode;
+	/**
+	 * Values come only with onSubmit, and there is no password field. An error onSubmit throws is shown and the input stays.
+	 * After success, or after 10 seconds, the fields go back to their value.
+	 */
 	form(options: { fields: (Field | false | null | undefined)[]; submit?: string; onSubmit: (values: Record<string, FieldValue>) => unknown }): UiNode;
 	menu(label: string, items: (MenuItem | "separator" | false | null | undefined)[], options?: { icon?: IconName; iconOnly?: boolean }): UiNode;
+	/** Starts on the first tab. Code can't choose or read the open one. */
 	tabs(tabs: { label: string; children: UiContent }[]): UiNode;
 	/** From 0 to 1. Leave the value out while it is unknown. */
 	progress(value?: number | null, options?: { label?: string }): UiNode;
-	/** A button that opens a dialog. A form in it closes it once onSubmit is done. */
+	/** A button that opens a dialog. Code can't open it. A form in it closes it once onSubmit is done. The children are drawn before it opens. */
 	dialog(label: string, options: { title: string; description?: string; icon?: IconName; kind?: "primary" | "secondary" | "quiet" | "danger"; children: UiContent }): UiNode;
 	/**
 	 * A web page of your own in a locked frame, for charts and anything else.
 	 * In the page, ao.send(value) calls onMessage and ao.onData(listener) gets data.
-	 * It has the theme as CSS variables such as --foreground, --muted-foreground, --border, --card and --chart-1.
+	 * It has the theme as CSS variables such as --foreground, --muted-foreground, --border, --card and --chart-1; the guide lists all.
+	 * Keep html the same and pass changes in data: new html reloads the page.
+	 * Links, navigator.clipboard, dragging out, localStorage, downloads and confirm() don't work in it.
+	 * height is only the start (120, or 320 on a page, panel or dialog); then it follows the content, from 80 to 2000.
 	 */
 	web(options: { html: string; title: string; height?: number; data?: Json; onMessage?: (value: Json) => unknown }): UiNode;
 }
