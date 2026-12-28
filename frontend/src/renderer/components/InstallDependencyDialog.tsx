@@ -35,7 +35,7 @@ type InstallTarget = "gh" | "claude" | "codex" | "opencode" | "opencode-v2" | "c
 type AgentInstallTarget = Exclude<InstallTarget, "gh">;
 
 // Labels are the CLIs' own product names — not translated, same treatment as
-// "Agent Orchestrator" itself. Descriptions are ordinary UI copy and go
+// "PullCrew" itself. Descriptions are ordinary UI copy and go
 // through t() at render time (see AGENT_INSTALL_DESCRIPTION_KEYS below).
 const AGENT_INSTALL_OPTIONS: Array<{ target: AgentInstallTarget; label: string }> = [
 	{ target: "claude", label: "Claude Code" },

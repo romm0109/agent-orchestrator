@@ -312,7 +312,7 @@ describe("Settings", () => {
 	it("opens Theme as a page from its link row", async () => {
 		const root = await renderSettings();
 		const theme = row(root, "Theme");
-		expect(theme.props.value).toBe("Orchestrate");
+		expect(theme.props.value).toBe("PullCrew");
 		act(() => theme.props.onPress());
 		expect(fixtures.push).toHaveBeenCalledWith("/settings/theme");
 	});
@@ -379,7 +379,7 @@ describe("Settings", () => {
 		const account = root.findAllByType("SettingsSection" as never)[0];
 		expect(account.props.title).toBe("Account");
 		expect(account.props.footer).toBeUndefined();
-		expect(row(root, "Sign in to Orchestrator")).toBeTruthy();
+		expect(row(root, "Sign in to Orchestrator Cloud")).toBeTruthy();
 	});
 
 	// As the desktop's account row: the photo, the person's name, the email under
@@ -430,7 +430,7 @@ describe("Settings", () => {
 		fixtures.syncAccountHosts.mockImplementation(() => new Promise(() => {}));
 		fixtures.reloadConfig.mockImplementation(() => new Promise(() => {}));
 		const root = await renderSettings();
-		await act(async () => { row(root, "Sign in to Orchestrator").props.onPress(); });
+		await act(async () => { row(root, "Sign in to Orchestrator Cloud").props.onPress(); });
 		await act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); });
 		expect(root.findByType("SettingsAccountRow" as never).props).toMatchObject({ name: "Prasad Ware", loading: false });
 		expect(row(root, "Sign out").props.disabled).toBe(false);
@@ -450,7 +450,7 @@ describe("Settings", () => {
 		});
 		fixtures.syncAccountHosts.mockImplementation(() => new Promise<void>((resolve) => { synced = resolve; }));
 		const root = await renderSettings();
-		await act(async () => { row(root, "Sign in to Orchestrator").props.onPress(); });
+		await act(async () => { row(root, "Sign in to Orchestrator Cloud").props.onPress(); });
 		await act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); });
 		fixtures.reloadConfig.mockClear();
 		fixtures.account = null as never;
@@ -473,12 +473,12 @@ describe("Settings", () => {
 		});
 		fixtures.syncAccountHosts.mockImplementation(() => new Promise<void>((resolve) => { syncs.push(resolve); }));
 		const root = await renderSettings();
-		await act(async () => { row(root, "Sign in to Orchestrator").props.onPress(); });
+		await act(async () => { row(root, "Sign in to Orchestrator Cloud").props.onPress(); });
 		await act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); });
 		fixtures.account = null as never;
 		fixtures.accountState = { kind: "signed-out" };
 		await act(async () => { for (const listener of fixtures.accountListeners) listener(); });
-		await act(async () => { row(root, "Sign in to Orchestrator").props.onPress(); });
+		await act(async () => { row(root, "Sign in to Orchestrator Cloud").props.onPress(); });
 		await act(async () => { syncs[1]!(); for (let i = 0; i < 10; i++) await Promise.resolve(); });
 		expect(fixtures.reloadConfig).toHaveBeenCalledOnce();
 		fixtures.reloadConfig.mockClear();

@@ -30,7 +30,6 @@ import { ImageDiffView } from "./ImageDiffView";
 import { ArtifactNoteBox } from "./artifact-comments/ArtifactNoteBox";
 import "./chat/code-theme.css";
 import { EmptyState } from "./EmptyState";
-import type { RutoScene } from "./illustrations/ruto-scenes";
 
 type WorkspaceFileStatus = WorkspaceFileSummary["status"];
 
@@ -976,10 +975,10 @@ export function PanelMessage({ action, children, compact = false }: { action?: R
  * way out, a little above the middle of the space it fills (where the eye
  * lands), so it reads as a state of the pane rather than a stray line at its top.
  */
-export function EmptyMessage({ title, action, scene, description }: { title: ReactNode; action?: ReactNode; scene?: RutoScene; description?: ReactNode }) {
+export function EmptyMessage({ title, action, drawing, description }: { title: ReactNode; action?: ReactNode; drawing?: boolean; description?: ReactNode }) {
 	return (
 		<div className="flex min-h-[180px] flex-1 flex-col items-center justify-center gap-3 p-6 pb-empty-offset-y text-center" data-testid="empty-message">
-			{scene ? <EmptyState actions={action} description={description} scene={scene} size="panel" title={title} /> : (
+			{drawing ? <EmptyState actions={action} description={description} drawing size="panel" title={title} /> : (
 				<>
 					<p className="max-w-xs text-control text-muted-foreground">{title}</p>
 					{action ?? null}

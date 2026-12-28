@@ -5,7 +5,7 @@ Read this before opening, continuing, or reviewing a PR/MR. Flags for
 
 ## Opening one
 
-Orchestrator tracks a PR when you claim it, and when its source branch is this
+PullCrew tracks a PR when you claim it, and when its source branch is this
 session's branch or lives under the session's namespace.
 
 - If your current branch ends in `/root`, create each PR branch beside it:
@@ -18,7 +18,7 @@ session's branch or lives under the session's namespace.
   registered repository: Git cannot create a slash child of that branch. Keep the
   full collision suffix.
 - Otherwise, use `<current-branch>-<topic>`: Git cannot create
-  `<current-branch>/<topic>` while `<current-branch>` exists. Orchestrator does
+  `<current-branch>/<topic>` while `<current-branch>` exists. PullCrew does
   not recognize that name by itself, so the claim below is what attaches the PR.
 - To stack a PR, branch from the parent PR's branch, name the new branch by the
   rules above, and target the parent branch.
@@ -43,7 +43,7 @@ or orchestrator asked for.
    SHA. Never check out `FETCH_HEAD`: a branch with that name can make Git fail
    after replacing the index and files. Check `git status`, the branch, and `HEAD`
    after every checkout, even a failed one. Stop on unexpected changes; do not
-   carry on in another worktree while Orchestrator shows the original.
+   carry on in another worktree while PullCrew shows the original.
 3. Read its description, diff, CI, and review comments, and do only the work it
    needs. Do not create a replacement PR unless asked.
 
@@ -72,7 +72,7 @@ Never self-approve or retry through another account.
 
 1. Claim it with `ao session claim-pr <pr-ref> --no-takeover --review`. This first
    turns off the session's automatic CI and review-comment fixing and native
-   auto-review, so Orchestrator sends you none of the PR's CI failures, merge
+   auto-review, so PullCrew sends you none of the PR's CI failures, merge
    conflicts, or review comments and does not start its own reviewer. It is safe
    to repeat if the orchestrator already claimed it for you.
 2. For the review itself, inspect it with read-only provider and git commands, without switching this
@@ -84,7 +84,7 @@ Never self-approve or retry through another account.
 
 The PR is not the user's: do not commit, push, rebase, fix anything, or follow its
 CI and comments as an owner unless the user explicitly asks. Do not use
-Orchestrator's native reviewer, open an ownership-only placeholder, or ask for an
+PullCrew's native reviewer, open an ownership-only placeholder, or ask for an
 implementation owner.
 
 A review claim changes PR automation only. You remain a normal worker. If the

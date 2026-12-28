@@ -1002,7 +1002,7 @@ export function WorkspaceReviewPane({
 				<EmptyMessage
 					action={allFiles.length === 0 && onBrowseAll ? <Button onClick={onBrowseAll} size="sm" type="button" variant="primary">{t("files.browseAll")}</Button> : undefined}
 					description={settledEmpty ? emptyLine : undefined}
-					scene={settledEmpty ? "files" : undefined}
+					drawing={settledEmpty}
 					title={allFiles.length === 0 ? emptyMessage : t("files.noFilterMatches")}
 				/>
 			) : null}

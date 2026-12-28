@@ -13,7 +13,7 @@ func TestPendingInteractionsFindsAnOrchestratorsQuestion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for summary, in := range map[string]domain.ConversationRecord{"Session question?": conversation, "Orchestrator question?": project} {
+	for summary, in := range map[string]domain.ConversationRecord{"Session question?": conversation, "PullCrew question?": project} {
 		if err := s.UpsertActivity(ctx, in.ID, "", domain.ConversationActivity{
 			ID: "ask-" + in.ID, Kind: domain.ActivityKindUserInput, Status: domain.ActivityStatusPending,
 			Summary: summary, RequestID: "request-" + in.ID, ProviderItemID: "item-" + in.ID,
@@ -29,7 +29,7 @@ func TestPendingInteractionsFindsAnOrchestratorsQuestion(t *testing.T) {
 	for _, item := range pending {
 		got[item.Summary] = true
 	}
-	if len(pending) != 2 || !got["Session question?"] || !got["Orchestrator question?"] {
+	if len(pending) != 2 || !got["Session question?"] || !got["PullCrew question?"] {
 		t.Fatalf("pending = %+v, want the session's and its project conversation's questions", pending)
 	}
 }

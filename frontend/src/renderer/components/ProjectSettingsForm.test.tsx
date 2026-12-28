@@ -115,7 +115,7 @@ function TestProjectSettings({
 			<ProjectSettingsForm projectId={projectId} section={section} onSaveState={setSaveState} asOrchestrator={asOrchestrator} />
 			{saveState.error && <span>{saveState.error}</span>}
 			{saveState.phase === "saved" && <span>{"Saved"}</span>}
-			{saveState.replacementError && <span>{`Orchestrator restart failed: ${saveState.replacementError}`}</span>}
+			{saveState.replacementError && <span>{`PullCrew restart failed: ${saveState.replacementError}`}</span>}
 		</>
 	);
 }

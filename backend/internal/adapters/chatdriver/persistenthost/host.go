@@ -25,6 +25,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/box"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	aoprocess "github.com/aoagents/agent-orchestrator/backend/internal/process"
 	"github.com/aoagents/agent-orchestrator/backend/internal/processalive"
@@ -457,6 +458,11 @@ func ConnectOrStart(ctx context.Context, cfg Config) (*Transport, error) {
 	if share {
 		return connectPool(ctx, cfg)
 	}
+	argv, err := box.Enter(ctx, cfg.Workdir, cfg.Argv, cfg.Env)
+	if err != nil {
+		return nil, hostStartError{err: err}
+	}
+	cfg.Argv = argv
 	if err := spawnDetached(ctx, cfg); err != nil {
 		return nil, hostStartError{err: err}
 	}
@@ -757,7 +763,8 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	defer func() { _ = listener.Close() }()
 
-	child := aoprocess.Command(cfg.Argv[0], cfg.Argv[1:]...) //nolint:gosec // provider argv is constructed by AO's driver.
+	argv := aoprocess.UnwrapNPMShim(cfg.Argv)
+	child := aoprocess.Command(argv[0], argv[1:]...) //nolint:gosec // provider argv is constructed by AO's driver.
 	child.Dir = cfg.Workdir
 	child.Env = cfg.Env
 	// A helper the provider starts in its own session (Codex's npx MCP servers)

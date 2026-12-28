@@ -48,7 +48,7 @@ function session(overrides: Partial<WorkspaceSession> = {}): WorkspaceSession {
 	return {
 		id: "worker-367",
 		workspaceId: "project-a",
-		workspaceName: "Agent Orchestrator",
+		workspaceName: "PullCrew",
 		title: "Implement worker link previews",
 		provider: "codex",
 		kind: "worker",

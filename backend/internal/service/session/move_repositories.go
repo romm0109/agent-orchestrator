@@ -334,7 +334,7 @@ func moveRepositoriesNote(m MoveManifest, folders []string) string {
 		}
 	}
 	if wip {
-		b.WriteString("\nOrchestrator made the commits that hold uncommitted work, not you or the user. Keep them, amend them, or squash them.")
+		b.WriteString("\nPullCrew made the commits that hold uncommitted work, not you or the user. Keep them, amend them, or squash them.")
 	}
 	return b.String()
 }

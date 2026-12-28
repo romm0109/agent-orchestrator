@@ -84,7 +84,7 @@ export function ArtifactGalleryCard({ row, context, onPreview, actions, previewL
 					aria-describedby={descriptionId}
 					aria-label={selection.label}
 					checked={selection.selected}
-					className="absolute left-3 top-3 z-[2] size-5 rounded-sm border-foreground/40 bg-[var(--solid-bg-secondary,var(--color-bg-secondary))] shadow-sm transition-none duration-0 hover:border-foreground/70 data-[state=checked]:border-primary [&_svg]:size-icon-sm"
+					className="absolute left-3 top-3 z-[2] size-5 rounded-xs border-foreground/40 bg-[var(--solid-bg-secondary,var(--color-bg-secondary))] shadow-sm transition-none duration-0 hover:border-foreground/70 data-[state=checked]:border-primary [&_svg]:size-icon-sm"
 					disabled={Boolean(selection.disabledReason)}
 					onCheckedChange={toggle}
 					title={selection.disabledReason}

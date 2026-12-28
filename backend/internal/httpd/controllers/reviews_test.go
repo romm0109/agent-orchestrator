@@ -56,6 +56,10 @@ type fakeReviewService struct {
 }
 
 func (*fakeReviewService) RecoverChatReviewers(context.Context) error { return nil }
+func (*fakeReviewService) FreezeRounds()                              {}
+func (*fakeReviewService) StartRounds(context.Context, time.Duration) <-chan struct{} {
+	return nil
+}
 
 func (*fakeReviewService) ReviewerObserver() ports.ReviewerObserver { return nil }
 
@@ -115,6 +119,16 @@ func (f *fakeReviewService) ApplyReviewActivitySignal(_ context.Context, reviewS
 	return f.activityErr
 }
 
+func (f *fakeReviewService) SkipReviewer(context.Context, domain.SessionID, string, string) error {
+	return nil
+}
+
+func (f *fakeReviewService) RetryReviewers(context.Context, domain.SessionID, string, string) error {
+	return nil
+}
+
+func (f *fakeReviewService) ReleaseFeedback(context.Context, domain.SessionID) error { return nil }
+
 func (f *fakeReviewService) Cancel(context.Context, domain.SessionID) (reviewcore.CancelResult, error) {
 	if f.cancelErr != nil {
 		return reviewcore.CancelResult{}, f.cancelErr
@@ -147,6 +161,10 @@ func (f *fakeReviewService) RestoreReviewer(context.Context, domain.SessionID) e
 	return nil
 }
 
+func (f *fakeReviewService) CapabilitySupport(domain.ReviewerHarness) ports.ReviewerCapabilitySupport {
+	return ports.ReviewerCapabilitySupport{}
+}
+
 func (f *fakeReviewService) SwitchReviewer(_ context.Context, _ domain.SessionID, harness domain.ReviewerHarness, _ domain.AgentConfig) (reviewcore.SessionReviews, error) {
 	f.switchedHarness = harness
 	f.list.ReviewerHarness = harness
@@ -166,6 +184,14 @@ func (f *fakeReviewService) SubmitMany(_ context.Context, _ domain.SessionID, re
 		runs = append(runs, domain.ReviewRun{ID: review.RunID, Verdict: review.Verdict, Body: review.Body, GithubReviewID: review.GithubReviewID})
 	}
 	return runs, nil
+}
+
+func (*fakeReviewService) ContainerReviewer(domain.SessionID) (reviewcore.ContainerReviewer, bool, error) {
+	return reviewcore.ContainerReviewer{}, false, nil
+}
+
+func (*fakeReviewService) PostContainerReview(context.Context, reviewcore.ContainerReviewer, reviewsvc.ContainerReview) (string, error) {
+	return "", nil
 }
 
 func (f *fakeReviewService) List(context.Context, domain.SessionID) (reviewcore.SessionReviews, error) {

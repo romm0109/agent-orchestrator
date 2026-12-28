@@ -223,7 +223,7 @@ func runtimeSettingsArgs(dataDir, sessionID string, mode ports.PermissionMode, m
 		return nil, nil
 	}
 	if strings.TrimSpace(dataDir) == "" {
-		return nil, errors.Errorf("droid: Orchestrator data directory required for runtime settings")
+		return nil, errors.Errorf("droid: PullCrew data directory required for runtime settings")
 	}
 
 	settings := map[string]any{}

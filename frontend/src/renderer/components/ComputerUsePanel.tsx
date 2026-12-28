@@ -48,7 +48,7 @@ export function ComputerUsePanel({ entries, sessionId }: { entries: ComputerUseT
 					</Pressable>
 				) : (
 					<div className="grid aspect-video place-items-center rounded-md bg-settings-row">
-						<EmptyState scene="computerUse" size="panel" title={t("computerUse.noScreenshot")} />
+						<EmptyState drawing size="panel" title={t("computerUse.noScreenshot")} />
 					</div>
 				)}
 				{latest ? (

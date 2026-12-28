@@ -199,7 +199,7 @@ func TestReviewCommandAddsConfigWhenWorkerHasNoInlineConfig(t *testing.T) {
 
 func reviewerBashPolicy(t *testing.T) map[string]string {
 	t.Helper()
-	argv, err := withReviewerConfig([]string{"kilocode"}, "", "")
+	argv, err := withReviewerConfig([]string{"kilocode"}, ports.ReviewInvocation{})
 	if err != nil {
 		t.Fatalf("withReviewerConfig: %v", err)
 	}
@@ -263,6 +263,6 @@ func TestReviewMessageReturnsTaskPrompt(t *testing.T) {
 }
 
 func TestErrorOriginStack(t *testing.T) {
-	_, err := withReviewerConfig([]string{"env", "KILO_CONFIG_CONTENT={", "kilocode"}, "", "")
+	_, err := withReviewerConfig([]string{"env", "KILO_CONFIG_CONTENT={", "kilocode"}, ports.ReviewInvocation{})
 	errorstest.RequireOriginStack(t, err, "adapters/reviewer/kilocode")
 }

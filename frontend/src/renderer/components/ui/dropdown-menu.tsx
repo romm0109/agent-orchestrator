@@ -152,7 +152,7 @@ export function DropdownMenuCheckboxItem({
 			{/* The row forces 15px icons; the check fits the 16px box at 12px. */}
 			<span
 				aria-hidden="true"
-				className="ml-auto flex size-4 shrink-0 items-center justify-center rounded-sm border border-muted-foreground/70 group-data-[state=checked]/checkbox-item:border-foreground group-data-[state=checked]/checkbox-item:bg-foreground [&_svg]:size-icon-xs! [&_svg]:text-background!"
+				className="ml-auto flex size-4 shrink-0 items-center justify-center rounded-xs border border-muted-foreground/70 group-data-[state=checked]/checkbox-item:border-foreground group-data-[state=checked]/checkbox-item:bg-foreground [&_svg]:size-icon-xs! [&_svg]:text-background!"
 			>
 				<DropdownMenuPrimitive.ItemIndicator className="flex">
 					<Check />

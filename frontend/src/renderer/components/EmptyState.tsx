@@ -1,10 +1,9 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "../lib/utils";
-import { RutoIllustration } from "./illustrations/RutoIllustration";
-import type { RutoScene } from "./illustrations/ruto-scenes";
+import { EmptyDrawing } from "./illustrations/EmptyDrawing";
 
 export function EmptyState({
-	scene,
+	drawing,
 	size = "page",
 	title,
 	description,
@@ -14,7 +13,7 @@ export function EmptyState({
 	...props
 }: {
 	/** Leave out in a filtered, failed or no-agent state: those show no drawing. */
-	scene?: RutoScene;
+	drawing?: boolean;
 	size?: "page" | "panel";
 	title: ReactNode;
 	description?: ReactNode;
@@ -23,7 +22,7 @@ export function EmptyState({
 } & Omit<HTMLAttributes<HTMLDivElement>, "title">) {
 	return (
 		<div className={cn("flex flex-col items-center text-center", className)} {...props}>
-			{scene ? <RutoIllustration className="mb-3" scene={scene} size={size} /> : null}
+			{drawing ? <EmptyDrawing className="mb-3" size={size} /> : null}
 			<h2 className="text-heading-sm font-semibold text-foreground">{title}</h2>
 			{description ? <p className="mt-1 max-w-md text-balance text-control text-muted-foreground">{description}</p> : null}
 			{actions ? <div className="mt-4 flex flex-wrap items-center justify-center gap-2">{actions}</div> : null}

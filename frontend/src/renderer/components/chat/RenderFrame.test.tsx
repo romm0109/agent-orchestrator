@@ -168,7 +168,7 @@ describe("render activity", () => {
 			await waitFor(() => expect(frame().getAttribute("src")).toContain(renderOrigin));
 			await user.click(screen.getByRole("button", { name: "Expand page" }));
 			const dialog = screen.getByRole("dialog");
-			for (const name of ["Save as artifact", "Open in Orchestrator Browser", "Open in external browser"]) {
+			for (const name of ["Save as artifact", "Open in PullCrew Browser", "Open in external browser"]) {
 				expect(within(dialog).queryByRole("button", { name })).toBeNull();
 			}
 			await user.click(within(dialog).getByRole("button", { name: "View source" }));
@@ -555,7 +555,7 @@ describe("render activity", () => {
 		const user = userEvent.setup();
 		const onLinkOpen = vi.fn();
 		render(<ChatLinkProvider onLinkOpen={onLinkOpen}><ActivityRow activity={renderActivity()} /></ChatLinkProvider>);
-		await user.click(screen.getByRole("button", { name: "Open in Orchestrator Browser" }));
+		await user.click(screen.getByRole("button", { name: "Open in PullCrew Browser" }));
 		expect(onLinkOpen).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^http:\/\/127\.0\.0\.1:3001\/api\/v1\/sessions\/proj-1\/renders\/r1#ao-theme=/));
 	});
 });

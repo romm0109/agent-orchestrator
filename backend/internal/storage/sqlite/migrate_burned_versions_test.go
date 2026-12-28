@@ -379,11 +379,22 @@ var shippedMigrations = map[int64]string{
 	20261223150657288: "20261223150657288_session_search_stamp_indexes.sql",
 	20261223155716666: "20261223155716666_session_browser_temporary.sql",
 	20261224060000000: "20261224060000000_allow_freebuff_harness.sql",
+	20261224090532587: "20261224090532587_review_run_publication.sql",
 	20261224100449762: "20261224100449762_switch_continue_outcomes.sql",
 	20261224165821249: "20261224165821249_orchestrator_open_wakes.sql",
 	20261224171214639: "20261224171214639_follow_up_turns.sql",
 	20261224200401603: "20261224200401603_transition_message_sender_name.sql",
 	20261225053208824: "20261225053208824_artifact_versions_by_artifact_id.sql",
+	20261226205910342: "20261226205910342_worker_queue.sql",
+	20261226205945781: "20261226205945781_reviewer_profiles.sql",
+	20261226221500417: "20261226221500417_reviewer_proposals.sql",
+	20261226222251621: "20261226222251621_review_rounds.sql",
+	20261227094120595: "20261227094120595_plugins.sql",
+	20261227100307408: "20261227100307408_plugin_workflows.sql",
+	20261227100307458: "20261227100307458_plugin_notifications.sql",
+	20261227113048453: "20261227113048453_plugin_review_rounds.sql",
+	20261227125827069: "20261227125827069_docker_setups.sql",
+	20261227141556136: "20261227141556136_docker_waits.sql",
 }
 
 // burnedVersion reports version numbers that must never be (re)used: they
@@ -636,7 +647,7 @@ INSERT INTO projects (
 	}); err != nil {
 		t.Fatalf("upsert review on repaired schema: %v", err)
 	}
-	review, ok, err := store.GetReviewBySessionAndHarness(ctx, created.ID, domain.ReviewerCodex)
+	review, ok, err := store.GetReviewBySessionAndReviewer(ctx, created.ID, domain.ReviewerKey{Harness: domain.ReviewerCodex})
 	if err != nil {
 		t.Fatalf("get review on repaired schema: %v", err)
 	}

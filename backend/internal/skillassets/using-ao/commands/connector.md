@@ -1,6 +1,6 @@
 # ao connector
 
-A connector is an MCP server that Orchestrator gives to every agent session: a server URL, or a command that runs on this computer. The user adds it once. Orchestrator keeps its sign-in and its values, and passes each session's calls to the server. The configuration files of Claude Code, Codex and other agents do not change.
+A connector is an MCP server that PullCrew gives to every agent session: a server URL, or a command that runs on this computer. The user adds it once. PullCrew keeps its sign-in and its values, and passes each session's calls to the server. The configuration files of Claude Code, Codex and other agents do not change.
 
 A session keeps the connectors it started with. A session that starts later gets the current list. By default all projects get the connector. Repeat `--project` to select specific projects, or repeat `--exclude-project` to leave those projects out and include projects added later.
 

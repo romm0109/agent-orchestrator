@@ -37,7 +37,13 @@ type previewServerStatusDTO struct {
 	Port          int       `json:"port,omitempty"`
 	StartedAt     time.Time `json:"startedAt,omitempty"`
 	Error         string    `json:"error,omitempty"`
-	Logs          []string  `json:"logs"`
+	Step          string    `json:"step,omitempty"`
+	Apps          []struct {
+		Name  string `json:"name"`
+		State string `json:"state"`
+		URL   string `json:"url,omitempty"`
+	} `json:"apps,omitempty"`
+	Logs []string `json:"logs"`
 }
 
 func newPreviewCommand(ctx *commandContext) *cobra.Command {
@@ -47,7 +53,7 @@ func newPreviewCommand(ctx *commandContext) *cobra.Command {
 		Long: "Open a URL in the desktop browser panel for the current session.\n\n" +
 			"With no argument it opens the workspace's static entry point, falling\n" +
 			"back to this session's existing preview target when no entry point exists.\n" +
-			"A workspace-root-relative Markdown or HTML path opens through Orchestrator's\n" +
+			"A workspace-root-relative Markdown or HTML path opens through PullCrew's\n" +
 			"isolated file preview. An absolute path in this session's artifact directory\n" +
 			"opens the same way. Use `ao preview start` for a configured dev server and\n" +
 			"`ao preview clear` to empty the panel.",
@@ -94,6 +100,16 @@ func newPreviewCommand(ctx *commandContext) *cobra.Command {
 				configuration = args[0]
 			}
 			status, err := ctx.startPreviewServer(cmd.Context(), configuration)
+			step := ""
+			for err == nil && status.State == "starting" && len(status.Apps) > 0 {
+				if status.Step != step {
+					step = status.Step
+					_, _ = fmt.Fprintln(cmd.ErrOrStderr(), step)
+				}
+				if err = waitDocker(cmd.Context()); err == nil {
+					status, err = ctx.previewServerStatus(cmd.Context())
+				}
+			}
 			if err != nil {
 				return err
 			}
@@ -250,6 +266,18 @@ func writePreviewServerStatus(out io.Writer, status previewServerStatusDTO, json
 	}
 	if _, err := fmt.Fprintln(out, summary); err != nil {
 		return err
+	}
+	if status.Step != "" {
+		if _, err := fmt.Fprintln(out, status.Step); err != nil {
+			return err
+		}
+	}
+	if len(status.Apps) > 1 {
+		for _, app := range status.Apps {
+			if _, err := fmt.Fprintln(out, app.Name, app.State, app.URL); err != nil {
+				return err
+			}
+		}
 	}
 	if status.Error != "" {
 		if _, err := fmt.Fprintln(out, "Error:", status.Error); err != nil {

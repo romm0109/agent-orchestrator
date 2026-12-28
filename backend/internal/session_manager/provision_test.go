@@ -1054,7 +1054,7 @@ func TestResolveAgentConfigRejectsExplicitEffortForUnsupportedHarness(t *testing
 		if !errors.Is(err, ports.ErrUnsupportedEffort) {
 			t.Fatalf("harness %q override error = %v, want ErrUnsupportedEffort", harness, err)
 		}
-		if !strings.Contains(err.Error(), "only supported for codex, claude-code, command-code, hermes, kiro, pi, prime-agent, omp, open-interpreter, perplexity, and freebuff agents") {
+		if !strings.Contains(err.Error(), "only supported for codex, claude-code, command-code, hermes, kiro, pi, prime-agent, omp, open-interpreter, perplexity, freebuff, and opencode-v2 agents") {
 			t.Fatalf("harness %q error = %v, want support hint", harness, err)
 		}
 		// Unflagged request-carried effort still clears silently, matching the
@@ -1376,36 +1376,50 @@ func TestResolveCommandCodeTUIAgentConfigPassesEffortThrough(t *testing.T) {
 }
 
 // OpenCode's ACP Chat driver applies effort after the model, so a level the
-// selected model advertises starts, one it does not is still rejected, and the
-// terminal launch refuses an explicit level it cannot apply.
+// selected model advertises starts and one it does not is still rejected. OpenCode
+// lists levels only for its current model, so another model's level is kept. Only
+// OpenCode 1's terminal refuses a level, as it cannot apply one.
 func TestResolveAgentConfigValidatesOpenCodeEffort(t *testing.T) {
 	m := &Manager{modelCatalog: tuningCatalog{catalog: ports.AgentModelCatalog{Models: []ports.AgentModelInfo{
 		{ID: "anthropic/claude-sonnet-4-6", IsDefault: true, Efforts: []string{"low", "high"}},
+		{ID: "local/qwen"},
 	}}}}
-	resolve := func(mode domain.SessionMode, effort string) (ports.AgentConfig, error) {
-		return m.resolveAgentConfig(context.Background(), ports.SpawnConfig{
-			ProjectID: "p", Kind: domain.KindWorker, Harness: domain.HarnessOpenCodeV2, RequestedMode: mode,
-			AgentConfig: ports.AgentConfig{Model: "anthropic/claude-sonnet-4-6", Effort: effort}, EffortOverride: true,
-		}, domain.ProjectConfig{})
-	}
+	const sonnet = "anthropic/claude-sonnet-4-6"
+	v2, v1 := domain.HarnessOpenCodeV2, domain.HarnessOpenCode
+	chat, tui := domain.SessionModeChat, domain.SessionModeTUI
 	for _, tc := range []struct {
-		name   string
-		mode   domain.SessionMode
-		effort string
-		want   string
-		err    bool
+		name    string
+		harness domain.AgentHarness
+		mode    domain.SessionMode
+		saved   bool
+		model   string
+		effort  string
+		want    ports.AgentConfig
+		err     bool
 	}{
-		{name: "chat advertised level", mode: domain.SessionModeChat, effort: "high", want: "high"},
-		{name: "chat unadvertised level", mode: domain.SessionModeChat, effort: "max", err: true},
-		{name: "terminal explicit level", mode: domain.SessionModeTUI, effort: "high", err: true},
+		{name: "chat advertised level", harness: v2, mode: chat, model: sonnet, effort: "high", want: ports.AgentConfig{Model: sonnet, Effort: "high"}},
+		{name: "chat unadvertised level", harness: v2, mode: chat, model: sonnet, effort: "max", err: true},
+		{name: "chat level of an unreported model", harness: v2, mode: chat, model: "local/qwen", effort: "high", want: ports.AgentConfig{Model: "local/qwen", Effort: "high"}},
+		{name: "chat saved level of an unreported model", harness: v2, mode: chat, saved: true, model: "local/qwen", effort: "high", want: ports.AgentConfig{Model: "local/qwen", Effort: "high"}},
+		{name: "terminal saved level of an unreported model", harness: v2, mode: tui, saved: true, model: "local/qwen", effort: "high", want: ports.AgentConfig{Model: "local/qwen", Effort: "high"}},
+		{name: "terminal level names the default model", harness: v2, mode: tui, effort: "high", want: ports.AgentConfig{Model: sonnet, Effort: "high"}},
+		{name: "OpenCode 1 terminal explicit level", harness: v1, mode: tui, model: sonnet, effort: "high", err: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			resolved, err := resolve(tc.mode, tc.effort)
+			config := ports.AgentConfig{Model: tc.model, Effort: tc.effort}
+			spawn := ports.SpawnConfig{ProjectID: "p", Kind: domain.KindWorker, Harness: tc.harness, RequestedMode: tc.mode}
+			var project domain.ProjectConfig
+			if tc.saved {
+				project.Worker = domain.RoleOverride{Harness: tc.harness, AgentConfig: config}
+			} else {
+				spawn.AgentConfig, spawn.EffortOverride = config, true
+			}
+			resolved, err := m.resolveAgentConfig(context.Background(), spawn, project)
 			if refused := errors.Is(err, ports.ErrUnsupportedEffort); refused != tc.err {
 				t.Fatalf("err = %v, want ErrUnsupportedEffort = %t", err, tc.err)
 			}
-			if !tc.err && resolved.Effort != tc.want {
-				t.Fatalf("effort = %q, want %q", resolved.Effort, tc.want)
+			if !tc.err && (resolved.Model != tc.want.Model || resolved.Effort != tc.want.Effort) {
+				t.Fatalf("resolved = %+v, want %+v", resolved, tc.want)
 			}
 		})
 	}

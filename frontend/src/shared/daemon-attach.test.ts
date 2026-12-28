@@ -197,7 +197,7 @@ describe("resolveDaemonFromRunFile", () => {
 			pid: 4242,
 			executablePath: undefined,
 			workingDirectory: undefined,
-			message: "An Orchestrator daemon is already running, but it is not ready yet.",
+			message: "A PullCrew daemon is already running, but it is not ready yet.",
 			code: "not_ready",
 		});
 	});
@@ -210,13 +210,13 @@ describe("resolveDaemonFromRunFile", () => {
 				"3001:healthz": { status: "ok", service: DAEMON_SERVICE_NAME, pid: 4242 },
 				"3001:readyz": { status: "ready", service: DAEMON_SERVICE_NAME, pid: 4242, workingDirectory: "/other" },
 			}),
-			identityError: () => "Another Orchestrator daemon is already running from /other.",
+			identityError: () => "Another PullCrew daemon is already running from /other.",
 		});
 		expect(result).toMatchObject({
 			state: "error",
 			pid: 4242,
 			port: 3001,
-			message: "Another Orchestrator daemon is already running from /other.",
+			message: "Another PullCrew daemon is already running from /other.",
 		});
 	});
 
@@ -311,7 +311,7 @@ describe("resolveDaemonFromPort", () => {
 			pid: 777,
 			executablePath: undefined,
 			workingDirectory: undefined,
-			message: "An Orchestrator daemon is already running, but it is not ready yet.",
+			message: "A PullCrew daemon is already running, but it is not ready yet.",
 			code: "not_ready",
 		});
 	});
@@ -326,13 +326,13 @@ describe("resolveDaemonFromPort", () => {
 			identityError: (probe) =>
 				probe.executablePath === "/new/ao"
 					? null
-					: `Another Orchestrator daemon is already running from ${probe.executablePath}.`,
+					: `Another PullCrew daemon is already running from ${probe.executablePath}.`,
 		});
 		expect(result).toMatchObject({
 			state: "error",
 			port: 3001,
 			pid: 777,
-			message: "Another Orchestrator daemon is already running from /old/ao.",
+			message: "Another PullCrew daemon is already running from /old/ao.",
 		});
 	});
 
@@ -477,13 +477,13 @@ describe("end-to-end against a real daemon server", () => {
 			identityError: (probe) =>
 				probe.executablePath === "/expected/ao"
 					? null
-					: `Another Orchestrator daemon is already running from ${probe.executablePath}.`,
+					: `Another PullCrew daemon is already running from ${probe.executablePath}.`,
 		});
 		expect(result).toMatchObject({
 			state: "error",
 			port,
 			pid: 909,
-			message: "Another Orchestrator daemon is already running from /old/build/ao.",
+			message: "Another PullCrew daemon is already running from /old/build/ao.",
 		});
 	});
 

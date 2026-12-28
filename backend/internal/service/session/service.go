@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 
 	"golang.org/x/sync/singleflight"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/box"
 	"github.com/aoagents/agent-orchestrator/backend/internal/deliverytelemetry"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
@@ -2254,15 +2256,21 @@ func (s *Service) sessionsFromRecords(ctx context.Context, filtered []domain.Ses
 	titles := s.storedTerminalTitles(ctx, ids)
 	turnErrors := s.failedLatestTurns(ctx, filtered)
 	subagents := s.subagentActivity(ctx)
+	waiting := s.workerQueue(ctx)
+	dockerWaits := s.dockerWaits(ctx)
+	inDocker := box.DockerSessions(s.dataDir)
 	out := make([]domain.Session, 0, len(filtered))
 	for _, rec := range filtered {
 		facts, found := cleanupBySession[rec.ID]
+		docker := presentDockerWait(&rec, dockerWaits)
 		sess, err := s.toSessionWithFacts(ctx, rec, prsBySession[rec.ID], runsBySession[rec.ID], interrupted[rec.ID], artifactsBySession[rec.ID], currentWorkspaceCleanup(rec, facts, found), subagents)
 		if err != nil {
 			return nil, err
 		}
 		sess.TerminalTitle = presentedTerminalTitle(rec, titles[rec.ID])
 		sess.LastTurnError = turnErrors[rec.ID]
+		sess.WorkerQueue, sess.Docker = waiting[rec.ID], docker
+		sess.RunsInDocker = slices.Contains(inDocker, string(rec.ID))
 		out = append(out, sess)
 	}
 	if s.statusRecoveryRevision() != recoveryRevision {
@@ -2540,7 +2548,7 @@ func mapSessionError(err error) error {
 			map[string]any{"windowsDeveloperMode": true})
 	case errors.Is(err, ports.ErrAgentAccountUnshared):
 		return apierr.Conflict("AGENT_ACCOUNT_UNSHARED",
-			"Orchestrator cannot link this account's folder to this computer's history.", nil)
+			"PullCrew cannot link this account's folder to this computer's history.", nil)
 	case errors.Is(err, sessionmanager.ErrSessionMoved):
 		return apierr.Conflict("SESSION_MOVED", "This session moved to the cloud. Open it there.", nil)
 	case errors.Is(err, sessionmanager.ErrNotRestorable):
@@ -2599,13 +2607,27 @@ func mapSessionError(err error) error {
 			"The session's workspace was never set up; retry its start before switching interfaces", nil)
 	case errors.Is(err, sessionmanager.ErrInterfaceTransitionNotCancellable):
 		return apierr.Conflict("INTERFACE_TRANSITION_NOT_CANCELLABLE",
-			"The source controller has already stopped; Orchestrator must finish or recover the switch", nil)
+			"The source controller has already stopped; PullCrew must finish or recover the switch", nil)
 	case errors.Is(err, sessionmanager.ErrInterfaceTransitionNoticeNotAcknowledgeable):
 		return apierr.Conflict("INTERFACE_TRANSITION_NOTICE_NOT_ACKNOWLEDGEABLE",
 			"This interface switch has no failure or recovery notice to acknowledge", nil)
 	case errors.Is(err, sessionmanager.ErrInterfaceProviderHistoryRecoveryUnavailable):
 		return apierr.Conflict("PROVIDER_HISTORY_RECOVERY_UNAVAILABLE",
-			"Provider history can be used only after Orchestrator identifies a legacy text-only mismatch", nil)
+			"Provider history can be used only after PullCrew identifies a legacy text-only mismatch", nil)
+	case errors.Is(err, ports.ErrDockerUnsupported):
+		return apierr.Conflict("DOCKER_UNSUPPORTED", ports.ErrDockerUnsupported.Error(), nil)
+	case errors.Is(err, ports.ErrDockerNotInstalled):
+		return apierr.Conflict("DOCKER_NOT_INSTALLED", ports.ErrDockerNotInstalled.Error(), map[string]any{"installUrl": ports.DockerInstallURL})
+	case errors.Is(err, ports.ErrDockerDiskFull):
+		return apierr.Conflict("DOCKER_DISK_FULL", ports.ErrDockerDiskFull.Error(), nil)
+	case errors.Is(err, ports.ErrDockerSetupFailed):
+		var failed *ports.DockerSetupError
+		errors.As(err, &failed)
+		return apierr.Conflict("DOCKER_SETUP_FAILED", failed.Error(), nil)
+	case errors.Is(err, ports.ErrDockerAgentNotReady):
+		return apierr.Conflict("DOCKER_AGENT_NOT_READY", strings.TrimPrefix(err.Error(), "spawn: "), nil)
+	case errors.Is(err, ports.ErrDockerUnavailable):
+		return apierr.Conflict("DOCKER_UNAVAILABLE", ports.ErrDockerUnavailable.Error(), nil)
 	case errors.Is(err, ports.ErrWalledUnsupported):
 		return apierr.Conflict("WALLED_UNSUPPORTED", ports.ErrWalledUnsupported.Error(), nil)
 	case errors.Is(err, sessionmanager.ErrOrchestratorChatOnly):
@@ -2701,7 +2723,7 @@ func mapSessionError(err error) error {
 		// retry, often with a deadline in the chain, so it is not "momentarily
 		// unavailable".
 		return apierr.Conflict("CHAT_RECOVERY_INCONCLUSIVE",
-			"Orchestrator could not safely reconnect to the session's still-running chat process: "+err.Error(), nil)
+			"PullCrew could not safely reconnect to the session's still-running chat process: "+err.Error(), nil)
 	case errors.As(err, &tooOldErr):
 		return apierr.Conflict(ChatAgentUpdateRequiredCode, tooOldErr.Error(), ChatAgentUpdateRequiredDetails(tooOldErr))
 	case errors.As(err, &openCodeHistoryErr):
@@ -2721,17 +2743,17 @@ func mapSessionError(err error) error {
 	case errors.Is(err, ports.ErrChatResumeFailed):
 		if errors.Is(err, context.DeadlineExceeded) {
 			return apierr.Conflict("CHAT_RESUME_FAILED",
-				"The agent timed out while resuming. Your Orchestrator history is still available.", nil)
+				"The agent timed out while resuming. Your PullCrew history is still available.", nil)
 		}
 		return apierr.Conflict("CHAT_RESUME_FAILED",
-			"The agent could not resume its saved conversation. Your Orchestrator history is still available.", nil)
+			"The agent could not resume its saved conversation. Your PullCrew history is still available.", nil)
 	case errors.Is(err, ports.ErrAgentAuthRequired):
 		return apierr.Conflict("AGENT_AUTH_REQUIRED", "The agent is installed but the project credential was rejected", nil)
 	case errors.Is(err, ports.ErrUnsupportedEffort):
 		return apierr.Invalid("UNSUPPORTED_EFFORT", err.Error(), nil)
 	case errors.Is(err, ports.ErrStandingInstructionsUnsupported):
 		return apierr.Invalid("STANDING_INSTRUCTIONS_UNSUPPORTED",
-			"This agent has no private channel for Orchestrator's standing instructions, so Orchestrator will not start it.", nil)
+			"This agent has no private channel for PullCrew's standing instructions, so PullCrew will not start it.", nil)
 	case errors.Is(err, ports.ErrModelCapabilitiesUnavailable):
 		return apierr.Invalid("MODEL_CAPABILITIES_UNAVAILABLE", err.Error(), nil)
 	case errors.Is(err, ports.ErrWorkspaceLocked):
@@ -2751,7 +2773,7 @@ func mapSessionError(err error) error {
 		return apierr.Conflict("SESSION_IMPORT_RESUME_FAILED", importRefusedErr.Message, nil)
 	case errors.As(err, &relaunchErr):
 		return apierr.Conflict("AGENT_RESUME_FAILED",
-			"Orchestrator could not relaunch the agent (step: "+relaunchErr.Step+"). Check the daemon log for details.",
+			"PullCrew could not relaunch the agent (step: "+relaunchErr.Step+"). Check the daemon log for details.",
 			map[string]any{"step": relaunchErr.Step})
 	default:
 		return err
@@ -2910,13 +2932,86 @@ func (s *Service) toSession(ctx context.Context, rec domain.SessionRecord) (doma
 	if err != nil {
 		return domain.Session{}, errors.Errorf("list session artifacts %s: %w", rec.ID, err)
 	}
+	docker := presentDockerWait(&rec, s.dockerWaits(ctx))
 	sess, err := s.toSessionWithFacts(ctx, rec, prs, runs, interrupted[rec.ID], artifacts[rec.ID], cleanup, s.subagentActivity(ctx))
 	if err != nil {
 		return domain.Session{}, err
 	}
 	sess.TerminalTitle = presentedTerminalTitle(rec, s.storedTerminalTitles(ctx, []domain.SessionID{rec.ID})[rec.ID])
 	sess.LastTurnError = s.failedLatestTurns(ctx, []domain.SessionRecord{rec})[rec.ID]
+	sess.Docker, sess.RunsInDocker = docker, box.DockerAgent(s.dataDir, string(rec.ID)) != ""
+	if rec.Kind == domain.KindWorker {
+		sess.WorkerQueue = s.workerQueue(ctx)[rec.ID]
+	}
 	return sess, nil
+}
+
+// workerQueue maps each session its project's worker limit holds to its place
+// in line. Best effort, like the other facts read beside the session row.
+func (s *Service) workerQueue(ctx context.Context) map[domain.SessionID]*domain.WorkerQueueStatus {
+	lister, ok := s.store.(interface {
+		ListWorkerQueue(context.Context) ([]domain.WorkerQueueItem, error)
+	})
+	if !ok {
+		return nil
+	}
+	items, err := lister.ListWorkerQueue(ctx)
+	if err != nil {
+		if s.logger != nil {
+			s.logger.Warn("list waiting workers", "err", err)
+		}
+		return nil
+	}
+	out := make(map[domain.SessionID]*domain.WorkerQueueStatus, len(items))
+	position := make(map[domain.ProjectID]int)
+	limited := make(map[domain.ProjectID]bool)
+	for _, item := range items {
+		// A Docker worker's start is saved in the queue without a limit too.
+		if _, known := limited[item.ProjectID]; !known {
+			project, found, err := s.store.GetProject(ctx, string(item.ProjectID))
+			limited[item.ProjectID] = err != nil || !found || project.Config.MaxWorkers > 0
+		}
+		if !limited[item.ProjectID] {
+			continue
+		}
+		position[item.ProjectID]++
+		out[item.SessionID] = &domain.WorkerQueueStatus{Kind: item.Kind, Position: position[item.ProjectID], Since: item.EnqueuedAt}
+	}
+	return out
+}
+
+// dockerWaits maps each Docker worker whose container does not run to its reason.
+func (s *Service) dockerWaits(ctx context.Context) map[domain.SessionID]domain.DockerWait {
+	lister, ok := s.store.(interface {
+		ListDockerWaits(context.Context) ([]domain.DockerWait, error)
+	})
+	if !ok || len(box.DockerSessions(s.dataDir)) == 0 {
+		return nil
+	}
+	waits, err := lister.ListDockerWaits(ctx)
+	if err != nil {
+		if s.logger != nil {
+			s.logger.Warn("list waiting Docker workers", "err", err)
+		}
+		return nil
+	}
+	out := make(map[domain.SessionID]domain.DockerWait, len(waits))
+	for _, wait := range waits {
+		out[wait.SessionID] = wait
+	}
+	return out
+}
+
+// presentDockerWait shows a worker whose container stopped as idle: its agent did not finish or fail.
+func presentDockerWait(rec *domain.SessionRecord, waits map[domain.SessionID]domain.DockerWait) *domain.DockerStatus {
+	wait, found := waits[rec.ID]
+	if !found || rec.IsTerminated {
+		return nil
+	}
+	if rec.Activity.State == domain.ActivityExited {
+		rec.Activity.State = domain.ActivityIdle
+	}
+	return wait.Status()
 }
 
 type liveSubagentLister interface {

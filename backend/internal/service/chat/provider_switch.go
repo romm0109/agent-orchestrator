@@ -12,6 +12,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/box"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
@@ -686,6 +687,8 @@ func (s *Service) switchProviderAgentWithOptions(ctx context.Context, id domain.
 		return errors.Errorf("switch %s: %w", id, ports.ErrSessionNotFound)
 	} else if request.TargetHarness != domain.HarnessClaudeCode && stored.CloudOrigin != nil && stored.CloudOrigin.Walled {
 		return &domain.ProviderSwitchError{Kind: domain.ProviderSwitchRefusalUnsupported, Detail: ports.ErrWalledUnsupported.Error()}
+	} else if request.TargetHarness != stored.Harness && box.DockerRoot(stored.Metadata.WorkspacePath) != "" {
+		return &domain.ProviderSwitchError{Kind: domain.ProviderSwitchRefusalUnsupported, Detail: ports.ErrDockerUnsupported.Error()}
 	} else if request.ResetContext && domain.NormalizeSessionMode(stored.Mode) != domain.SessionModeChat {
 		return &domain.ProviderSwitchError{Kind: domain.ProviderSwitchRefusalUnsupported, Detail: "fresh sessions require Chat mode"}
 	} else if domain.NormalizeSessionMode(stored.Mode) == domain.SessionModeTUI && s.terminalSwitcher != nil {

@@ -20,7 +20,7 @@ func writeJSON(w io.Writer, v any) error {
 const jsonAnnotation = "ao.json"
 
 const (
-	jsonRefusedInternal = "it is an internal process that Orchestrator starts"
+	jsonRefusedInternal = "it is an internal process that PullCrew starts"
 	jsonRefusedGroup    = "it only lists its subcommands; run one of them with --json"
 )
 
@@ -37,6 +37,12 @@ var jsonRefused = map[string]string{
 	"ao pty-host":                jsonRefusedInternal,
 	"ao chat-host":               jsonRefusedInternal,
 	"ao chat-bridge":             jsonRefusedInternal,
+	"ao container-exec":          jsonRefusedInternal,
+	"ao container-bridge":        jsonRefusedInternal,
+	"ao container-forward":       jsonRefusedInternal,
+	"ao container-check":         jsonRefusedInternal,
+	"ao docker agents":           jsonRefusedGroup,
+	"ao docker agents login":     "it is interactive",
 	"ao browser-host":            jsonRefusedInternal,
 	"ao unreal-provider":         jsonRefusedInternal,
 	"ao agent-process supervise": jsonRefusedInternal,
@@ -46,6 +52,7 @@ var jsonRefused = map[string]string{
 	"ao codex-login":             jsonRefusedInternal,
 	"ao opencode-v2-auth":        jsonRefusedInternal,
 	"ao review post-github":      jsonRefusedInternal,
+	"ao review gh":               jsonRefusedInternal,
 }
 
 func markJSON(cmd *cobra.Command) *cobra.Command {

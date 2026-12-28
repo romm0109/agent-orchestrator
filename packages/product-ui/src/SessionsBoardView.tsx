@@ -1,10 +1,12 @@
 import {
 	Fragment,
 	forwardRef,
+	useRef,
 	useState,
 	type HTMLAttributes,
 	type ReactNode,
 } from "react";
+import { useBoardMotion } from "./board-motion";
 import type { ExternalLinkComponent } from "./external-link";
 import {
 	CircleDotIcon,
@@ -140,11 +142,15 @@ export type BoardColumnLabels = {
 	columnAria: (label: string) => string;
 };
 
+/** Anything the app puts above or below a column's cards. */
+export type BoardColumnExtra = (column: KanbanColumn, position: "start" | "end") => ReactNode;
+
 export type SessionsBoardGridViewProps<
 	TSession extends BoardSessionPresentation = BoardSessionPresentation,
 > = {
 	columns: KanbanColumnView[];
 	labels: BoardColumnLabels;
+	renderColumnExtra?: BoardColumnExtra;
 	renderSessionCard: (session: TSession) => ReactNode;
 	sessions: TSession[];
 };
@@ -152,6 +158,7 @@ export type SessionsBoardGridViewProps<
 export function SessionsBoardGridView<TSession extends BoardSessionPresentation>({
 	columns,
 	labels,
+	renderColumnExtra,
 	renderSessionCard,
 	sessions,
 }: SessionsBoardGridViewProps<TSession>) {
@@ -163,21 +170,21 @@ export function SessionsBoardGridView<TSession extends BoardSessionPresentation>
 		else byColumn.set(column, [session]);
 	}
 
+	const gridRef = useRef<HTMLDivElement>(null);
+	useBoardMotion(gridRef);
+
 	return (
 		<div
 			className="board-horizontal-scrollbar scrollbar-none h-full overflow-x-auto overflow-y-hidden"
 			data-testid="board-horizontal-scroll"
 		>
-			<div className="relative grid h-full min-w-[64rem] grid-cols-4 divide-x divide-border-strong xl:min-w-0">
-				<div
-					aria-hidden="true"
-					className="pointer-events-none absolute inset-x-0 top-12 z-10 border-t border-border-strong"
-				/>
+			<div ref={gridRef} className="relative grid h-full min-w-[64rem] grid-cols-4 gap-3 px-3.5 pt-1 xl:min-w-0">
 				{columns.map((column) => (
 					<BoardColumnView
 						column={column}
 						key={column.column}
 						labels={labels}
+						renderColumnExtra={renderColumnExtra}
 						renderSessionCard={renderSessionCard}
 						sessions={byColumn.get(column.column) ?? []}
 					/>
@@ -190,11 +197,13 @@ export function SessionsBoardGridView<TSession extends BoardSessionPresentation>
 function BoardColumnView<TSession extends BoardSessionPresentation>({
 	column,
 	labels,
+	renderColumnExtra,
 	renderSessionCard,
 	sessions,
 }: {
 	column: KanbanColumnView;
 	labels: BoardColumnLabels;
+	renderColumnExtra?: BoardColumnExtra;
 	renderSessionCard: (session: TSession) => ReactNode;
 	sessions: TSession[];
 }) {
@@ -206,26 +215,28 @@ function BoardColumnView<TSession extends BoardSessionPresentation>({
 	return (
 		<section
 			aria-label={labels.columnAria(column.label)}
-			className="flex min-w-0 flex-col overflow-hidden"
+			className="flex min-w-0 flex-col overflow-hidden rounded-(--radius-board-column) bg-panel"
 			data-testid="board-column"
 			data-column={column.column}
 		>
-			<div className="flex h-12 shrink-0 items-center gap-2.5 px-4" data-telemetry-zone="board.column_header">
+			<div className="flex h-14 shrink-0 items-center gap-2.5 px-4.5" data-telemetry-zone="board.column_header">
 				<span
 					data-testid="board-column-swatch"
 					className="size-[var(--size-swatch)] rounded-full"
 					style={{ backgroundColor: column.dot }}
 				/>
-				<span className={cn("text-xs font-medium", column.titleClassName)}>
+				<span className={cn("text-subtitle font-bold", column.titleClassName)}>
 					{column.label}
 				</span>
-				<span className="ml-auto tabular-nums text-xs leading-none text-passive">{ordered.length}</span>
+				<span className={cn("ml-auto text-subtitle font-bold leading-none tabular-nums", column.titleClassName)} data-board-count="">{ordered.length}</span>
 			</div>
-			<div className="scrollbar-none min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-3" data-telemetry-zone="board.column_body">
+			<div className="scrollbar-none min-h-0 flex-1 overflow-y-auto px-2.5 pb-2.5" data-board-lane-body="" data-telemetry-zone="board.column_body">
 				<div className="flex min-h-full flex-col gap-2.5">
+					{renderColumnExtra?.(column.column, "start")}
 					{ordered.map((session) => (
 						<Fragment key={session.id}>{renderSessionCard(session)}</Fragment>
 					))}
+					{renderColumnExtra?.(column.column, "end")}
 				</div>
 			</div>
 		</section>
@@ -348,9 +359,7 @@ export function SessionCardView({
 		<span
 			className={cn(
 				"inline-flex min-w-0 max-w-full items-center text-caption font-medium",
-				needsAttentionChip
-					? "text-status-needs-you"
-					: statusClassName,
+				needsAttentionChip ? "text-status-needs-you" : statusClassName,
 			)}
 			data-kanban-column={statusPresentation ? undefined : column.column}
 			data-testid="session-status"
@@ -447,17 +456,18 @@ export function SessionCardView({
 				still
 					? // A hover preview: one elevated surface, no outline, no motion.
 						"relative w-full rounded-lg bg-popover text-left"
-					: "group relative w-full rounded-lg border border-border text-left transition-[background-color,box-shadow,transform] duration-fast ease-out",
-				!still && ((session.plainSurface ? undefined : badge.cardClassName) ?? "border-border bg-surface"),
+					: "group relative w-full overflow-hidden rounded-(--radius-board-card) border text-left transition-[background-color,box-shadow,scale] duration-fast ease-out",
+				!still && ((session.plainSurface ? undefined : badge.cardClassName) ?? "border-transparent bg-board-card"),
 				interactive &&
-					"hover:bg-interactive-hover focus-within:bg-interactive-hover active:scale-[0.99] has-[button:active]:scale-100 has-[a:active]:scale-100",
+					"hover:scale-[1.015] hover:bg-board-card-hover focus-within:bg-board-card-hover active:scale-[0.99] motion-reduce:scale-100 has-[button:active]:scale-100 has-[a:active]:scale-100",
 				needsAttention &&
 					(still
 						? "bg-[color-mix(in_srgb,var(--color-status-needs-you)_10%,var(--popover))]"
-						: "animate-attention-card-pulse border-status-needs-you bg-[color-mix(in_srgb,var(--color-status-needs-you)_8%,var(--color-surface))]"),
+						: "animate-attention-card-pulse border-status-needs-you bg-[color-mix(in_srgb,var(--color-status-needs-you)_10%,var(--color-bg-board-card))]"),
 			)}
 			data-testid="board-session-card"
 			data-session-id={session.id}
+			data-board-card-id={still ? undefined : session.id}
 		>
 			{interactive && onOpen ? (
 				<button
@@ -506,8 +516,10 @@ export function SessionCardView({
 			<div
 				className={cn(
 					"grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2",
-					still ? "px-3 pb-2.5 pt-1" : "border-t border-border px-3.5 py-2.5",
+					still ? "px-3 pb-2.5 pt-1" : "board-card-strip mt-1 px-3.5 py-2.5",
+					needsAttentionChip ? "text-status-needs-you" : statusClassName,
 				)}
+				data-testid="board-card-strip"
 			>
 				<div className="flex min-w-0 flex-1">
 					{statusLabel}

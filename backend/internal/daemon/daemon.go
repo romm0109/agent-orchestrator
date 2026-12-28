@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/dockersetup"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/reposetup"
 
 	"github.com/google/uuid"
@@ -104,10 +105,13 @@ import (
 	notificationsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/notification"
 	orchestratorevent "github.com/aoagents/agent-orchestrator/backend/internal/service/orchestratorevent"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/panes"
+	pluginsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/plugin"
 	prsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/pr"
 	projectsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/project"
 	prpreviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/prpreview"
 	reportsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/report"
+	reviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/review"
+	reviewersvc "github.com/aoagents/agent-orchestrator/backend/internal/service/reviewer"
 	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/sessionimport"
 	settingssvc "github.com/aoagents/agent-orchestrator/backend/internal/service/settings"
@@ -1079,6 +1083,9 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	// go together, and Chat feedback parks in the queue for the user's message.
 	lcStack.LCM.SetBatchWindow(2 * time.Second)
 	lcStack.LCM.SetChatQueue(chatSvc)
+	lcStack.LCM.SetInputAdmission(sessMgr.AdmitAutomaticInput)
+	sessMgr.SetWorkerFeedbackFlush(lcStack.LCM.FlushFeedback)
+	chatSvc.SetWorkerLimit(sessMgr.AdmitAutomaticInput, sessMgr.StartWaitingWorker)
 	chatSvc.SetDraftClearedHook(lcStack.LCM.KickFeedback)
 	// Lifecycle reactions deliberately do not hold Session Manager's input
 	// lease: they reach the agent through sessMgr.Send, which leases its own
@@ -1153,6 +1160,13 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 			mode, err := settingsSvc.LoadOrchestratorMode(ctx)
 			return mode == domain.OrchestratorModeV2, err
 		}})
+	pluginSvc := pluginsvc.New(pluginsvc.Deps{
+		Store: store, Dir: filepath.Join(cfg.StateDir, "plugins"), RunDir: filepath.Join(cfg.DataDir, "plugin-host"),
+		AppVersion: cfg.Telemetry.AppVersion, Node: claudeacp.Node, Notify: notificationWriter.Notify, Log: log,
+		ResolveNotification: notificationWriter.Resolve, Workers: pluginWorkers{store: store, sessions: sessionSvc, manager: sessMgr}, Rounds: reviewSvc,
+	})
+	defer pluginSvc.Close()
+	defer cdcPipe.Broadcaster.Subscribe(pluginSvc.Observe)()
 	unsubscribeSubagents := cdcPipe.Broadcaster.Subscribe(subagents.Observe)
 	subagentsDone := subagents.Start(ctx)
 	healthLoop := orchestratorevent.NewHealthLoop(store, wakeFilter.Handle, settingsSvc.OrchestratorMode, nil, log)
@@ -1269,6 +1283,14 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	sessMgr.SetComputerUseSessionTarget(computerUse.SessionBinding)
 	connectorSvc := connectors.New(cfg.DataDir, fmt.Sprintf("http://%s:%d", config.LoopbackHost, cfg.Port))
 	wireConnectors(connectorSvc, store, sessMgr)
+	dockerEngine := newDockerEngine(ctx, cfg, store, sessMgr.DockerProjectEnv, log)
+	box.UseDocker(dockerEngine.Enter)
+	sessMgr.SetDocker(dockerEngine)
+	sessMgr.SetDockerHooks(sessionmanager.DockerHooks{Chat: chatSvc, Notify: notificationWriter.Notify, InUse: containerAppOpen(dockerEngine, browserBroker)})
+	chatSvc.SetStoppedContainerCheck(sessMgr.DockerContainerStopped)
+	projectSvc.SetDockerCheck(dockerEngine.Installed)
+	projectSvc.SetDockerTurnedOn(func() { go firstDockerSync(ctx, dockerEngine, log) })
+	managedPreview.SetContainers(dockerEngine, containerPreviewReady(sessionSvc, log))
 	aoMCP := newAOMCPService(cfg, buildVersion, aoMCPDeps{
 		getSession:    store.GetSession,
 		sideByHostID:  chatSvc.SideByHostID,
@@ -1278,7 +1300,11 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		return aoMCPServerConfig(aoMCP.ForSessionWithComputerUse(sessionID, computerUseTarget))
 	})
 	chatSvc.SetAOMCP(func(hostID, computerUseTarget string) (ports.ChatMCPServerConfig, bool) {
-		return aoMCPServerConfig(aoMCP.ForSideWithComputerUse(hostID, computerUseTarget))
+		server, ok := aoMCPServerConfig(aoMCP.ForSideWithComputerUse(hostID, computerUseTarget))
+		if side, found := chatSvc.SideByHostID(hostID); found && box.DockerAgent(cfg.DataDir, string(side.SessionID)) != "" {
+			server.URL = dockerEngine.ContainerURL(server.URL)
+		}
+		return server, ok
 	})
 	chatSvc.SetMCPServerOrigins(func(ctx context.Context, sessionID domain.SessionID, harness domain.AgentHarness, workspace, repoPath string) map[string]string {
 		var env map[string]string
@@ -1334,6 +1360,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	sessionSearchSvc := startSessionSearch(ctx, store, cfg.StateDir, log)
 	browserService := browsersvc.New(sessionSvc, browserBroker, browserAuthority)
 	browserService.UseLender(lender)
+	browserService.UseContainerURL(dockerEngine.HostURL)
 	computerUse.UseLender(lender)
 	computerUse.SetHostID(hostIdentity.HostID)
 	go computerUse.RefreshRemoteTarget(ctx)
@@ -1713,6 +1740,8 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		AgentAccounts:      freshAccountUsage{agentAccountSvc, usagePipeline},
 		SystemChecks:       systemChecks,
 		Installer:          systemInstall,
+		DockerAgents:       dockerEngine,
+		DockerSignIn:       dockerSignInTerminal(cfg, shellTermSvc),
 		Dictation:          dictationService,
 		ComputerUse:        computerUse,
 		Sessions:           sessionSvc,
@@ -1721,6 +1750,9 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		DesktopWorkspaces:  sessionSvc,
 		PRs:                prActions,
 		Reviews:            reviewSvc,
+		DockerSetup:        dockersetup.New(ctx, dockersetup.Deps{Store: store, Engine: dockerEngine, Runner: sessMgr, Sessions: sessionSvc, Log: log}),
+		ContainerURL:       dockerEngine.HostURL,
+		Reviewers:          reviewersvc.New(store, reviewSvc.CapabilitySupport),
 		AutoReview:         autoReview,
 		Notifications:      notifier,
 		Reports:            reportSvc,
@@ -1775,6 +1807,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		Events:             cdcPipe.Broadcaster,
 		TaskChanges:        chatSvc.SubscribeBackgroundTasks,
 		ChatDeltas:         chatSvc.SubscribeChatDeltas,
+		PluginChanges:      pluginSvc.SubscribeChanges,
 		Activity:           hookActivity,
 		PRRefresh:          reviewRefresher,
 		CreatedPRs:         createdPRs,
@@ -1825,6 +1858,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		PreviewServer:            managedPreview,
 		Devices:                  deviceSvc,
 		Storage:                  deviceSvc,
+		Plugins:                  pluginSvc,
 		SessionCapabilities:      browserAuthority,
 		ShellPreviewCapabilities: shellTermSvc,
 	})
@@ -1897,6 +1931,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	}
 	bs.LAN = lan
 	box.Use(box.Config{Launcher: claudeacp.SandboxLauncher})
+	go dockerEngine.Resume(ctx)
 
 	// Restore Connect Mobile across a daemon restart: if the bridge was left
 	// enabled, re-arm the listener on its last port with the same password
@@ -1944,6 +1979,9 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		steps.done(stepListen)
 		emitStartupSteps(telemetrySink, daemonReadyEvent, steps, daemonReadyTotal)
 		deviceSvc.Start()
+		if err := pluginSvc.Start(); err != nil {
+			log.Error("start plugins", "err", err)
+		}
 		// Agent-readiness warming is advisory and idempotent, and request paths
 		// lazily Ensure on demand. Kick it here, after the listener is live, so its
 		// bounded subprocess probes no longer contend with the synchronous
@@ -1959,6 +1997,14 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		}
 		done := make(chan struct{})
 		startupReconcileDone = done
+		roundsDone := make(chan struct{})
+		lcStack.reviewRoundsDone = roundsDone
+		go func() {
+			defer sentryobs.RecoverBackground()
+			defer close(roundsDone)
+			<-done
+			<-reviewSvc.StartRounds(ctx, reviewsvc.DefaultRoundInterval)
+		}()
 		go func() {
 			defer sentryobs.RecoverBackground()
 			defer close(done)
@@ -2021,6 +2067,24 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 					chatSvc.RefreshStaleEndpoints(ctx)
 				}
 			}
+		}()
+		go func() {
+			defer sentryobs.RecoverBackground()
+			select {
+			case <-done:
+			case <-ctx.Done():
+				return
+			}
+			sessMgr.RunWorkerQueue(ctx)
+		}()
+		go func() {
+			defer sentryobs.RecoverBackground()
+			select {
+			case <-done:
+			case <-ctx.Done():
+				return
+			}
+			sessMgr.RunDockerWatch(ctx)
 		}()
 		go func() {
 			defer sentryobs.RecoverBackground()
@@ -2168,6 +2232,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	// runs before the cancel: a non-signal exit path would hang otherwise.
 	// stop only cancels workers; deferred stopSignals keeps a second automatic
 	// SIGTERM from terminating the process while installer restoration runs.
+	reviewSvc.FreezeRounds()
 	stop()
 	if usageLimitResumeDone != nil {
 		<-usageLimitResumeDone
@@ -2208,6 +2273,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	}
 	codexSwitchCancel()
 	managedPreview.Close()
+	pluginSvc.Close()
 	if err := deviceSvc.Shutdown(); err != nil {
 		log.Error("device support shutdown", "err", err)
 	}
@@ -2370,7 +2436,7 @@ func (d reportSemanticDelivery) Submit(ctx context.Context, id domain.SessionID,
 			return delivered, nil
 		}
 	}
-	if errors.Is(err, sessionmanager.ErrComposerBusy) {
+	if errors.Is(err, sessionmanager.ErrComposerBusy) || errors.Is(err, sessionmanager.ErrWorkerLimit) {
 		return "", errors.Errorf("%w: %w", reportsvc.ErrOrchestratorBusy, err)
 	}
 	if errors.Is(err, sessionmanager.ErrPromptSubmissionUnobserved) || (err != nil && strings.Contains(err.Error(), "prompt submission was not observed")) {

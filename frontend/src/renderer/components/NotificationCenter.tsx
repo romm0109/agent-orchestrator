@@ -2,7 +2,7 @@ import { AoError } from "../../../../packages/shared/telemetry/ao-error";
 import { useTelemetrySurface } from "../lib/ui-usage-telemetry";
 import { AppLink } from "./AppLink";
 import { CloudMark } from "./CloudMark";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useParams } from "@tanstack/react-router";
@@ -47,6 +47,9 @@ import { useSwipeToDismiss } from "../hooks/useSwipeToDismiss";
 import { useRemoteWorkspaces, useWorkspaceQuery } from "../hooks/useWorkspaceQuery";
 import { STANDALONE_WORKSPACE_ID, type WorkspaceSummary } from "../types/workspace";
 import { aoBridge } from "../lib/bridge";
+import { appI18n } from "../i18n";
+import { sessionReviewsQueryKey } from "../lib/session-reviews";
+import { retryReviews } from "./review/ReviewRounds";
 import { formatTimeCompact } from "../lib/format-time";
 import { LOCAL_HOST, parseRefKey, refKey, sessionUiKey, type HostId } from "../lib/hosts";
 import {
@@ -66,6 +69,7 @@ import {
 	unreadNotificationsQueryKey,
 } from "../lib/notifications";
 import { useUiStore } from "../stores/ui-store";
+import { useOrchestratorV2Cached } from "../hooks/useOrchestratorMode";
 import { notificationsRevampEnabled } from "../lib/notifications-revamp";
 import { useNotificationBellRing } from "../lib/notification-bell-anchor";
 import { useNotificationPreferencesStore } from "../stores/notification-preferences-store";
@@ -100,6 +104,7 @@ import type { CloudCpNotification } from "../lib/cloud-cp/types";
 import { ASIDE_REPLY, MENTIONED, sessionRowMetadata } from "../lib/cloud-notifications";
 import { mentionOpenTarget } from "../lib/cloud-mention-open";
 import { EmptyState } from "./EmptyState";
+import { PluginNotificationRetry } from "./plugin-workflows/PluginNotificationRetry";
 import { CloudMentionRuntime, useOpenMention } from "./CloudMentionRuntime";
 import { dismissNotificationToasts, isNotificationToastKey, notificationToastKey, sessionProvider, showNotificationToast } from "../lib/notification-toast";
 
@@ -234,15 +239,24 @@ function notificationOpenedProperties(notification: NotificationDTO, target: "se
 
 function useNotificationTargetNavigation() {
 	const navigateToSession = useNavigateToSession();
+	const orchestratorV2 = useOrchestratorV2Cached();
 	const openSession = useCallback(
 		(notification: NotificationDTO, hostId: HostId = LOCAL_HOST, channel: NotificationOpenChannel = "in_app") => {
 			const sessionId = notification.target.sessionId || notification.sessionId;
 			if (!sessionId) return;
 			recordManualWorkerOpen(sessionId);
 			void captureRendererEvent("ao.notifications.opened", notificationOpenedProperties(notification, "session", channel, hostId === LOCAL_HOST));
+			if (notification.target.pluginWorkflowId && hostId === LOCAL_HOST) {
+				const { setInspectorOpen, setInspectorView, setQuickDetailsOpen } = useUiStore.getState();
+				if (orchestratorV2) setQuickDetailsOpen(true, { closeInspectorSessionId: sessionId });
+				else {
+					setInspectorOpen(sessionId, true);
+					setInspectorView(sessionId, "summary");
+				}
+			}
 			navigateToSession(notification.projectId, sessionId, hostId);
 		},
-		[navigateToSession],
+		[navigateToSession, orchestratorV2],
 	);
 
 	const openPrimary = useCallback(
@@ -439,7 +453,14 @@ export function NotificationRuntime() {
 	const onArrived = useCallback((notification: NotificationDTO, watched: boolean) => {
 		if (watched || !notificationsRevampEnabled(useUiStore.getState())) return;
 		const provider = sessionProvider(queryClient, notification.target.sessionId || notification.sessionId);
-		showNotificationToast({ ...notification, provider }, () => openFromToastRef.current(notification), () => readLocalFromToast(notification.id));
+		const sessionId = notification.target.sessionId || notification.sessionId;
+		const action = reviewIncomplete(notification.type) && sessionId ? {
+			label: appI18n.t("inspector.review.retry"),
+			run: () => void retryReviews(sessionId, notification.prUrl ? { prUrl: notification.prUrl } : {})
+				.then((data) => queryClient.setQueryData(sessionReviewsQueryKey(sessionId), data))
+				.catch((error: Error) => useUiStore.getState().showGlobalToast(error.message, undefined, "error")),
+		} : undefined;
+		showNotificationToast({ ...notification, provider, action }, () => openFromToastRef.current(notification), () => readLocalFromToast(notification.id));
 	}, [queryClient, readLocalFromToast]);
 	const shouldAlertLocal = useCallback(
 		(notification: NotificationDTO) => shouldAlert(notification.type, "local"),
@@ -1273,7 +1294,7 @@ export function NotificationCenter({ className, placement = "topbar", size = "ic
 				) : localLoading || (remoteLoading && isEmpty) ? (
 					<NotificationEmpty icon={LoaderCircle} message={t("notify.loading")} />
 				) : isEmpty && !hasEarlier ? (
-					<EmptyState className="px-6 py-8" scene="notifications" size="panel" title={t("notify.emptyAll")} />
+					<EmptyState className="px-6 py-8" drawing size="panel" title={t("notify.emptyAll")} />
 					) : (
 						<>
 						<div
@@ -1693,9 +1714,11 @@ const NotificationItem = memo(function NotificationItem({
 						title
 					)}
 				</NotificationTitle>
+				<NotificationRetryReviews notification={notification} hidden={local === false || Boolean(fromCloud)} />
 				{offerRestore && sessionId ? (
 					<NotificationRestore loading={restoring} disabled={restoreDisabled} onRestore={() => onRestore(notification)} />
 				) : null}
+				{local === false || fromCloud ? null : <PluginNotificationRetry className="shrink-0" notification={notification} />}
 				<NotificationRowTrailing
 					clearDisabled={clearDisabled}
 					clearing={clearing}
@@ -1934,6 +1957,8 @@ const LegacyNotificationItem = memo(function LegacyNotificationItem({
 							{copy.body}
 						</p>
 					) : null}
+					<NotificationRetryReviews className="mt-1.5" notification={notification} hidden={local === false || Boolean(fromCloud)} />
+					{local === false || fromCloud ? null : <PluginNotificationRetry className="mt-1.5" notification={notification} />}
 					{hostLabel || projectName || showSessionMeta || (offerRestore && sessionId) ? (
 						<div className="mt-2 flex min-w-0 flex-col items-start gap-1.5">
 						{hostLabel || projectName || showSessionMeta ? (
@@ -2162,6 +2187,36 @@ const LegacyCloudNotificationItem = memo(function LegacyCloudNotificationItem({
 	);
 });
 
+const reviewIncomplete = (type: string) => type === "review_incomplete";
+
+function NotificationRetryReviews({ className, hidden, notification }: { className?: string; hidden: boolean; notification: NotificationDTO }) {
+	const { t } = useTranslation();
+	const queryClient = useQueryClient();
+	const sessionId = notification.target.sessionId || notification.sessionId;
+	const retry = useMutation({
+		mutationFn: () => retryReviews(sessionId, notification.prUrl ? { prUrl: notification.prUrl } : {}),
+		onSuccess: (data) => queryClient.setQueryData(sessionReviewsQueryKey(sessionId), data),
+	});
+	if (hidden || !sessionId || !reviewIncomplete(notification.type) || retry.isSuccess) return null;
+	return (
+		<Button
+			className={cn("shrink-0", className)}
+			loading={retry.isPending}
+			onClick={(event) => {
+				event.stopPropagation();
+				retry.mutate();
+			}}
+			onKeyDown={(event) => event.stopPropagation()}
+			size="sm"
+			title={retry.error?.message ?? ""}
+			type="button"
+			variant="secondary"
+		>
+			{t("inspector.review.retry")}
+		</Button>
+	);
+}
+
 function notificationCopy(notification: NotificationDTO, sessionName?: string): NotificationCopy {
 	if (notification.type !== "ready_to_merge") {
 		return { title: notification.title, body: notification.body };
@@ -2217,6 +2272,8 @@ const REDUNDANT_BODIES = new Set([
 	"Your agent is waiting on you to continue.",
 	"The pull request was merged.",
 	"Closed without merging. Reopen it if this wasn't intended.",
+	"PullCrew finished reviewing this pull request and found changes to address.",
+	// Saved before the rename to PullCrew.
 	"Orchestrator finished reviewing this pull request and found changes to address.",
 ]);
 
@@ -2232,7 +2289,7 @@ function notificationDetail(notification: NotificationDTO, title: string, t: TFu
 		case "pr_closed_unmerged":
 			return body.replace(/ was closed without merging\. Reopen it if this wasn't intended\.$/, "");
 		case "review_completed":
-			return body === "Orchestrator finished reviewing this pull request and approved it." ? t("pr.review.approved") : body;
+			return /^(?:PullCrew|Orchestrator) finished reviewing this pull request and approved it\.$/.test(body) ? t("pr.review.approved") : body;
 		default:
 			return body;
 	}
@@ -2259,6 +2316,7 @@ function notificationIcon(type: string) {
 		case "orchestrator_message":
 			return MessageSquare;
 		case "needs_input":
+		case "plugin_question":
 			return MessageSquareDot;
 		case "review_feedback":
 		case "review_changes_requested":
@@ -2268,6 +2326,9 @@ function notificationIcon(type: string) {
 		case "ready_to_merge":
 			return GitPullRequestArrow;
 		case "agent_failed":
+		case "review_incomplete":
+		case "plugin_failed":
+		case "docker_waiting":
 			return CircleAlert;
 		case "agent_completed":
 		case "turn_finished":
@@ -2300,10 +2361,14 @@ function notificationIconClass(type: string): string {
 		case "orchestrator_message":
 			return "text-status-working";
 		case "needs_input":
+		case "plugin_question":
 		case "review_feedback":
 		case "review_changes_requested":
 			return "text-warning";
 		case "agent_failed":
+		case "review_incomplete":
+		case "plugin_failed":
+		case "docker_waiting":
 			return "text-error";
 		case "agent_completed":
 		case "turn_finished":

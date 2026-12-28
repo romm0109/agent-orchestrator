@@ -141,7 +141,11 @@ var catalog = []Action{
 
 	onSession("review.trigger", LevelOperate, http.MethodPost, "/reviews/trigger"),
 	onSession("review.cancel", LevelOperate, http.MethodPost, "/reviews/cancel"),
+	onSession("review.skip", LevelOperate, http.MethodPost, "/reviews/skip"),
+	onSession("review.retry", LevelOperate, http.MethodPost, "/reviews/retry"),
+	onSession("review.release", LevelOperate, http.MethodPost, "/reviews/release"),
 	onSession("review.submit", LevelOperate, http.MethodPost, "/reviews/submit"),
+	onSession("review.post", LevelOperate, http.MethodPost, "/reviews/post"),
 
 	everyProject("automation.list", LevelRead, http.MethodGet, "/api/v1/automations"),
 	everyProject("automation.get", LevelRead, http.MethodGet, "/api/v1/automations/{automationId}"),
@@ -151,6 +155,7 @@ var catalog = []Action{
 	everyProject("automation.update", LevelOperate, http.MethodPatch, "/api/v1/automations/{automationId}"),
 	everyProject("automation.delete", LevelManage, http.MethodDelete, "/api/v1/automations/{automationId}"),
 
+	machine("reviewer.capabilities", LevelRead, http.MethodGet, "/api/v1/reviewers/capabilities"),
 	machine("agent.list", LevelRead, http.MethodGet, "/api/v1/agents"),
 	machine("agent.models", LevelRead, http.MethodGet, "/api/v1/agents/{agent}/models"),
 	machine("agent.readiness", LevelRead, http.MethodGet, "/api/v1/agents/readiness"),

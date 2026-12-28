@@ -5,12 +5,15 @@ package conpty
 
 import (
 	"context"
+	"maps"
+	"os"
 	goruntime "runtime"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/runtime/conpty/ptyregistry"
+	"github.com/aoagents/agent-orchestrator/backend/internal/box"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	"github.com/aoagents/agent-orchestrator/backend/internal/procmem"
@@ -129,6 +132,28 @@ func New(opts Options) *Runtime {
 	}
 }
 
+func enterContainer(ctx context.Context, cfg *ports.RuntimeConfig) error {
+	assignments, argv := stripEnvAssignments(cfg.Argv)
+	env := maps.Clone(cfg.Env)
+	if env == nil {
+		env = map[string]string{}
+	}
+	for _, assignment := range assignments {
+		key, value, _ := strings.Cut(assignment, "=")
+		env[key] = value
+	}
+	whole := os.Environ()
+	for key, value := range env {
+		whole = append(whole, key+"="+value)
+	}
+	argv, err := box.Enter(ctx, cfg.WorkspacePath, argv, whole)
+	if err != nil {
+		return err
+	}
+	cfg.Argv, cfg.Env = argv, env
+	return nil
+}
+
 // Create spawns a detached pty-host for the session, waits for READY, stores
 // the addr+pid in-memory and in the B2 registry, and returns the handle.
 // Returns an error if sessionID is invalid, already exists, or spawn fails.
@@ -156,6 +181,12 @@ func (r *Runtime) Create(ctx context.Context, cfg ports.RuntimeConfig) (ports.Ru
 		}
 		if alive {
 			return ports.RuntimeHandle{}, conptyCreateFailure(errors.Errorf("conpty: session %q already exists; destroy before re-creating", id))
+		}
+	}
+
+	if box.DockerRoot(cfg.WorkspacePath) != "" {
+		if err := enterContainer(ctx, &cfg); err != nil {
+			return ports.RuntimeHandle{}, conptyCreateFailure(errors.Errorf("conpty: enter the container of %q: %w", id, err))
 		}
 	}
 

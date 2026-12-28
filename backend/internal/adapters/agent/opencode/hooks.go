@@ -107,7 +107,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 			return errors.Errorf("opencode.GetAgentHooks: %w", err)
 		}
 		if !managed {
-			return errors.Errorf("opencode.GetAgentHooks: refusing to overwrite non-Orchestrator file at %s — move it so Orchestrator can install its plugin", pluginPath)
+			return errors.Errorf("opencode.GetAgentHooks: refusing to overwrite non-PullCrew file at %s — move it so PullCrew can install its plugin", pluginPath)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return errors.Errorf("opencode.GetAgentHooks: stat plugin: %w", err)
@@ -283,14 +283,14 @@ func InstallUsingAOSkill(workspacePath string) error {
 	skillDir := opencodeSkillDir(workspacePath)
 	if info, err := os.Stat(skillDir); err == nil {
 		if !info.IsDir() {
-			return errors.Errorf("refusing to overwrite non-directory at %s — move it so Orchestrator can install using-ao", skillDir)
+			return errors.Errorf("refusing to overwrite non-directory at %s — move it so PullCrew can install using-ao", skillDir)
 		}
 		managed, err := isAOManagedSkill(workspacePath)
 		if err != nil {
 			return err
 		}
 		if !managed {
-			return errors.Errorf("refusing to overwrite non-Orchestrator skill at %s — move it so Orchestrator can install using-ao", skillDir)
+			return errors.Errorf("refusing to overwrite non-PullCrew skill at %s — move it so PullCrew can install using-ao", skillDir)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return errors.Errorf("stat skill dir: %w", err)

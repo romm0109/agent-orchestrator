@@ -213,7 +213,7 @@ export function steps({ platform = process.platform, arch = process.arch } = {})
 		darwin && {
 			name: "dictation-helper",
 			outDir: "dictation-helper",
-			sentinels: ["Orchestrator.app/Contents/MacOS/Orchestrator", "Orchestrator.app/Contents/Info.plist"],
+			sentinels: ["PullCrew.app/Contents/MacOS/PullCrew", "PullCrew.app/Contents/Info.plist"],
 			command: ["scripts/build-dictation-helper.mjs", "--if-supported"],
 			inputs() {
 				const files = gitSourceFiles(repoRoot, ["frontend/native/dictation-helper"]);
@@ -522,7 +522,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 	if (worktree) {
 		const root = path.resolve(worktree);
 		if (!existsSync(path.join(root, "frontend", "package.json"))) {
-			console.error(`dev-prepare: ${root} is not an Agent Orchestrator checkout`);
+			console.error(`dev-prepare: ${root} is not a PullCrew checkout`);
 			process.exit(2);
 		}
 		useCheckout(root);

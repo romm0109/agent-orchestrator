@@ -25,7 +25,8 @@ type RunLifecycleConfig struct {
 	// IdleGrace is how long an idle reviewer may go without submitting before
 	// its turn counts as ended.
 	IdleGrace time.Duration
-	// MaxDuration bounds a running pass, including time spent waiting for input.
+	// MaxDuration bounds a running pass, including time spent waiting for input,
+	// unless its reviewer sets another limit.
 	MaxDuration time.Duration
 	// CancelTimeout is how long a cancel waits for the reviewer to stop before
 	// the reviewer is force-killed.
@@ -337,7 +338,7 @@ func (e *Engine) stopLateReviewer(ctx stdctx.Context, review domain.Review, hand
 		return err
 	}
 	for _, run := range active {
-		if run.ReviewID == review.ID || (run.ReviewID == "" && run.Harness == review.Harness) {
+		if run.ReviewID == review.ID || (run.ReviewID == "" && run.Key() == review.Key()) {
 			return nil
 		}
 	}
@@ -348,7 +349,7 @@ func (e *Engine) stopLateReviewer(ctx stdctx.Context, review domain.Review, hand
 	if err := e.launcher.Destroy(ctx, handleID); err != nil {
 		return err
 	}
-	return e.store.ClearReviewerHandleByHarness(ctx, review.SessionID, review.Harness)
+	return e.store.ClearReviewerHandleByReviewer(ctx, review.SessionID, review.Key())
 }
 
 // supersedeOlderRuns ends a PR's in-flight runs against any older head. A
@@ -377,13 +378,13 @@ func endAsFailed(reason domain.ReviewFailureReason) runEnding {
 
 // endReviewerRuns ends a worker's active runs after their reviewer has been
 // stopped: a pending cancel is now confirmed, and in-flight runs take ending.
-// A nil harness covers every reviewer of the worker.
-func (e *Engine) endReviewerRuns(ctx stdctx.Context, workerID domain.SessionID, harness *domain.ReviewerHarness, ending runEnding) error {
+// A nil reviewer covers every reviewer of the worker.
+func (e *Engine) endReviewerRuns(ctx stdctx.Context, workerID domain.SessionID, reviewer *domain.ReviewerKey, ending runEnding) error {
 	now := e.clock()
-	if _, err := e.store.TransitionReviewRunsBySession(ctx, workerID, harness, []domain.ReviewRunStatus{domain.ReviewRunCancelling}, domain.ReviewRunCancelled, domain.ReviewRunPatch{EndedAt: &now}); err != nil {
+	if _, err := e.store.TransitionReviewRunsBySession(ctx, workerID, reviewer, []domain.ReviewRunStatus{domain.ReviewRunCancelling}, domain.ReviewRunCancelled, domain.ReviewRunPatch{EndedAt: &now}); err != nil {
 		return err
 	}
-	_, err := e.store.TransitionReviewRunsBySession(ctx, workerID, harness, inFlightRunStatuses, ending.to, domain.ReviewRunPatch{
+	_, err := e.store.TransitionReviewRunsBySession(ctx, workerID, reviewer, inFlightRunStatuses, ending.to, domain.ReviewRunPatch{
 		FailureReason: ending.reason,
 		CancelledBy:   ending.cancelledBy,
 		EndedAt:       &now,
@@ -468,6 +469,7 @@ func (e *Engine) ListObservableReviewers(ctx stdctx.Context) ([]ports.ReviewerTa
 	for _, stop := range e.pendingStops() {
 		targets = append(targets, ports.ReviewerTarget{ReviewID: stop.review.ID, SessionID: stop.review.SessionID, HandleID: stop.review.ReviewerHandleID, LaunchID: stop.review.ReviewerLaunchID})
 	}
+	targets = append(targets, e.environmentTargets()...)
 	runs, err := e.store.ListActiveReviewRuns(ctx)
 	if err != nil || len(runs) == 0 {
 		return targets, err
@@ -534,6 +536,7 @@ func (e *Engine) ApplyReviewerObservations(ctx stdctx.Context, pass ports.Review
 		e.runs.mu.Lock()
 		e.runs.booted = true
 		e.runs.mu.Unlock()
+		errs = append(errs, e.sweepEnvironments(ctx))
 		return errors.Join(errs...)
 	}
 	for _, workerID := range e.bootPendingWorkers() {
@@ -550,6 +553,7 @@ func (e *Engine) ApplyReviewerObservations(ctx stdctx.Context, pass ports.Review
 		unlock()
 		errs = append(errs, err)
 	}
+	errs = append(errs, e.sweepEnvironments(ctx))
 	return errors.Join(errs...)
 }
 
@@ -848,7 +852,7 @@ func (e *Engine) decide(ctx stdctx.Context, run domain.ReviewRun, review domain.
 			return fail(domain.ReviewFailureProcessExited, false), nil
 		}
 		started := startedSince(run)
-		if e.elapsed(now, started) >= cfg.MaxDuration {
+		if e.elapsed(now, started) >= runTimeLimit(run, cfg) {
 			return fail(domain.ReviewFailureTimedOut, true), nil
 		}
 		if !e.tracksActivity(review) {
@@ -923,7 +927,7 @@ func (e *Engine) forceKill(ctx stdctx.Context, run domain.ReviewRun, review doma
 		e.addStop(pendingStop{review: review, since: now, immediate: true})
 		return unconfirmed, nil
 	}
-	if err := e.store.ClearReviewerHandleByHarness(ctx, run.SessionID, review.Harness); err != nil {
+	if err := e.store.ClearReviewerHandleByReviewer(ctx, run.SessionID, review.Key()); err != nil {
 		return runDecision{}, err
 	}
 	return runDecision{to: domain.ReviewRunCancelled, patch: domain.ReviewRunPatch{EndedAt: &now}}, nil
@@ -958,17 +962,20 @@ func (e *Engine) elapsed(now, since time.Time) time.Duration {
 // per-harness runs and review ids; they belong to the worker's reviewer that
 // still has a pane, as they always have.
 type reviewLookup struct {
-	byID      map[string]domain.Review
-	byHarness map[domain.ReviewerHarness]domain.Review
-	fallback  domain.Review
-	ok        bool
+	byID       map[string]domain.Review
+	byReviewer map[domain.ReviewerKey]domain.Review
+	fallback   domain.Review
+	ok         bool
 }
 
 func newReviewLookup(reviews []domain.Review) reviewLookup {
-	l := reviewLookup{byID: make(map[string]domain.Review, len(reviews)), byHarness: make(map[domain.ReviewerHarness]domain.Review, len(reviews))}
+	l := reviewLookup{byID: make(map[string]domain.Review, len(reviews)), byReviewer: make(map[domain.ReviewerKey]domain.Review, len(reviews))}
 	for _, review := range reviews {
 		l.byID[review.ID] = review
-		l.byHarness[review.Harness] = review
+		l.byReviewer[review.Key()] = review
+		if review.ProfileID != "" {
+			continue
+		}
 		if !l.ok || (l.fallback.ReviewerHandleID == "" && review.ReviewerHandleID != "") {
 			l.fallback, l.ok = review, true
 		}
@@ -980,7 +987,7 @@ func (l reviewLookup) find(run domain.ReviewRun) (domain.Review, bool) {
 	if review, ok := l.byID[run.ReviewID]; ok && run.ReviewID != "" {
 		return review, true
 	}
-	if review, ok := l.byHarness[run.Harness]; ok && run.Harness != "" {
+	if review, ok := l.byReviewer[run.Key()]; ok && run.Harness != "" {
 		return review, true
 	}
 	if run.Harness == "" {
@@ -994,6 +1001,13 @@ func launchingSince(run domain.ReviewRun) time.Time {
 		return *run.LaunchingAt
 	}
 	return run.CreatedAt
+}
+
+func runTimeLimit(run domain.ReviewRun, cfg RunLifecycleConfig) time.Duration {
+	if run.TimeLimitMinutes > 0 {
+		return time.Duration(run.TimeLimitMinutes) * time.Minute
+	}
+	return cfg.MaxDuration
 }
 
 func startedSince(run domain.ReviewRun) time.Time {
@@ -1077,7 +1091,7 @@ func (e *Engine) reapOrphan(ctx stdctx.Context, workerID domain.SessionID, revie
 	if !stopped {
 		return errors.Errorf("reviewer %s: process tree still alive after force-stop", review.ID)
 	}
-	return e.store.ClearReviewerHandleByHarness(ctx, workerID, review.Harness)
+	return e.store.ClearReviewerHandleByReviewer(ctx, workerID, review.Key())
 }
 
 // survivorStopper is implemented by launchers that remember the processes an
@@ -1182,7 +1196,7 @@ func (e *Engine) settleStops(ctx stdctx.Context, observed map[domain.SessionID]m
 }
 
 func (e *Engine) settleStopLocked(ctx stdctx.Context, stop pendingStop, observed map[string]reviewerProbe) error {
-	current, ok, err := e.store.GetReviewBySessionAndHarness(ctx, stop.review.SessionID, stop.review.Harness)
+	current, ok, err := e.store.GetReviewBySessionAndReviewer(ctx, stop.review.SessionID, stop.review.Key())
 	if err != nil {
 		return err
 	}

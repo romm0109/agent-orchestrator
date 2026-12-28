@@ -17,12 +17,14 @@ import type { NotificationFilters } from "../../shared/ui-locale";
  * get a kind: a switch that gates nothing would read as broken.
  */
 export const NOTIFICATION_KINDS = [
-	{ id: "needs_input", types: ["needs_input"] },
+	{ id: "needs_input", types: ["needs_input", "plugin_question"] },
 	{ id: "agent_completed", types: ["agent_completed"] },
 	{ id: "turn_finished", types: ["turn_finished"] },
 	{ id: "agent_failed", types: ["agent_failed"] },
 	{ id: "pr_opened", types: ["pr_opened"] },
 	{ id: "review_completed", types: ["review_completed"] },
+	{ id: "review_incomplete", types: ["review_incomplete"] },
+	{ id: "docker_waiting", types: ["docker_waiting"] },
 	{ id: "review_changes", types: ["review_changes_requested", "review_feedback"] },
 	{ id: "ready_to_merge", types: ["ready_to_merge"] },
 	{ id: "merge_requests", types: ["merge_requested", "merge_request_merged", "merge_request_rejected"] },

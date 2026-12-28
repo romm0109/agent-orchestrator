@@ -1,8 +1,8 @@
 # ao review
 
-Manage Orchestrator's native code reviewer for a worker's PR.
+Manage PullCrew's native code reviewer for a worker's PR.
 
-Orchestrator's reviewer is an isolated reviewer agent for implementation PRs owned by a
+PullCrew's reviewer is an isolated reviewer agent for implementation PRs owned by a
 worker. To review that worker's PR, use `ao review trigger`. Inside a worker,
 the review commands default to the calling session (`AO_SESSION_ID`), so
 `ao review trigger` reviews your own implementation PR. An orchestrator passes
@@ -12,7 +12,7 @@ For a requested review of someone else's PR, spawn a normal worker for that
 PR with `ao spawn --claim-pr <pr-ref> --no-takeover --review`.
 Route authorized follow-ups to the same worker. A request to run the app leaves PR automation unchanged.
 A review claim is a normal claim made with the session's automatic CI and
-review-comment fixing and native auto-review turned off first, so Orchestrator
+review-comment fixing and native auto-review turned off first, so PullCrew
 never sends it the PR's CI failures, merge conflicts, or review comments, and
 never starts its native reviewer on it. The PR is not the user's: the worker
 submits the requested provider review and comments directly and changes nothing
@@ -21,7 +21,7 @@ else unless the user asks. To take the PR over later, the worker runs
 create an ownership-only placeholder, or require an implementation owner just
 to review the PR.
 
-Orchestrator's review is internal. An Orchestrator approval is not a GitHub approval: it does not
+PullCrew's review is internal. A PullCrew approval is not a GitHub approval: it does not
 satisfy required or independent-account reviews or branch protection, and it
 does not authorize merging.
 
@@ -33,7 +33,20 @@ ao review <subcommand> [args] [flags]
 
 The review loop can be inspected, submitted, cancelled, or triggered again.
 
-Automatic review pauses while a PR is a draft. After Orchestrator observes that it is
+Reviews of a PR run in rounds. A round opens when the first review is asked for
+and ends when every reviewer in it has approved, requested changes, failed or
+been skipped. While a worker has an open round, its merge conflicts, CI
+failures, reviewer findings and PR comments are held; when its last round ends,
+it gets them in one message, or nothing when nothing is left to fix. `ao send`
+always goes through at once. A review that fails is tried once more, and the
+user gets one notification naming the reviews that are still missing. A plugin
+that runs checks when the worker finishes can be part of a round too: it is in
+`rounds[].plugins[]`, and what it sends back is in the same message.
+
+A project can limit how many reviews run at once (`ao project set-config <id>
+--max-reviewers <n>`). A review without a place waits in line, oldest first.
+
+Automatic review pauses while a PR is a draft. After PullCrew observes that it is
 ready, its head becomes eligible on a later sweep once the worker meets the idle
 gate. Explicit review triggers can still review drafts.
 
@@ -59,7 +72,14 @@ ao review ls [worker-session-id] [flags]
 `--json` prints `{reviewerHandleId, reviews[]}`. Each review has `prUrl`,
 `prNumber`, `status` and `latestRun` (`status`, `verdict` (`approved` or
 `changes_requested`, or empty while the run is still going or when it
-failed, was cancelled or was superseded), `body`, `failureReason`).
+failed, was cancelled or was superseded), `body`, `failureReason`). `status`
+and `latestRun` describe the built-in reviewer. `customRuns[]` holds the newest
+pass of each custom reviewer on the same commit, with its `reviewerName`.
+`combined` is the verdict across every reviewer of that commit: `state`
+(`reviewing`, `changes_requested`, `incomplete`, `approved`, `not_reviewed`),
+`done`, `total` and `missing`. `rounds[]` lists each PR's newest round with the
+`status` of each of its reviewers and their `queuePosition` while they wait, and
+`heldFeedback[]` is what the worker gets when the round ends.
 
 **Example:**
 
@@ -71,7 +91,13 @@ ao review ls mer-3
 
 ### ao review submit
 
-Record a reviewer's result for a worker's PR.
+Record a reviewer's result for a worker's PR. For Claude Code and Codex reviewers,
+PullCrew then posts the review and its inline comments to the PR or GitLab
+merge request, so the reviewer needs no GitHub or GitLab write access. The command
+fails if the provider refuses the review; fix the inline comments and run it
+again. On GitLab each inline comment is its own discussion and the body is a
+merge-request note; a repeated submit posts only what is still missing. Other reviewers post the review
+themselves first and pass its id with `--review-id`.
 
 **Syntax:**
 ```
@@ -84,15 +110,19 @@ ao review submit [worker-session-id] [flags]
 |---|---|---|
 | `--body string` | Review body: a path to a Markdown file, or `-` to read from stdin | - |
 | `--body-json string` | Review body as one JSON string (a path, or `-` for stdin), so a shell-restricted reviewer can write any character as a JSON escape. Cannot be combined with `--body` | - |
-| `--review-id string` | Id of the GitHub PR review just posted (the `.id` from the `gh api` POST that created the review) | - |
-| `--reviews string` | JSON review results array or object: a path, or `-` to read from stdin | - |
+| `--comment-body stringArray` | Text of one inline comment; give `--comment-path`, `--comment-line` and `--comment-body` once per comment | - |
+| `--comment-line stringArray` | Line in the PR's version of the file for the matching `--comment-path`, or `LEFT:<n>` for a deleted line | - |
+| `--comment-path stringArray` | File of one inline comment | - |
+| `--report-json string` | A live tester's report as JSON: a path, or `-` for stdin. Orchestrator posts the review for it and works out the verdict, so it cannot be combined with the other result flags | - |
+| `--review-id string` | Id of a GitHub PR review the reviewer already posted itself; PullCrew then does not post one | - |
+| `--reviews string` | JSON review results array or object: a path, or `-` to read from stdin. Each review may carry `comments` (`path`, `line`, `side`, `body`) | - |
 | `--run string` | Review run id | Required |
 | `--session string` | Worker session id (or pass it as the positional argument) | - |
-| `--verdict string` | Review verdict: `approved` or `changes_requested` | Required |
+| `--verdict string` | Review verdict: `approved` or `changes_requested` | Required, except with `--report-json` |
 
-If the local daemon is restarting when a result is submitted, Orchestrator retains the
+If the local daemon is restarting when a result is submitted, PullCrew retains the
 parsed result in memory and retries the same idempotent request for up to 30
-seconds. Validation errors return immediately. If the daemon remains unavailable,
+seconds. The command waits for the GitHub or GitLab post. If it says the post may or may not have gone through, do not submit again. Validation errors return immediately. If the daemon remains unavailable,
 the command reports failure and can be repeated safely; daemon idempotency
 handles the case where an earlier connection dropped after committing the result.
 
@@ -106,6 +136,12 @@ ao review submit mer-3 --run review-run-1 --verdict approved
 ```bash
 # Submit a changes-requested review with a body from stdin
 echo "Please fix the null check on line 42." | ao review submit --session mer-3 --run review-run-1 --verdict changes_requested --body -
+```
+
+```bash
+# Submit a changes-requested review with one inline comment
+echo "Requesting changes." | ao review submit --session mer-3 --run review-run-1 --verdict changes_requested --body - \
+  --comment-path src/calc.py --comment-line 10 --comment-body '[P2] median() returns the upper middle for even-length input.'
 ```
 
 ---
@@ -133,9 +169,88 @@ ao review cancel mer-3
 
 ---
 
+### ao review skip
+
+Stop waiting for one reviewer in the worker's open review round. The other
+reviewers carry on. Run it when the user asks for it.
+
+**Syntax:**
+```
+ao review skip [worker-session-id] --reviewer <name> [flags]
+```
+
+**Flags:**
+
+| Flag | Meaning | Default / Required |
+|---|---|---|
+| `--reviewer string` | A custom reviewer's name or id, or `default` for the built-in one | Required |
+| `--pr string` | Skip it only on this PR URL | Every open round of the worker |
+| `--session string` | Worker session id (or pass it positionally) | The calling PullCrew-managed session |
+| `--json` | Output the reviews as JSON, as `ao review ls` does | - |
+
+**Example:**
+
+```bash
+ao review skip mer-3 --reviewer performance
+```
+
+---
+
+### ao review retry
+
+Ask again for reviews that are missing from the newest commit because they
+failed, were skipped or were cancelled. This opens a new round.
+
+**Syntax:**
+```
+ao review retry [worker-session-id] [flags]
+```
+
+**Flags:**
+
+| Flag | Meaning | Default / Required |
+|---|---|---|
+| `--reviewer string` | A custom reviewer's name or id, or `default` for the built-in one | Every missing one |
+| `--pr string` | Retry only on this PR URL | Every open PR of the worker |
+| `--session string` | Worker session id (or pass it positionally) | The calling PullCrew-managed session |
+| `--json` | Output the reviews as JSON, as `ao review ls` does | - |
+
+**Example:**
+
+```bash
+ao review retry mer-3 --reviewer performance
+```
+
+---
+
+### ao review release
+
+End the worker's open review rounds now and send it the feedback they hold.
+Reviewers that have not finished count as skipped.
+
+**Syntax:**
+```
+ao review release [worker-session-id] [flags]
+```
+
+**Flags:**
+
+| Flag | Meaning | Default / Required |
+|---|---|---|
+| `--session string` | Worker session id (or pass it positionally) | The calling PullCrew-managed session |
+| `--json` | Output the reviews as JSON, as `ao review ls` does | - |
+
+**Example:**
+
+```bash
+ao review release mer-3
+```
+
+---
+
 ### ao review trigger
 
-Start Orchestrator's reviewer on a worker's open PR heads (default: the calling session).
+Start PullCrew's reviewer on a worker's open PR heads (default: the calling session).
 Aliases: `execute`, `restart`. Reviewer panes cannot run it.
 
 **Syntax:**
@@ -147,15 +262,16 @@ ao review trigger [worker-session-id] [flags]
 
 | Flag | Meaning | Default / Required |
 |---|---|---|
-| `--session string` | Worker session id (or pass it positionally) | The calling Orchestrator-managed session |
-| `--pr string` | Review only this session's implementation PR URL, attaching it to the session first if Orchestrator does not track it yet (never from another active session). Do not pass an external review target | Every eligible PR on the session |
+| `--session string` | Worker session id (or pass it positionally) | The calling PullCrew-managed session |
+| `--pr string` | Review only this session's implementation PR URL, attaching it to the session first if PullCrew does not track it yet (never from another active session). Do not pass an external review target | Every eligible PR on the session |
 | `--agent string` | Reviewer agent for this pass only (alias `--harness`); the temporary reviewer retires when its pass ends | Session reviewer, then project reviewer, then the project's default worker agent |
 | `--model string` | Reviewer model for this pass only | As above |
 | `--effort string` | Reviewer reasoning effort for this pass only | As above |
+| `--reviewer string` | Custom reviewer to run, by name or id. It must be turned on in the project and brings its own agent settings, so it cannot be combined with `--agent`, `--model` or `--effort` | The built-in reviewer |
 | `--rerun` | Review a head that already has a review again, or add a reviewer with a different agent alongside one that is still running | - |
 | `--no-inject` | Leave the session's review auto-inject setting unchanged | Auto-inject is turned on |
 
-Orchestrator fetches the session's PRs fresh from the provider before deciding what is
+PullCrew fetches the session's PRs fresh from the provider before deciding what is
 due, so the pass covers the commit really on the PR. Right after opening a PR,
 pass `--pr <url>`.
 
@@ -163,11 +279,13 @@ A head that is already being reviewed, or already has a review, is not reviewed
 again: the command exits 1 with `REVIEW_ALREADY_RUNNING` or
 `REVIEW_HEAD_ALREADY_REVIEWED` and says what to do. Push new commits, or pass
 `--rerun`. The trigger re-reads the PR from the provider first; if you
-just pushed and it still says already reviewed, wait a few seconds and retry. The same reviewer agent never runs twice on one head at the same time.
+just pushed and it still says already reviewed, wait a few seconds and retry. The same reviewer never runs twice on one head at the same time.
+When the project's reviewer limit is reached, the review is queued and the command says so.
+Each custom reviewer is a separate reviewer, even when two use the same agent: another reviewer's review or running pass does not stop it.
 
 By default the command turns on the worker session's review auto-inject. The
-reviewer posts an inline GitHub comment for each change it requires, and AO
-forwards those comments to the worker like any other review comments. For reviews requested by a worker or orchestrator, Orchestrator sends the final verdict to the requesting session when review feedback delivery is enabled. Trigger failures appear in the command result. Human-triggered and scheduled reviews are available in the UI and through `ao review ls`. For a posted GitHub review, the notice waits up to three minutes for Orchestrator to observe the review. It includes the review link and observed inline-comment count, or says the count is unknown if the wait expires. Inline findings go to the worker that owns the PR.
+reviewer posts an inline GitHub or GitLab comment for each change it requires, and AO
+sends those comments to the worker with the rest of the round's feedback. For reviews requested by a worker or orchestrator, PullCrew sends the final verdict to the requesting session when review feedback delivery is enabled. Trigger failures appear in the command result. Human-triggered and scheduled reviews are available in the UI and through `ao review ls`. For a posted review, the notice waits up to three minutes for PullCrew to observe the review. It includes the review link and observed inline-comment count, or says the count is unknown if the wait expires. Inline findings go to the worker that owns the PR.
 
 **Examples:**
 
@@ -179,6 +297,11 @@ ao review trigger
 ```bash
 # Orchestrator: review a worker's PR with a specific reviewer
 ao review trigger mer-3 --agent codex --model gpt-5.5
+```
+
+```bash
+# Run a custom reviewer next to the built-in one
+ao review trigger --reviewer "Security"
 ```
 
 ```bash

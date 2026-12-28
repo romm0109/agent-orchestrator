@@ -356,6 +356,9 @@ import {
 	type TurnDiff,
 	type TurnSettings,
 } from "../../types/conversation";
+import { workerContext } from "../../lib/plugin-ui";
+import { MessagePlugins, PluginChatContext } from "../plugins/MessagePlugins";
+import { PluginPlace } from "../plugins/PluginPlace";
 
 const NO_SKILLS: ChatSkill[] = [];
 
@@ -662,6 +665,7 @@ export interface ChatWorkspaceProps {
 	onResumeAgent?: () => void | Promise<unknown>;
 	connectorsMenu?: (fullscreenSurface: HTMLElement | null) => ReactNode;
 	connectorDock?: ReactNode;
+	reviewerDock?: ReactNode;
 	goalDock?: ReactNode;
 	resumingAgent?: boolean;
 	resumeError?: string;
@@ -1123,6 +1127,7 @@ function ChatWorkspaceContent({
 	onResumeAgent,
 	connectorsMenu,
 	connectorDock,
+	reviewerDock,
 	goalDock,
 	resumingAgent,
 	resumeError,
@@ -2591,6 +2596,7 @@ function ChatWorkspaceContent({
 		(agentSwitch?.agents === undefined || agentSwitch.agents.filter((agent) => !agent.unavailable).length > 1);
 	const showSwitchCoachmark = switchPossible && !draftSettings && !terminated && !inspectorScoped;
 	const switchCoachmarkBusy = Boolean(turn) || snapshot.controller.state === "busy";
+	const pluginWorker = useMemo(() => workerContext(session, activeRemoteHostId), [activeRemoteHostId, session]);
 	const composerSettingsSlot = useMemo(
 		() =>
 			draftSettings ?? (
@@ -2599,9 +2605,10 @@ function ChatWorkspaceContent({
 					{/* Shown so the chat reads as itself, but nothing runs its picks until it is restored. */}
 					{terminated && composerSettings ? <div inert className="contents">{composerSettings}</div> : composerSettings}
 					{showSwitchCoachmark ? <AgentSwitchCoachmark sessionId={snapshot.sessionId} busy={switchCoachmarkBusy} /> : null}
+					<PluginPlace context={pluginWorker} name="chat.composer" position="inside-end" />
 				</>
 			),
-		[draftSettings, agentSwitch, stableUsage, compactsAt, meterCompact, meterCompactBlocked, composerSettings, terminated, showSwitchCoachmark, snapshot.sessionId, switchCoachmarkBusy],
+		[draftSettings, agentSwitch, stableUsage, compactsAt, meterCompact, meterCompactBlocked, composerSettings, terminated, showSwitchCoachmark, snapshot.sessionId, switchCoachmarkBusy, pluginWorker],
 	);
 	const composerAddMenuItems = useMemo(
 		() =>
@@ -3080,6 +3087,7 @@ function ChatWorkspaceContent({
 	});
 
 	return (
+ <PluginChatContext.Provider value={pluginWorker}>
  <BotReactions.Provider value={visibleReactions}>
  <BotMessageAction.Provider value={botActionsEnabled ? actOnBotMessage : undefined}>
  <FileAnnotationContext.Provider value={fileAnnotationContext}>
@@ -3394,11 +3402,12 @@ function ChatWorkspaceContent({
 									{welcomeLeaving ? (
 										<h1
 											aria-hidden="true"
-											className="chat-welcome-leaving pointer-events-none absolute inset-x-0 bottom-full mb-5 text-center text-2xl font-normal tracking-tight text-foreground sm:text-3xl"
+											className="chat-welcome-leaving pointer-events-none absolute inset-x-0 bottom-full mb-5 text-balance text-center text-welcome font-bold leading-tight tracking-tight-xl text-foreground"
 										>
 											{emptyChatHeading}
 										</h1>
 									) : null}
+									{reviewerDock}
 									{connectorDock}
 									{goalDock}
 									<McpServerBanner
@@ -3409,6 +3418,7 @@ function ChatWorkspaceContent({
 										placement={conversationEmpty ? "below" : "above"}
 										active={!workspaceActiveTabKey && !reviewerActive && !shellActive}
 									/>
+									<PluginPlace className="mb-2" context={pluginWorker} name="chat.composer" position="before" />
 									{importBlock && session ? (
 										<ImportedAgentBlocked agent={session.provider} block={importBlock} />
 									) : session?.mode === "tui" && session.needsResume ? (
@@ -3604,6 +3614,7 @@ function ChatWorkspaceContent({
  </FileAnnotationContext.Provider>
  </BotMessageAction.Provider>
  </BotReactions.Provider>
+ </PluginChatContext.Provider>
 	);
 }
 
@@ -8886,6 +8897,7 @@ const TimelineItem = memo(function TimelineItem({
 	if (item.kind === "message") {
 		if (item.role === "assistant") {
 			return (
+				<MessagePlugins id={item.id} role="agent" show={Boolean(showCopy) && !live}>
 				<CommentTarget finished={!item.streaming && !live} kind="agent_message" sequence={item.sequence} text={item.text}>
 					<AssistantMessage
 						message={item}
@@ -8897,6 +8909,7 @@ const TimelineItem = memo(function TimelineItem({
 						retry={retry}
 					/>
 				</CommentTarget>
+				</MessagePlugins>
 			);
 		}
 		// A continue after a stop reaches the agent as a message, but the user did
@@ -8912,6 +8925,7 @@ const TimelineItem = memo(function TimelineItem({
 			// An edit opened before the chat turned to bubbles waits, draft kept, until it turns back.
 			const editing = !bubbleChat && Boolean(item.turnId && messageEdit?.turnId === item.turnId);
 			const human = (
+				<MessagePlugins id={item.id} role="user" show={!queued && !editing}>
 				<CommentTarget
 					asideId={item.asideId}
 					authorName={item.authorName}
@@ -8949,6 +8963,7 @@ const TimelineItem = memo(function TimelineItem({
 					status={status}
 				/>
 				</CommentTarget>
+				</MessagePlugins>
 			);
 			if (!isOpeningBrief(item) || editing) return human;
 			return (
@@ -10971,9 +10986,14 @@ function WelcomeStack({ heading, pageHeading, lead, showPrompts: promptsAllowed 
 				// The `/` and `@` menus open where the heading stands, so it steps aside for them.
 				// Anchored on the composer box alone: a group-has variant would restyle the app
 				// on every DOM change (style-invalidation.test.ts).
-				className="mb-5 text-center text-2xl font-normal tracking-tight text-foreground transition-opacity duration-normal ease-out motion-reduce:transition-none [[data-chat-composer-box][data-suggest-open]>*>&]:opacity-0 sm:text-3xl"
+				className="mb-5 text-balance text-center text-welcome font-bold leading-tight tracking-tight-xl text-foreground transition-opacity duration-normal ease-out motion-reduce:transition-none [[data-chat-composer-box][data-suggest-open]>*>&]:opacity-0"
 			>
-				{heading}
+				{heading.split(" ").map((word, index) => (
+					<Fragment key={`${index}-${word}`}>
+						{index > 0 ? " " : null}
+						<span className="welcome-word" style={{ "--word": index } as CSSProperties}>{word}</span>
+					</Fragment>
+				))}
 			</Heading>
 			<div aria-hidden="true" className="w-full shrink-0" style={{ height: promptsOpen ? "var(--welcome-prompts-height, 0px)" : 0 }} />
 			{showPrompts ? (

@@ -104,6 +104,29 @@ type SCMReviewRequester interface {
 	RequestReview(ctx context.Context, request SCMReviewRequest) error
 }
 
+// SCMReviewComment is one comment on a line of a pull request's diff.
+type SCMReviewComment struct {
+	Path string
+	Line int
+	Side string
+	Body string
+}
+
+// SCMReviewPostRequest posts one comment-only review on CommitSHA.
+type SCMReviewPostRequest struct {
+	PR        SCMPRRef
+	CommitSHA string
+	Body      string
+	Comments  []SCMReviewComment
+}
+
+// SCMReviewPoster posts pull-request reviews through an SCM provider and
+// returns the review id. A refused review, such as one with a comment outside
+// the diff, returns ErrSCMRejected.
+type SCMReviewPoster interface {
+	PostReview(ctx context.Context, request SCMReviewPostRequest) (string, error)
+}
+
 // SCMReviewResolveRequest asks the provider to resolve one review thread.
 type SCMReviewResolveRequest struct {
 	PR       SCMPRRef
@@ -177,6 +200,32 @@ type SCMCommentResult struct {
 // SCMCommenter posts pull-request comments through an SCM provider.
 type SCMCommenter interface {
 	PostComment(ctx context.Context, request SCMCommentRequest) (SCMCommentResult, error)
+}
+
+// ErrSCMOutcomeUnknown reports that a mutation may or may not have happened:
+// the connection failed or the provider answered with a server error.
+var ErrSCMOutcomeUnknown = errors.New("scm: mutation outcome unknown")
+
+// SCMReviewPublishRequest is one pull-request review AO posts for its reviewer.
+type SCMReviewPublishRequest struct {
+	PR SCMPRRef
+	// RunID identifies the review run, so a provider that posts a review in
+	// several calls can find what an earlier attempt already posted.
+	RunID    string
+	CommitID string
+	Body     string
+	Findings []domain.ReviewFinding
+}
+
+// SCMReviewPublishResult identifies a posted review: on GitLab, its summary note.
+type SCMReviewPublishResult struct {
+	ID  string
+	URL string
+}
+
+// SCMReviewPublisher posts pull-request reviews through an SCM provider.
+type SCMReviewPublisher interface {
+	PublishReview(ctx context.Context, request SCMReviewPublishRequest) (SCMReviewPublishResult, error)
 }
 
 // SCMAttachmentFile is one file attached to a pull-request comment. Name is

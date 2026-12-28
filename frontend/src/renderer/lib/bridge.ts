@@ -187,30 +187,30 @@ export const aoBridge: AoBridge =
 		cloudShare: {
 			available: async () => false,
 			inspect: async () => {
-				throw new Error("Sharing needs the Orchestrator desktop app.");
+				throw new Error("Sharing needs the PullCrew desktop app.");
 			},
 			list: async () => {
-				throw new Error("Sharing needs the Orchestrator desktop app.");
+				throw new Error("Sharing needs the PullCrew desktop app.");
 			},
 			hostLinks: async () => [],
 			publish: async () => {
-				throw new Error("Sharing needs the Orchestrator desktop app.");
+				throw new Error("Sharing needs the PullCrew desktop app.");
 			},
 			cancel: async () => undefined,
 			setAccess: async () => {
-				throw new Error("Sharing needs the Orchestrator desktop app.");
+				throw new Error("Sharing needs the PullCrew desktop app.");
 			},
 			grants: async () => {
-				throw new Error("Sharing needs the Orchestrator desktop app.");
+				throw new Error("Sharing needs the PullCrew desktop app.");
 			},
 			invite: async () => {
-				throw new Error("Sharing needs the Orchestrator desktop app.");
+				throw new Error("Sharing needs the PullCrew desktop app.");
 			},
 			removeGrant: async () => {
-				throw new Error("Sharing needs the Orchestrator desktop app.");
+				throw new Error("Sharing needs the PullCrew desktop app.");
 			},
 			unpublish: async () => {
-				throw new Error("Sharing needs the Orchestrator desktop app.");
+				throw new Error("Sharing needs the PullCrew desktop app.");
 			},
 			onProgress: () => () => undefined,
 		},

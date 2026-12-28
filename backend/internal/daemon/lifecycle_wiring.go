@@ -33,6 +33,7 @@ import (
 	reviewcore "github.com/aoagents/agent-orchestrator/backend/internal/review"
 	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
 	reviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/review"
+	reviewersvc "github.com/aoagents/agent-orchestrator/backend/internal/service/reviewer"
 	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
 	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
 	"github.com/aoagents/agent-orchestrator/backend/internal/sessionartifacts"
@@ -67,6 +68,7 @@ type lifecycleStack struct {
 	nativeDone       <-chan struct{}
 	artifactsDone    <-chan struct{}
 	autoReviewDone   <-chan struct{}
+	reviewRoundsDone <-chan struct{}
 	reviewDoneDone   <-chan struct{}
 	scmDone          <-chan struct{}
 	trackerDone      <-chan struct{}
@@ -252,6 +254,9 @@ func (l *lifecycleStack) Stop() {
 	if l.autoReviewDone != nil {
 		<-l.autoReviewDone
 	}
+	if l.reviewRoundsDone != nil {
+		<-l.reviewRoundsDone
+	}
 	if l.reviewDoneDone != nil {
 		<-l.reviewDoneDone
 	}
@@ -303,6 +308,16 @@ type sessionLifecycle interface {
 	MoveTerminalOrchestratorsToChat(ctx context.Context) error
 	SetSessionConnectors(servers func(context.Context, sessionmanager.SessionConnectorsInput) []ports.ChatMCPServerConfig)
 	SetAOMCP(server func(sessionID, computerUseTarget string) (ports.ChatMCPServerConfig, bool))
+	SetDocker(engine sessionmanager.DockerEngine)
+	SetDockerHooks(hooks sessionmanager.DockerHooks)
+	RunDockerWatch(ctx context.Context)
+	DockerContainerStopped(ctx context.Context, id domain.SessionID) bool
+	DockerStatus(ctx context.Context) (ports.DockerStatus, error)
+	CleanDocker(ctx context.Context, clean ports.DockerClean) ([]ports.DockerRemovable, error)
+	UseWorktreeInstead(ctx context.Context, id domain.SessionID) error
+	DockerProjectEnv(ctx context.Context, id domain.ProjectID) (map[string]string, error)
+	StartDockerReview(ctx context.Context, id domain.SessionID) (ports.ContainerApps, error)
+	TryDockerSetup(ctx context.Context, project domain.ProjectID, id domain.SessionID, setup domain.DockerSetup) (int64, error)
 	SetComputerUseRemote(target func(context.Context) (hostID, label string))
 	SetComputerUseBinding(bind func(sessionID, target string))
 	SetComputerUseSessionTarget(target func(ctx context.Context, sessionID string) (hostID, label string, ok bool))
@@ -322,6 +337,11 @@ type sessionLifecycle interface {
 	// ResumeAfterQuit. It runs once at startup, before agents are marked exited.
 	NoteInterruptedWork(ctx context.Context) error
 	ObserveChatVersionSwitch(id domain.SessionID, version, result string)
+	// The project worker limit: who may start now, and the saved queue of the rest.
+	AdmitAutomaticInput(ctx context.Context, id domain.SessionID, release bool) bool
+	StartWaitingWorker(id domain.SessionID)
+	SetWorkerFeedbackFlush(flush func(context.Context, domain.SessionID) error)
+	RunWorkerQueue(ctx context.Context)
 	MarkHarnessUpdated(ctx context.Context, harness domain.AgentHarness, version string, at time.Time) error
 	CountStaleBinarySessions(ctx context.Context) (map[domain.AgentHarness]int64, error)
 	RestoreAll(ctx context.Context) error
@@ -401,7 +421,7 @@ func telemetryEmitsSpawned(cfg config.Config) bool {
 // (issue #2685). The returned service is mounted at httpd APIDeps.Sessions.
 // It also returns the manager so the caller can wire Reconcile into the boot
 // sequence.
-func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.Runtime, store *sqlite.Store, lcm *lifecycle.Manager, artifactVersions *artifactversions.Capturer, messenger ports.AgentMessenger, telemetry ports.EventSink, notifications notificationSink, agents ports.AgentResolver, agentReadiness ports.AgentReadinessProvider, previewLifecycle sessionmanager.PreviewLifecycle, browserLifecycle sessionmanager.BrowserLifecycle, browserCapabilities sessionmanager.BrowserCapabilityIssuer, chat sessionmanager.ChatLauncher, reviewerRecoveryDone <-chan struct{}, defaults sessionmanager.SessionModeDefaults, tracker ports.Tracker, codexOperationGate ports.CodexOperationGate, reviewers *reviewer.Resolver, reviewRefresher reviewsvc.ThreadRefresher, log *slog.Logger) (*sessionsvc.Service, reviewsvc.Manager, sessionLifecycle, error) {
+func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.Runtime, store *sqlite.Store, lcm *lifecycle.Manager, artifactVersions *artifactversions.Capturer, messenger ports.AgentMessenger, telemetry ports.EventSink, notifications notificationSink, agents ports.AgentResolver, agentReadiness ports.AgentReadinessProvider, previewLifecycle sessionmanager.PreviewLifecycle, browserLifecycle sessionmanager.BrowserLifecycle, browserCapabilities sessionmanager.BrowserCapabilityIssuer, chat sessionmanager.ChatLauncher, reviewerRecoveryDone <-chan struct{}, defaults sessionmanager.SessionModeDefaults, tracker ports.Tracker, codexOperationGate ports.CodexOperationGate, reviewers *reviewer.Resolver, reviewRefresher reviewsvc.ThreadRefresher, log *slog.Logger) (*sessionsvc.Service, *reviewsvc.Service, sessionLifecycle, error) {
 	gitWS, err := gitworktree.New(gitworktree.Options{
 		// Per-session worktrees live under the data dir, so a single AO_DATA_DIR
 		// override moves all durable per-user state together.
@@ -489,8 +509,8 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 	mgr.SetBranchStateRecorder(sessionSvc)
 	// Triggering a review spawns a reviewer over the worker's worktree, resolved
 	// from the reviewer registry (distinct from the worker agent set). The
-	// reviewer posts its review to the PR itself, so the service needs no SCM
-	// writer.
+	// reviewer posts its review to the PR itself, except a live tester: it has
+	// no login, so the service posts for it.
 	if reviewers == nil {
 		if reviewers, err = reviewer.NewResolver(); err != nil {
 			return nil, nil, nil, errors.Errorf("reviewer resolver: %w", err)
@@ -507,6 +527,8 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 		RuleFiles:  gitWS,
 		Launcher: reviewcore.NewLauncher(reviewers, runtime, cfg.DataDir,
 			reviewcore.WithRunFilePath(cfg.RunFilePath),
+			reviewcore.WithContainers(mgr),
+			reviewcore.WithComposeReaper(dockerreap.New().ReapComposeProject),
 			reviewcore.WithAgentAuth(reviewerAgentAuth{readiness: agentReadiness}),
 			reviewcore.WithReviewerChat(reviewerChat)),
 
@@ -518,15 +540,18 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 	reviewOpts := []reviewsvc.Option{
 		reviewsvc.WithTelemetry(telemetry),
 		reviewsvc.WithNotificationSink(notifications),
+		reviewsvc.WithCustomReviewers(reviewersvc.New(store, reviewEngine.CapabilitySupport)),
 		reviewsvc.WithCodexAccountOperationGate(codexOperationGate),
 	}
 	if lcm != nil {
-		reviewOpts = append(reviewOpts, reviewsvc.WithReviewDoneNotifier(lcm))
+		reviewOpts = append(reviewOpts, reviewsvc.WithReviewDoneNotifier(lcm), reviewsvc.WithRounds(store, lcm))
 	}
 	if scmProvider != nil {
 		reviewOpts = append(reviewOpts,
 			reviewsvc.WithReviewRequester(scmProvider),
+			reviewsvc.WithReviewPoster(scmProvider),
 			reviewsvc.WithReviewResolver(scmProvider),
+			reviewsvc.WithReviewPublisher(scmProvider),
 		)
 	}
 	reviewOpts = append(reviewOpts, reviewsvc.WithPRRefresher(reviewPRRefresher{sessions: sessionSvc}))
@@ -605,7 +630,7 @@ func (m runtimeMessenger) Send(ctx context.Context, id domain.SessionID, message
 				if !hasWitness || !witness.TerminalMessageObserved(admission.pending, admission.baseline, screen) {
 					// Admission resets only on a new runtime handle or launch, so name the
 					// recovery instead of looking like a transient failure.
-					return errors.Errorf("session %s: prior terminal submission remains unconfirmed; check the terminal, then kill and restore the session to resume Orchestrator input", id)
+					return errors.Errorf("session %s: prior terminal submission remains unconfirmed; check the terminal, then kill and restore the session to resume PullCrew input", id)
 				}
 				admission.pending = ""
 			}
@@ -868,6 +893,7 @@ var _ sessionmanager.ChatSettler = chatLauncher{}
 var _ sessionmanager.ChatSendHolder = chatLauncher{}
 var _ interface {
 	RunBackgroundTask(context.Context, domain.AgentHarness, ports.ChatStartConfig, string, ...ports.ChatContent) (string, error)
+	ReleaseQueued(context.Context, domain.SessionID) error
 	ArmChatHandoff(context.Context, domain.SessionID, domain.SessionInterfaceTransitionPolicy) error
 	PrepareChatHandoff(context.Context, domain.SessionID, domain.SessionInterfaceTransitionPolicy) error
 	AbortChatHandoff(domain.SessionID)
@@ -875,6 +901,10 @@ var _ interface {
 
 func (c chatLauncher) SupportsChat(harness domain.AgentHarness) bool {
 	return c.svc.SupportsChat(harness)
+}
+
+func (c chatLauncher) ReleaseQueued(ctx context.Context, id domain.SessionID) error {
+	return c.svc.ReleaseQueued(ctx, id)
 }
 
 func (c chatLauncher) PermissionModes(ctx context.Context, harness domain.AgentHarness) ([]ports.PermissionMode, error) {
@@ -1144,7 +1174,7 @@ func (r reviewPRRefresher) RefreshPR(ctx context.Context, workerID domain.Sessio
 	case errors.Is(err, sessionsvc.ErrInvalidPRRef), errors.Is(err, sessionsvc.ErrProjectMismatch):
 		return errors.Errorf("%w: %s is not a pull request in this project's repository", reviewcore.ErrInvalid, prURL)
 	case errors.Is(err, sessionsvc.ErrSCMUnavailable):
-		return errors.Errorf("%w: Orchestrator could not fetch %s from the provider; try again shortly", reviewcore.ErrInvalid, prURL)
+		return errors.Errorf("%w: PullCrew could not fetch %s from the provider; try again shortly", reviewcore.ErrInvalid, prURL)
 	default:
 		return err
 	}

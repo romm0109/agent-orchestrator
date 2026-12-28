@@ -33,6 +33,43 @@ type PRReviewState struct {
 	Status      StateStatus       `json:"status" enum:"needs_review,running,up_to_date,changes_requested,ineligible"`
 	LatestRun   *domain.ReviewRun `json:"latestRun,omitempty"`
 	PreviousRun *domain.ReviewRun `json:"previousRun,omitempty"`
+	// CustomRuns is each custom reviewer's newest pass on this head. Status,
+	// LatestRun and PreviousRun describe the built-in reviewer alone.
+	CustomRuns []domain.ReviewRun `json:"customRuns,omitempty"`
+	// Combined is the verdict across every reviewer of this head.
+	Combined domain.CombinedReview `json:"combined"`
+}
+
+// planEveryReviewer is the read model: the built-in reviewer's plan with each
+// custom reviewer's newest pass beside it.
+func planEveryReviewer(prs []domain.PullRequest, runs []domain.ReviewRun) []PRReviewState {
+	return withCustomRuns(Plan(prs, BuiltInRuns(runs)), runs)
+}
+
+func withCustomRuns(reviews []PRReviewState, runs []domain.ReviewRun) []PRReviewState {
+	for i := range reviews {
+		newest := map[string]domain.ReviewRun{}
+		for _, run := range runs {
+			if run.ProfileID == "" || run.TargetSHA == "" || run.PRURL != reviews[i].PRURL || run.TargetSHA != reviews[i].TargetSHA {
+				continue
+			}
+			if existing, ok := newest[run.ProfileID]; !ok || run.CreatedAt.After(existing.CreatedAt) {
+				newest[run.ProfileID] = run
+			}
+		}
+		reviews[i].CustomRuns = nil
+		for _, run := range newest {
+			reviews[i].CustomRuns = append(reviews[i].CustomRuns, run)
+		}
+		sort.Slice(reviews[i].CustomRuns, func(a, b int) bool {
+			left, right := reviews[i].CustomRuns[a], reviews[i].CustomRuns[b]
+			if left.ReviewerName != right.ReviewerName {
+				return left.ReviewerName < right.ReviewerName
+			}
+			return left.ProfileID < right.ProfileID
+		})
+	}
+	return reviews
 }
 
 // Plan computes per-PR review work from the currently observed PRs and existing

@@ -1,4 +1,5 @@
 import { desktopPostHogEnabled } from "./main/posthog-policy";
+import { profileKeyName } from "./main/profile-key-name";
 import { AoError, safeSentryCode } from "../../packages/shared/telemetry/ao-error";
 import { parseSharedArtifactLink } from "../../packages/shared/artifacts/shared-artifact-link";
 import { openSharedArtifact, SHARED_ARTIFACT_VIEWER_ORIGINS } from "./main/shared-artifact-window";
@@ -378,7 +379,7 @@ process.stderr.on("error", ignoreStdStreamError);
 
 // The name shown in window titles, the menu bar, the dock, and the About panel.
 // Packaged bundle and installer filenames are unchanged.
-const APP_DISPLAY_NAME = "Orchestrator.inc";
+const APP_DISPLAY_NAME = "PullCrew";
 
 // Must run before app ready so the About panel and default-menu role labels use it.
 // Unpackaged runs get a distinct name so the dev window, dock menu, and About
@@ -398,7 +399,7 @@ selectLinuxKeyring(process.env);
 // Notification.isSupported() still returns true but show() silently drops the
 // toast, so notifications never appear. No-op on macOS/Linux.
 if (process.platform === "win32") {
-	app.setAppUserModelId("dev.agent-orchestrator.desktop");
+	app.setAppUserModelId("dev.pullcrew.desktop");
 }
 
 // Escape hatch for hosts whose GPU driver stack crashes Chromium on startup
@@ -429,12 +430,16 @@ if (disableGpu === "1" || disableGpu === "true" || disableGpu === "yes" || disab
 // exits immediately. That is a real constraint for a tool built around parallel
 // worktree sessions: two sessions could not both run the app. Packaged builds
 // are deliberately NOT overridable — their profile is part of the install.
-app.setPath(
-	"userData",
-	app.isPackaged
-		? path.join(os.homedir(), ".ao", "electron")
-		: (process.env.AO_DEV_ELECTRON_DIR ?? path.join(os.homedir(), ".ao", "dev", "electron")),
-);
+const electronProfileDir = app.isPackaged
+	? path.join(os.homedir(), ".ao", "electron")
+	: (process.env.AO_DEV_ELECTRON_DIR ?? path.join(os.homedir(), ".ao", "dev", "electron"));
+// Chromium names the keychain entry that encrypts saved sign-ins and passwords after
+// app.name when it starts, so an older profile must keep its first name until then.
+if (app.isPackaged) {
+	app.setName(profileKeyName(electronProfileDir, APP_DISPLAY_NAME));
+	app.once("will-finish-launching", () => app.setName(APP_DISPLAY_NAME));
+}
+app.setPath("userData", electronProfileDir);
 
 // Resolve once against the launch cwd, before the daemon can chdir. The exact
 // absolute value is shared by policy bootstrap and every daemon spawn.
@@ -935,7 +940,7 @@ function registerLinuxUrlHandler(): void {
 		.then(ensureLinuxUrlHandler)
 		.then((result) => {
 			lifecycleLog("linux_url_handler", { status: result.status, reason: result.reason ?? null });
-			if (result.status === "failed") console.warn("AO: could not make Orchestrator the handler for its links:", result.reason);
+			if (result.status === "failed") console.warn("AO: could not make PullCrew the handler for its links:", result.reason);
 		})
 		.catch((error) => console.warn("AO: could not register the Linux link handler", error));
 }
@@ -1049,8 +1054,7 @@ function writeClipboardImage(image: Electron.NativeImage): Promise<void> {
 }
 
 // Unpackaged runs only: the Dock shows the DEV icon. A packaged app keeps its
-// bundle icon, which macOS 26+ renders as Liquid Glass from Assets.car and
-// adapts to light, dark, tinted and clear; a runtime PNG would flatten it.
+// bundle icon.
 function applyRuntimeAppIcon(): void {
 	if (process.platform !== "darwin" || app.isPackaged) return;
 	const iconPath = windowIconPath();
@@ -1482,7 +1486,7 @@ async function createWindowInternal(): Promise<void> {
 	windowComposition = composition;
 	syncNativeWindowBackground(true);
 	const shellWebContents = getShellWebContents();
-	if (!shellWebContents) throw new Error("Orchestrator shell WebContents was not created");
+	if (!shellWebContents) throw new Error("PullCrew shell WebContents was not created");
 	trustedShellWebContents.set(shellWebContents.id, shellWebContents);
 	shellLaunchStarts.set(
 		shellWebContents.id,
@@ -2009,7 +2013,7 @@ function runFilePath(): string | null {
 
 function editorStateDir(): string {
 	const runFile = runFilePath();
-	if (!runFile) throw new Error("Orchestrator state directory is not available.");
+	if (!runFile) throw new Error("PullCrew state directory is not available.");
 	return path.dirname(runFile);
 }
 
@@ -2115,6 +2119,7 @@ const editorHandoff = createEditorHandoff({
 	},
 	openInBrowser: (filePath) => openFileInDefaultBrowser(filePath),
 	realPath: (candidatePath) => realpath(candidatePath),
+	readDirectory: (directory) => readdir(directory),
 	copyText: (text) => clipboard.writeText(text),
 	discoverTerminalApps: discoverMacTerminalApps,
 	readIcon: (appPath) => readNativeAppIcon(appPath, {
@@ -2399,12 +2404,12 @@ function daemonIdentityError(launch: DaemonLaunchSpec, probe: DaemonProbe): stri
 			: false;
 		const executableMatches = probe.executablePath ? canonicalPathInside(probe.executablePath, launch.cwd) : false;
 		if (!probe.workingDirectory && !probe.startupWorkingDirectory && !probe.executablePath) {
-			return "An older Orchestrator daemon is already running, but it does not report its checkout identity. Stop it and restart this app.";
+			return "An older PullCrew daemon is already running, but it does not report its checkout identity. Stop it and restart this app.";
 		}
 		if (!cwdMatches && !startupCwdMatches && !executableMatches) {
 			const actual =
 				probe.startupWorkingDirectory ?? probe.workingDirectory ?? probe.executablePath ?? "an unknown location";
-			return `Another Orchestrator daemon is already running from ${actual}; expected this checkout at ${launch.cwd}. Stop the other daemon before using this checkout.`;
+			return `Another PullCrew daemon is already running from ${actual}; expected this checkout at ${launch.cwd}. Stop the other daemon before using this checkout.`;
 		}
 		return null;
 	}
@@ -2542,7 +2547,7 @@ function handleBrowserRuntimeRejection(reason: string): void {
 	disposeBrowserRuntimeLink();
 	setDaemonStatus({
 		state: "starting",
-		message: "Restarting the Orchestrator daemon to restore the browser runtime.",
+		message: "Restarting the PullCrew daemon to restore the browser runtime.",
 	});
 	void startDaemon({ forceReplaceAdopted: true, trigger: "browser_runtime_recovery" });
 }
@@ -2695,7 +2700,7 @@ async function refreshDaemonStatus(): Promise<DaemonStatus> {
 		lifecycleLog("daemon_unreachable", { previousState: daemonStatus.state, previousPid: daemonStatus.pid ?? null, decision: "mark_stopped_no_respawn" });
 		setDaemonStatus({
 			state: "stopped",
-			message: "Orchestrator daemon is no longer reachable.",
+			message: "PullCrew daemon is no longer reachable.",
 			code: "daemon_unreachable",
 		});
 	}
@@ -2863,7 +2868,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 		setDaemonStatus({
 			state: "error",
 			code: "not_ready",
-			message: `A process on port ${timedOutProbe.port} did not answer /${timedOutProbe.endpoint} within ${DAEMON_PROBE_TIMEOUT_MS / 1_000} seconds. Orchestrator cannot safely start another daemon until that port responds or is freed.`,
+			message: `A process on port ${timedOutProbe.port} did not answer /${timedOutProbe.endpoint} within ${DAEMON_PROBE_TIMEOUT_MS / 1_000} seconds. PullCrew cannot safely start another daemon until that port responds or is freed.`,
 		});
 		return true;
 	};
@@ -3105,7 +3110,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 			// and leave the UI stuck on "starting". Report it as a failure instead.
 			setDaemonStatus({
 				state: "error",
-				message: `Could not create the Orchestrator data directory at ${launch.cwd}: ${(err as Error).message}`,
+				message: `Could not create the PullCrew data directory at ${launch.cwd}: ${(err as Error).message}`,
 				code: "datadir_unwritable",
 			});
 			return daemonStatus;
@@ -3629,7 +3634,7 @@ function stopDaemon(): DaemonStatus {
 function reportDaemonRestartFailure(error: unknown): DaemonStatus {
 	setDaemonStatus({
 		state: "error",
-		message: `Could not restart the Orchestrator daemon: ${error instanceof Error ? error.message : String(error)}`,
+		message: `Could not restart the PullCrew daemon: ${error instanceof Error ? error.message : String(error)}`,
 		details: daemonOutput.trim() || undefined,
 		code: "spawn_failed",
 	});
@@ -3679,7 +3684,7 @@ async function restartDaemon(): Promise<DaemonStatus> {
 		// a replacement instead of collapsing back to a code-less stopped state.
 		setDaemonStatus({
 			state: "error",
-			message: "Orchestrator daemon is still stopping. It will restart automatically when shutdown completes.",
+			message: "PullCrew daemon is still stopping. It will restart automatically when shutdown completes.",
 			details: daemonOutput.trim() || undefined,
 			code: "not_ready",
 		});
@@ -3836,7 +3841,7 @@ ipcMain.handle("triage.launch", async () => launchTriageInTerminal(await triageE
 const dictation = registerDictationIpc(
 	path.join(
 		app.isPackaged ? process.resourcesPath : app.getAppPath(),
-		"dictation-helper", "Orchestrator.app", "Contents", "MacOS", "Orchestrator",
+		"dictation-helper", "PullCrew.app", "Contents", "MacOS", "PullCrew",
 	),
 	// The chat composer, or a browser page's annotation composer while annotating.
 	(sender) => sender === getShellWebContents() || Boolean(browserViewHost?.isAnnotationDictationSender(sender)),
@@ -4551,7 +4556,7 @@ let lentRefreshGeneration = 0;
 let lendIdentity = { hostId: "", name: "" };
 const lentComputerUse = async (route: "tools" | "call", hostId: string, body: unknown, signal: AbortSignal): Promise<unknown> => {
 	if (daemonStatus.state !== "ready" || !daemonStatus.port) {
-		throw new AoError("COMPUTER_USE_UNAVAILABLE", "Orchestrator is not running on this Mac.");
+		throw new AoError("COMPUTER_USE_UNAVAILABLE", "PullCrew is not running on this Mac.");
 	}
 	const base = `http://127.0.0.1:${daemonStatus.port}/api/v1/computer-use/lent`;
 	const response = route === "tools"
@@ -4804,7 +4809,7 @@ registerChatImageIpc({
 	createImage: (bytes) => nativeImage.createFromBuffer(bytes),
 	dialog,
 	downloadsDirectory: () => app.getPath("downloads"),
-	appName: app.getName(),
+	appName: APP_DISPLAY_NAME,
 });
 const artifactSnapshotRenderer = createArtifactSnapshotRenderer({
 	BrowserWindow,
@@ -5508,8 +5513,8 @@ async function handleSessionSchemeLink(raw: string): Promise<void> {
 	focusCloudWindow();
 	await dialog.showMessageBox({
 		type: "error",
-		title: "Can't open AO link",
-		message: verdict.reason === "malformed" ? "This AO link is malformed." : "This AO link points to something AO can't open.",
+		title: "Can't open PullCrew link",
+		message: verdict.reason === "malformed" ? "This PullCrew link is malformed." : "This PullCrew link points to something PullCrew can't open.",
 	});
 }
 
@@ -5700,7 +5705,7 @@ function initAutoUpdates(): void {
 }
 
 // Resolve the bundle path `ao start` will later `open` and stat as a usable app.
-// On macOS process.execPath is .../Agent Orchestrator.app/Contents/MacOS/<exe>;
+// On macOS process.execPath is .../PullCrew.app/Contents/MacOS/<exe>;
 // the thing `ao start` opens is the enclosing `.app` directory, so walk up three
 // levels (MacOS -> Contents -> .app). app.getAppPath() is WRONG here: it returns
 // the app.asar archive path inside the bundle, not the bundle itself.
@@ -6039,9 +6044,9 @@ void app.whenReady().then(async () => {
 							buttons: ["Move old copies to Trash", "Not now"],
 							defaultId: 0,
 							cancelId: 1,
-							title: "Remove old Orchestrator copies",
+							title: "Remove old PullCrew copies",
 							message: `Old copies of ${APP_DISPLAY_NAME} can replace your updated app.`,
-							detail: `${formatStaleAppCopies(copies)}\n\nMove these copies to Trash to prevent another downgrade. Your Orchestrator projects and sessions will not be removed.`,
+							detail: `${formatStaleAppCopies(copies)}\n\nMove these copies to Trash to prevent another downgrade. Your PullCrew projects and sessions will not be removed.`,
 							noLink: true,
 						});
 						return result.response === 0;
@@ -6053,7 +6058,7 @@ void app.whenReady().then(async () => {
 							buttons: ["OK"],
 							defaultId: 0,
 							title: "Some old copies could not be removed",
-							message: "Move these copies to Trash manually before launching Orchestrator again.",
+							message: "Move these copies to Trash manually before launching PullCrew again.",
 							detail: paths.join("\n"),
 							noLink: true,
 						});

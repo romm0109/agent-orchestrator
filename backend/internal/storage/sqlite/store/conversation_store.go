@@ -2018,10 +2018,15 @@ func (s *Store) SettleTurnWithFailureCode(
 				}
 			}
 		}
+		reason := domain.ReviewFailureTurnEndedWithoutSubmit
+		if domain.ParseConversationUsageLimit(errMessage, &now) != nil {
+			reason = domain.ReviewFailureRateLimited
+		}
 		if err := q.FailUnsubmittedReviewBatchForChatTurn(ctx, gen.FailUnsubmittedReviewBatchForChatTurnParams{
-			Detail:  detail,
-			EndedAt: sql.NullTime{Time: now, Valid: true},
-			TurnID:  turn.ID,
+			FailureReason: reason,
+			Detail:        detail,
+			EndedAt:       sql.NullTime{Time: now, Valid: true},
+			TurnID:        turn.ID,
 		}); err != nil {
 			return errors.Errorf("settle unsubmitted review batch for turn %s: %w", turn.ID, err)
 		}
@@ -2171,6 +2176,30 @@ func (s *Store) SettleOrphanedTurns(ctx context.Context, session domain.SessionI
 		return errors.Errorf("settle orphaned turns for %s: %w", session, err)
 	}
 	return nil
+}
+
+// SettleStoppedTurns ends what a provider left running when its container stopped. Queued messages stay for its next start.
+func (s *Store) SettleStoppedTurns(ctx context.Context, session domain.SessionID, conversationID string, now time.Time) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	return s.inTx(ctx, "settle the turns of a stopped container", func(q *gen.Queries) error {
+		if err := q.FailOrphanedConversationActivities(ctx, gen.FailOrphanedConversationActivitiesParams{
+			UpdatedAt: now, HandledBySessionID: session,
+		}); err != nil {
+			return errors.Errorf("settle orphaned activities for %s: %w", session, err)
+		}
+		if err := q.SettleOrphanedConversationTurns(ctx, gen.SettleOrphanedConversationTurnsParams{
+			CompletedAt: sql.NullTime{Time: now, Valid: true}, HandledBySessionID: session, HeldConversationID: conversationID,
+		}); err != nil {
+			return errors.Errorf("settle orphaned turns for %s: %w", session, err)
+		}
+		if err := q.FailPendingConversationRequestsForSession(ctx, gen.FailPendingConversationRequestsForSessionParams{
+			UpdatedAt: now, TargetConversationID: conversationID, HandledBySessionID: session,
+		}); err != nil {
+			return errors.Errorf("fail pending requests for %s: %w", session, err)
+		}
+		return nil
+	})
 }
 
 // The failure records the hold. Inferring one from history here would undo a
@@ -3372,6 +3401,8 @@ func (s *Store) ReserveQueuedTurnForPromotion(
 		TurnID: row.ID, Text: row.Text, ClientMessageID: row.ClientMessageID,
 		Origin: row.Origin, AuthoredByUser: row.AuthoredByUser != 0,
 		DeliveryContentJSON: row.DeliveryContentJson,
+		SenderSessionID:     row.SenderSessionID,
+		SenderProjectID:     row.SenderProjectID,
 		SenderDisplayName:   row.SenderDisplayName,
 	}, nil
 }
@@ -5828,7 +5859,7 @@ func (s *Store) RetryPrompt(ctx context.Context, conversationID, turnID string) 
 		if err != nil {
 			return domain.RetryPrompt{}, errors.Errorf("encode provider inputs %s: %w", turnID, err)
 		}
-		prompt.ProviderInputText = "Orchestrator prior provider inputs in order. Each JSON item is one complete input; content blocks follow contentStart and contentCount indices.\n" + string(encoded)
+		prompt.ProviderInputText = "PullCrew prior provider inputs in order. Each JSON item is one complete input; content blocks follow contentStart and contentCount indices.\n" + string(encoded)
 	}
 	prompt.DeliveryContentJSON = ""
 	if len(content) > 0 {

@@ -1,6 +1,6 @@
 # Quick Reference
 
-Natural-language-to-command mappings for common Orchestrator tasks.
+Natural-language-to-command mappings for common PullCrew tasks.
 
 | You want to... | Command |
 |---|---|
@@ -22,7 +22,7 @@ Natural-language-to-command mappings for common Orchestrator tasks.
 | Message a running agent | `ao send --session <id> --message "..."` |
 | Kill a session | `ao session kill <id>` |
 | List sessions | `ao session ls` |
-| Set up Orchestrator for a new user | Choose the repository, then run `ao setup --path <repo> --json`; see [commands/setup.md](commands/setup.md) |
+| Set up PullCrew for a new user | Choose the repository, then run `ao setup --path <repo> --json`; see [commands/setup.md](commands/setup.md) |
 | Register a repo as a project | `ao project add --path <abs-path> --name <name>` |
 | List projects | `ao project ls` |
 | Check installed agent harnesses and readiness | `ao agent ls --refresh` |
@@ -30,7 +30,7 @@ Natural-language-to-command mappings for common Orchestrator tasks.
 | Rename a worker session (not the orchestrator) | `ao session rename <id> "<name>"` |
 | Restore a killed session | `ao session restore <id>` |
 | Clean up terminated sessions | `ao session cleanup` |
-| Make a Docker container this session starts survive Orchestrator cleanup | `docker run --label ao.session=$AO_SESSION_ID --label ao.spare=true ...` |
+| Make a Docker container this session starts survive PullCrew cleanup | `docker run --label ao.session=$AO_SESSION_ID --label ao.spare=true ...` |
 | See a session's details | `ao session get <id>` |
 | Set up a VM or headless machine so it shows up on the user's devices | Read [commands/hosts.md](commands/hosts.md); install over SSH, then `ao remote on` |
 | Open the desktop app | `ao start` |
@@ -47,8 +47,10 @@ Natural-language-to-command mappings for common Orchestrator tasks.
 | Get an independent / adversarial review of a worker's implementation PR | `ao review trigger` (inside the owning worker), or `ao review trigger <worker-session-id>` |
 | Review someone else's PR | Use a normal worker with a `--no-takeover --review` claim and submit the requested provider review directly |
 | Inspect, cancel, or rerun a review | `ao review ls [session-id]`, `ao review cancel [session-id]`, or `ao review trigger [session-id] --rerun` |
+| Stop waiting for one reviewer, or send the held feedback now | `ao review skip [session-id] --reviewer <name>`, or `ao review release [session-id]` |
+| Ask again for reviews that failed | `ao review retry [session-id]` |
 | Configure a project's default branch or model | `ao project set-config <id> --default-branch <branch> --model <model>` |
 | Read or update project rules / instructions (worker or orchestrator) | `ao project get <id> --json`, then `ao project set-config <id> --agent-rules "<text>" --orchestrator-rules "<text>"` |
 | Bring a repository's Conductor scripts, env, or prompt over | Read [commands/conductor.md](commands/conductor.md); then `ao project set-config` |
 | Import or continue an existing Claude Code, Codex, or other supported agent session from a terminal | Read [commands/import.md](commands/import.md). Use **Settings → Agents → agent → Import** |
-| Import projects from a legacy Orchestrator install | `ao import --dry-run` (preview), then `ao import -y` |
+| Import projects from a legacy PullCrew install | `ao import --dry-run` (preview), then `ao import -y` |

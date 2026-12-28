@@ -714,6 +714,7 @@ type WorkspaceConfig struct {
 	StartPoint string
 	// Walled places the worktree in the sandbox's folder.
 	Walled bool
+	Docker bool
 }
 
 // WorkspaceInfo describes a created workspace — where it lives and its branch.
@@ -759,6 +760,7 @@ type WorkspaceProjectConfig struct {
 	// import sets it; child repositories already start from their BaseRef.
 	StartRef string
 	Repos    []WorkspaceProjectRepoConfig
+	Docker   bool
 }
 
 // WorkspaceProjectRepoConfig describes one registered child repo in a

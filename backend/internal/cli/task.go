@@ -758,7 +758,7 @@ func (c *commandContext) createTask(ctx context.Context, project projectDetails,
 		if errors.As(err, &apiErr) && apiErr.ErrorBody.Code == "SESSION_DELIVERY_UNCONFIRMED" {
 			// The brief is in the terminal's composer but not submitted.
 			// Sending it again would be refused (composer busy) or doubled.
-			fix := fmt.Sprintf("open session %s in the Orchestrator app and submit the brief waiting in its terminal (`ao session get %s` shows it), then follow it with `ao task wait %s`", orchestratorID, orchestratorID, id)
+			fix := fmt.Sprintf("open session %s in the PullCrew app and submit the brief waiting in its terminal (`ao session get %s` shows it), then follow it with `ao task wait %s`", orchestratorID, orchestratorID, id)
 			if sess.Harness != "" {
 				fix += "; if " + sess.Harness + " is not signed in, " + strings.TrimSuffix(c.signInFix(ctx, sess.Harness), ", then retry") + " first"
 			}
@@ -859,7 +859,7 @@ func (c *commandContext) preflightTaskAgent(ctx context.Context, agent, unsuppor
 	}
 	switch {
 	case !probe.Supported:
-		res := failedTask("", nil, fmt.Sprintf("agent %q is not supported by this Orchestrator", agent), unsupportedFix)
+		res := failedTask("", nil, fmt.Sprintf("agent %q is not supported by this PullCrew", agent), unsupportedFix)
 		return &res
 	case !probe.Installed:
 		res := failedTask("", nil, fmt.Sprintf("agent %q is not installed", agent), fmt.Sprintf("install the %s CLI, then retry", agent))
@@ -1227,7 +1227,7 @@ func (c *commandContext) observeTask(ctx context.Context, id taskID) (obs taskOb
 			}
 		case !recorded:
 			strict = false
-			unsupported = errors.New("this Orchestrator host does not record which turn a worker report was delivered into; update it to use --until done")
+			unsupported = errors.New("this PullCrew host does not record which turn a worker report was delivered into; update it to use --until done")
 		default:
 			eval, reply, pending = followed, followedReply, followedPending
 		}
@@ -1243,7 +1243,7 @@ func (c *commandContext) observeTask(ctx context.Context, id taskID) (obs taskOb
 	case "auth_required":
 		res.Fix = c.signInFix(ctx, sess.Harness)
 	case "provider_key_missing":
-		res.Fix = fmt.Sprintf("set up the API key that %s needs in the Orchestrator app's Agent Harnesses settings, then retry", sess.Harness)
+		res.Fix = fmt.Sprintf("set up the API key that %s needs in the PullCrew app's Agent Harnesses settings, then retry", sess.Harness)
 	}
 	if res.Status == taskStatusNeedsInput && res.Fix == "" {
 		res.Fix = answerInSessionFix(id.session, id.String())
@@ -1421,13 +1421,13 @@ func waitingWorkersResult(pass taskWorkerPass, task string) (reason, fix string)
 // answerInSessionFix names the session whose pending request the user must
 // answer, so a caller opens the right one rather than the orchestrator.
 func answerInSessionFix(session, task string) string {
-	return fmt.Sprintf("answer the pending request in session %s (open it in the Orchestrator app; `ao session get %s` shows it), then keep waiting with `ao task wait %s`", session, session, task)
+	return fmt.Sprintf("answer the pending request in session %s (open it in the PullCrew app; `ao session get %s` shows it), then keep waiting with `ao task wait %s`", session, session, task)
 }
 
 // answerInSessionsFix is answerInSessionFix for several sessions that each
 // have a pending request.
 func answerInSessionsFix(sessions []string, task string) string {
-	return fmt.Sprintf("answer the pending request in each of sessions %s (open them in the Orchestrator app; `ao session get <id>` shows each), then keep waiting with `ao task wait %s`", strings.Join(sessions, ", "), task)
+	return fmt.Sprintf("answer the pending request in each of sessions %s (open them in the PullCrew app; `ao session get <id>` shows each), then keep waiting with `ao task wait %s`", strings.Join(sessions, ", "), task)
 }
 
 // taskWorkerPass is one read of every worker a task started.
@@ -1987,7 +1987,7 @@ func terminalTurnEndedWithoutReply(sess taskSession, reason string) taskEvaluati
 	return taskEvaluation{
 		status: taskStatusNeedsInput,
 		reason: reason,
-		fix:    fmt.Sprintf("check the session with `ao session get %s` or open it in the Orchestrator app, then resolve the error there", sess.ID),
+		fix:    fmt.Sprintf("check the session with `ao session get %s` or open it in the PullCrew app, then resolve the error there", sess.ID),
 	}
 }
 
@@ -2129,7 +2129,7 @@ func (c *commandContext) waitTask(ctx context.Context, res taskResult, timeout t
 			// that a terminal session cannot confirm completion.
 			last.Status = taskStatusRunning
 			last.Reason = "the terminal agent worked and is back at its prompt; a terminal session does not report whether this task is done"
-			last.Fix = fmt.Sprintf("check the session with `ao session get %s` or open it in the Orchestrator app", id.session)
+			last.Fix = fmt.Sprintf("check the session with `ao session get %s` or open it in the PullCrew app", id.session)
 			return last
 		}
 		switch last.Status {
@@ -2230,10 +2230,10 @@ func (c *commandContext) waitTask(ctx context.Context, res taskResult, timeout t
 		out.Fix = follow + "; if setup is stuck, check the project's setup steps and " + check
 	case phase == taskPhaseTerminalStopped:
 		out.Reason = fmt.Sprintf("timed out after %s: the agent went back to its prompt without a recorded reply to the task, so it may have stopped on an error; %s", timeout, notAgain)
-		out.Fix = follow + ", or check " + check + " (or open the session in the Orchestrator app)"
+		out.Fix = follow + ", or check " + check + " (or open the session in the PullCrew app)"
 	case phase == taskPhaseTerminalPrompt || phase == taskPhaseTerminalIdle:
 		out.Reason = fmt.Sprintf("timed out after %s: the terminal session has not shown the task yet; %s", timeout, notAgain)
-		out.Fix = follow + ", or check " + check + " (or open the session in the Orchestrator app)"
+		out.Fix = follow + ", or check " + check + " (or open the session in the PullCrew app)"
 	default:
 		out.Reason = fmt.Sprintf("timed out after %s: the task has not started yet; %s", timeout, notAgain)
 		if !anyRead {

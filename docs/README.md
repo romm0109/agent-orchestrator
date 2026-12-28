@@ -1,6 +1,6 @@
-# Agent Orchestrator docs
+# PullCrew docs
 
-Agent Orchestrator runs as a long-running Go backend daemon
+PullCrew runs as a long-running Go backend daemon
 (`backend/`) plus an Electron + TypeScript frontend (`frontend/`). The backend
 supervises coding-agent sessions and exposes daemon control, project/session
 state, terminal streaming, and CDC/event infrastructure.

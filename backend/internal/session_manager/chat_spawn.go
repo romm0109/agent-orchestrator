@@ -152,6 +152,9 @@ func (m *Manager) runRecordBackgroundTask(ctx context.Context, rec domain.Sessio
 		Model: rec.Metadata.Model, Effort: rec.Metadata.Effort, Permissions: backgroundTaskPermissions(rec.Harness),
 	}
 	env, err := m.runtimeEnvForHarness(rec.ID, rec.ProjectID, rec.IssueID, nil, rec.Harness)
+	if err == nil && m.docker != nil && m.usesDocker(rec.ID) {
+		err = m.docker.UseHostLogin(rec.Harness, env)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -520,10 +523,10 @@ func (m *Manager) aoMCPServers(ctx context.Context, harness domain.AgentHarness,
 	if supportsHTTPMCP(harness) {
 		if httpCfg, ok := m.aoMCPServer(env[EnvSessionID], env[envComputerUseTarget]); ok {
 			httpCfg.Relay = &stdio
-			return []ports.ChatMCPServerConfig{httpCfg}
+			return m.dockerMCPServers(env[EnvSessionID], []ports.ChatMCPServerConfig{httpCfg})
 		}
 	}
-	return []ports.ChatMCPServerConfig{stdio}
+	return m.dockerMCPServers(env[EnvSessionID], []ports.ChatMCPServerConfig{stdio})
 }
 
 // mcpServerCommand runs the ao-mcp executable next to ao when there is one: it
@@ -618,6 +621,8 @@ func chatDeliveryState(state domain.TurnState) ports.MessageDeliveryState {
 		return ports.MessageDeliveryQueued
 	case domain.TurnStateRunning:
 		return ports.MessageDeliveryDispatched
+	case domain.TurnStateCompleted:
+		return ports.MessageDeliverySteered
 	default:
 		return ports.MessageDeliveryAccepted
 	}

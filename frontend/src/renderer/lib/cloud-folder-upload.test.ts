@@ -34,7 +34,7 @@ describe("cloud folder upload", () => {
 	it("creates the repository in the chosen account and pushes to its default branch", async () => {
 		const createGitHubRepository = vi.fn().mockResolvedValue({ repository: repository("acme/notes", "trunk"), created: true, pushPath: "/p.git" });
 		const created = await createFolderRepository({ createGitHubRepository }, "org-1", { name: "notes", owner: "acme" });
-		expect(createGitHubRepository).toHaveBeenCalledWith("org-1", { name: "notes", owner: "acme", description: "Uploaded from Orchestrator" });
+		expect(createGitHubRepository).toHaveBeenCalledWith("org-1", { name: "notes", owner: "acme", description: "Uploaded from PullCrew" });
 
 		const push = vi.spyOn(aoBridge.cloud, "pushFolderToRepository").mockResolvedValue({ status: "pushed", branch: "trunk", commit: "c", source: "head", leftOut: [] });
 		await pushFolderToCreatedRepository("/work/notes", created);
@@ -80,14 +80,14 @@ describe("cloud folder upload", () => {
 
 	it("refuses a repository git cannot read instead of calling it a folder of files", async () => {
 		const scan = vi.spyOn(aoBridge.app, "scanImportFolder").mockResolvedValue({ path: "/w/a", repos: [] });
-		const message = "git could not read a as a repository, so Orchestrator cannot tell whether to upload its commits or its files: fatal: detected dubious ownership in repository at '/w/a'";
+		const message = "git could not read a as a repository, so PullCrew cannot tell whether to upload its commits or its files: fatal: detected dubious ownership in repository at '/w/a'";
 		const preview = vi.spyOn(aoBridge.cloud, "previewFolderUpload").mockResolvedValue({ status: "error", code: "import_failed", message });
 
 		const info = await describeLocalFolder("/w/a");
 
 		expect(info.committed).toBeUndefined();
 		expect(info.refusal).toBeInstanceOf(FolderPushError);
-		expect(folderPushErrorText(appI18n.t.bind(appI18n), info.refusal!, "/w/a")).toEqual({ message: "Orchestrator could not prepare a for upload.", detail: message });
+		expect(folderPushErrorText(appI18n.t.bind(appI18n), info.refusal!, "/w/a")).toEqual({ message: "PullCrew could not prepare a for upload.", detail: message });
 		scan.mockRestore();
 		preview.mockRestore();
 	});
@@ -121,7 +121,7 @@ describe("cloud folder upload", () => {
 	it("names the secret-looking files a refused folder's history holds, once", () => {
 		const t = appI18n.t.bind(appI18n);
 		expect(folderPushErrorText(t, new FolderPushError("secret_files", "notes's history holds ... (.env)", [".env"]), "/w/notes"))
-			.toEqual({ message: "The history of notes holds files that look like secrets (.env), so Orchestrator does not upload it. Remove them from its history, or push it to GitHub yourself and add its repository from GitHub." });
+			.toEqual({ message: "The history of notes holds files that look like secrets (.env), so PullCrew does not upload it. Remove them from its history, or push it to GitHub yourself and add its repository from GitHub." });
 		expect(folderPushErrorText(t, new FolderPushError("secret_files", "...", [".env", "a.pem", "id_rsa", "x.key", "y.p12"]), "/w/notes").message)
 			.toContain("(.env, a.pem, id_rsa and 2 more)");
 	});

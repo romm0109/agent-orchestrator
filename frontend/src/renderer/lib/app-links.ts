@@ -31,6 +31,8 @@ const GLOBAL_SECTIONS: Record<string, GlobalSettingsSection> = {
 	agents: "harness",
 	harness: "harness",
 	connectors: "connectors",
+	reviewers: "reviewers",
+	docker: "docker",
 	teams: "teams",
 	notifications: "notifications",
 	billing: "billing",
@@ -52,14 +54,14 @@ const GLOBAL_SECTIONS: Record<string, GlobalSettingsSection> = {
 	help: "help",
 };
 
-const PROJECT_SECTIONS: readonly ProjectSettingsSection[] = ["general", "agents", "sandbox", "environment", "scripts", "repositories", "instructions", "secrets", "sharing"];
+const PROJECT_SECTIONS: readonly ProjectSettingsSection[] = ["general", "agents", "sandbox", "environment", "scripts", "repositories", "instructions", "reviewers", "docker", "secrets", "sharing"];
 /**
  * Project settings pages only a Cloud project has, and pages a remote host's
  * project lacks (SettingsDialog's list). Instructions can be on any project,
  * depending on the daemon; the dialog itself shows General when it is not.
  */
 const CLOUD_ONLY_SECTIONS: ReadonlySet<ProjectSettingsSection> = new Set(["repositories", "sandbox", "secrets", "sharing"]);
-const LOCAL_MACHINE_SECTIONS: ReadonlySet<ProjectSettingsSection> = new Set(["scripts", "environment"]);
+const LOCAL_MACHINE_SECTIONS: ReadonlySet<ProjectSettingsSection> = new Set(["scripts", "environment", "reviewers", "docker"]);
 
 /** What a link needs to know about the project it names. */
 export type AppLinkProject = { cloud: boolean };

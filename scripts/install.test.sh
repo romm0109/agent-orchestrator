@@ -94,7 +94,7 @@ out="$(sh "$installer" --bundle "$stub_bundle" --sha256 "$stub_digest" 2>&1)" ||
 second="$(readlink "$HOME/.ao/host/current")"
 [[ "$second" != "$first" ]] || fail "re-run did not install a new release"
 [[ -d "$first" ]] || fail "re-run removed the release the daemon runs from"
-[[ "$out" == *"Orchestrator $version is installed"* ]] || fail "re-run output"
+[[ "$out" == *"PullCrew $version is installed"* ]] || fail "re-run output"
 pass "re-run installs side by side and keeps the running release"
 [[ "$out" == *"still running the version it started with"* && "$out" == *"restart it: ao stop, then ao serve"* ]] || fail "no restart hint for the running daemon"
 # A second upgrade while the same daemon runs: `current` has moved on, but the

@@ -20,7 +20,7 @@ const { state, navigate, create, createCloud, addRepos, prepare, upgrade, machin
 		authorizationRequired: false,
 		anotherAccountWorks: false,
 		remote: [] as { id: string; hostId: string; name: string; path: string; sessions: never[] }[],
-		workspaces: [{ id: "web", name: "web-app", path: "/src/web", sessions: [], identity: { name: "Orchestrator 2", color: "blue" } }] as { id: string; name: string; path: string; sessions: never[]; identity?: { name: string; color: string } }[],
+		workspaces: [{ id: "web", name: "web-app", path: "/src/web", sessions: [], identity: { name: "PullCrew 2", color: "blue" } }] as { id: string; name: string; path: string; sessions: never[]; identity?: { name: string; color: string } }[],
 		readiness: {} as Record<string, object[] | "pending" | undefined>,
 		settings: {} as Record<string, object | "pending" | undefined>,
 		permissionModes: undefined as { modes: Map<string, string[]>; unavailable: Map<string, string> } | undefined,
@@ -156,7 +156,7 @@ describe("NewOrchestratorOnboarding", () => {
 		state.settings = {};
 		state.permissionModes = undefined;
 		publishSavedRemoteHosts([]);
-		state.workspaces = [{ id: "web", name: "web-app", path: "/src/web", sessions: [], identity: { name: "Orchestrator 2", color: "blue" } }];
+		state.workspaces = [{ id: "web", name: "web-app", path: "/src/web", sessions: [], identity: { name: "PullCrew 2", color: "blue" } }];
 		create.mockResolvedValue("orchestrator-3");
 		createCloud.mockResolvedValue("cloud-orchestrator");
 	});

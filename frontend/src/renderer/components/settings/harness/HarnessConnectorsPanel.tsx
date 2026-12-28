@@ -148,7 +148,7 @@ export function HarnessConnectorsPanel({ agentId, hostId }: { agentId: AgentId; 
 							</Button>
 						) : undefined}
 					>
-						{group.length > 0 ? group.map(row) : <EmptyState className="px-6 py-8" scene="agentServers" size="panel" title={t("settings.harness.mcp.none")} />}
+						{group.length > 0 ? group.map(row) : <EmptyState className="px-6 py-8" drawing size="panel" title={t("settings.harness.mcp.none")} />}
 					</HarnessDetailGroup>
 				);
 			})}

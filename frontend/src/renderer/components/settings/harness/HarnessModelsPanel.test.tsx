@@ -29,6 +29,7 @@ vi.mock("../../../hooks/useAgentEndpoint", () => ({
 	useRefreshAfterEndpointChange: () => endpoint.refresh,
 }));
 vi.mock("../../../hooks/useAgentModelsQuery", () => ({
+	agentModelEffortsQueryOptions: () => ({ queryKey: ["agent-model-efforts"], queryFn: async () => ({ efforts: [] }) }),
 	agentModelsQueryOptions: () => ({
 		queryKey: ["agent-models", "cursor"],
 		queryFn: async () => {

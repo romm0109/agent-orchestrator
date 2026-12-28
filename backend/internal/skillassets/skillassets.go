@@ -18,6 +18,7 @@ package skillassets
 import (
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -59,6 +60,11 @@ func Materialize(destDir string) error {
 	return materialize(SkillName, destDir)
 }
 
+// PluginFile returns a file of the plugin guide: ao-plugin.d.ts or one in starter/ or finish-checks/.
+func PluginFile(name string) ([]byte, error) {
+	return files.ReadFile(path.Join(SkillName, "plugin", name))
+}
+
 const (
 	managedMarkerFile = ".ao-managed"
 	managedSentinel   = "agent-orchestrator: managed using-ao skill"
@@ -73,7 +79,7 @@ func InstallManaged(skillsDir string) (string, error) {
 	if info, err := os.Lstat(skillDir); err == nil {
 		owned, _ := os.ReadFile(marker)
 		if !info.IsDir() || !strings.Contains(string(owned), managedSentinel) {
-			return "", errors.Errorf("%s exists and Orchestrator did not install it; move it, then run this again", skillDir)
+			return "", errors.Errorf("%s exists and PullCrew did not install it; move it, then run this again", skillDir)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", errors.Errorf("stat skill dir: %w", err)

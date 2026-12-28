@@ -110,6 +110,8 @@ func Build() ([]byte, error) {
 			"Cua Driver computer-use integration behind Settings and the agents' computer-use tools (loopback only, except /remote-computer-use, which the user's other computers call)"),
 		*(&openapi31.Tag{Name: "link-preview"}).WithDescription(
 			"Server-side unfurl of external links for the CSP-locked renderer"),
+		*(&openapi31.Tag{Name: "plugins"}).WithDescription(
+			"User-written plugins on this computer (loopback only)"),
 		*(&openapi31.Tag{Name: "github"}).WithDescription(
 			"Local GitHub personal access token storage and repository listing"),
 	}
@@ -404,21 +406,54 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	// observe/ownership
 	"OwnershipOwner": "ReportingOwner",
 	// domain
-	"DomainProjectID":                 "ProjectID",
-	"DomainSessionID":                 "SessionID",
-	"DomainIssueID":                   "IssueID",
-	"DomainSession":                   "Session",
-	"DomainSessionProvisionStep":      "SessionProvisionStep",
-	"DomainSessionBranchState":        "SessionBranchState",
-	"DomainSessionStaleBinary":        "SessionStaleBinary",
-	"DomainSessionWait":               "SessionWait",
-	"DomainProjectConfig":             "ProjectConfig",
-	"DomainTrackerIntakeConfig":       "TrackerIntakeConfig",
-	"ControllersTriggerReviewRequest": "TriggerReviewRequest",
-	"DomainContainerReapConfig":       "ContainerReapConfig",
-	"DomainAttributionConfig":         "AttributionConfig",
-	"DomainAgentConfig":               "AgentConfig",
-	"DomainRoleOverride":              "RoleOverride",
+	"DomainProjectID":                          "ProjectID",
+	"DomainSessionID":                          "SessionID",
+	"DomainIssueID":                            "IssueID",
+	"DomainSession":                            "Session",
+	"DomainSessionProvisionStep":               "SessionProvisionStep",
+	"DomainWorkerQueueStatus":                  "WorkerQueueStatus",
+	"DomainSessionBranchState":                 "SessionBranchState",
+	"DomainSessionStaleBinary":                 "SessionStaleBinary",
+	"DomainSessionWait":                        "SessionWait",
+	"DomainProjectConfig":                      "ProjectConfig",
+	"DomainTrackerIntakeConfig":                "TrackerIntakeConfig",
+	"ControllersTriggerReviewRequest":          "TriggerReviewRequest",
+	"ControllersReviewerSettings":              "ReviewerSettings",
+	"ControllersCreateReviewerRequest":         "CreateReviewerRequest",
+	"ControllersReviewerProfileResponse":       "ReviewerProfile",
+	"ControllersListReviewersResponse":         "ListReviewersResponse",
+	"ControllersBuiltInReviewerResponse":       "BuiltInReviewer",
+	"ControllersProjectReviewerResponse":       "ProjectReviewer",
+	"ControllersListProjectReviewersResponse":  "ListProjectReviewersResponse",
+	"ControllersSetProjectReviewerRequest":     "SetProjectReviewerRequest",
+	"ControllersReviewerProposalResponse":      "ReviewerProposal",
+	"ControllersReviewerProposalEnvelope":      "ReviewerProposalEnvelope",
+	"ControllersListReviewerProposalsResponse": "ListReviewerProposalsResponse",
+	"DomainReviewerCapabilities":               "ReviewerCapabilities",
+	"ControllersDockerSetupRequest":            "DockerSetupRequest",
+	"ControllersDockerSetupAnswerRequest":      "DockerSetupAnswerRequest",
+	"ControllersWriteDockerSetupRequest":       "WriteDockerSetupRequest",
+	"ControllersStartDockerServicesRequest":    "StartDockerServicesRequest",
+	"ControllersDockerServicesResponse":        "DockerServicesResponse",
+	"ControllersProposedDockerSetup":           "ProposedDockerSetup",
+	"ControllersApprovedDockerSetup":           "ApprovedDockerSetup",
+	"ControllersDockerSetupResponse":           "DockerSetupResponse",
+	"ControllersPreviewServerApp":              "PreviewServerApp",
+	"DomainDockerSetup":                        "DockerSetup",
+	"DomainDockerService":                      "DockerService",
+	"DomainDockerApp":                          "DockerApp",
+	"DomainDockerTry":                          "DockerTry",
+	"DomainContainerReapConfig":                "ContainerReapConfig",
+	"DomainAttributionConfig":                  "AttributionConfig",
+	"DomainAgentConfig":                        "AgentConfig",
+	"DomainRoleOverride":                       "RoleOverride",
+	"ControllersSkipReviewRequest":             "SkipReviewRequest",
+	"ControllersRetryReviewRequest":            "RetryReviewRequest",
+	"DomainReviewRound":                        "ReviewRound",
+	"DomainRoundReviewer":                      "RoundReviewer",
+	"DomainRoundPlugin":                        "RoundPlugin",
+	"DomainCombinedReview":                     "CombinedReview",
+	"DomainHeldFeedback":                       "HeldFeedback",
 	// httpd/controllers (wire envelopes)
 	"ControllersListProjectsResponse":                     "ListProjectsResponse",
 	"ControllersProjectResponse":                          "ProjectResponse",
@@ -451,10 +486,37 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersBrowserRemoteCommandResponse":             "BrowserRemoteCommandResponse",
 	"ControllersBrowserStatusResponse":                    "BrowserStatusResponse",
 	"ControllersDevicePlatformStatus":                     "DevicePlatformStatus",
+	"ControllersSyncDockerAgentsRequest":                  "SyncDockerAgentsRequest",
+	"ControllersDockerAgentsResponse":                     "DockerAgentsResponse",
+	"ControllersDockerSignInResponse":                     "DockerSignInResponse",
+	"PortsDockerAgent":                                    "DockerAgent",
 	"ControllersDeviceSummary":                            "DeviceSummary",
 	"ControllersDeviceAgentControl":                       "DeviceAgentControl",
 	"ControllersDeviceLease":                              "DeviceLease",
 	"ControllersDeviceStatusResponse":                     "DeviceStatusResponse",
+	"ControllersPluginUses":                               "PluginUses",
+	"ControllersPluginView":                               "Plugin",
+	"ControllersPluginsResponse":                          "PluginsResponse",
+	"ControllersPluginPathRequest":                        "PluginPathRequest",
+	"ControllersPluginProblem":                            "PluginProblem",
+	"ControllersPluginCheckResponse":                      "PluginCheckResponse",
+	"ControllersPluginRuntimeResponse":                    "PluginRuntimeResponse",
+	"ControllersPluginTurnOnRequest":                      "PluginTurnOnRequest",
+	"ControllersPluginLogsResponse":                       "PluginLogsResponse",
+	"ControllersPluginWorkflowsResponse":                  "PluginWorkflowsResponse",
+	"ControllersPluginWorkflowView":                       "PluginWorkflow",
+	"ControllersPluginStepView":                           "PluginStep",
+	"ControllersPluginAnswerRequest":                      "PluginAnswerRequest",
+	"ControllersPluginUIView":                             "PluginUI",
+	"ControllersPluginUIsResponse":                        "PluginUIsResponse",
+	"ControllersPluginUIRequest":                          "PluginUIRequest",
+	"ControllersPluginUIRenderRequest":                    "PluginUIRenderRequest",
+	"ControllersPluginUIResult":                           "PluginUIResult",
+	"ControllersPluginUIRenderResponse":                   "PluginUIRenderResponse",
+	"ControllersPluginUIActRequest":                       "PluginUIActRequest",
+	"ControllersPluginUIActResponse":                      "PluginUIActResponse",
+	"DomainPluginUIContext":                               "PluginUIContext",
+	"DomainPluginUIPart":                                  "PluginUIPart",
 	"ControllersStorageItem":                              "StorageItem",
 	"ControllersStorageResponse":                          "StorageResponse",
 	"ControllersStorageDeleteRequest":                     "StorageDeleteRequest",
@@ -910,9 +972,20 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersKillReviewResponse":    "KillReviewResponse",
 	"ControllersRestoreReviewResponse": "RestoreReviewResponse",
 	"ControllersSubmitReviewItem":      "SubmitReviewItem",
-	"ControllersSubmitReviewInput":     "SubmitReviewInput",
+
+	"ControllersListReviewerCapabilitiesResponse": "ListReviewerCapabilitiesResponse",
+	"ControllersReviewerCapabilitySupport":        "ReviewerCapabilitySupport",
+	"ControllersReviewerCapabilityStatus":         "ReviewerCapabilityStatus",
+	"DomainLiveTestReport":                        "LiveTestReport",
+	"DomainLiveTestFinding":                       "LiveTestFinding",
+	"ControllersSubmitReviewInput":                "SubmitReviewInput",
+	"ControllersPostReviewInput":                  "PostReviewInput",
+	"ControllersPostReviewDetail":                 "PostReviewDetail",
+	"ControllersPostReviewComment":                "PostReviewComment",
+	"ControllersPostReviewResponse":               "PostReviewResponse",
 	// domain review entities
 	"DomainReviewRun":                  "ReviewRun",
+	"DomainReviewFinding":              "ReviewFinding",
 	"ReviewPRReviewState":              "PRReviewState",
 	"SessionimportCandidate":           "SessionImportCandidate",
 	"SessionimportPreview":             "SessionImportPreview",
@@ -1155,6 +1228,7 @@ func operations() []operation {
 	ops = append(ops, automationOperations()...)
 	ops = append(ops, prOperations()...)
 	ops = append(ops, reviewOperations()...)
+	ops = append(ops, reviewerOperations()...)
 	ops = append(ops, notificationOperations()...)
 	ops = append(ops, reportOperations()...)
 	ops = append(ops, followUpOperations()...)
@@ -1172,13 +1246,16 @@ func operations() []operation {
 	ops = append(ops, browserOperations()...)
 	ops = append(ops, deviceOperations()...)
 	ops = append(ops, storageOperations()...)
+	ops = append(ops, pluginOperations()...)
 	ops = append(ops, paneOperations()...)
 	ops = append(ops, cloudSuggestionOperations()...)
 	ops = append(ops, shellTerminalOperations()...)
 	ops = append(ops, repoSetupOperations()...)
+	ops = append(ops, dockerOperations()...)
 	ops = append(ops, connectorOperations()...)
 	ops = append(ops, systemOperations()...)
 	ops = append(ops, computerUseOperations()...)
+	ops = append(ops, dockerAgentOperations()...)
 	ops = append(ops, dictationOperations()...)
 	ops = append(ops, remoteComputerUseOperations()...)
 	ops = append(ops, identityOperations()...)
@@ -1414,6 +1491,110 @@ func reportOperations() []operation {
 	}}
 }
 
+func reviewerOperations() []operation {
+	errs := []respUnit{
+		{http.StatusBadRequest, envelope.APIError{}},
+		{http.StatusForbidden, envelope.APIError{}},
+		{http.StatusNotFound, envelope.APIError{}},
+		{http.StatusConflict, envelope.APIError{}},
+		{http.StatusInternalServerError, envelope.APIError{}},
+		{http.StatusNotImplemented, envelope.APIError{}},
+	}
+	return []operation{{
+		method: http.MethodGet, path: "/api/v1/reviewers", id: "listReviewers", tag: "reviews",
+		summary: "List every custom reviewer",
+		resps: []respUnit{
+			{http.StatusOK, controllers.ListReviewersResponse{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}, {
+		method: http.MethodPost, path: "/api/v1/reviewers", id: "createReviewer", tag: "reviews",
+		summary: "Create a global or project custom reviewer",
+		reqBody: controllers.CreateReviewerRequest{},
+		resps:   append([]respUnit{{http.StatusCreated, controllers.ReviewerProfileResponse{}}, {http.StatusAccepted, controllers.ReviewerProposalEnvelope{}}}, errs...),
+	}, {
+		method: http.MethodPut, path: "/api/v1/reviewers/{reviewerId}", id: "updateReviewer", tag: "reviews",
+		summary:    "Replace a custom reviewer's settings; a running review keeps the old ones",
+		pathParams: []any{controllers.ReviewerIDParam{}},
+		reqBody:    controllers.ReviewerSettings{},
+		resps:      append([]respUnit{{http.StatusOK, controllers.ReviewerProfileResponse{}}, {http.StatusAccepted, controllers.ReviewerProposalEnvelope{}}}, errs...),
+	}, {
+		method: http.MethodDelete, path: "/api/v1/reviewers/{reviewerId}", id: "deleteReviewer", tag: "reviews",
+		summary:    "Delete a custom reviewer and keep its past reviews",
+		pathParams: []any{controllers.ReviewerIDParam{}},
+		resps: []respUnit{
+			{http.StatusNoContent, nil},
+			{http.StatusAccepted, controllers.ReviewerProposalEnvelope{}},
+			{http.StatusForbidden, envelope.APIError{}},
+			{http.StatusConflict, envelope.APIError{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}, {
+		method: http.MethodGet, path: "/api/v1/projects/{id}/reviewers", id: "listProjectReviewers", tag: "projects",
+		summary:    "List a project's built-in reviewer and the custom reviewers it owns or can turn on",
+		pathParams: []any{controllers.ProjectIDParam{}},
+		resps: []respUnit{
+			{http.StatusOK, controllers.ListProjectReviewersResponse{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}, {
+		method: http.MethodPut, path: "/api/v1/projects/{id}/reviewers/{reviewerId}", id: "setProjectReviewer", tag: "projects",
+		summary:    "Turn a custom reviewer on or off in a project and set when it runs",
+		pathParams: []any{controllers.ProjectIDParam{}, controllers.ReviewerIDParam{}},
+		reqBody:    controllers.SetProjectReviewerRequest{},
+		resps:      append([]respUnit{{http.StatusOK, controllers.ProjectReviewerResponse{}}, {http.StatusAccepted, controllers.ReviewerProposalEnvelope{}}}, errs...),
+	}, {
+		method: http.MethodGet, path: "/api/v1/reviewers/proposals", id: "listReviewerProposals", tag: "reviews",
+		summary: "List the reviewer changes agents asked for that wait for the user",
+		resps: []respUnit{
+			{http.StatusOK, controllers.ListReviewerProposalsResponse{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}, {
+		method: http.MethodGet, path: "/api/v1/reviewers/proposals/{proposalId}", id: "getReviewerProposal", tag: "reviews",
+		summary:    "Get a proposed reviewer change and its state",
+		pathParams: []any{controllers.ReviewerProposalIDParam{}},
+		resps: []respUnit{
+			{http.StatusOK, controllers.ReviewerProposalEnvelope{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}, {
+		method: http.MethodPost, path: "/api/v1/reviewers/proposals/{proposalId}/approve", id: "approveReviewerProposal", tag: "reviews",
+		summary:    "Make a proposed reviewer change; refused for agents",
+		pathParams: []any{controllers.ReviewerProposalIDParam{}},
+		resps: []respUnit{
+			{http.StatusOK, controllers.ReviewerProposalEnvelope{}},
+			{http.StatusBadRequest, envelope.APIError{}},
+			{http.StatusForbidden, envelope.APIError{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusConflict, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}, {
+		method: http.MethodPost, path: "/api/v1/reviewers/proposals/{proposalId}/decline", id: "declineReviewerProposal", tag: "reviews",
+		summary:    "Decline a proposed reviewer change; refused for agents",
+		pathParams: []any{controllers.ReviewerProposalIDParam{}},
+		resps: []respUnit{
+			{http.StatusOK, controllers.ReviewerProposalEnvelope{}},
+			{http.StatusBadRequest, envelope.APIError{}},
+			{http.StatusForbidden, envelope.APIError{}},
+			{http.StatusNotFound, envelope.APIError{}},
+			{http.StatusConflict, envelope.APIError{}},
+			{http.StatusInternalServerError, envelope.APIError{}},
+			{http.StatusNotImplemented, envelope.APIError{}},
+		},
+	}}
+}
+
 func routineOperations() []operation {
 	return []operation{{
 		method: http.MethodGet, path: "/api/v1/projects/{id}/routines", id: "listProjectRoutines", tag: "projects",
@@ -1531,6 +1712,41 @@ func systemOperations() []operation {
 				{http.StatusInternalServerError, envelope.APIError{}},
 				{http.StatusNotImplemented, envelope.APIError{}},
 			},
+		},
+	}
+}
+
+func dockerAgentOperations() []operation {
+	failures := []respUnit{
+		{http.StatusConflict, envelope.APIError{}},
+		{http.StatusInternalServerError, envelope.APIError{}},
+		{http.StatusNotImplemented, envelope.APIError{}},
+	}
+	return []operation{
+		{
+			method: http.MethodGet, path: "/api/v1/docker/agents", id: "listDockerAgents", tag: "docker",
+			summary: "Report which agents of this computer work in Docker mode",
+			resps:   append([]respUnit{{http.StatusOK, controllers.DockerAgentsResponse{}}}, failures[1:]...),
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/docker/agents/sync", id: "syncDockerAgents", tag: "docker",
+			summary: "Install, copy and test the agents of this computer for Docker mode, in the background",
+			reqBody: controllers.SyncDockerAgentsRequest{},
+			resps: append([]respUnit{
+				{http.StatusAccepted, controllers.DockerAgentsResponse{}}, {http.StatusBadRequest, envelope.APIError{}},
+			}, failures...),
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/docker/agents/{agent}/sign-in", id: "signInDockerAgent", tag: "docker",
+			summary:    "Return the terminal command that signs an agent in for Docker mode only",
+			pathParams: []any{controllers.DockerAgentParam{}},
+			resps:      append([]respUnit{{http.StatusOK, controllers.DockerSignInResponse{}}}, failures...),
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/docker/agents/{agent}/sign-in/terminal", id: "openDockerSignInTerminal", tag: "docker",
+			summary:    "Open a terminal that signs an agent in for Docker mode only, then tests it again",
+			pathParams: []any{controllers.DockerAgentParam{}},
+			resps:      append([]respUnit{{http.StatusCreated, controllers.ShellTerminalEnvelope{}}, {http.StatusForbidden, envelope.APIError{}}}, failures...),
 		},
 	}
 }
@@ -1868,6 +2084,58 @@ func cloudSuggestionOperations() []operation {
 				{http.StatusNotImplemented, envelope.APIError{}},
 			},
 		},
+	}
+}
+
+func pluginOperations() []operation {
+	failures := []respUnit{
+		{http.StatusBadRequest, envelope.APIError{}},
+		{http.StatusForbidden, envelope.APIError{}},
+		{http.StatusNotFound, envelope.APIError{}},
+		{http.StatusConflict, envelope.APIError{}},
+		{http.StatusNotImplemented, envelope.APIError{}},
+		{http.StatusServiceUnavailable, envelope.APIError{}},
+	}
+	op := func(method, path, id, summary string, body any, ok respUnit) operation {
+		o := operation{
+			method: method, path: "/api/v1/plugins" + path, id: id, tag: "plugins", summary: summary, reqBody: body,
+			resps: append([]respUnit{ok}, failures...),
+		}
+		if strings.Contains(path, "{pluginId}") {
+			o.pathParams = []any{controllers.PluginIDParam{}}
+		}
+		if strings.Contains(path, "{workflowId}") {
+			o.pathParams = []any{controllers.PluginWorkflowIDParam{}}
+		}
+		return o
+	}
+	plugin := respUnit{http.StatusOK, controllers.PluginView{}}
+	logs := op(http.MethodGet, "/{pluginId}/logs", "getPluginLogs", "Read the end of a plugin's log", nil, respUnit{http.StatusOK, controllers.PluginLogsResponse{}})
+	logs.pathParams = append(logs.pathParams, controllers.PluginLogsQuery{})
+	workflows := op(http.MethodGet, "/workflows", "listPluginWorkflows", "List what plugins did for a worker, newest first", nil, respUnit{http.StatusOK, controllers.PluginWorkflowsResponse{}})
+	workflows.pathParams = []any{controllers.PluginWorkflowsQuery{}}
+	page := op(http.MethodGet, "/{pluginId}/ui/pages/{pageId}", "getPluginUIPage", "Read a web page inside a plugin's part, sandboxed", nil, respUnit{http.StatusOK, ""})
+	page.pathParams = append(page.pathParams, controllers.PluginPageIDParam{})
+	page.contentTypes = map[int]string{http.StatusOK: "text/html"}
+	return []operation{
+		workflows,
+		op(http.MethodPost, "/workflows/{workflowId}/retry", "retryPluginWorkflow", "Run a failed plugin workflow again from its last finished step", nil, respUnit{http.StatusNoContent, nil}),
+		op(http.MethodPost, "/workflows/{workflowId}/answer", "answerPluginWorkflow", "Answer a question a plugin workflow waits on", controllers.PluginAnswerRequest{}, respUnit{http.StatusNoContent, nil}),
+		op(http.MethodGet, "/ui", "listPluginUI", "List what running plugins add to the desktop app", nil, respUnit{http.StatusOK, controllers.PluginUIsResponse{}}),
+		op(http.MethodPost, "/{pluginId}/ui/render", "renderPluginUI", "Draw copies of a plugin's parts", controllers.PluginUIRenderRequest{}, respUnit{http.StatusOK, controllers.PluginUIRenderResponse{}}),
+		op(http.MethodPost, "/{pluginId}/ui/act", "actOnPluginUI", "Pass a click or input in a part to its plugin", controllers.PluginUIActRequest{}, respUnit{http.StatusOK, controllers.PluginUIActResponse{}}),
+		page,
+		op(http.MethodGet, "", "listPlugins", "List the plugins in the plugins folder", nil, respUnit{http.StatusOK, controllers.PluginsResponse{}}),
+		op(http.MethodPost, "", "addPlugin", "Copy a plugin into the plugins folder, turned off", controllers.PluginPathRequest{}, plugin),
+		op(http.MethodPost, "/check", "checkPlugin", "Find mistakes in a plugin without running it", controllers.PluginPathRequest{}, respUnit{http.StatusOK, controllers.PluginCheckResponse{}}),
+		op(http.MethodGet, "/runtime", "getPluginRuntime", "Find what `ao plugin test` needs to run a plugin", nil, respUnit{http.StatusOK, controllers.PluginRuntimeResponse{}}),
+		op(http.MethodPost, "/off", "turnOffPlugins", "Turn off every plugin", nil, respUnit{http.StatusNoContent, nil}),
+		op(http.MethodGet, "/{pluginId}", "getPlugin", "Read one plugin", nil, plugin),
+		op(http.MethodDelete, "/{pluginId}", "removePlugin", "Delete a plugin with its data and log", nil, respUnit{http.StatusNoContent, nil}),
+		op(http.MethodPost, "/{pluginId}/on", "turnOnPlugin", "Approve a plugin's code and run it; an agent's call asks the user instead", controllers.PluginTurnOnRequest{}, plugin),
+		op(http.MethodPost, "/{pluginId}/off", "turnOffPlugin", "Stop a plugin and keep its data", nil, plugin),
+		op(http.MethodPost, "/{pluginId}/reload", "reloadPlugin", "Restart a plugin from its approved code", nil, plugin),
+		logs,
 	}
 }
 
@@ -4655,6 +4923,44 @@ func reviewOperations() []operation {
 			},
 		},
 		{
+			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/reviews/skip", id: "skipReviewer", tag: "reviews",
+			summary:    "Continue a worker's open review rounds without one reviewer",
+			pathParams: []any{controllers.SessionIDParam{}},
+			reqBody:    controllers.SkipReviewRequest{},
+			resps: []respUnit{
+				{http.StatusOK, controllers.ListReviewsResponse{}},
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusUnprocessableEntity, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/reviews/retry", id: "retryReviewers", tag: "reviews",
+			summary:         "Run reviewers that failed, were skipped or were cancelled again, in a new round",
+			pathParams:      []any{controllers.SessionIDParam{}},
+			reqBody:         controllers.RetryReviewRequest{},
+			optionalReqBody: true,
+			resps: []respUnit{
+				{http.StatusOK, controllers.ListReviewsResponse{}},
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusUnprocessableEntity, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/reviews/release", id: "releaseReviewFeedback", tag: "reviews",
+			summary:    "End a worker's open review rounds now and send it the feedback so far",
+			pathParams: []any{controllers.SessionIDParam{}},
+			resps: []respUnit{
+				{http.StatusOK, controllers.ListReviewsResponse{}},
+				{http.StatusUnprocessableEntity, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
 			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/reviews/kill", id: "killReviewSession", tag: "reviews",
 			summary:    "Archive a worker's reviewer and hide its surface while retaining history",
 			pathParams: []any{controllers.SessionIDParam{}},
@@ -4690,6 +4996,14 @@ func reviewOperations() []operation {
 			},
 		},
 		{
+			method: http.MethodGet, path: "/api/v1/reviewers/capabilities", id: "listReviewerCapabilities", tag: "reviews",
+			summary: "List which optional permissions each reviewer agent can enforce",
+			resps: []respUnit{
+				{http.StatusOK, controllers.ListReviewerCapabilitiesResponse{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
 			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/reviews/submit", id: "submitReview", tag: "reviews",
 			summary:    "Record a reviewer's result for a worker's PR",
 			pathParams: []any{controllers.SessionIDParam{}},
@@ -4697,6 +5011,20 @@ func reviewOperations() []operation {
 			resps: []respUnit{
 				{http.StatusOK, controllers.ReviewRunResponse{}},
 				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusUnprocessableEntity, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/reviews/post", id: "postReview", tag: "reviews",
+			summary:    "Post the review of a reviewer in a container, which has no GitHub login",
+			pathParams: []any{controllers.SessionIDParam{}},
+			reqBody:    controllers.PostReviewInput{},
+			resps: []respUnit{
+				{http.StatusOK, controllers.PostReviewResponse{}},
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusForbidden, envelope.APIError{}},
 				{http.StatusUnprocessableEntity, envelope.APIError{}},
 				{http.StatusNotFound, envelope.APIError{}},
 				{http.StatusNotImplemented, envelope.APIError{}},

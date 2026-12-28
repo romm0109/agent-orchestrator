@@ -77,9 +77,9 @@ func newDeviceCommand(ctx *commandContext) *cobra.Command {
 	var jsonOutput bool
 	cmd := &cobra.Command{
 		Use:   "device",
-		Short: "Open and drive an iOS Simulator or Android Emulator for this Orchestrator session",
-		Long: "Open an iOS Simulator or Android Emulator for the current Orchestrator session. The user\n" +
-			"watches and taps it in the desktop Device tab and on the Orchestrator phone app.\n\n" +
+		Short: "Open and drive an iOS Simulator or Android Emulator for this PullCrew session",
+		Long: "Open an iOS Simulator or Android Emulator for the current PullCrew session. The user\n" +
+			"watches and taps it in the desktop Device tab and on the PullCrew phone app.\n\n" +
 			"Build the app with the project's own tools, then install it with `ao device install`\n" +
 			"(or let `expo run:ios` / `react-native run-android` install it), and drive it with the\n" +
 			"agent-device command that `ao device open` prints.\n\n" +
@@ -141,13 +141,13 @@ func newDeviceCommand(ctx *commandContext) *cobra.Command {
 		Use:   "open",
 		Short: "Pick, boot and lease a device to this session, and print how to drive it",
 		Long: "Pick, boot and lease a simulator or emulator to this session. Without flags\n" +
-			"Orchestrator picks the platform from the project and this machine. Reopening returns the\n" +
+			"PullCrew picks the platform from the project and this machine. Reopening returns the\n" +
 			"session's existing device of that platform; opening the other platform adds a\n" +
 			"second device, so the session holds one of each.\n\n" +
-			"When none is free, Orchestrator makes one. --own asks for one made for this session, and\n" +
+			"When none is free, PullCrew makes one. --own asks for one made for this session, and\n" +
 			"--model for one of that model. An agent can open a connected phone only once a\n" +
 			"person picked it for the session: in the Device tab, or with --device in their own\n" +
-			"terminal. Orchestrator deletes a device it made a few days after the session ends.",
+			"terminal. PullCrew deletes a device it made a few days after the session ends.",
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			body, err := withPlatform(map[string]any{})
@@ -301,7 +301,7 @@ func (c *commandContext) requireDeviceMaking(ctx context.Context, platform strin
 			return nil
 		}
 		if p.Available {
-			return errors.New("the running Orchestrator cannot make devices for a session yet. Update Orchestrator, or open one without --own and --model")
+			return errors.New("the running PullCrew cannot make devices for a session yet. Update PullCrew, or open one without --own and --model")
 		}
 		reasons = append(reasons, p.Platform+": "+p.Reason)
 	}

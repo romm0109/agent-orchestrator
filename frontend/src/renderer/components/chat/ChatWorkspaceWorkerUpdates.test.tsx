@@ -1698,7 +1698,7 @@ describe("the V1 → V2 marker", () => {
 			{ ...back, id: "back-again", sequence: 15 }, { ...marker, id: "again-2", sequence: 16 },
 			{ ...reply("t3", 9, "Shipped."), sequence: 17 },
 		]);
-		expect(screen.queryByRole("separator", { name: "Switched back to Orchestrator" })).toBeNull();
+		expect(screen.queryByRole("separator", { name: "Switched back to PullCrew" })).toBeNull();
 		expect(screen.getAllByRole("separator", { name: "Switched to Juno" })).toHaveLength(1);
 		expect(screen.getByText("Usage is fine.").closest(".chat-bubble")).toBeNull();
 		expect(screen.getByText("Shipped.").closest(".chat-bubble")).not.toBeNull();
@@ -1754,7 +1754,7 @@ describe("the V1 → V2 marker", () => {
 			</QueryClientProvider>,
 		);
 		const toBot = screen.getByRole("separator", { name: "Switched to Juno" });
-		const toOrchestrator = screen.getByRole("separator", { name: "Switched back to Orchestrator" });
+		const toOrchestrator = screen.getByRole("separator", { name: "Switched back to PullCrew" });
 		// Only the stretch between the two lines is the bot's: bubbles there, the orchestrator's look around it.
 		expect(screen.getByText("Usage is fine.").closest(".chat-bubble")).toBeNull();
 		expect(screen.getByText("Shipping the fix.").closest(".chat-bubble")).not.toBeNull();

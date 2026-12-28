@@ -80,7 +80,7 @@ func TestRefusalSaysWhyAndCancelsWithoutARejectOption(t *testing.T) {
 	if response.Outcome.Cancelled == nil {
 		t.Fatalf("response = %#v, want cancelled", response)
 	}
-	if got := response.Meta[denyReasonMeta]; got != "Blocked by Orchestrator, not by the user: an orchestrator can't push." {
+	if got := response.Meta[denyReasonMeta]; got != "Blocked by PullCrew, not by the user: an orchestrator can't push." {
 		t.Fatalf("reason = %v", got)
 	}
 }
@@ -218,7 +218,7 @@ func TestACPNoFileEditsKeepsBypassForOtherTools(t *testing.T) {
 		select {
 		case event := <-conv.events:
 			if tc.want != "reject-once" || event.ActivityKind != domain.ActivityKindSystem ||
-				!strings.HasPrefix(event.Summary, "Blocked by Orchestrator, not by you: ") {
+				!strings.HasPrefix(event.Summary, "Blocked by PullCrew, not by you: ") {
 				t.Fatalf("%s: chat notice = %#v", tc.name, event)
 			}
 		default:

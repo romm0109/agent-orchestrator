@@ -45,7 +45,7 @@ describe("HarnessLoginPanel", () => {
 		vi.mocked(startAgentUILogin).mockResolvedValue({ ...snapshot, agentId: "goose", method: "env_OPENAI_API_KEY", status: "succeeded", loginUrl: undefined, deviceCode: undefined });
 		render(<HarnessLoginPanel agentId="goose" methods={[{ id: "env_OPENAI_API_KEY", label: "OpenAI API key", secret: true }]} providerKeys={[unsavedKey("OPENAI_API_KEY")]} onVerify={onVerify} onClose={onClose} onTerminal={vi.fn()} />);
 		expect(screen.getByRole("button", { name: "OpenAI API key" })).toHaveAccessibleDescription("Not set");
-		expect(screen.getByText("AO passes these keys to the agent sessions it starts.")).toBeVisible();
+		expect(screen.getByText("PullCrew passes these keys to the agent sessions it starts.")).toBeVisible();
 		const input = screen.getByLabelText("API key");
 		expect(input).toHaveAttribute("type", "password");
 		await user.type(input, "test-secret");
@@ -88,7 +88,7 @@ describe("HarnessLoginPanel", () => {
 	it.each(["qwen", "continue", "openhands"] as const)("requires a model for %s provider keys", async (agentId) => {
 		const user = userEvent.setup();
 		vi.mocked(startAgentUILogin).mockResolvedValue({ ...snapshot, agentId, method: "env_OPENAI_API_KEY", status: "succeeded" });
-		// Where the daemon can't share keys outside AO, no device setting is sent.
+		// Where the daemon can't share keys outside PullCrew, no device setting is sent.
 		render(<HarnessLoginPanel agentId={agentId} methods={[{ id: agentId === "openhands" ? "env_LLM_API_KEY" : "env_OPENAI_API_KEY", label: "Provider API key", secret: true }]} providerKeys={[{ ...unsavedKey(agentId === "openhands" ? "LLM_API_KEY" : "OPENAI_API_KEY"), deviceAvailable: false }]} onVerify={vi.fn().mockResolvedValue("configured")} onClose={vi.fn()} onTerminal={vi.fn()} />);
 		expect(screen.queryByRole("checkbox", { name: "Share with other apps" })).toBeNull();
 		await user.type(screen.getByLabelText("API key"), "test-secret");
@@ -103,7 +103,7 @@ describe("HarnessLoginPanel", () => {
 		vi.mocked(startAgentUILogin).mockResolvedValue({ ...snapshot, agentId: "goose", method: "env_OPENAI_API_KEY", status: "succeeded", loginUrl: undefined, deviceCode: undefined });
 		const onProviderKeysChanged = vi.fn();
 		render(<HarnessLoginPanel agentId="goose" methods={[{ id: "env_OPENAI_API_KEY", label: "OpenAI API key", secret: true }]} providerKeys={[{ name: "OPENAI_API_KEY", label: "OpenAI API key", configured: true, hint: "abcd", device: true, deviceAvailable: true, checkable: false, agents: ["goose"] }]} onProviderKeysChanged={onProviderKeysChanged} onVerify={vi.fn().mockResolvedValue("configured")} onClose={vi.fn()} onTerminal={vi.fn()} />);
-		expect(screen.getByRole("button", { name: "OpenAI API key" })).toHaveAccessibleDescription(/Saved, ending abcd · Also set outside AO/);
+		expect(screen.getByRole("button", { name: "OpenAI API key" })).toHaveAccessibleDescription(/Saved, ending abcd · Also set outside PullCrew/);
 		expect(screen.getByRole("checkbox", { name: "Share with other apps" })).toBeChecked();
 		await user.click(screen.getByRole("button", { name: "Save and verify" }));
 		expect(startAgentUILogin).toHaveBeenCalledWith("goose", "env_OPENAI_API_KEY", "", undefined, undefined, true);
@@ -174,7 +174,7 @@ describe("HarnessLoginPanel", () => {
 	});
 	it("says which other agents also get a key saved for Gemini", () => {
 		render(<HarnessLoginPanel agentId="gemini" methods={[{ id: "gemini_api_key", label: "Google AI Studio API key", secret: true }]} providerKeys={[{ ...unsavedKey("GEMINI_API_KEY"), agents: ["gemini", "opencode", "pi"] }]} onVerify={vi.fn()} onClose={vi.fn()} onTerminal={vi.fn()} />);
-		expect(screen.getByText("AO also gives this key to OpenCode, Pi, which read GEMINI_API_KEY.")).toBeVisible();
+		expect(screen.getByText("PullCrew also gives this key to OpenCode, Pi, which read GEMINI_API_KEY.")).toBeVisible();
 	});
 	it("clears a key typed for one catalog provider when another is chosen", async () => {
 		const user = userEvent.setup();
@@ -241,7 +241,7 @@ describe("HarnessLoginPanel", () => {
 			render(<HarnessLoginPanel agentId="goose" methods={[{ id: "native", label: "Native sign-in", secret: false }]} onVerify={vi.fn().mockResolvedValue(false)} onClose={vi.fn()} onTerminal={onTerminal} />);
 			expect(await screen.findByText("Waiting for the native sign-in flow…")).toBeVisible();
 			await act(async () => { await vi.advanceTimersByTimeAsync(13_000); });
-			expect(screen.getByText("AO can't read this sign-in screen. Continue in the terminal login.")).toBeVisible();
+			expect(screen.getByText("PullCrew can't read this sign-in screen. Continue in the terminal login.")).toBeVisible();
 			// The terminal becomes the one main action; AO does not leave on its own.
 			expect(screen.getAllByRole("button", { name: "Open terminal login" })).toHaveLength(1);
 			expect(onTerminal).not.toHaveBeenCalled();
@@ -374,7 +374,7 @@ describe("HarnessLoginPanel", () => {
 		render(<HarnessLoginPanel agentId="gemini" methods={[{ id: "gemini_api_key", label: "Google AI Studio API key", secret: true }]} onVerify={vi.fn().mockResolvedValue("configured")} onClose={onClose} onTerminal={vi.fn()} />);
 		await user.type(screen.getByLabelText("API key"), "sk-gemini");
 		await user.click(screen.getByRole("button", { name: "Save and verify" }));
-		expect(await screen.findByText("Saved, but apps outside AO can still see this key until you log out.")).toBeVisible();
+		expect(await screen.findByText("Saved, but apps outside PullCrew can still see this key until you log out.")).toBeVisible();
 		// The warning stays until the user dismisses it.
 		expect(onClose).not.toHaveBeenCalled();
 		await user.click(screen.getByRole("button", { name: "Close" }));
@@ -387,7 +387,7 @@ describe("HarnessLoginPanel", () => {
 		await user.type(screen.getByLabelText("API key"), "sk-gemini");
 		await user.click(screen.getByRole("button", { name: "Save and verify" }));
 		expect(await screen.findByText("Configured", {}, { timeout: 3_000 })).toBeVisible();
-		expect(screen.queryByText(/apps outside AO can still see this key/)).toBeNull();
+		expect(screen.queryByText(/apps outside PullCrew can still see this key/)).toBeNull();
 	});
 	it("saves a Google AI Studio key for Gemini alongside native sign-in", async () => {
 		const user = userEvent.setup();
@@ -752,7 +752,7 @@ describe("HarnessLoginPanel", () => {
 			renderSaved();
 			await user.click(await screen.findByRole("button", { name: "Remove" }));
 			await user.click(screen.getByRole("button", { name: "Confirm remove" }));
-			expect(await screen.findByText("Removed, but apps outside AO can still see this key until you log out.")).toBeVisible();
+			expect(await screen.findByText("Removed, but apps outside PullCrew can still see this key until you log out.")).toBeVisible();
 		});
 
 		// Gemini's own key method also saves GEMINI_API_KEY in AO's store, so it

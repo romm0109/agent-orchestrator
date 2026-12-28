@@ -70,9 +70,9 @@ func newBrowserCommand(ctx *commandContext) *cobra.Command {
 	var jsonOutput bool
 	cmd := &cobra.Command{
 		Use:   "browser",
-		Short: "Inspect and control this Orchestrator-managed session's shared desktop browser",
+		Short: "Inspect and control this PullCrew-managed session's shared desktop browser",
 		Long: "Inspect and control the target-isolated browser owned by the current\n" +
-			"Orchestrator-managed session.\n\n" +
+			"PullCrew-managed session.\n\n" +
 			"The desktop app must be open. Commands operate the same live page the user sees,\n" +
 			"including while the Browser panel is hidden.",
 		Args: noArgs,
@@ -286,7 +286,7 @@ func newBrowserCommand(ctx *commandContext) *cobra.Command {
 		Use:   "fill-secret <ref>",
 		Short: "Type a saved credential into a field without revealing it",
 		Long: "Type a saved credential's username, password, or current TOTP code into\n" +
-			"the field at <ref>. Orchestrator checks the page's exact origin and fills\n" +
+			"the field at <ref>. PullCrew checks the page's exact origin and fills\n" +
 			"the field directly. The command displays only ••••.",
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

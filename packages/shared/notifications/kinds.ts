@@ -9,7 +9,7 @@
  * muted.
  */
 export const NOTIFICATION_KINDS = [
-	{ id: "needs_input", label: "Agent needs you", types: ["needs_input"], fromMachines: true },
+	{ id: "needs_input", label: "Agent needs you", types: ["needs_input", "plugin_question"], fromMachines: true },
 	{ id: "agent_completed", label: "Agent finished", types: ["agent_completed"], fromMachines: false },
 	{ id: "turn_finished", label: "Replies", types: ["turn_finished"], fromMachines: true },
 	{ id: "agent_failed", label: "Agent stopped with an error", types: ["agent_failed"], fromMachines: false },

@@ -34,6 +34,8 @@ import { ProductExternalLink } from "./ProductExternalLink";
 import { TabCloseButton, TerminalTabFrame } from "./TerminalTabFrame";
 import { Skeleton } from "./ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
+import { workerContext } from "../lib/plugin-ui";
+import { PluginPlace } from "./plugins/PluginPlace";
 
 /**
  * The session's PR with this URL, as the inspector's card shows it. An AO Cloud
@@ -506,6 +508,8 @@ export function PRTabPane({ active = true, hostId, onViewInDiff, request, sessio
 	// A Cloud thread opens on the PR's own diff, which a clean worktree would not show.
 	const prSource: FilesSource = { kind: "snapshot", view: { prNumber: pr.number, sourceUrl: pr.url, expectedTipSha: pr.headSha || undefined }, label: `PR #${pr.number}` };
 	const viewInDiff = session.cloud && onViewInDiff ? (target: { line?: number; path: string; threadId?: string }) => onViewInDiff({ ...target, source: prSource }) : onViewInDiff;
+	const worker = workerContext(session, hostId);
+	const pluginContext = worker && { ...worker, prUrl: prBrowserUrl(pr), prNumber: pr.number };
 	const comments = prCommentCount(pr);
 	// The PR's own commits as the provider counts them, once its details are read.
 	const commitCount = prCommitCount(pr);
@@ -515,6 +519,7 @@ export function PRTabPane({ active = true, hostId, onViewInDiff, request, sessio
 			<div className={cn("h-full overflow-y-auto", !sidebar && "pr-tab-scroll")} data-testid="pr-tab-scroll" ref={scrollerRef} tabIndex={-1}>
 				<Tabs className={cn("relative mx-auto w-full max-w-[1080px] min-w-0", shownSection === "summary" ? "flex min-h-full flex-col" : null, sidebar ? "px-4" : "px-6", filesShown ? null : sidebar ? "@3xl:pr-[calc(1rem+252px)]" : "@3xl:pr-[calc(1.5rem+252px)]")} onValueChange={show} value={shownSection}>
 					<header className={cn("flex min-w-0 flex-col gap-2.5 pb-3", sidebar ? "pt-4" : "pt-6")}>
+						<PluginPlace context={pluginContext} name="worker.pr" position="inside-start" />
 						<div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
 							<PRStateMenu cloud={session.cloud} hostId={hostId} pr={pr} readOnly={!access.writes} sessionId={session.id} />
 							<span className="min-w-0 truncate text-control text-muted-foreground">{pr.repo.split("/").pop()} #{pr.number}</span>
@@ -558,6 +563,7 @@ export function PRTabPane({ active = true, hostId, onViewInDiff, request, sessio
 								</span>
 							) : null}
 						</div>
+						<PluginPlace context={pluginContext} name="worker.pr" position="inside-end" />
 					</header>
 					{/* The files take the whole width, as a provider's Files tab does. */}
 					{filesShown ? null : <PRTabSide detailsFailed={detailsFailed} detailsUnsupported={detailsUnsupported} hostId={hostId} pr={pr} session={session} sidebar={sidebar} />}

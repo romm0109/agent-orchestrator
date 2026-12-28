@@ -55,7 +55,7 @@ export function ProjectBoardEmpty({ actions, offer, illustration = true }: { act
 					actions={actions}
 					className="w-full max-w-preview-content"
 					description={t("board.empty.body")}
-					scene={illustration ? "board" : undefined}
+					drawing={illustration}
 					title={t("board.empty.title")}
 				/>
 				{offer}

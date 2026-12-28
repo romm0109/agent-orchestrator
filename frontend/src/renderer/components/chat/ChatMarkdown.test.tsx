@@ -694,7 +694,7 @@ describe("ChatMarkdown", () => {
 		const link = screen.getByRole("link", { name: "final report" });
 
 		fireEvent.contextMenu(link);
-		await user.click(await screen.findByRole("menuitem", { name: "Open in Orchestrator" }));
+		await user.click(await screen.findByRole("menuitem", { name: "Open in PullCrew" }));
 
 		expect(onFileOpen).toHaveBeenCalledWith("C:/worktree/reports/final.html");
 		expect(onLinkOpen).not.toHaveBeenCalled();

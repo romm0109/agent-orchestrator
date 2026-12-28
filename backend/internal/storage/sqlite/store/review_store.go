@@ -11,13 +11,13 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/gen"
 )
 
-// UpsertReview inserts the per-worker, per-harness review row, or reuses the
+// UpsertReview inserts the per-worker, per-reviewer review row, or reuses the
 // existing one by refreshing its handle/native-session state.
 func (s *Store) UpsertReview(ctx context.Context, r domain.Review) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	if r.InterfaceMode == "" {
-		existing, err := s.qw.GetReviewBySessionAndHarness(ctx, gen.GetReviewBySessionAndHarnessParams{SessionID: r.SessionID, Harness: r.Harness})
+		existing, err := s.qw.GetReviewBySessionAndReviewer(ctx, gen.GetReviewBySessionAndReviewerParams{SessionID: r.SessionID, Harness: r.Harness, ProfileID: r.ProfileID})
 		switch {
 		case err == nil:
 			r.InterfaceMode = domain.ReviewerInterfaceMode(existing.InterfaceMode)
@@ -32,6 +32,7 @@ func (s *Store) UpsertReview(ctx context.Context, r domain.Review) error {
 		SessionID:              r.SessionID,
 		ProjectID:              r.ProjectID,
 		Harness:                r.Harness,
+		ProfileID:              r.ProfileID,
 		PRURL:                  r.PRURL,
 		ReviewerHandleID:       r.ReviewerHandleID,
 		AgentSessionID:         r.AgentSessionID,
@@ -91,17 +92,17 @@ func (s *Store) GetReviewBySession(ctx context.Context, id domain.SessionID) (do
 	return reviewFromGetReviewBySessionRow(row), true, nil
 }
 
-// GetReviewBySessionAndHarness returns the review row for one reviewer harness
+// GetReviewBySessionAndReviewer returns the review row for one reviewer
 // on a worker session, ok=false if none.
-func (s *Store) GetReviewBySessionAndHarness(ctx context.Context, id domain.SessionID, harness domain.ReviewerHarness) (domain.Review, bool, error) {
-	row, err := s.qr.GetReviewBySessionAndHarness(ctx, gen.GetReviewBySessionAndHarnessParams{SessionID: id, Harness: harness})
+func (s *Store) GetReviewBySessionAndReviewer(ctx context.Context, id domain.SessionID, reviewer domain.ReviewerKey) (domain.Review, bool, error) {
+	row, err := s.qr.GetReviewBySessionAndReviewer(ctx, gen.GetReviewBySessionAndReviewerParams{SessionID: id, Harness: reviewer.Harness, ProfileID: reviewer.ProfileID})
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Review{}, false, nil
 	}
 	if err != nil {
-		return domain.Review{}, false, errors.Errorf("get review by session %s harness %s: %w", id, harness, err)
+		return domain.Review{}, false, errors.Errorf("get review by session %s reviewer %v: %w", id, reviewer, err)
 	}
-	return reviewFromGetReviewBySessionAndHarnessRow(row), true, nil
+	return reviewFromGetReviewBySessionAndReviewerRow(row), true, nil
 }
 
 // GetReviewByID returns one reviewer session row by its stable review id.
@@ -116,7 +117,7 @@ func (s *Store) GetReviewByID(ctx context.Context, id string) (domain.Review, bo
 	return reviewFromReview(row), true, nil
 }
 
-// ListReviewsBySession returns every harness-specific review row for a worker
+// ListReviewsBySession returns every reviewer's review row for a worker
 // session, newest first.
 func (s *Store) ListReviewsBySession(ctx context.Context, id domain.SessionID) ([]domain.Review, error) {
 	rows, err := s.qr.ListReviewsBySession(ctx, id)
@@ -185,12 +186,12 @@ func (s *Store) ClearReviewerHandle(ctx context.Context, id domain.SessionID) er
 	return s.qw.ClearReviewerHandle(ctx, id)
 }
 
-// ClearReviewerHandleByHarness removes only the runtime handle for one
-// reviewer harness, preserving its native agent session id for later restore.
-func (s *Store) ClearReviewerHandleByHarness(ctx context.Context, id domain.SessionID, harness domain.ReviewerHarness) error {
+// ClearReviewerHandleByReviewer removes only the runtime handle for one
+// reviewer, preserving its native agent session id for later restore.
+func (s *Store) ClearReviewerHandleByReviewer(ctx context.Context, id domain.SessionID, reviewer domain.ReviewerKey) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	return s.qw.ClearReviewerHandleByHarness(ctx, gen.ClearReviewerHandleByHarnessParams{SessionID: id, Harness: harness})
+	return s.qw.ClearReviewerHandleByReviewer(ctx, gen.ClearReviewerHandleByReviewerParams{SessionID: id, Harness: reviewer.Harness, ProfileID: reviewer.ProfileID})
 }
 
 // UpdateReviewAgentSessionID records engine-owned reviewer native session
@@ -244,6 +245,9 @@ func (s *Store) InsertReviewRun(ctx context.Context, r domain.ReviewRun) error {
 		SessionID:          r.SessionID,
 		BatchID:            r.BatchID,
 		Harness:            r.Harness,
+		ProfileID:          r.ProfileID,
+		ReviewerName:       r.ReviewerName,
+		TimeLimitMinutes:   int64(r.TimeLimitMinutes),
 		RequesterSessionID: r.RequesterSessionID,
 		TriggerSource:      r.TriggerSource,
 		PRURL:              r.PRURL,
@@ -278,6 +282,8 @@ func (s *Store) TransitionReviewRun(ctx context.Context, id string, from []domai
 		Verdict:            p.verdict,
 		Body:               p.body,
 		GithubReviewID:     p.githubReviewID,
+		Findings:           p.findings,
+		PublishState:       p.publishState,
 		AutoInjectReview:   p.autoInjectReview,
 		ReviewerModel:      p.reviewerModel,
 		FailureReason:      p.failureReason,
@@ -299,9 +305,9 @@ func (s *Store) TransitionReviewRun(ctx context.Context, id string, from []domai
 }
 
 // TransitionReviewRunsBySession moves every run of a worker that is still in
-// one of `from` to `to`. An empty harness matches every reviewer; otherwise
-// only that harness's runs move. It returns the ids it moved.
-func (s *Store) TransitionReviewRunsBySession(ctx context.Context, sessionID domain.SessionID, harness *domain.ReviewerHarness, from []domain.ReviewRunStatus, to domain.ReviewRunStatus, patch domain.ReviewRunPatch) ([]string, error) {
+// one of `from` to `to`. A nil reviewer matches every reviewer; otherwise only
+// that reviewer's runs move. It returns the ids it moved.
+func (s *Store) TransitionReviewRunsBySession(ctx context.Context, sessionID domain.SessionID, reviewer *domain.ReviewerKey, from []domain.ReviewRunStatus, to domain.ReviewRunStatus, patch domain.ReviewRunPatch) ([]string, error) {
 	fromJSON, err := reviewRunStatusesJSON(from)
 	if err != nil {
 		return nil, err
@@ -325,11 +331,12 @@ func (s *Store) TransitionReviewRunsBySession(ctx context.Context, sessionID dom
 		CancelRequestedAt:  p.cancelRequestedAt,
 		EndedAt:            p.endedAt,
 		SessionID:          sessionID,
-		AnyHarness:         harness == nil,
+		AnyReviewer:        reviewer == nil,
 		FromStatuses:       fromJSON,
 	}
-	if harness != nil {
-		params.Harness = *harness
+	if reviewer != nil {
+		params.Harness = reviewer.Harness
+		params.ProfileID = reviewer.ProfileID
 	}
 	ids, err := s.qw.TransitionReviewRunsBySession(ctx, params)
 	if err != nil {
@@ -390,6 +397,8 @@ type reviewRunPatchSQL struct {
 	verdict            string
 	body               sql.NullString
 	githubReviewID     sql.NullString
+	findings           sql.NullString
+	publishState       sql.NullString
 	autoInjectReview   sql.NullBool
 	reviewerModel      sql.NullString
 	failureReason      string
@@ -416,6 +425,12 @@ func reviewRunPatchParams(p domain.ReviewRunPatch) reviewRunPatchSQL {
 	if p.GithubReviewID != nil {
 		out.githubReviewID = sql.NullString{String: *p.GithubReviewID, Valid: true}
 	}
+	if p.Findings != nil {
+		out.findings = sql.NullString{String: reviewFindingsJSON(p.Findings), Valid: true}
+	}
+	if p.PublishState != "" {
+		out.publishState = sql.NullString{String: string(p.PublishState), Valid: true}
+	}
 	if p.AutoInjectReview != nil {
 		out.autoInjectReview = sql.NullBool{Bool: *p.AutoInjectReview, Valid: true}
 	}
@@ -429,6 +444,59 @@ func reviewRunPatchParams(p domain.ReviewRunPatch) reviewRunPatchSQL {
 	out.cancelRequestedAt = timePtrToNullTime(p.CancelRequestedAt)
 	out.endedAt = timePtrToNullTime(p.EndedAt)
 	return out
+}
+
+func reviewFindingsJSON(findings []domain.ReviewFinding) string {
+	if len(findings) == 0 {
+		return "[]"
+	}
+	data, err := json.Marshal(findings)
+	if err != nil {
+		return "[]"
+	}
+	return string(data)
+}
+
+func reviewFindingsFromJSON(raw string) []domain.ReviewFinding {
+	var findings []domain.ReviewFinding
+	if err := json.Unmarshal([]byte(raw), &findings); err != nil || len(findings) == 0 {
+		return nil
+	}
+	return findings
+}
+
+// ResubmitReviewRunAfterFailedPublish stores a corrected body and findings on
+// a completed run whose publication failed, making it publishable again.
+func (s *Store) ResubmitReviewRunAfterFailedPublish(ctx context.Context, id, body string, findings []domain.ReviewFinding) (bool, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	n, err := s.qw.ResubmitReviewRunAfterFailedPublish(ctx, gen.ResubmitReviewRunAfterFailedPublishParams{Body: body, Findings: reviewFindingsJSON(findings), ID: id})
+	if err != nil {
+		return false, errors.Errorf("resubmit review run %s: %w", id, err)
+	}
+	return n > 0, nil
+}
+
+// ClaimReviewRunPublication moves a pending publication to publishing. It
+// reports false when another caller already claimed it.
+func (s *Store) ClaimReviewRunPublication(ctx context.Context, id string) (bool, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	n, err := s.qw.ClaimReviewRunPublication(ctx, id)
+	if err != nil {
+		return false, errors.Errorf("claim review run %s publication: %w", id, err)
+	}
+	return n > 0, nil
+}
+
+// FinishReviewRunPublication records the outcome of a claimed publication.
+func (s *Store) FinishReviewRunPublication(ctx context.Context, id string, state domain.ReviewPublishState, publishError, githubReviewID string) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if err := s.qw.FinishReviewRunPublication(ctx, gen.FinishReviewRunPublicationParams{PublishState: string(state), PublishError: publishError, GithubReviewID: githubReviewID, ID: id}); err != nil {
+		return errors.Errorf("finish review run %s publication: %w", id, err)
+	}
+	return nil
 }
 
 func reviewRunStatusesJSON(statuses []domain.ReviewRunStatus) (string, error) {
@@ -469,15 +537,15 @@ func (s *Store) GetReviewRunBySessionPRAndSHA(ctx context.Context, id domain.Ses
 	return reviewRunFromRow(row), true, nil
 }
 
-// GetReviewRunBySessionPRSHAAndHarness returns the most recent review pass for
-// a worker session, PR, commit, and reviewer harness, ok=false if none.
-func (s *Store) GetReviewRunBySessionPRSHAAndHarness(ctx context.Context, id domain.SessionID, prURL, targetSHA string, harness domain.ReviewerHarness) (domain.ReviewRun, bool, error) {
-	row, err := s.qr.GetReviewRunBySessionPRSHAAndHarness(ctx, gen.GetReviewRunBySessionPRSHAAndHarnessParams{SessionID: id, PRURL: prURL, TargetSha: targetSHA, Harness: harness})
+// GetReviewRunBySessionPRSHAAndReviewer returns the most recent review pass for
+// a worker session, PR, commit, and reviewer, ok=false if none.
+func (s *Store) GetReviewRunBySessionPRSHAAndReviewer(ctx context.Context, id domain.SessionID, prURL, targetSHA string, reviewer domain.ReviewerKey) (domain.ReviewRun, bool, error) {
+	row, err := s.qr.GetReviewRunBySessionPRSHAAndReviewer(ctx, gen.GetReviewRunBySessionPRSHAAndReviewerParams{SessionID: id, PRURL: prURL, TargetSha: targetSHA, Harness: reviewer.Harness, ProfileID: reviewer.ProfileID})
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.ReviewRun{}, false, nil
 	}
 	if err != nil {
-		return domain.ReviewRun{}, false, errors.Errorf("get review run for session %s pr %s sha %s harness %s: %w", id, prURL, targetSHA, harness, err)
+		return domain.ReviewRun{}, false, errors.Errorf("get review run for session %s pr %s sha %s reviewer %v: %w", id, prURL, targetSHA, reviewer, err)
 	}
 	return reviewRunFromRow(row), true, nil
 }
@@ -634,6 +702,7 @@ func reviewFromGetReviewBySessionRow(r gen.GetReviewBySessionRow) domain.Review 
 		SessionID:              r.SessionID,
 		ProjectID:              r.ProjectID,
 		Harness:                r.Harness,
+		ProfileID:              r.ProfileID,
 		PRURL:                  r.PRURL,
 		ReviewerHandleID:       r.ReviewerHandleID,
 		AgentSessionID:         r.AgentSessionID,
@@ -650,12 +719,13 @@ func reviewFromGetReviewBySessionRow(r gen.GetReviewBySessionRow) domain.Review 
 	}
 }
 
-func reviewFromGetReviewBySessionAndHarnessRow(r gen.GetReviewBySessionAndHarnessRow) domain.Review {
+func reviewFromGetReviewBySessionAndReviewerRow(r gen.GetReviewBySessionAndReviewerRow) domain.Review {
 	return domain.Review{
 		ID:                     r.ID,
 		SessionID:              r.SessionID,
 		ProjectID:              r.ProjectID,
 		Harness:                r.Harness,
+		ProfileID:              r.ProfileID,
 		PRURL:                  r.PRURL,
 		ReviewerHandleID:       r.ReviewerHandleID,
 		AgentSessionID:         r.AgentSessionID,
@@ -678,6 +748,7 @@ func reviewFromListReviewsBySessionRow(r gen.ListReviewsBySessionRow) domain.Rev
 		SessionID:              r.SessionID,
 		ProjectID:              r.ProjectID,
 		Harness:                r.Harness,
+		ProfileID:              r.ProfileID,
 		PRURL:                  r.PRURL,
 		ReviewerHandleID:       r.ReviewerHandleID,
 		AgentSessionID:         r.AgentSessionID,
@@ -700,6 +771,7 @@ func reviewFromReview(r gen.GetReviewByIDRow) domain.Review {
 		SessionID:              r.SessionID,
 		ProjectID:              r.ProjectID,
 		Harness:                r.Harness,
+		ProfileID:              r.ProfileID,
 		PRURL:                  r.PRURL,
 		ReviewerHandleID:       r.ReviewerHandleID,
 		AgentSessionID:         r.AgentSessionID,
@@ -717,7 +789,7 @@ func reviewFromReview(r gen.GetReviewByIDRow) domain.Review {
 }
 
 func reviewFromListRecoverableChatReviewsRow(r gen.ListRecoverableChatReviewsRow) domain.Review {
-	return domain.Review{ID: r.ID, SessionID: r.SessionID, ProjectID: r.ProjectID, Harness: r.Harness, PRURL: r.PRURL, ReviewerHandleID: r.ReviewerHandleID, AgentSessionID: r.AgentSessionID, ReviewerActivityState: domain.ActivityState(r.ReviewerActivityState), ReviewerLaunchID: r.ReviewerLaunchID, WorkspaceCheckoutRunID: r.WorkspaceCheckoutRunID, InterfaceMode: domain.ReviewerInterfaceMode(r.InterfaceMode), ProviderConversationID: r.ProviderConversationID, ControllerGeneration: r.ControllerGeneration, ControllerError: r.ControllerError, IsArchived: r.IsArchived, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+	return domain.Review{ID: r.ID, SessionID: r.SessionID, ProjectID: r.ProjectID, Harness: r.Harness, ProfileID: r.ProfileID, PRURL: r.PRURL, ReviewerHandleID: r.ReviewerHandleID, AgentSessionID: r.AgentSessionID, ReviewerActivityState: domain.ActivityState(r.ReviewerActivityState), ReviewerLaunchID: r.ReviewerLaunchID, WorkspaceCheckoutRunID: r.WorkspaceCheckoutRunID, InterfaceMode: domain.ReviewerInterfaceMode(r.InterfaceMode), ProviderConversationID: r.ProviderConversationID, ControllerGeneration: r.ControllerGeneration, ControllerError: r.ControllerError, IsArchived: r.IsArchived, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 func reviewRunFromRow(r gen.ReviewRun) domain.ReviewRun {
@@ -740,6 +812,9 @@ func reviewRunFromRow(r gen.ReviewRun) domain.ReviewRun {
 		SessionID:               r.SessionID,
 		BatchID:                 r.BatchID,
 		Harness:                 r.Harness,
+		ProfileID:               r.ProfileID,
+		ReviewerName:            r.ReviewerName,
+		TimeLimitMinutes:        int(r.TimeLimitMinutes),
 		RequesterSessionID:      r.RequesterSessionID,
 		TriggerSource:           r.TriggerSource,
 		PRURL:                   r.PRURL,
@@ -748,6 +823,9 @@ func reviewRunFromRow(r gen.ReviewRun) domain.ReviewRun {
 		Verdict:                 r.Verdict,
 		Body:                    r.Body,
 		GithubReviewID:          r.GithubReviewID,
+		Findings:                reviewFindingsFromJSON(r.Findings),
+		PublishState:            domain.ReviewPublishState(r.PublishState),
+		PublishError:            r.PublishError,
 		CreatedAt:               r.CreatedAt,
 		DeliveredAt:             deliveredAt,
 		AutoInjectReview:        r.AutoInjectReview,
@@ -773,6 +851,7 @@ func (s *Store) ListCurrentHeadReviewRunsForSession(ctx context.Context, id doma
 		out = append(out, domain.CurrentHeadReviewRun{
 			SessionID:        id,
 			Harness:          r.Harness,
+			ProfileID:        r.ProfileID,
 			PRURL:            r.PRURL,
 			Status:           r.Status,
 			Verdict:          r.Verdict,
@@ -782,7 +861,15 @@ func (s *Store) ListCurrentHeadReviewRunsForSession(ctx context.Context, id doma
 			AutoRetryBlocked: r.AutoRetryBlocked != 0,
 		})
 	}
-	return out, nil
+	encoded, err := json.Marshal([]domain.SessionID{id})
+	if err != nil {
+		return nil, errors.Errorf("marshal session id: %w", err)
+	}
+	runs := map[domain.SessionID][]domain.CurrentHeadReviewRun{id: out}
+	if err := s.withRoundReviewers(ctx, runs, string(encoded)); err != nil {
+		return nil, err
+	}
+	return runs[id], nil
 }
 
 // ListCurrentHeadReviewRunsForSessions batches
@@ -805,6 +892,7 @@ func (s *Store) ListCurrentHeadReviewRunsForSessions(ctx context.Context, ids []
 		out[r.SessionID] = append(out[r.SessionID], domain.CurrentHeadReviewRun{
 			SessionID:        r.SessionID,
 			Harness:          r.Harness,
+			ProfileID:        r.ProfileID,
 			PRURL:            r.PRURL,
 			Status:           r.Status,
 			Verdict:          r.Verdict,
@@ -813,6 +901,9 @@ func (s *Store) ListCurrentHeadReviewRunsForSessions(ctx context.Context, ids []
 			FailedAutoRuns:   int(r.FailedAutoRuns),
 			AutoRetryBlocked: r.AutoRetryBlocked != 0,
 		})
+	}
+	if err := s.withRoundReviewers(ctx, out, string(encoded)); err != nil {
+		return nil, err
 	}
 	for _, id := range ids {
 		if out[id] == nil {

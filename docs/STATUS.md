@@ -31,9 +31,35 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
   trigger-based change-data-capture into `change_log`.
 - CDC poller + broadcaster feeding in-process subscribers and the SSE stream
   at `GET /api/v1/events` (with `Last-Event-ID` replay).
+- User-written plugins (`ao plugin`): a TypeScript folder in `~/.ao/plugins`
+  that runs in its own Node process once the user approved its exact code. It
+  hears about workers, pull requests, CI and reviews, and answers with saved
+  workflows: commands, custom reviewers, questions, send-backs, messages, new
+  workers and notifications that continue after a full quit. A workflow that
+  checks a worker's pull request joins its review round, so the worker still
+  gets one message. The worker's inspector shows each workflow with its steps,
+  questions and Retry. Plugins also add UI to the desktop app: pages, panel
+  tabs, settings, 13 named places, next to any other element, and floating
+  boxes. The user manages plugins in Settings > Plugins or with `ao plugin`.
 - Full session lifecycle over HTTP: list, get, spawn, kill, restore, rename,
   rollback, cleanup, send, activity, PR claim/list. Orchestrator routes
   (list/spawn/get) are wired too.
+- Docker mode for one worker (`ao spawn --docker`, off by default): a worker
+  with its own clone, container and copy of the agent's settings and login.
+  `ao docker agents sync` prepares the agents on the computer. A project can turn
+  it on for all new workers (`dockerMode`) and have an agent write a setup that the
+  user approves, which gives each worker its own apps, services and sample data,
+  also with several repositories. Containers stop after 15 minutes without work, and
+  workers wait and continue by themselves when Docker, the setup or the disk is the
+  problem. Its reviewers and live testers each get a container of their own, without
+  the Git and GitHub login. Copied logins, the setup and reviewers are not yet tested on
+  macOS. The desktop has it all under Settings > Docker, a project's settings, New
+  task and on the worker. See
+  [architecture](architecture.md#docker-mode).
+- A per-project worker limit (`maxWorkers`, set with `ao project set-config
+  --max-workers`) with a durable queue for the starts and automatic messages it
+  holds. The desktop only offers the limit that a Docker
+  try-out suggests.
 - One daemon-committed interface per session. TUI sessions retain the established
   native PTY/ConPTY agent runtime; Chat sessions use runtime-less native controllers,
   persist provider conversation identity, and dispatch lifecycle reactions
@@ -102,8 +128,19 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
 - PR action engine wired into the API: `POST /prs/{id}/merge` and
   `/prs/{id}/resolve-comments`.
 - Review routes: `/sessions/{sessionId}/reviews` with its trigger, submit, cancel,
-  kill, restore, rerequest, switch and comment-resolve actions, and the reviewer
+  skip, retry, release, kill, restore, rerequest, switch and comment-resolve actions, and the reviewer
   conversation under `/reviews/{reviewId}/conversation`.
+- Custom reviewers, in Settings, in project settings and over `/reviewers` and
+  `/projects/{id}/reviewers`. They run on demand with
+  `ao review trigger --reviewer`, or automatically like the built-in reviewer.
+  They can be given listed commands, live testing, web and connected tools where
+  `/reviewers/capabilities` says the agent can enforce it. An agent creates and
+  edits them with `ao reviewer`; a global, automatic or broader one waits for the
+  user's answer.
+- Review rounds: reviews wait in a saved queue under the project's
+  `maxReviewers`, a failed one is tried once more, and the worker's CI failures,
+  merge conflicts, findings and PR comments are held and sent as one message when
+  its rounds end. `ao review skip`, `retry` and `release` change an open round.
 - Interactive reviewer adapters: Aider, Agy, Amp, Auggie, Autohand,
   Claude Code, Cline, Codex, GitHub Copilot, Crush, Cursor, Devin, Droid,
   Grok, Kilo Code, Kimchi, Kiro, Kimi, Muse, OpenCode 1 and 2, and Pi.

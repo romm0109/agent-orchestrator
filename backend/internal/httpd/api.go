@@ -85,6 +85,7 @@ type APIDeps struct {
 	Reports            controllers.ReportService
 	FollowUps          controllers.FollowUpService
 	Routines           controllers.RoutineStatusService
+	Reviewers          controllers.ReviewerService
 	NotificationStream controllers.NotificationStream
 	Push               controllers.PushRegistry
 	// Attention records whether the person is at a desktop app; nil answers 501.
@@ -95,7 +96,10 @@ type APIDeps struct {
 	Directories    controllers.DirectoryBrowserService
 	ShellTerminals controllers.ShellTerminalService
 	RepoSetup      controllers.RepoSetupService
-	Connectors     controllers.ConnectorService
+	DockerSetup    controllers.DockerSetupService
+	// ContainerURL turns an address in a Docker mode worker into this computer's; nil changes nothing.
+	ContainerURL func(ctx context.Context, session domain.SessionID, address string) string
+	Connectors   controllers.ConnectorService
 	// AOMCP serves Orchestrator's built-in MCP tools over loopback Streamable HTTP.
 	AOMCP AOMCPHandler
 	// Conversations is nil until a Chat driver is wired; the controller then
@@ -115,6 +119,7 @@ type APIDeps struct {
 	Events         cdcSubscriber
 	TaskChanges    taskSubscription
 	ChatDeltas     chatDeltaSubscription
+	PluginChanges  pluginChangeSubscription
 	Telemetry      ports.EventSink
 	// TelemetryIdentity is the live telemetry identity, served to the phone by
 	// GET /api/v1/telemetry/identity and updated by the desktop over loopback.
@@ -134,9 +139,13 @@ type APIDeps struct {
 	CloudSuggestions controllers.CloudSuggestionService
 	// PaneTerminals lets an agent type into and read its session's shell terminals.
 	PaneTerminals controllers.PaneTerminalService
+	// DockerAgents prepares agents for Docker mode; nil answers 501.
+	DockerAgents ports.DockerAgents
+	DockerSignIn controllers.DockerSignInOpener
 	// Devices serves simulators and emulators to sessions; nil answers 501.
 	Devices                  controllers.DeviceService
 	Storage                  controllers.StorageService
+	Plugins                  controllers.PluginService
 	PreviewServer            controllers.ManagedPreviewServer
 	SessionCapabilities      controllers.SessionCapabilityValidator
 	ShellPreviewCapabilities controllers.ShellPreviewCapabilityValidator
@@ -241,6 +250,7 @@ type API struct {
 	reviews       *controllers.ReviewsController
 	notifications *controllers.NotificationsController
 	reports       *controllers.ReportsController
+	reviewers     *controllers.ReviewersController
 	followUps     *controllers.FollowUpsController
 	routines      *controllers.RoutinesController
 	push          *controllers.PushController
@@ -252,12 +262,14 @@ type API struct {
 	fs            *controllers.FSController
 	shellTerms    *controllers.ShellTerminalsController
 	repoSetup     *controllers.RepoSetupController
+	docker        *controllers.DockerController
 	connectors    *controllers.ConnectorsController
 	conversations *controllers.ConversationsController
 	settings      *controllers.SettingsController
 	dev           *controllers.DevController
 	devices       *controllers.DevicesController
 	storage       *controllers.StorageController
+	plugins       *controllers.PluginsController
 	browser       *controllers.BrowserController
 	panes         *controllers.PanesController
 	cloudSuggest  *controllers.CloudSuggestionsController
@@ -317,6 +329,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 			AgentBrowser:             agentBrowserURL(cfg.AgentBrowserURL),
 			AgentBrowserToken:        cfg.AgentBrowserToken,
 			HostID:                   deps.HostID,
+			ContainerURL:             deps.ContainerURL,
 			LatestMessages:           deps.LatestMessages,
 			ReadStates:               deps.SessionReads,
 			Notify:                   deps.Notify,
@@ -328,6 +341,8 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		reviews:       &controllers.ReviewsController{Svc: deps.Reviews, AutoReview: deps.AutoReview},
 		notifications: &controllers.NotificationsController{Svc: deps.Notifications, Stream: deps.NotificationStream},
 		reports:       &controllers.ReportsController{Svc: deps.Reports},
+		docker:        &controllers.DockerController{Svc: deps.DockerSetup, Agents: deps.DockerAgents, SignIn: deps.DockerSignIn, HostID: deps.HostID},
+		reviewers:     &controllers.ReviewersController{Svc: deps.Reviewers},
 		followUps:     &controllers.FollowUpsController{Svc: deps.FollowUps},
 		routines:      &controllers.RoutinesController{Svc: deps.Routines, Pauser: routinePauser(deps.Projects)},
 		push:          &controllers.PushController{Registry: deps.Push, Devices: deps.AccessDevices},
@@ -347,6 +362,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		browser:       &controllers.BrowserController{Svc: deps.Browser, Chrome: deps.BrowserChrome},
 		devices:       &controllers.DevicesController{Svc: deps.Devices, Sessions: deps.Sessions, Capabilities: deps.SessionCapabilities},
 		storage:       &controllers.StorageController{Svc: deps.Storage},
+		plugins:       &controllers.PluginsController{Svc: deps.Plugins},
 		panes:         &controllers.PanesController{Svc: deps.Panes, Terminals: deps.PaneTerminals, Sessions: deps.Sessions, Capabilities: deps.SessionCapabilities},
 		cloudSuggest:  &controllers.CloudSuggestionsController{Svc: deps.CloudSuggestions, Sessions: deps.Sessions, Capabilities: deps.SessionCapabilities},
 		system:        &controllers.SystemController{Checks: deps.SystemChecks},
@@ -364,7 +380,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		prPreview:     &controllers.PRPreviewController{Svc: deps.PRPreview},
 		sessionSearch: &controllers.SessionSearchController{Svc: deps.SessionSearch},
 		github:        &controllers.GitHubController{Svc: deps.GitHub, Repos: deps.GitHubRepos},
-		events:        &EventsController{Source: deps.CDC, Live: deps.Events, TaskChanges: deps.TaskChanges, ChatDeltas: deps.ChatDeltas},
+		events:        &EventsController{Source: deps.CDC, Live: deps.Events, TaskChanges: deps.TaskChanges, ChatDeltas: deps.ChatDeltas, PluginChanges: deps.PluginChanges},
 	}
 }
 
@@ -600,6 +616,8 @@ func (a *API) Register(root chi.Router) {
 			a.usage.Register(r)
 			a.prs.Register(r)
 			a.reviews.Register(r)
+			a.reviewers.Register(r)
+			a.docker.Register(r)
 			a.notifications.Register(r)
 			a.reports.Register(r)
 			a.followUps.Register(r)
@@ -620,6 +638,7 @@ func (a *API) Register(root chi.Router) {
 			a.browser.Register(r)
 			a.devices.Register(r)
 			a.storage.Register(r)
+			a.plugins.Register(r)
 			a.panes.Register(r)
 			a.cloudSuggest.Register(r)
 			a.system.Register(r)

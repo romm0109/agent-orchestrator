@@ -739,6 +739,9 @@ the report. Re-running skips rows that already exist.
 | `ao preview [url]`                  | `POST /api/v1/sessions/{id}/preview`           |
 | `ao preview clear`                  | `DELETE /api/v1/sessions/{id}/preview`         |
 | `ao preview start/status/stop`      | `POST/GET/DELETE /api/v1/sessions/{id}/preview/server` |
+| `ao docker status`                  | `GET /api/v1/docker/status`                    |
+| `ao docker clean`                   | `POST /api/v1/docker/clean`                    |
+| `ao docker worktree <session>`      | `POST /api/v1/sessions/{id}/docker-worktree`   |
 | `ao artifact add <path>...`         | `POST /api/v1/sessions/{id}/artifact-registrations` |
 | `ao artifact ls <session>`          | `GET /api/v1/sessions/{id}`; lists its `artifactFiles` |
 | `ao artifact get <session> <path>`  | `GET /api/v1/sessions/{id}/artifact-files/{path}?source=1`; saves the file under its own name in the current folder (refused if that file exists), `-o FILE` elsewhere, `-o -` to standard output. Up to 64 MiB. |
@@ -746,6 +749,9 @@ the report. Re-running skips rows that already exist.
 | `ao artifact unshare [<session>] <path>` | `DELETE /me/artifact-shares/{shareId}` on Orchestrator Cloud, then `DELETE /api/v1/share-links/{shareId}` |
 | `ao artifact shares [<session>]`    | `GET /api/v1/share-links`, then Orchestrator Cloud's `GET /me/artifact-shares` and each link's grants |
 | `ao render <file.html>`             | `POST /api/v1/sessions/{id}/renders` (`/renders/check` validates first) |
+| `ao plugin add/list/on/off/reload/logs/remove` | `/api/v1/plugins`, `/plugins/{pluginId}/...` |
+| `ao plugin check` | `POST /api/v1/plugins/check` |
+| `ao plugin test` | `GET /api/v1/plugins/runtime`, then runs the plugin in the CLI's own process |
 | `ao pane ls/split/run/read/send/close/interrupt/remove/ungroup/focus` | `/api/v1/sessions/{id}/panes`, `/panes/input`, `/panes/output` |
 | `ao cloud advise [--workers N]`     | `GET /api/v1/desktop/cloud-suggestions/sessions/{id}/advice`; needs the session capability |
 | `ao cloud suggest --reason ...`     | `POST /api/v1/desktop/cloud-suggestions/sessions/{id}/requests`; the desktop app applies its gates and caps |
@@ -770,6 +776,21 @@ paths. If `AO_SESSION_ID` is set but the session cannot be fetched, pass
 <name>` to launch a worker in an AO-managed plain directory without resolving
 or registering a project. Standalone sessions do not support orchestrator,
 branch, issue, or PR-claim options.
+
+`ao spawn --docker` runs a worker in its own container; see
+[Docker mode](../architecture.md#docker-mode). `ao project set-config <id> --docker on`
+makes it the project's default, and `ao spawn --worktree` opts one worker out.
+`ao docker setup show|write|try|propose|approve|decline` handles the project's
+setup, and `ao docker services` starts a worker's services from inside it.
+`ao docker status` shows whether Docker runs, the workers' containers and what
+`ao docker clean` can remove. `ao docker worktree <session>` starts a worker that
+waits for its first container in a worktree instead; only the user can.
+`ao docker agents sync [agent...]` prepares the agents installed on this computer for it and tests each one in a
+container, `ao docker agents ls` shows the last result, and
+`ao docker agents login <agent>` signs in to one agent for containers only.
+`ao container-exec`, `ao container-bridge`, `ao container-forward` and
+`ao container-check` are hidden commands that the daemon runs for it. `ao review gh`
+is hidden too: it stands in for `gh` in a reviewer's container.
 
 A spawned session's permission mode is `--permission` when given, otherwise
 the project's setting for the role (`<role>.agentConfig.permissions`, then
@@ -930,7 +951,9 @@ queue. The head check and provider enforcement still apply.
 PR actions are available through `ao pr merge` and
 `ao pr resolve-comments`. Review actions are available through `ao review ls`,
 `ao review trigger` (also `execute` and `restart`), `ao review cancel` (also
-`stop`), and `ao review submit`.
+`stop`), `ao review skip`, `ao review retry`, `ao review release`, and
+`ao review submit`. `ao reviewer` creates and edits custom reviewers; when an
+agent runs it, a global, automatic or broader reviewer waits for the user.
 
 ## Configuration
 

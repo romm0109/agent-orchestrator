@@ -51,6 +51,14 @@ var _ ports.Reviewer = (*Reviewer)(nil)
 var _ ports.ReviewerCanceller = (*Reviewer)(nil)
 var _ ports.ReviewerRestorer = (*Reviewer)(nil)
 var _ ports.ReviewerChatProfile = (*Reviewer)(nil)
+var _ ports.ReviewerCapabilityProvider = (*Reviewer)(nil)
+
+// ReviewCapabilitySupport reports that Claude Code's tool rules and permission
+// hook enforce every optional permission.
+func (r *Reviewer) ReviewCapabilitySupport() ports.ReviewerCapabilitySupport {
+	supported := ports.ReviewerCapabilityStatus{Supported: true}
+	return ports.ReviewerCapabilitySupport{Commands: supported, LiveTesting: supported, Web: supported, MCP: supported}
+}
 
 // ReviewChatHarness runs review passes in Claude Code's typed Chat. The review
 // conversation is read-only, so the Chat launches with the same tool lists and
@@ -66,6 +74,7 @@ func (r *Reviewer) ReviewCommand(ctx context.Context, inv ports.ReviewInvocation
 	if err != nil {
 		return ports.ReviewCommandSpec{}, err
 	}
+	allowedTools, disallowedTools := workeragent.ReviewerTools(inv.Capabilities, inv.WorkspacePath)
 	argv, err := r.agent.GetLaunchCommand(ctx, ports.LaunchConfig{
 		Config: inv.Config,
 		// Pin the same reviewer-native id we persist. Hooks can later replace
@@ -79,8 +88,8 @@ func (r *Reviewer) ReviewCommand(ctx context.Context, inv ports.ReviewInvocation
 		SystemPromptFile: inv.SystemPromptFile,
 		// AO's default mode adds no flag; pinDefaultMode then pins Claude's.
 		Permissions:     ports.PermissionModeDefault,
-		AllowedTools:    workeragent.ReviewerAllowedTools,
-		DisallowedTools: workeragent.ReviewerDisallowedTools,
+		AllowedTools:    allowedTools,
+		DisallowedTools: disallowedTools,
 	})
 	if err != nil {
 		return ports.ReviewCommandSpec{}, err
@@ -141,7 +150,7 @@ func (r *Reviewer) freshSessionID(ctx context.Context, inv ports.ReviewInvocatio
 		return derived, nil
 	}
 	session := ports.SessionRef{ID: inv.ReviewerID, WorkspacePath: inv.WorkspacePath}
-	taken, err := probe.NativeConversationExists(ctx, session, derived, nil)
+	taken, err := probe.NativeConversationExists(ctx, session, derived, inv.LoginEnv)
 	if err != nil {
 		return "", err
 	}
@@ -172,6 +181,7 @@ func (r *Reviewer) PreLaunch(ctx context.Context, inv ports.ReviewInvocation) er
 		Config:        inv.Config,
 		SessionID:     workeragent.SessionUUID(inv.ReviewerID),
 		WorkspacePath: inv.WorkspacePath,
+		Env:           inv.LoginEnv,
 		// Any explicit mode: the pane pins its mode in flag settings
 		// (pinDefaultMode), so the user's global config must not be marked.
 		Permissions: ports.PermissionModeAuto,
@@ -185,7 +195,7 @@ func (r *Reviewer) ReviewMessage(_ context.Context, inv ports.ReviewInvocation) 
 }
 
 // ReviewRestoreCommand resumes the reviewer Claude Code conversation captured
-// from hooks, reapplying the same read-only tool policy as a fresh review launch.
+// from hooks, reapplying the same tool policy as a fresh review launch.
 func (r *Reviewer) ReviewRestoreCommand(ctx context.Context, inv ports.ReviewInvocation) (ports.ReviewCommandSpec, bool, error) {
 	if migratedID, ok, err := r.restoreSessionID(ctx, inv); err != nil {
 		return ports.ReviewCommandSpec{}, false, err
@@ -194,10 +204,11 @@ func (r *Reviewer) ReviewRestoreCommand(ctx context.Context, inv ports.ReviewInv
 	} else if migratedID != "" {
 		inv.AgentSessionID = migratedID
 	}
+	allowedTools, disallowedTools := workeragent.ReviewerTools(inv.Capabilities, inv.WorkspacePath)
 	cmd, ok, err := agentrestore.Command(ctx, r.agent, inv, agentrestore.Options{
 		Permissions:     ports.PermissionModeDefault,
-		AllowedTools:    workeragent.ReviewerAllowedTools,
-		DisallowedTools: workeragent.ReviewerDisallowedTools,
+		AllowedTools:    allowedTools,
+		DisallowedTools: disallowedTools,
 	})
 	if err != nil || !ok {
 		return cmd, ok, err
@@ -232,7 +243,7 @@ func (r *Reviewer) restoreSessionID(ctx context.Context, inv ports.ReviewInvocat
 		// unconditionally, so probe that id here too rather than reporting a
 		// resume for a transcript that may never have been created.
 		fallbackID := workeragent.SessionUUID(inv.ReviewerID)
-		exists, err := probe.NativeConversationExists(ctx, session, fallbackID, nil)
+		exists, err := probe.NativeConversationExists(ctx, session, fallbackID, inv.LoginEnv)
 		if err != nil {
 			return "", false, err
 		}
@@ -241,7 +252,7 @@ func (r *Reviewer) restoreSessionID(ctx context.Context, inv ports.ReviewInvocat
 		}
 		return "", false, nil
 	}
-	exists, err := probe.NativeConversationExists(ctx, session, persistedID, nil)
+	exists, err := probe.NativeConversationExists(ctx, session, persistedID, inv.LoginEnv)
 	if err != nil {
 		return "", false, err
 	}
@@ -252,7 +263,7 @@ func (r *Reviewer) restoreSessionID(ctx context.Context, inv ports.ReviewInvocat
 		return "", false, nil
 	}
 	legacyID := workeragent.SessionUUID(persistedID)
-	exists, err = probe.NativeConversationExists(ctx, session, legacyID, nil)
+	exists, err = probe.NativeConversationExists(ctx, session, legacyID, inv.LoginEnv)
 	if err != nil {
 		return "", false, err
 	}

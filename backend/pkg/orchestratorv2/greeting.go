@@ -24,7 +24,7 @@ func Greeting(in GreetingInput) string {
 		name = "your orchestrator"
 	}
 	var b strings.Builder
-	b.WriteString("The user just made you in Orchestrator and opened your chat. This note is hidden from them: they see only what you write next, as your first messages.\n\n")
+	b.WriteString("The user just made you in PullCrew and opened your chat. This note is hidden from them: they see only what you write next, as your first messages.\n\n")
 	fmt.Fprintf(&b, "Your name: %s\n", name)
 	if objective != "" {
 		fmt.Fprintf(&b, "Your objective: %s\n", objective)

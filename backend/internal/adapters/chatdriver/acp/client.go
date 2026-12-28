@@ -276,7 +276,7 @@ const denyReasonMeta = "orchestrator.inc/denyReason"
 // refuseWithReason rejects a call on AO's own behalf: once when the agent
 // offers that, otherwise by cancelling the request.
 func refuseWithReason(params acpsdk.RequestPermissionRequest, reason string) acpsdk.RequestPermissionResponse {
-	meta := map[string]any{denyReasonMeta: "Blocked by Orchestrator, not by the user: " + reason + "."}
+	meta := map[string]any{denyReasonMeta: "Blocked by PullCrew, not by the user: " + reason + "."}
 	for _, option := range params.Options {
 		if option.Kind == acpsdk.PermissionOptionKindRejectOnce {
 			return acpsdk.RequestPermissionResponse{Meta: meta, Outcome: acpsdk.NewRequestPermissionOutcomeSelected(option.OptionId)}
@@ -291,7 +291,7 @@ func (c *conversation) noteBlocked(callID acpsdk.ToolCallId, reason string) {
 	c.mu.Lock()
 	turnID := c.activeTurn
 	c.mu.Unlock()
-	summary := "Blocked by Orchestrator, not by you: " + reason + "."
+	summary := "Blocked by PullCrew, not by you: " + reason + "."
 	detail, _ := json.Marshal(map[string]string{"text": summary})
 	c.emit(ports.ChatEvent{
 		Kind: ports.ChatEventActivityCompleted, ProviderTurnID: turnID,

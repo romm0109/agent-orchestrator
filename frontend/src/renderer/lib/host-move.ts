@@ -105,7 +105,7 @@ export async function moveSession(input: MoveInput): Promise<MoveResult> {
 		const code = error instanceof Error ? apiErrorCode(error.cause) : undefined;
 		const message = code === "AGENT_AUTH_REQUIRED" ? notSignedIn(agentName ?? "The agent", target.label)
 			// An AO that receives only workers finds an orchestrator's transfer incomplete.
-			: code === "TRANSFER_INCOMPLETE" ? `${target.label} runs an AO version that cannot receive this session; update AO there first`
+			: code === "TRANSFER_INCOMPLETE" ? `${target.label} runs a PullCrew version that cannot receive this session; update PullCrew there first`
 			: error instanceof Error ? error.message : String(error);
 		if (step === "prepare" && code === "TRANSFER_AGENT_BUSY") throw new MoveError(message, step, true, code);
 		// The destination may have started the session before it stopped answering.
@@ -194,7 +194,7 @@ async function checkDestination(target: MoveInput["target"]): Promise<void> {
 	const res = await target.client.POST("/api/v1/sessions/transfer/receive", { body: {} as never }).catch(() => undefined);
 	if (apiErrorCode(res?.error) === "TRANSFER_INCOMPLETE") return;
 	const message = res && !HOST_UNREACHABLE_CODES.has(apiErrorCode(res.error))
-		? `${target.label} runs an AO version that cannot receive sessions; update AO there first`
+		? `${target.label} runs a PullCrew version that cannot receive sessions; update PullCrew there first`
 		: `${target.label} is not reachable`;
 	throw new MoveError(message, "prepare", true);
 }

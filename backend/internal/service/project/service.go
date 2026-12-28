@@ -96,19 +96,21 @@ type autoSpawnPauser interface {
 
 // Service implements project registration and lookup use-cases for controllers.
 type Service struct {
-	store          Store
-	sessions       SessionTeardowner
-	clock          func() time.Time
-	telemetry      ports.EventSink
-	milestones     ports.InstallMilestones
-	defaultHarness domain.AgentHarness
-	preferredAgent func(context.Context) domain.AgentHarness
-	logger         *slog.Logger
-	githubRepos    ports.GitHubRepositoryResolver
-	dataDir        string
-	projectFiles   FilesWriter
-	supportsChat   func(domain.AgentHarness) bool
-	mode           func(context.Context) (domain.OrchestratorMode, error)
+	store           Store
+	sessions        SessionTeardowner
+	clock           func() time.Time
+	telemetry       ports.EventSink
+	milestones      ports.InstallMilestones
+	defaultHarness  domain.AgentHarness
+	preferredAgent  func(context.Context) domain.AgentHarness
+	logger          *slog.Logger
+	githubRepos     ports.GitHubRepositoryResolver
+	dataDir         string
+	projectFiles    FilesWriter
+	supportsChat    func(domain.AgentHarness) bool
+	dockerInstalled func() error
+	dockerTurnedOn  func()
+	mode            func(context.Context) (domain.OrchestratorMode, error)
 	// addMu serialises the whole body of Add. Workspace registration performs
 	// filesystem mutations (git init, .gitignore writes, commits) that are not
 	// covered by the store's own writeMu, so path/id conflict checks plus the
@@ -508,10 +510,10 @@ func (m *Service) Add(ctx context.Context, in AddInput) (Project, error) {
 	}()
 	probes.Wait()
 	if !isRepo {
-		return Project{}, apierr.Invalid("NOT_A_GIT_REPO", "Orchestrator needs a Git repository with an initial commit before it can create agent workspaces.", nil)
+		return Project{}, apierr.Invalid("NOT_A_GIT_REPO", "PullCrew needs a Git repository with an initial commit before it can create agent workspaces.", nil)
 	}
 	if !hasCommit {
-		return Project{}, apierr.Invalid("PROJECT_UNBORN", "Orchestrator needs a Git repository with an initial commit before it can create agent workspaces.", map[string]any{
+		return Project{}, apierr.Invalid("PROJECT_UNBORN", "PullCrew needs a Git repository with an initial commit before it can create agent workspaces.", map[string]any{
 			"path":         path,
 			"suggestedFix": "Run `git commit --allow-empty -m \"initial commit\"` in this folder, then try again.",
 		})
@@ -601,7 +603,7 @@ func (m *Service) InitializeRepository(ctx context.Context, in InitializeReposit
 				rollback()
 			}
 		}()
-		if _, err := gitOutput(ctx, path, "init", "-b", domain.DefaultBranchName); err != nil {
+		if err := gitdefault.InitRepository(ctx, gitOutput, path, domain.DefaultBranchName); err != nil {
 			return InitializeRepositoryResult{}, apierr.Invalid("GIT_INIT_FAILED", "Could not initialize a Git repository in this folder.", map[string]any{"error": err.Error()})
 		}
 	}
@@ -617,7 +619,7 @@ func (m *Service) InitializeRepository(ctx context.Context, in InitializeReposit
 	if _, err := gitOutput(ctx, path, "add", "-A"); err != nil {
 		return InitializeRepositoryResult{}, apierr.Invalid("GIT_ADD_FAILED", "Could not stage files for the initial commit.", map[string]any{"error": err.Error()})
 	}
-	if _, err := gitOutput(ctx, path, "-c", "user.name=Agent Orchestrator", "-c", "user.email=ao@example.com", "commit", "--allow-empty", "-m", "initial commit"); err != nil {
+	if _, err := gitOutput(ctx, path, "-c", "user.name=PullCrew", "-c", "user.email=ao@example.com", "commit", "--allow-empty", "-m", "initial commit"); err != nil {
 		return InitializeRepositoryResult{}, apierr.Invalid("INITIAL_COMMIT_FAILED", "Could not create the initial commit.", map[string]any{"error": err.Error()})
 	}
 	return InitializeRepositoryResult{Path: path}, nil
@@ -627,7 +629,7 @@ func classifyRepositorySetupTarget(ctx context.Context, path string) (repository
 	if isBareGitRepository(ctx, path) {
 		return repositorySetupPlainFolder, apierr.Invalid("PROJECT_BARE_REPOSITORY", "Selected folder must be a non-bare Git repository or a plain folder.", map[string]any{
 			"path":         path,
-			"suggestedFix": "Use a normal checkout, or select a plain folder for Orchestrator to initialize.",
+			"suggestedFix": "Use a normal checkout, or select a plain folder for PullCrew to initialize.",
 		})
 	}
 
@@ -639,7 +641,7 @@ func classifyRepositorySetupTarget(ctx context.Context, path string) (repository
 	}
 
 	if hasGitMetadata(path) {
-		return repositorySetupPlainFolder, apierr.Invalid("UNSUPPORTED_GIT_REPO", "Selected folder contains Git metadata that Orchestrator could not inspect.", map[string]any{
+		return repositorySetupPlainFolder, apierr.Invalid("UNSUPPORTED_GIT_REPO", "Selected folder contains Git metadata that PullCrew could not inspect.", map[string]any{
 			"path":         path,
 			"suggestedFix": "Repair the Git repository or select a plain folder.",
 		})
@@ -671,7 +673,7 @@ func validateRepositorySetupPathSafety(path string) error {
 
 	aoState := comparablePath(filepath.Join(home, ".ao"))
 	if samePath(clean, aoState) || isDescendantPath(clean, aoState) {
-		return unsafeRepositorySetupPathError(path, "Orchestrator state directory")
+		return unsafeRepositorySetupPathError(path, "PullCrew state directory")
 	}
 	return nil
 }
@@ -982,6 +984,12 @@ func (m *Service) UpdateSettings(ctx context.Context, id domain.ProjectID, in Up
 	return m.projectFromRow(ctx, row), nil
 }
 
+// SetDockerCheck keeps Docker mode off on a computer without Docker.
+func (m *Service) SetDockerCheck(installed func() error) { m.dockerInstalled = installed }
+
+// SetDockerTurnedOn is called after Docker mode was turned on for a project.
+func (m *Service) SetDockerTurnedOn(turnedOn func()) { m.dockerTurnedOn = turnedOn }
+
 // SetConfig replaces the project's stored config. The typed config is validated
 // here so a bad value is rejected when set rather than surfacing at spawn.
 func (m *Service) SetConfig(ctx context.Context, id domain.ProjectID, in SetConfigInput) (Project, error) {
@@ -1015,6 +1023,11 @@ func (m *Service) SetConfig(ctx context.Context, id domain.ProjectID, in SetConf
 	if err := m.refuseAgentAccessChange(ctx, row.ID, in.Config); err != nil {
 		return Project{}, err
 	}
+	if in.Config.DockerMode && !row.Config.DockerMode && m.dockerInstalled != nil {
+		if err := m.dockerInstalled(); err != nil {
+			return Project{}, apierr.Conflict("DOCKER_NOT_INSTALLED", err.Error(), map[string]any{"installUrl": ports.DockerInstallURL})
+		}
+	}
 	updated, err := m.store.ReplaceProjectConfigAt(ctx, row.ID, in.BaseRevision, in.Config)
 	if errors.Is(err, domain.ErrProjectConfigChanged) {
 		return Project{}, apierr.Conflict("PROJECT_CONFIG_CHANGED", "The config changed since it was read; read it again and retry", nil)
@@ -1024,6 +1037,9 @@ func (m *Service) SetConfig(ctx context.Context, id domain.ProjectID, in SetConf
 	}
 	if !updated {
 		return Project{}, apierr.NotFound("PROJECT_NOT_FOUND", "Unknown project")
+	}
+	if in.Config.DockerMode && !row.Config.DockerMode && m.dockerTurnedOn != nil {
+		m.dockerTurnedOn()
 	}
 	fresh, ok, err := m.store.GetProject(ctx, row.ID)
 	if err != nil || !ok {
@@ -1297,7 +1313,7 @@ func createdByRequest(ctx context.Context, path, id string) bool {
 // folder; adding an existing folder is POST /projects.
 func createProjectFolder(path string) error {
 	failed := func(err error) error {
-		return apierr.Invalid("PROJECT_FOLDER_CREATE_FAILED", "Orchestrator could not create the project folder.", map[string]any{"path": path, "error": err.Error()})
+		return apierr.Invalid("PROJECT_FOLDER_CREATE_FAILED", "PullCrew could not create the project folder.", map[string]any{"path": path, "error": err.Error()})
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return failed(err)

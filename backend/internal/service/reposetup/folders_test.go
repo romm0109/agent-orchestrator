@@ -160,7 +160,7 @@ func TestInitFolderEmptyMakesMainWithEmptyCommit(t *testing.T) {
 	if files := runGit(t, dir, "ls-tree", "-r", "--name-only", "HEAD"); files != "" {
 		t.Fatalf("empty folder committed %q", files)
 	}
-	if author := runGit(t, dir, "log", "-1", "--format=%an"); author != "Agent Orchestrator" {
+	if author := runGit(t, dir, "log", "-1", "--format=%an"); author != "PullCrew" {
 		t.Fatalf("author = %q", author)
 	}
 	// Its branch is main.

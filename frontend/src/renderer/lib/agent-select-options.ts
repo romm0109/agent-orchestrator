@@ -183,10 +183,15 @@ function agentStatus(agent: AgentInfo): Pick<RankedAgentOption, "status" | "stat
 	return { status: "", statusTone: "success" };
 }
 
+/** OpenCode 2 lists only sign-ins, so a model server from its config file reads as unknown. */
+function runsWithoutSignIn(agent: AgentInfo): boolean {
+	return agent.id === "opencode-v2" && agent.authentication.state === "unknown";
+}
+
 /** Cached known-good agents remain usable while the daemon refreshes them. */
 export function isReadyAgent(agent: AgentInfo): boolean {
 	return canStartSessions(agent.id) && agent.installation.state === "installed" &&
-		(agent.authentication.state === "authorized" || agent.authentication.state === "not_applicable");
+		(agent.authentication.state === "authorized" || agent.authentication.state === "not_applicable" || runsWithoutSignIn(agent));
 }
 
 /** Compiled into Orchestrator, so the user never installed it. */

@@ -196,7 +196,7 @@ func (s *FollowUps) prFollowUp(ctx context.Context, f *domain.OrchestratorFollow
 	}
 	baseline := s.prWatching.Load()
 	if baseline == nil || *baseline == nil {
-		return apierr.Conflict("PR_WATCH_UNAVAILABLE", "PRs can't be watched now: Orchestrator is not connected to GitHub on this computer, or PR watching is off. Use a timer instead", nil)
+		return apierr.Conflict("PR_WATCH_UNAVAILABLE", "PRs can't be watched now: PullCrew is not connected to GitHub on this computer, or PR watching is off. Use a timer instead", nil)
 	}
 	// What the PR looks like now is what the watch compares with, so a change made before the first look still counts.
 	if event == domain.PRWatchNewCommits || event == domain.PRWatchAddressed || event == domain.PRWatchReviewRequested {

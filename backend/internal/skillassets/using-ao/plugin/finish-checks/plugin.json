@@ -1,0 +1,13 @@
+{
+  "id": "PLUGIN_ID",
+  "name": "PLUGIN_NAME",
+  "description": "When a worker finishes, runs the tests, has the Security reviewer check its pull request, then asks if you are happy with it.",
+  "version": "1.0.0",
+  "api": 1,
+  "main": "index.ts",
+  "uses": {
+    "events": ["worker.finished"],
+    "actions": ["run", "review", "ask", "sendBack", "message"],
+    "ui": ["worker.header"]
+  }
+}

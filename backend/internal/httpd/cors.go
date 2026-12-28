@@ -206,7 +206,7 @@ func browserRequestAllowed(r *http.Request, allowed map[string]struct{}) bool {
 		return true
 	}
 	if origin == "" {
-		return r.Header.Get("Sec-Fetch-Site") == "" || isPreviewHost(r.Host) || isPreviewFileRequest(r) || isRenderDocumentRequest(r) || isMediaFileRequest(r) || isConnectorSignInReturn(r) || authenticatedLANBearer(r)
+		return r.Header.Get("Sec-Fetch-Site") == "" || isPreviewHost(r.Host) || isPreviewFileRequest(r) || isRenderDocumentRequest(r) || isPluginPageRequest(r) || isMediaFileRequest(r) || isConnectorSignInReturn(r) || authenticatedLANBearer(r)
 	}
 	if _, ok := allowed[origin]; ok {
 		return true
@@ -266,6 +266,16 @@ func isRenderDocumentRequest(r *http.Request) bool {
 	rest, ok := strings.CutPrefix(r.URL.Path, "/api/v1/sessions/")
 	parts := strings.Split(rest, "/")
 	return ok && len(parts) == 3 && parts[0] != "" && parts[1] == "renders" && parts[2] != "" && parts[2] != "check"
+}
+
+// A plugin's web page is served with the same opaque-origin CSP sandbox.
+func isPluginPageRequest(r *http.Request) bool {
+	if (r.Method != http.MethodGet && r.Method != http.MethodHead) || !isLoopbackRequestHost(r.Host) {
+		return false
+	}
+	rest, ok := strings.CutPrefix(r.URL.Path, "/api/v1/plugins/")
+	parts := strings.Split(rest, "/")
+	return ok && len(parts) == 4 && parts[0] != "" && parts[1] == "ui" && parts[2] == "pages" && parts[3] != ""
 }
 
 // Media files are served with a strict sandbox CSP and nosniff. Allow direct

@@ -240,7 +240,7 @@ func TestBuildMovedNoteHidesTheHomeFolder(t *testing.T) {
 	for _, want := range []string{
 		"/ao-moved/home/.config/app.toml", "and /ao-moved/home", "/Users/anna/notes.md", "/tmp/Users/ann/y",
 		`as commit 3f2a91c0d4e5f60718293a4b5c6d7e8f90a1b2c3, "WIP: uncommitted changes from a local session", on branch feat/move`,
-		"not committed on the user's computer", "Orchestrator made that commit, not you or the user.",
+		"not committed on the user's computer", "PullCrew made that commit, not you or the user.",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("note is missing %q:\n%s", want, got)

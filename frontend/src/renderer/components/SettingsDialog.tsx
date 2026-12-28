@@ -1,7 +1,7 @@
 import { useTelemetrySurface } from "../lib/ui-usage-telemetry";
 import { settingsSurface, type UiSurface } from "../lib/ui-surfaces";
 import type { AppIcon } from "./icons";
-import { Bot, Box, FolderGit2, GitPullRequest, KeyRound, Loader2, Lock, MonitorCog, ScrollText, Share2, TriangleAlert, Wrench } from "@/components/app-icons";
+import { Bot, Box, FileSearch, FolderGit2, GitPullRequest, KeyRound, Loader2, Lock, MonitorCog, ScrollText, Share2, TriangleAlert, Wrench } from "@/components/app-icons";
 import { createPortal, flushSync } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { aoBridge } from "../lib/bridge";
@@ -20,6 +20,7 @@ import { useRestoreFocusOnClose } from "../hooks/useRestoreFocusOnClose";
 import { useSectionHistory } from "../hooks/useSectionHistory";
 import { SwipeNavigation, type SwipeNavigationActions } from "./SwipeNavigation";
 import { GlobalSettingsForm } from "./GlobalSettingsForm";
+import { ProjectReviewersSettings } from "./ProjectReviewersSettings";
 import { ProjectSettingsForm, type ProjectSettingsSaveState, type ProjectSettingsSection as ProjectFormSection } from "./ProjectSettingsForm";
 import { CloudProjectScriptsSettings, ProjectScriptsSettings } from "./ProjectScriptsSettings";
 import { ProjectInstructionsSettings } from "./ProjectInstructionsSettings";
@@ -54,6 +55,9 @@ import { noteSettingsNavigation } from "../lib/app-links";
 import { findSettingsTarget, highlightSettingsTarget, SETTINGS_FOCUS_HIGHLIGHT_MS } from "../lib/settings-focus";
 import { useEdgeFade } from "../hooks/useEdgeFade";
 import { SettingsBrowserLinkContext, SettingsBrowserOverlay } from "./settings/SettingsBrowserOverlay";
+import { PluginPlace } from "./plugins/PluginPlace";
+import { ProjectDockerSettings } from "./ProjectDockerSettings";
+import { dockerModeOffered } from "../hooks/useDocker";
 
 function initialProjectSaveState(): ProjectSettingsSaveState {
 	return { phase: "idle" };
@@ -229,6 +233,8 @@ function useSettingsLayer(
 	}
 	// Orchestrator V2 moves pull request settings off General onto their own page.
 	if (asOrchestrator) projectSections.push({ id: "pullRequests", label: t("settings.project.pullRequests"), icon: GitPullRequest });
+	if (!remoteHostId && !isCloudProjectSettings) projectSections.push({ id: "reviewers", label: t("settings.reviewers"), icon: FileSearch });
+	if (!remoteHostId && !isCloudProjectSettings && dockerModeOffered()) projectSections.push({ id: "docker", label: t("docker.mode"), icon: Box });
 	if (!remoteHostId) projectSections.push({ id: "scripts", label: t("settings.project.scripts"), icon: Wrench });
 	if (!remoteHostId) projectSections.push({ id: "environment", label: t("settings.project.environment"), icon: KeyRound });
 	if (projectSecrets) projectSections.push({ id: "secrets", label: t("settings.secrets.title"), icon: Lock });
@@ -418,7 +424,7 @@ function useSettingsLayer(
 			else if (!isProjectSettings && globalHistory.next !== undefined) { noteSettingsNavigation(); globalHistory.forward(); setFocusAgentId(undefined); }
 		},
 	};
-	const showSaveStatus = isProjectSettings && activeProjectSection !== "sharing" && activeProjectSection !== "sandbox" &&
+	const showSaveStatus = isProjectSettings && activeProjectSection !== "sharing" && activeProjectSection !== "docker" && activeProjectSection !== "sandbox" &&
 		(projectSaveState.phase === "failed" ||
 			(projectSaveState.phase === "pending" && !projectSaveState.unsaveable) ||
 			projectSaveState.phase === "saving" ||
@@ -473,6 +479,12 @@ function useSettingsLayer(
 				return isCloudProjectSettings && cloudOrgId !== undefined
 					? <CloudProjectInstructionsSettings projectId={displaySettings.projectId} cloudOrgId={cloudOrgId} onSaveState={setProjectSaveState} />
 					: <ProjectInstructionsSettings projectId={displaySettings.projectId} onSaveState={setProjectSaveState} asOrchestrator={asOrchestrator} />;
+			}
+			if (displaySettings?.scope === "project" && !remoteHostId && !isCloudProjectSettings && activeProjectSection === "reviewers") {
+				return <ProjectReviewersSettings projectId={displaySettings.projectId} onSaveState={setProjectSaveState} />;
+			}
+			if (displaySettings?.scope === "project" && !remoteHostId && !isCloudProjectSettings && activeProjectSection === "docker") {
+				return <ProjectDockerSettings projectId={displaySettings.projectId} />;
 			}
 			if (displaySettings?.scope === "project" && !remoteHostId && activeProjectSection === "scripts") {
 				return isCloudProjectSettings && cloudOrgId !== undefined
@@ -733,11 +745,13 @@ export function SettingsPane() {
 					ref={entry === layer ? scrollerRef : undefined}
 				>
 					<div
-						className="settings-dialog-body mx-auto flex w-full max-w-6xl flex-col gap-4 px-6 pb-12 pt-6"
+						className="settings-dialog-body page-enter mx-auto flex w-full max-w-6xl flex-col gap-4 px-6 pb-12 pt-6"
 						data-settings-section={entry.activeSection}
 						data-telemetry-surface={entry.telemetrySurface}
 					>
+						<PluginPlace context={entry.remoteHostId ? null : { page: entry.activeSection }} name="settings.page" position="inside-start" />
 						{entry.body()}
+						<PluginPlace context={entry.remoteHostId ? null : { page: entry.activeSection }} name="settings.page" position="inside-end" />
 					</div>
 				</div>
 			))}

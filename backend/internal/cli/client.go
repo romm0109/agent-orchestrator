@@ -55,13 +55,13 @@ type apiResponseError struct {
 	ErrorBody  apiError
 }
 
-var errDaemonUnavailable = errors.New("the Orchestrator daemon is unavailable")
+var errDaemonUnavailable = errors.New("the PullCrew daemon is unavailable")
 
 const startDaemonHint = "start it with `ao start`"
 
 // errDaemonNotRunning distinguishes a missing/stale run file from transport
 // failures so hooks can keep expected restart noise out of the agent's stderr.
-var errDaemonNotRunning = errors.New("the Orchestrator daemon is not running")
+var errDaemonNotRunning = errors.New("the PullCrew daemon is not running")
 
 // daemonUnavailableError keeps the established user-facing diagnostics while
 // giving the few idempotent CLI operations that can safely retry a typed signal.
@@ -152,10 +152,10 @@ func (c *commandContext) postStream(ctx context.Context, path string, body io.Re
 		return err
 	}
 	if info == nil {
-		return daemonUnavailableError{message: "Orchestrator daemon is not running", cause: errDaemonNotRunning, hint: startDaemonHint}
+		return daemonUnavailableError{message: "PullCrew daemon is not running", cause: errDaemonNotRunning, hint: startDaemonHint}
 	}
 	if !c.daemonAlive(ctx, info) {
-		return daemonUnavailableError{message: fmt.Sprintf("Orchestrator daemon is not running (stale run-file at %s)", cfg.RunFilePath), cause: errDaemonNotRunning, hint: startDaemonHint}
+		return daemonUnavailableError{message: fmt.Sprintf("PullCrew daemon is not running (stale run-file at %s)", cfg.RunFilePath), cause: errDaemonNotRunning, hint: startDaemonHint}
 	}
 	fullPath := "/api/v1/" + strings.TrimPrefix(path, "/")
 	url := fmt.Sprintf("http://%s:%d%s", config.LoopbackHost, info.Port, fullPath)
@@ -290,7 +290,7 @@ func (c *commandContext) accessVerdict(ctx context.Context, method, path string,
 	err := c.doJSONPathWithHeaders(ctx, http.MethodPost, accessCheckPath, accessCheckRequest{Method: method, Path: path, Body: body}, &verdict, headers)
 	var responseErr apiResponseError
 	if errors.As(err, &responseErr) && responseErr.StatusCode == http.StatusNotFound && responseErr.ErrorBody.Code != "CHECK_ROUTE_NOT_FOUND" {
-		responseErr.ErrorBody.Message = "--dry-run needs a newer Orchestrator on the machine it checks; update it and run this again. Nothing was changed"
+		responseErr.ErrorBody.Message = "--dry-run needs a newer PullCrew on the machine it checks; update it and run this again. Nothing was changed"
 		err = responseErr
 	}
 	return verdict, err
@@ -440,10 +440,10 @@ func (c *commandContext) sendToDaemon(ctx context.Context, method, path string, 
 		return nil, err
 	}
 	if info == nil {
-		return nil, daemonUnavailableError{message: "Orchestrator daemon is not running", cause: errDaemonNotRunning, hint: startDaemonHint}
+		return nil, daemonUnavailableError{message: "PullCrew daemon is not running", cause: errDaemonNotRunning, hint: startDaemonHint}
 	}
 	if !c.daemonAlive(ctx, info) {
-		return nil, daemonUnavailableError{message: fmt.Sprintf("Orchestrator daemon is not running (stale run-file at %s)", cfg.RunFilePath), cause: errDaemonNotRunning, hint: startDaemonHint}
+		return nil, daemonUnavailableError{message: fmt.Sprintf("PullCrew daemon is not running (stale run-file at %s)", cfg.RunFilePath), cause: errDaemonNotRunning, hint: startDaemonHint}
 	}
 	url := fmt.Sprintf("http://%s:%d%s", config.LoopbackHost, info.Port, path)
 	req, err := newJSONRequest(ctx, method, url, payload, headers) // #nosec G704 -- daemon host is fixed loopback; path is an internal API route.
@@ -531,7 +531,7 @@ func (c *commandContext) checkHostIdentity(ctx context.Context, client *http.Cli
 	case unreachable != nil:
 		return daemonUnavailableError{message: fmt.Sprintf("reach %s: %v", host.Label, unreachable.Err), cause: errors.Join(errNotDelivered, unreachable.Err)}
 	case errors.Is(err, hostcall.ErrIncompatible):
-		return fmt.Errorf("%s runs an Orchestrator version this ao cannot talk to; update both to the same release", host.Label)
+		return fmt.Errorf("%s runs a PullCrew version this ao cannot talk to; update both to the same release", host.Label)
 	}
 	return fmt.Errorf("%s's address now reaches another machine; %w", host.Label, errNotDelivered)
 }

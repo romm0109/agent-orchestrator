@@ -6781,6 +6781,266 @@ paths:
       summary: Stream 16 kHz mono float32 audio to local dictation over WebSocket
       tags:
       - dictation
+  /api/v1/docker/agents:
+    get:
+      operationId: listDockerAgents
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerAgentsResponse'
+          description: OK
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Report which agents of this computer work in Docker mode
+      tags:
+      - docker
+  /api/v1/docker/agents/{agent}/sign-in:
+    post:
+      operationId: signInDockerAgent
+      parameters:
+      - description: Agent, such as claude-code
+        in: path
+        name: agent
+        required: true
+        schema:
+          description: Agent, such as claude-code
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerSignInResponse'
+          description: OK
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Return the terminal command that signs an agent in for Docker mode
+        only
+      tags:
+      - docker
+  /api/v1/docker/agents/{agent}/sign-in/terminal:
+    post:
+      operationId: openDockerSignInTerminal
+      parameters:
+      - description: Agent, such as claude-code
+        in: path
+        name: agent
+        required: true
+        schema:
+          description: Agent, such as claude-code
+          type: string
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShellTerminalEnvelope'
+          description: Created
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Open a terminal that signs an agent in for Docker mode only, then tests
+        it again
+      tags:
+      - docker
+  /api/v1/docker/agents/sync:
+    post:
+      operationId: syncDockerAgents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncDockerAgentsRequest'
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerAgentsResponse'
+          description: Accepted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Install, copy and test the agents of this computer for Docker mode,
+        in the background
+      tags:
+      - docker
+  /api/v1/docker/clean:
+    post:
+      operationId: cleanDocker
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ControllersCleanDockerRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ControllersCleanDockerResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Remove containers, data, images and copies that no worker uses
+      tags:
+      - system
+  /api/v1/docker/status:
+    get:
+      operationId: getDockerStatus
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortsDockerStatus'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Show whether Docker runs, the containers of workers, the free disk
+        space and what a clean-up can remove
+      tags:
+      - system
   /api/v1/endpoints:
     get:
       operationId: getEndpoints
@@ -8049,12 +8309,12 @@ paths:
     get:
       operationId: getOrchestrator
       parameters:
-      - description: Orchestrator session identifier, e.g. project-orchestrator.
+      - description: PullCrew session identifier, e.g. project-orchestrator.
         in: path
         name: id
         required: true
         schema:
-          description: Orchestrator session identifier, e.g. project-orchestrator.
+          description: PullCrew session identifier, e.g. project-orchestrator.
           type: string
       responses:
         "200":
@@ -8133,6 +8393,1017 @@ paths:
       summary: Start a worker task and refine its title in the background
       tags:
       - sessions
+  /api/v1/plugins:
+    get:
+      operationId: listPlugins
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: List the plugins in the plugins folder
+      tags:
+      - plugins
+    post:
+      operationId: addPlugin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginPathRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plugin'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Copy a plugin into the plugins folder, turned off
+      tags:
+      - plugins
+  /api/v1/plugins/{pluginId}:
+    delete:
+      operationId: removePlugin
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Delete a plugin with its data and log
+      tags:
+      - plugins
+    get:
+      operationId: getPlugin
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plugin'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Read one plugin
+      tags:
+      - plugins
+  /api/v1/plugins/{pluginId}/logs:
+    get:
+      operationId: getPluginLogs
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      - description: How many lines to return; 200 by default.
+        in: query
+        name: lines
+        schema:
+          description: How many lines to return; 200 by default.
+          maximum: 20000
+          minimum: 1
+          type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginLogsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Read the end of a plugin's log
+      tags:
+      - plugins
+  /api/v1/plugins/{pluginId}/off:
+    post:
+      operationId: turnOffPlugin
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plugin'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Stop a plugin and keep its data
+      tags:
+      - plugins
+  /api/v1/plugins/{pluginId}/on:
+    post:
+      operationId: turnOnPlugin
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginTurnOnRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plugin'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Approve a plugin's code and run it; an agent's call asks the user instead
+      tags:
+      - plugins
+  /api/v1/plugins/{pluginId}/reload:
+    post:
+      operationId: reloadPlugin
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plugin'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Restart a plugin from its approved code
+      tags:
+      - plugins
+  /api/v1/plugins/{pluginId}/ui/act:
+    post:
+      operationId: actOnPluginUI
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginUIActRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginUIActResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Pass a click or input in a part to its plugin
+      tags:
+      - plugins
+  /api/v1/plugins/{pluginId}/ui/pages/{pageId}:
+    get:
+      operationId: getPluginUIPage
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      - description: A web page inside a plugin's part.
+        in: path
+        name: pageId
+        required: true
+        schema:
+          description: A web page inside a plugin's part.
+          type: string
+      responses:
+        "200":
+          content:
+            text/html:
+              schema:
+                type: string
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Read a web page inside a plugin's part, sandboxed
+      tags:
+      - plugins
+  /api/v1/plugins/{pluginId}/ui/render:
+    post:
+      operationId: renderPluginUI
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginUIRenderRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginUIRenderResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Draw copies of a plugin's parts
+      tags:
+      - plugins
+  /api/v1/plugins/check:
+    post:
+      operationId: checkPlugin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginPathRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginCheckResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Find mistakes in a plugin without running it
+      tags:
+      - plugins
+  /api/v1/plugins/off:
+    post:
+      operationId: turnOffPlugins
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Turn off every plugin
+      tags:
+      - plugins
+  /api/v1/plugins/runtime:
+    get:
+      operationId: getPluginRuntime
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginRuntimeResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Find what `ao plugin test` needs to run a plugin
+      tags:
+      - plugins
+  /api/v1/plugins/ui:
+    get:
+      operationId: listPluginUI
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginUIsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: List what running plugins add to the desktop app
+      tags:
+      - plugins
+  /api/v1/plugins/workflows:
+    get:
+      operationId: listPluginWorkflows
+      parameters:
+      - description: The worker's session id.
+        in: query
+        name: sessionId
+        required: true
+        schema:
+          description: The worker's session id.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PluginWorkflowsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: List what plugins did for a worker, newest first
+      tags:
+      - plugins
+  /api/v1/plugins/workflows/{workflowId}/answer:
+    post:
+      operationId: answerPluginWorkflow
+      parameters:
+      - description: Plugin workflow id.
+        in: path
+        name: workflowId
+        required: true
+        schema:
+          description: Plugin workflow id.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PluginAnswerRequest'
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Answer a question a plugin workflow waits on
+      tags:
+      - plugins
+  /api/v1/plugins/workflows/{workflowId}/retry:
+    post:
+      operationId: retryPluginWorkflow
+      parameters:
+      - description: Plugin workflow id.
+        in: path
+        name: workflowId
+        required: true
+        schema:
+          description: Plugin workflow id.
+          type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Run a failed plugin workflow again from its last finished step
+      tags:
+      - plugins
   /api/v1/pr-preview:
     get:
       operationId: getPRPreview
@@ -8390,6 +9661,380 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Internal Server Error
       summary: Replace a project's per-project config
+      tags:
+      - projects
+  /api/v1/projects/{id}/docker-setup:
+    get:
+      operationId: getDockerSetup
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerSetupResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Get a project's approved and proposed Docker setup and its last try-out
+      tags:
+      - projects
+  /api/v1/projects/{id}/docker-setup/approve:
+    post:
+      operationId: approveDockerSetup
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DockerSetupAnswerRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerSetupResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Let the project's workers run the proposed setup; refused for agents
+      tags:
+      - projects
+  /api/v1/projects/{id}/docker-setup/decline:
+    post:
+      operationId: declineDockerSetup
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DockerSetupAnswerRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerSetupResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Drop the proposed setup; refused for agents
+      tags:
+      - projects
+  /api/v1/projects/{id}/docker-setup/propose:
+    post:
+      operationId: proposeDockerSetup
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DockerSetupRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerSetupResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Save a setup that waits for the user's approval
+      tags:
+      - projects
+  /api/v1/projects/{id}/docker-setup/try:
+    post:
+      operationId: tryDockerSetup
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DockerSetupRequest'
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerTry'
+          description: Accepted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Start a try-out of a setup in a throwaway container; read the setup
+        for its result
+      tags:
+      - projects
+  /api/v1/projects/{id}/docker-setup/write:
+    post:
+      operationId: writeDockerSetup
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WriteDockerSetupRequest'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Start a Docker mode worker that writes the project's setup, or changes
+        the approved one
       tags:
       - projects
   /api/v1/projects/{id}/follow-ups:
@@ -8990,6 +10635,122 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Internal Server Error
       summary: Replace one repo's own setup
+      tags:
+      - projects
+  /api/v1/projects/{id}/reviewers:
+    get:
+      operationId: listProjectReviewers
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListProjectReviewersResponse'
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List a project's built-in reviewer and the custom reviewers it owns
+        or can turn on
+      tags:
+      - projects
+  /api/v1/projects/{id}/reviewers/{reviewerId}:
+    put:
+      operationId: setProjectReviewer
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      - description: Custom reviewer id.
+        in: path
+        name: reviewerId
+        required: true
+        schema:
+          description: Custom reviewer id.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetProjectReviewerRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectReviewer'
+          description: OK
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProposalEnvelope'
+          description: Accepted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Turn a custom reviewer on or off in a project and set when it runs
       tags:
       - projects
   /api/v1/projects/{id}/routines:
@@ -10565,6 +12326,404 @@ paths:
       summary: Persist a worker report for later orchestrator delivery
       tags:
       - reports
+  /api/v1/reviewers:
+    get:
+      operationId: listReviewers
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListReviewersResponse'
+          description: OK
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List every custom reviewer
+      tags:
+      - reviews
+    post:
+      operationId: createReviewer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReviewerRequest'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProfile'
+          description: Created
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProposalEnvelope'
+          description: Accepted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Create a global or project custom reviewer
+      tags:
+      - reviews
+  /api/v1/reviewers/{reviewerId}:
+    delete:
+      operationId: deleteReviewer
+      parameters:
+      - description: Custom reviewer id.
+        in: path
+        name: reviewerId
+        required: true
+        schema:
+          description: Custom reviewer id.
+          type: string
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProposalEnvelope'
+          description: Accepted
+        "204":
+          description: No Content
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Delete a custom reviewer and keep its past reviews
+      tags:
+      - reviews
+    put:
+      operationId: updateReviewer
+      parameters:
+      - description: Custom reviewer id.
+        in: path
+        name: reviewerId
+        required: true
+        schema:
+          description: Custom reviewer id.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewerSettings'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProfile'
+          description: OK
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProposalEnvelope'
+          description: Accepted
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Replace a custom reviewer's settings; a running review keeps the old
+        ones
+      tags:
+      - reviews
+  /api/v1/reviewers/capabilities:
+    get:
+      operationId: listReviewerCapabilities
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListReviewerCapabilitiesResponse'
+          description: OK
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List which optional permissions each reviewer agent can enforce
+      tags:
+      - reviews
+  /api/v1/reviewers/proposals:
+    get:
+      operationId: listReviewerProposals
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListReviewerProposalsResponse'
+          description: OK
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List the reviewer changes agents asked for that wait for the user
+      tags:
+      - reviews
+  /api/v1/reviewers/proposals/{proposalId}:
+    get:
+      operationId: getReviewerProposal
+      parameters:
+      - in: path
+        name: proposalId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProposalEnvelope'
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Get a proposed reviewer change and its state
+      tags:
+      - reviews
+  /api/v1/reviewers/proposals/{proposalId}/approve:
+    post:
+      operationId: approveReviewerProposal
+      parameters:
+      - in: path
+        name: proposalId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProposalEnvelope'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Make a proposed reviewer change; refused for agents
+      tags:
+      - reviews
+  /api/v1/reviewers/proposals/{proposalId}/decline:
+    post:
+      operationId: declineReviewerProposal
+      parameters:
+      - in: path
+        name: proposalId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewerProposalEnvelope'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Decline a proposed reviewer change; refused for agents
+      tags:
+      - reviews
   /api/v1/reviews/{reviewId}/conversation:
     get:
       operationId: getReviewerConversation
@@ -10965,13 +13124,13 @@ paths:
     post:
       operationId: setReviewActivity
       parameters:
-      - description: Reviewer session identifier, currently the per-harness review
+      - description: Reviewer session identifier, currently the per-reviewer review
           row id.
         in: path
         name: reviewSessionID
         required: true
         schema:
-          description: Reviewer session identifier, currently the per-harness review
+          description: Reviewer session identifier, currently the per-reviewer review
             row id.
           type: string
       requestBody:
@@ -16934,6 +19093,127 @@ paths:
       summary: Capture the session's device screen as a PNG
       tags:
       - devices
+  /api/v1/sessions/{sessionId}/docker-services:
+    post:
+      operationId: startDockerServices
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartDockerServicesRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DockerServicesResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Start the services of a Docker mode worker and load its sample data
+      tags:
+      - sessions
+  /api/v1/sessions/{sessionId}/docker-worktree:
+    post:
+      operationId: startDockerWorkerInWorktree
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Start a Docker mode worker that waits for its container in a worktree
+        instead; refused for agents
+      tags:
+      - sessions
   /api/v1/sessions/{sessionId}/exit-agent:
     post:
       operationId: exitAgent
@@ -20538,6 +22818,102 @@ paths:
       summary: Archive a worker's reviewer and hide its surface while retaining history
       tags:
       - reviews
+  /api/v1/sessions/{sessionId}/reviews/post:
+    post:
+      operationId: postReview
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostReviewInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostReviewResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Unprocessable Entity
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Post the review of a reviewer in a container, which has no GitHub login
+      tags:
+      - reviews
+  /api/v1/sessions/{sessionId}/reviews/release:
+    post:
+      operationId: releaseReviewFeedback
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListReviewsResponse'
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Unprocessable Entity
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: End a worker's open review rounds now and send it the feedback so far
+      tags:
+      - reviews
   /api/v1/sessions/{sessionId}/reviews/rerequest:
     post:
       operationId: requestRereview
@@ -20626,6 +23002,108 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
       summary: Restore a worker's reviewer terminal session
+      tags:
+      - reviews
+  /api/v1/sessions/{sessionId}/reviews/retry:
+    post:
+      operationId: retryReviewers
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetryReviewRequest'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListReviewsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Unprocessable Entity
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Run reviewers that failed, were skipped or were cancelled again, in
+        a new round
+      tags:
+      - reviews
+  /api/v1/sessions/{sessionId}/reviews/skip:
+    post:
+      operationId: skipReviewer
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SkipReviewRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListReviewsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Unprocessable Entity
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Continue a worker's open review rounds without one reviewer
       tags:
       - reviews
   /api/v1/sessions/{sessionId}/reviews/submit:
@@ -26156,6 +28634,20 @@ components:
       - proposal
       - connector
       type: object
+    ApprovedDockerSetup:
+      properties:
+        approvedAt:
+          format: date-time
+          type: string
+        digest:
+          type: string
+        setup:
+          $ref: '#/components/schemas/DockerSetup'
+      required:
+      - setup
+      - digest
+      - approvedAt
+      type: object
     ArtifactFileResponse:
       properties:
         fileFingerprint:
@@ -27164,6 +29656,23 @@ components:
       - connected
       - transport
       - target
+      type: object
+    BuiltInReviewer:
+      properties:
+        effort:
+          type: string
+        harness:
+          type: string
+        mode:
+          enum:
+          - on_demand
+          - automatic
+          type: string
+        model:
+          type: string
+      required:
+      - harness
+      - mode
       type: object
     CancelReviewResponse:
       properties:
@@ -28652,6 +31161,29 @@ components:
       required:
       - availableCount
       type: object
+    CombinedReview:
+      properties:
+        done:
+          type: integer
+        missing:
+          items:
+            type: string
+          type: array
+        state:
+          enum:
+          - reviewing
+          - changes_requested
+          - incomplete
+          - approved
+          - not_reviewed
+          type: string
+        total:
+          type: integer
+      required:
+      - state
+      - done
+      - total
+      type: object
     CommitTransferRequest:
       properties:
         destination:
@@ -29580,6 +32112,26 @@ components:
       - signIn
       - progress
       - overrides
+      type: object
+    ControllersCleanDockerRequest:
+      properties:
+        images:
+          description: Also remove recent images that no worker uses; the next worker
+            builds them again.
+          type: boolean
+        logins:
+          description: Also remove copied logins that no running container uses. A
+            worker copies its login again when it starts.
+          type: boolean
+      type: object
+    ControllersCleanDockerResponse:
+      properties:
+        removed:
+          items:
+            $ref: '#/components/schemas/PortsDockerRemovable'
+          type: array
+      required:
+      - removed
       type: object
     ControllersCodexMarketplaceDTO:
       properties:
@@ -30648,6 +33200,11 @@ components:
           - Closed without merge
           - Terminated
           type: string
+        docker:
+          $ref: '#/components/schemas/DomainDockerStatus'
+          description: 'Set while a Docker mode worker''s container does not run:
+            why, and whether the worker starts by itself. Its agent then reads as
+            idle, not as exited.'
         effort:
           type: string
         harness:
@@ -30796,6 +33353,9 @@ components:
           type: string
         roleAgent:
           type: string
+        runsInDocker:
+          description: Whether this worker runs in its own container (Docker mode).
+          type: boolean
         scmStatus:
           enum:
           - pr_open
@@ -30851,6 +33411,10 @@ components:
           description: Web address that opens this session in the Orchestrator app
             on a computer or phone, or offers to install it.
           type: string
+        workerQueue:
+          $ref: '#/components/schemas/WorkerQueueStatus'
+          description: 'Set while the project''s worker limit makes this worker wait:
+            for its start, or for automatic messages to an idle worker.'
         workspaceCleanup:
           enum:
           - pending
@@ -32427,6 +34991,70 @@ components:
       required:
       - id
       type: object
+    CreateReviewerRequest:
+      properties:
+        capabilities:
+          $ref: '#/components/schemas/ReviewerCapabilities'
+          description: What the reviewer may do beyond reading code. A permission
+            the agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE with
+            the reason; GET /reviewers/capabilities lists them.
+        effort:
+          description: Omit for the model's default effort.
+          type: string
+        harness:
+          enum:
+          - claude-code
+          - codex
+          - copilot
+          - cursor
+          - kilocode
+          - opencode
+          - opencode-v2
+          - kiro
+          - pi
+          - agy
+          - devin
+          - droid
+          - kimi
+          - kimchi
+          - muse
+          - amp
+          - aider
+          - grok
+          - crush
+          - auggie
+          - cline
+          - autohand
+          type: string
+        instructions:
+          description: What this reviewer checks. Added to the project's reviewer
+            rules; it cannot loosen the reviewer's restrictions.
+          type: string
+        mode:
+          description: When a project's own reviewer runs. Omit for on demand, and
+            for a global reviewer.
+          enum:
+          - on_demand
+          - automatic
+          type: string
+        model:
+          description: Omit for the agent's default model.
+          type: string
+        name:
+          description: Display name, unique among the project's own reviewers or among
+            global ones.
+          type: string
+        projectId:
+          description: Owning project. Omit for a global reviewer any project can
+            turn on.
+          type: string
+        timeLimitMinutes:
+          description: Longest one review may run, 1 to 1440 minutes. Omit for 60.
+          type: integer
+      required:
+      - name
+      - harness
+      type: object
     DegradedProject:
       properties:
         id:
@@ -32535,6 +35163,8 @@ components:
         clientRequestId:
           maxLength: 128
           type: string
+        docker:
+          type: boolean
         effort:
           maxLength: 64
           type:
@@ -32554,6 +35184,8 @@ components:
           type: string
         taskPreparation:
           type: string
+        worktree:
+          type: boolean
       required:
       - projectId
       - brief
@@ -32956,6 +35588,249 @@ components:
       - compute
       - loaded
       type: object
+    DockerAgent:
+      properties:
+        agent:
+          type: string
+        canSignIn:
+          description: Whether the agent can be signed in for containers only.
+          type: boolean
+        checkedAt:
+          format: date-time
+          type: string
+        hostPrograms:
+          items:
+            type: string
+          type: array
+        reason:
+          type: string
+        state:
+          enum:
+          - ready
+          - unconfirmed
+          - needs_sign_in
+          - failed
+          - not_possible
+          type: string
+        version:
+          type: string
+      required:
+      - agent
+      - state
+      - checkedAt
+      type: object
+    DockerAgentsResponse:
+      properties:
+        agents:
+          items:
+            $ref: '#/components/schemas/DockerAgent'
+          type: array
+        error:
+          type: string
+        pending:
+          description: Agents a running sync has not finished.
+          items:
+            type: string
+          type: array
+        running:
+          type: boolean
+      required:
+      - running
+      - pending
+      - agents
+      type: object
+    DockerApp:
+      properties:
+        kind:
+          description: An api does not open in the browser panel.
+          enum:
+          - app
+          - api
+          type: string
+        name:
+          type: string
+        path:
+          type: string
+        port:
+          type: integer
+        readySeconds:
+          type: integer
+        run:
+          type: string
+      required:
+      - name
+      - run
+      - port
+      type: object
+    DockerService:
+      properties:
+        command:
+          items:
+            type: string
+          type: array
+        data:
+          description: Folders with data to keep, besides those the image names.
+          items:
+            type: string
+          type: array
+        env:
+          additionalProperties:
+            type: string
+          type: object
+        image:
+          type: string
+        name:
+          type: string
+        port:
+          description: The port that answers once the service is ready.
+          type: integer
+        ready:
+          description: A command in the service's container that succeeds once it
+            is ready.
+          type: string
+      required:
+      - name
+      - image
+      type: object
+    DockerServicesResponse:
+      properties:
+        ready:
+          description: False while the start goes on; send the request again to wait
+            for it.
+          type: boolean
+        step:
+          type: string
+      required:
+      - ready
+      type: object
+    DockerSetup:
+      properties:
+        apps:
+          items:
+            $ref: '#/components/schemas/DockerApp'
+          type: array
+        data:
+          description: Commands that load the sample data once the services run.
+          items:
+            type: string
+          type: array
+        env:
+          additionalProperties:
+            type: string
+          description: Variables for everything in the container. A value can use
+            another one, such as $PATH.
+          type: object
+        folders:
+          description: Folders kept inside the container, such as node_modules.
+          items:
+            type: string
+          type: array
+        install:
+          description: Commands that install tools as root while the image is built,
+            without the project's files.
+          items:
+            type: string
+          type: array
+        packages:
+          description: Debian packages to install.
+          items:
+            type: string
+          type: array
+        prepare:
+          description: Commands that install the project's packages in each worker.
+          items:
+            type: string
+          type: array
+        services:
+          items:
+            $ref: '#/components/schemas/DockerService'
+          type: array
+        test:
+          description: Commands that run the tests.
+          items:
+            type: string
+          type: array
+        version:
+          type: integer
+      required:
+      - version
+      type: object
+    DockerSetupAnswerRequest:
+      properties:
+        digest:
+          type: string
+      required:
+      - digest
+      type: object
+    DockerSetupRequest:
+      properties:
+        setup:
+          description: A Docker setup. Fields that are not part of its format are
+            refused.
+      required:
+      - setup
+      type: object
+    DockerSetupResponse:
+      properties:
+        approved:
+          $ref: '#/components/schemas/ApprovedDockerSetup'
+        enabled:
+          description: Whether new workers of the project start in containers.
+          type: boolean
+        proposed:
+          $ref: '#/components/schemas/ProposedDockerSetup'
+        suggestedWorkers:
+          description: How many workers fit in Docker's memory, when the project has
+            no limit.
+          type: integer
+        try:
+          $ref: '#/components/schemas/DockerTry'
+          description: The running or last try-out. Its digest names the setup it
+            tried.
+      required:
+      - enabled
+      type: object
+    DockerSignInResponse:
+      properties:
+        command:
+          items:
+            type: string
+          type: array
+      required:
+      - command
+      type: object
+    DockerTry:
+      properties:
+        digest:
+          type: string
+        error:
+          type: string
+        finishedAt:
+          format: date-time
+          type: string
+        log:
+          type: string
+        memoryBytes:
+          description: The most memory the container and its services used.
+          format: int64
+          type: integer
+        startedAt:
+          format: date-time
+          type: string
+        state:
+          enum:
+          - running
+          - passed
+          - failed
+          type: string
+        step:
+          description: What it is doing, or where it failed.
+          type: string
+      required:
+      - digest
+      - state
+      - startedAt
+      type: object
     DomainActivity:
       properties:
         lastActivityAt:
@@ -33000,6 +35875,36 @@ components:
         enabled:
           type: boolean
       type: object
+    DomainDockerStatus:
+      properties:
+        message:
+          type: string
+        reason:
+          description: 'docker: Docker is not running. setup: the project''s Docker
+            setup no longer builds. disk: the disk is nearly full. memory: the container
+            ran out of memory. idle: the worker had nothing to do.'
+          enum:
+          - docker
+          - setup
+          - disk
+          - memory
+          - idle
+          type: string
+        since:
+          format: date-time
+          type: string
+        state:
+          description: 'waiting: the worker starts by itself once the reason is gone.
+            stopped: it starts on its next message.'
+          enum:
+          - waiting
+          - stopped
+          type: string
+      required:
+      - state
+      - reason
+      - since
+      type: object
     DomainRetentionConfig:
       properties:
         reportsDays:
@@ -33023,6 +35928,8 @@ components:
         harness:
           type: string
         mode:
+          type: string
+        profileId:
           type: string
         reviewId:
           type: string
@@ -33655,6 +36562,24 @@ components:
           - auto
           - bypass-permissions
           type: string
+      type: object
+    HeldFeedback:
+      properties:
+        kind:
+          enum:
+          - merge_conflict
+          - ci_failure
+          - review_finding
+          - comment
+          type: string
+        prUrl:
+          type: string
+        text:
+          type: string
+      required:
+      - prUrl
+      - kind
+      - text
       type: object
     HostMoveResponse:
       properties:
@@ -34362,6 +37287,18 @@ components:
       - truncated
       - summary
       type: object
+    ListProjectReviewersResponse:
+      properties:
+        builtIn:
+          $ref: '#/components/schemas/BuiltInReviewer'
+        reviewers:
+          items:
+            $ref: '#/components/schemas/ProjectReviewer'
+          type: array
+      required:
+      - builtIn
+      - reviewers
+      type: object
     ListProjectsResponse:
       properties:
         projects:
@@ -34394,6 +37331,33 @@ components:
       - reports
       - recordsDeliveredTurn
       type: object
+    ListReviewerCapabilitiesResponse:
+      properties:
+        reviewers:
+          items:
+            $ref: '#/components/schemas/ReviewerCapabilitySupport'
+          type: array
+      required:
+      - reviewers
+      type: object
+    ListReviewerProposalsResponse:
+      properties:
+        proposals:
+          items:
+            $ref: '#/components/schemas/ReviewerProposal'
+          type: array
+      required:
+      - proposals
+      type: object
+    ListReviewersResponse:
+      properties:
+        reviewers:
+          items:
+            $ref: '#/components/schemas/ReviewerProfile'
+          type: array
+      required:
+      - reviewers
+      type: object
     ListReviewsResponse:
       properties:
         activeReviewers:
@@ -34402,6 +37366,10 @@ components:
           type: array
         autoReviewDecision:
           $ref: '#/components/schemas/AutoReviewDecision'
+        heldFeedback:
+          items:
+            $ref: '#/components/schemas/HeldFeedback'
+          type: array
         reviewerActivityState:
           enum:
           - active
@@ -34420,6 +37388,10 @@ components:
           items:
             $ref: '#/components/schemas/PRReviewState'
           type: array
+        rounds:
+          items:
+            $ref: '#/components/schemas/ReviewRound'
+          type: array
         runs:
           items:
             $ref: '#/components/schemas/ReviewRun'
@@ -34429,6 +37401,8 @@ components:
       - reviews
       - runs
       - activeReviewers
+      - rounds
+      - heldFeedback
       type: object
     ListRoutinesResponse:
       properties:
@@ -34605,6 +37579,67 @@ components:
       - path
       - entries
       - truncated
+      type: object
+    LiveTestFinding:
+      properties:
+        actual:
+          description: What happened.
+          type: string
+        expected:
+          description: What should happen.
+          type: string
+        line:
+          description: Line in that file's diff.
+          type: integer
+        path:
+          description: Changed file most likely to cause the problem.
+          type: string
+        side:
+          description: Diff side of the line. Defaults to RIGHT.
+          enum:
+          - LEFT
+          - RIGHT
+          type: string
+        steps:
+          description: Steps that show the problem.
+          items:
+            type: string
+          type: array
+        title:
+          description: The problem in one line.
+          type: string
+      required:
+      - title
+      - steps
+      - expected
+      - actual
+      type: object
+    LiveTestReport:
+      properties:
+        environmentFailure:
+          description: Why the app could not be tested, when the pull request is not
+            the cause. Fails the review without posting.
+          type: string
+        findings:
+          description: Problems the pull request causes. Any finding requests changes.
+          items:
+            $ref: '#/components/schemas/LiveTestFinding'
+          type: array
+        notTested:
+          description: Each thing that was not tested, and why.
+          items:
+            type: string
+          type: array
+        summary:
+          description: What was tested and the conclusion.
+          type: string
+        tested:
+          description: Each thing that was tested.
+          items:
+            type: string
+          type: array
+      required:
+      - summary
       type: object
     LoadPRDetailsRequest:
       properties:
@@ -35337,6 +38372,10 @@ components:
           - review_changes_requested
           - orchestrator_message
           - turn_finished
+          - review_incomplete
+          - docker_waiting
+          - plugin_question
+          - plugin_failed
           type: string
       required:
       - id
@@ -35356,6 +38395,8 @@ components:
           enum:
           - session
           - pr
+          type: string
+        pluginWorkflowId:
           type: string
         prUrl:
           type: string
@@ -35639,6 +38680,12 @@ components:
       type: object
     PRReviewState:
       properties:
+        combined:
+          $ref: '#/components/schemas/CombinedReview'
+        customRuns:
+          items:
+            $ref: '#/components/schemas/ReviewRun'
+          type: array
         latestRun:
           $ref: '#/components/schemas/ReviewRun'
         prNumber:
@@ -35665,6 +38712,7 @@ components:
       - title
       - targetSha
       - status
+      - combined
       type: object
     PRStackHead:
       properties:
@@ -35755,6 +38803,498 @@ components:
       required:
       - path
       type: object
+    Plugin:
+      properties:
+        allProjects:
+          type: boolean
+        approvedUses:
+          $ref: '#/components/schemas/PluginUses'
+        asked:
+          type: boolean
+        description:
+          type: string
+        enabled:
+          type: boolean
+        hash:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+        path:
+          type: string
+        projectIds:
+          items:
+            type: string
+          type: array
+        reason:
+          type: string
+        reloadOnSave:
+          type: boolean
+        state:
+          enum:
+          - "off"
+          - starting
+          - "on"
+          - changed
+          - paused
+          - needs_update
+          - broken
+          type: string
+        uses:
+          $ref: '#/components/schemas/PluginUses'
+        version:
+          type: string
+      required:
+      - id
+      - name
+      - version
+      - state
+      - enabled
+      - uses
+      - approvedUses
+      - allProjects
+      - projectIds
+      - reloadOnSave
+      - hash
+      - path
+      type: object
+    PluginAnswerRequest:
+      properties:
+        answer:
+          type: string
+        step:
+          type: string
+      required:
+      - step
+      - answer
+      type: object
+    PluginCheckResponse:
+      properties:
+        id:
+          type: string
+        problems:
+          items:
+            $ref: '#/components/schemas/PluginProblem'
+          type: array
+      required:
+      - id
+      - problems
+      type: object
+    PluginLogsResponse:
+      properties:
+        text:
+          type: string
+      required:
+      - text
+      type: object
+    PluginPathRequest:
+      properties:
+        path:
+          type: string
+      required:
+      - path
+      type: object
+    PluginProblem:
+      properties:
+        file:
+          type: string
+        message:
+          type: string
+      required:
+      - message
+      type: object
+    PluginRuntimeResponse:
+      properties:
+        hostDir:
+          type: string
+        node:
+          type: string
+      required:
+      - node
+      - hostDir
+      type: object
+    PluginStep:
+      properties:
+        answer:
+          type: string
+        command:
+          type: string
+        commandFailed:
+          type: boolean
+        endedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        error:
+          type: string
+        exitCode:
+          type: integer
+        kind:
+          description: The action the step does, or step for the plugin's own code.
+          type: string
+        message:
+          type: string
+        name:
+          type: string
+        options:
+          items:
+            type: string
+          type: array
+        output:
+          type: string
+        question:
+          type: string
+        review:
+          type: string
+        reviewer:
+          type: string
+        startedAt:
+          format: date-time
+          type: string
+        state:
+          enum:
+          - running
+          - waiting
+          - done
+          - failed
+          - stopped
+          type: string
+        verdict:
+          enum:
+          - approved
+          - changes_requested
+          type: string
+      required:
+      - name
+      - kind
+      - state
+      - startedAt
+      type: object
+    PluginTurnOnRequest:
+      properties:
+        allProjects:
+          type: boolean
+        hash:
+          type: string
+        projectIds:
+          items:
+            type: string
+          type: array
+        reloadOnSave:
+          type: boolean
+      required:
+      - hash
+      type: object
+    PluginUI:
+      properties:
+        allProjects:
+          type: boolean
+        id:
+          type: string
+        name:
+          type: string
+        parts:
+          items:
+            $ref: '#/components/schemas/PluginUIPart'
+          type: array
+        projectIds:
+          items:
+            type: string
+          type: array
+      required:
+      - id
+      - name
+      - allProjects
+      - projectIds
+      - parts
+      type: object
+    PluginUIActRequest:
+      properties:
+        call:
+          format: int64
+          type: integer
+        context:
+          $ref: '#/components/schemas/PluginUIContext'
+        part:
+          type: string
+        value: {}
+      required:
+      - part
+      - context
+      - call
+      type: object
+    PluginUIActResponse:
+      properties:
+        running:
+          type: boolean
+      required:
+      - running
+      type: object
+    PluginUIContext:
+      properties:
+        column:
+          type: string
+        messageId:
+          type: string
+        messageRole:
+          enum:
+          - user
+          - agent
+          type: string
+        page:
+          type: string
+        prNumber:
+          type: integer
+        prUrl:
+          type: string
+        projectId:
+          type: string
+        workerId:
+          type: string
+        workerName:
+          type: string
+      type: object
+    PluginUIPart:
+      properties:
+        icon:
+          type: string
+        id:
+          type: string
+        kind:
+          enum:
+          - place
+          - anywhere
+          - floating
+          - page
+          - panel
+          - settings
+          type: string
+        near:
+          enum:
+          - sidebar.nav
+          - sidebar.footer
+          - sidebar.project
+          - sidebar.worker
+          - page.header
+          - board.column
+          - board.card
+          - worker.header
+          - worker.panel
+          - worker.pr
+          - chat.message
+          - chat.composer
+          - settings.page
+          type: string
+        position:
+          enum:
+          - before
+          - inside-start
+          - inside-end
+          - after
+          type: string
+        selector:
+          type: string
+        title:
+          type: string
+      required:
+      - id
+      - kind
+      type: object
+    PluginUIRenderRequest:
+      properties:
+        requests:
+          items:
+            $ref: '#/components/schemas/PluginUIRequest'
+          type: array
+      required:
+      - requests
+      type: object
+    PluginUIRenderResponse:
+      properties:
+        results:
+          items:
+            $ref: '#/components/schemas/PluginUIResult'
+          type: array
+      required:
+      - results
+      type: object
+    PluginUIRequest:
+      properties:
+        context:
+          $ref: '#/components/schemas/PluginUIContext'
+        part:
+          type: string
+      required:
+      - part
+      - context
+      type: object
+    PluginUIResult:
+      properties:
+        error:
+          type: string
+        node: {}
+      type: object
+    PluginUIsResponse:
+      properties:
+        plugins:
+          items:
+            $ref: '#/components/schemas/PluginUI'
+          type: array
+      required:
+      - plugins
+      type: object
+    PluginUses:
+      properties:
+        actions:
+          items:
+            type: string
+          type: array
+        events:
+          items:
+            type: string
+          type: array
+        ui:
+          items:
+            type: string
+          type: array
+      required:
+      - events
+      - actions
+      - ui
+      type: object
+    PluginWorkflow:
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        endedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        event:
+          type: string
+        id:
+          type: string
+        pluginId:
+          type: string
+        pluginName:
+          type: string
+        reason:
+          type: string
+        state:
+          enum:
+          - open
+          - passed
+          - sent_back
+          - failed
+          - cancelled
+          type: string
+        steps:
+          items:
+            $ref: '#/components/schemas/PluginStep'
+          type: array
+      required:
+      - id
+      - pluginId
+      - pluginName
+      - event
+      - state
+      - createdAt
+      - steps
+      type: object
+    PluginWorkflowsResponse:
+      properties:
+        workflows:
+          items:
+            $ref: '#/components/schemas/PluginWorkflow'
+          type: array
+      required:
+      - workflows
+      type: object
+    PluginsResponse:
+      properties:
+        plugins:
+          items:
+            $ref: '#/components/schemas/Plugin'
+          type: array
+      required:
+      - plugins
+      type: object
+    PortsDockerContainer:
+      properties:
+        sessionId:
+          type: string
+        state:
+          type: string
+      required:
+      - sessionId
+      - state
+      type: object
+    PortsDockerRemovable:
+      properties:
+        bytes:
+          format: int64
+          type: integer
+        count:
+          type: integer
+        kind:
+          description: 'leftovers: containers and data of workers that are gone. images:
+            images that no worker uses. runtimes: old copies of Orchestrator for containers.
+            logins: copied logins that no running container uses.'
+          enum:
+          - leftovers
+          - images
+          - runtimes
+          - logins
+          type: string
+      required:
+      - kind
+      - count
+      type: object
+    PortsDockerStatus:
+      properties:
+        containers:
+          items:
+            $ref: '#/components/schemas/PortsDockerContainer'
+          type: array
+        diskLow:
+          description: Whether too little space is free to start a new container.
+          type: boolean
+        error:
+          type: string
+        freeBytes:
+          description: The free space of the disk that Docker mode uses.
+          format: int64
+          type: integer
+        installUrl:
+          description: Set when Docker is not installed.
+          type: string
+        installed:
+          type: boolean
+        memoryBytes:
+          description: The memory that Docker can use.
+          format: int64
+          type: integer
+        removable:
+          items:
+            $ref: '#/components/schemas/PortsDockerRemovable'
+          type: array
+        running:
+          type: boolean
+        usedMemoryBytes:
+          description: The memory that the workers' containers use now.
+          format: int64
+          type: integer
+      required:
+      - installed
+      - running
+      - diskLow
+      - containers
+      - removable
+      type: object
     PostPRCommentRequest:
       properties:
         attachments:
@@ -35790,6 +39330,61 @@ components:
       - id
       - url
       - createdAt
+      type: object
+    PostReviewComment:
+      properties:
+        body:
+          type: string
+        line:
+          type: integer
+        path:
+          type: string
+        side:
+          description: RIGHT or LEFT.
+          type: string
+      required:
+      - path
+      - line
+      - body
+      type: object
+    PostReviewDetail:
+      properties:
+        body:
+          type: string
+        comments:
+          items:
+            $ref: '#/components/schemas/PostReviewComment'
+          type: array
+        commit_id:
+          description: The reviewed commit.
+          type: string
+        event:
+          description: Always COMMENT.
+          type: string
+      required:
+      - event
+      - commit_id
+      - body
+      type: object
+    PostReviewInput:
+      properties:
+        endpoint:
+          description: The GitHub API path of the pull request's reviews, as given
+            to gh.
+          type: string
+        review:
+          $ref: '#/components/schemas/PostReviewDetail'
+          description: The review as GitHub's API takes it.
+      required:
+      - endpoint
+      - review
+      type: object
+    PostReviewResponse:
+      properties:
+        githubReviewId:
+          type: string
+      required:
+      - githubReviewId
       type: object
     PrepareArtifactSnapshotRequest:
       properties:
@@ -35846,8 +39441,35 @@ components:
       required:
       - button
       type: object
+    PreviewServerApp:
+      properties:
+        name:
+          type: string
+        state:
+          enum:
+          - stopped
+          - starting
+          - ready
+          - failed
+          type: string
+        targetKind:
+          enum:
+          - app
+          - api
+          type: string
+        url:
+          type: string
+      required:
+      - name
+      - state
+      - targetKind
+      type: object
     PreviewServerStatusResponse:
       properties:
+        apps:
+          items:
+            $ref: '#/components/schemas/PreviewServerApp'
+          type: array
         configuration:
           type: string
         error:
@@ -35870,6 +39492,8 @@ components:
           - ready
           - stopping
           - failed
+          type: string
+        step:
           type: string
         targetKind:
           enum:
@@ -35998,6 +39622,8 @@ components:
           type: string
         digest:
           $ref: '#/components/schemas/DomainDigestConfig'
+        dockerMode:
+          type: boolean
         doneReports:
           type: string
         env:
@@ -36006,6 +39632,12 @@ components:
           type: object
         identity:
           $ref: '#/components/schemas/OrchestratorIdentity'
+        liveTestInstructions:
+          type: string
+        maxReviewers:
+          type: integer
+        maxWorkers:
+          type: integer
         orchestrator:
           $ref: '#/components/schemas/RoleOverride'
         orchestratorRules:
@@ -36124,6 +39756,24 @@ components:
       required:
       - project
       type: object
+    ProjectReviewer:
+      properties:
+        enabled:
+          description: Whether the project uses this reviewer. A project's own reviewers
+            are always on.
+          type: boolean
+        mode:
+          enum:
+          - on_demand
+          - automatic
+          type: string
+        reviewer:
+          $ref: '#/components/schemas/ReviewerProfile'
+      required:
+      - reviewer
+      - enabled
+      - mode
+      type: object
     ProjectSummary:
       properties:
         autoSpawnPauses:
@@ -36184,6 +39834,23 @@ components:
       - sourceTurnId
       - providerTurnId
       - activityId
+      type: object
+    ProposedDockerSetup:
+      properties:
+        digest:
+          type: string
+        proposedAt:
+          format: date-time
+          type: string
+        sessionId:
+          description: The session whose agent proposed it.
+          type: string
+        setup:
+          $ref: '#/components/schemas/DockerSetup'
+      required:
+      - setup
+      - digest
+      - proposedAt
       type: object
     ProviderKey:
       properties:
@@ -37356,6 +41023,16 @@ components:
       - resumeMode
       - session
       type: object
+    RetryReviewRequest:
+      properties:
+        prUrl:
+          description: Retry only on this PR.
+          type: string
+        reviewer:
+          description: Custom reviewer id or name, or default for the built-in reviewer.
+            Omit to retry every reviewer missing from the latest rounds.
+          type: string
+      type: object
     RetryTurnResponse:
       properties:
         providerTurnId:
@@ -37371,6 +41048,68 @@ components:
           type: string
         turnId:
           type: string
+      type: object
+    ReviewFinding:
+      properties:
+        body:
+          type: string
+        line:
+          type: integer
+        path:
+          type: string
+        side:
+          enum:
+          - ""
+          - LEFT
+          - RIGHT
+          type: string
+      required:
+      - path
+      - line
+      - body
+      type: object
+    ReviewRound:
+      properties:
+        deliveredAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        endedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        id:
+          type: string
+        plugins:
+          items:
+            $ref: '#/components/schemas/RoundPlugin'
+          type: array
+        prUrl:
+          type: string
+        reviewers:
+          items:
+            $ref: '#/components/schemas/RoundReviewer'
+          type: array
+        startedAt:
+          format: date-time
+          type: string
+        status:
+          enum:
+          - open
+          - ended
+          type: string
+        targetSha:
+          type: string
+      required:
+      - id
+      - prUrl
+      - targetSha
+      - status
+      - startedAt
+      - reviewers
+      - plugins
       type: object
     ReviewRun:
       properties:
@@ -37414,7 +41153,13 @@ components:
           - timed_out
           - daemon_restarted
           - cancel_unconfirmed
+          - test_environment_failed
+          - rate_limited
           type: string
+        findings:
+          items:
+            $ref: '#/components/schemas/ReviewFinding'
+          type: array
         firstActivityAt:
           format: date-time
           type:
@@ -37433,7 +41178,22 @@ components:
           - string
         prUrl:
           type: string
+        profileId:
+          type: string
+        publishError:
+          type: string
+        publishState:
+          enum:
+          - ""
+          - pending
+          - publishing
+          - published
+          - failed
+          - uncertain
+          type: string
         reviewId:
+          type: string
+        reviewerName:
           type: string
         sessionId:
           type: string
@@ -37455,6 +41215,8 @@ components:
           type: string
         targetSha:
           type: string
+        timeLimitMinutes:
+          type: integer
         triggerSource:
           enum:
           - manual
@@ -37509,6 +41271,233 @@ components:
       - review
       - reviews
       - reviewerHandleId
+      type: object
+    ReviewerCapabilities:
+      properties:
+        commands:
+          items:
+            type: string
+          type: array
+        liveTesting:
+          type: boolean
+        mcp:
+          type: boolean
+        web:
+          type: boolean
+      type: object
+    ReviewerCapabilityStatus:
+      properties:
+        reason:
+          description: Why the permission is unavailable, for the user.
+          type: string
+        supported:
+          type: boolean
+      required:
+      - supported
+      type: object
+    ReviewerCapabilitySupport:
+      properties:
+        commands:
+          $ref: '#/components/schemas/ReviewerCapabilityStatus'
+          description: Run only the listed commands.
+        harness:
+          type: string
+        liveTesting:
+          $ref: '#/components/schemas/ReviewerCapabilityStatus'
+          description: Run the app and test it with any command and a browser.
+        mcp:
+          $ref: '#/components/schemas/ReviewerCapabilityStatus'
+          description: Use connected tools.
+        web:
+          $ref: '#/components/schemas/ReviewerCapabilityStatus'
+          description: Search and open web pages.
+      required:
+      - harness
+      - commands
+      - liveTesting
+      - web
+      - mcp
+      type: object
+    ReviewerProfile:
+      properties:
+        capabilities:
+          $ref: '#/components/schemas/ReviewerCapabilities'
+          description: What the reviewer may do beyond reading code. A permission
+            the agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE with
+            the reason; GET /reviewers/capabilities lists them.
+        createdAt:
+          format: date-time
+          type: string
+        effort:
+          description: Omit for the model's default effort.
+          type: string
+        harness:
+          enum:
+          - claude-code
+          - codex
+          - copilot
+          - cursor
+          - kilocode
+          - opencode
+          - opencode-v2
+          - kiro
+          - pi
+          - agy
+          - devin
+          - droid
+          - kimi
+          - kimchi
+          - muse
+          - amp
+          - aider
+          - grok
+          - crush
+          - auggie
+          - cline
+          - autohand
+          type: string
+        id:
+          type: string
+        instructions:
+          description: What this reviewer checks. Added to the project's reviewer
+            rules; it cannot loosen the reviewer's restrictions.
+          type: string
+        model:
+          description: Omit for the agent's default model.
+          type: string
+        name:
+          description: Display name, unique among the project's own reviewers or among
+            global ones.
+          type: string
+        projectId:
+          description: Owning project; empty for a global reviewer.
+          type: string
+        timeLimitMinutes:
+          description: Longest one review may run, 1 to 1440 minutes. Omit for 60.
+          type: integer
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+      - id
+      - name
+      - harness
+      - createdAt
+      - updatedAt
+      type: object
+    ReviewerProposal:
+      properties:
+        action:
+          enum:
+          - create
+          - update
+          - delete
+          - project
+          type: string
+        after:
+          $ref: '#/components/schemas/ReviewerProfile'
+          description: The reviewer to save, for create and update.
+        before:
+          $ref: '#/components/schemas/ReviewerProfile'
+          description: The reviewer when the agent asked; absent for create.
+        createdAt:
+          format: date-time
+          type: string
+        enabled:
+          description: 'For a project change: whether the project will use the reviewer.'
+          type: boolean
+        id:
+          type: string
+        mode:
+          enum:
+          - on_demand
+          - automatic
+          type: string
+        projectId:
+          description: The asking session's project.
+          type: string
+        reviewerId:
+          description: The reviewer an approved change applied to.
+          type: string
+        sessionId:
+          description: The session whose agent asked.
+          type: string
+        state:
+          enum:
+          - pending
+          - approved
+          - declined
+          type: string
+        targetProjectId:
+          description: The project a create or project change applies to.
+          type: string
+      required:
+      - id
+      - sessionId
+      - projectId
+      - action
+      - state
+      - createdAt
+      type: object
+    ReviewerProposalEnvelope:
+      properties:
+        proposal:
+          $ref: '#/components/schemas/ReviewerProposal'
+      required:
+      - proposal
+      type: object
+    ReviewerSettings:
+      properties:
+        capabilities:
+          $ref: '#/components/schemas/ReviewerCapabilities'
+          description: What the reviewer may do beyond reading code. A permission
+            the agent can't enforce returns 409 REVIEWER_CAPABILITY_UNAVAILABLE with
+            the reason; GET /reviewers/capabilities lists them.
+        effort:
+          description: Omit for the model's default effort.
+          type: string
+        harness:
+          enum:
+          - claude-code
+          - codex
+          - copilot
+          - cursor
+          - kilocode
+          - opencode
+          - opencode-v2
+          - kiro
+          - pi
+          - agy
+          - devin
+          - droid
+          - kimi
+          - kimchi
+          - muse
+          - amp
+          - aider
+          - grok
+          - crush
+          - auggie
+          - cline
+          - autohand
+          type: string
+        instructions:
+          description: What this reviewer checks. Added to the project's reviewer
+            rules; it cannot loosen the reviewer's restrictions.
+          type: string
+        model:
+          description: Omit for the agent's default model.
+          type: string
+        name:
+          description: Display name, unique among the project's own reviewers or among
+            global ones.
+          type: string
+        timeLimitMinutes:
+          description: Longest one review may run, 1 to 1440 minutes. Omit for 60.
+          type: integer
+      required:
+      - name
+      - harness
       type: object
     RoleOverride:
       properties:
@@ -37580,6 +41569,113 @@ components:
       required:
       - ok
       - sessionId
+      type: object
+    RoundPlugin:
+      properties:
+        detail:
+          type: string
+        joinedAt:
+          format: date-time
+          type: string
+        name:
+          type: string
+        pluginId:
+          type: string
+        status:
+          enum:
+          - running
+          - asking
+          - passed
+          - changes_requested
+          - failed
+          - cancelled
+          type: string
+        targetSha:
+          type: string
+        workflowId:
+          type: string
+      required:
+      - workflowId
+      - pluginId
+      - name
+      - status
+      - targetSha
+      - joinedAt
+      type: object
+    RoundReviewer:
+      properties:
+        detail:
+          type: string
+        endedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        harness:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+        profileId:
+          type: string
+        queuePosition:
+          type: integer
+        queuedAt:
+          format: date-time
+          type: string
+        reason:
+          enum:
+          - preflight_failed
+          - launch_failed
+          - never_started
+          - exited_during_launch
+          - turn_ended_without_submit
+          - process_exited
+          - timed_out
+          - daemon_restarted
+          - cancel_unconfirmed
+          - test_environment_failed
+          - rate_limited
+          type: string
+        retries:
+          type: integer
+        retryAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        runId:
+          type: string
+        startedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        status:
+          enum:
+          - waiting
+          - running
+          - approved
+          - changes_requested
+          - failed
+          - skipped
+          - cancelled
+          type: string
+        targetSha:
+          type: string
+        triggerSource:
+          enum:
+          - manual
+          - agent
+          - auto
+          type: string
+      required:
+      - id
+      - triggerSource
+      - status
+      - targetSha
+      - queuedAt
       type: object
     RoutineResponse:
       properties:
@@ -37770,14 +41866,15 @@ components:
         delivery:
           description: 'What the daemon knew when it answered: seen_active, a terminal
             agent was seen taking the message up; dispatched, a Chat turn was started
-            with it, which the provider can still refuse; queued, it is held behind
-            the running turn, a sleeping session, or an interface handoff, and its
-            delivery is not confirmed; accepted, it was written or recorded with no
-            signal that the agent took it up. None of these means the agent acted
-            on it.'
+            with it, which the provider can still refuse; steered, it joined the running
+            Chat turn; queued, it is held behind the running turn, a sleeping session,
+            or an interface handoff, and its delivery is not confirmed; accepted,
+            it was written or recorded with no signal that the agent took it up. None
+            of these means the agent acted on it.'
           enum:
           - seen_active
           - dispatched
+          - steered
           - queued
           - accepted
           type: string
@@ -37872,6 +41969,11 @@ components:
           - Closed without merge
           - Terminated
           type: string
+        docker:
+          $ref: '#/components/schemas/DomainDockerStatus'
+          description: 'Set while a Docker mode worker''s container does not run:
+            why, and whether the worker starts by itself. Its agent then reads as
+            idle, not as exited.'
         harness:
           type: string
         hibernatedAt:
@@ -37975,6 +42077,9 @@ components:
           - cline
           - autohand
           type: string
+        runsInDocker:
+          description: Whether this worker runs in its own container (Docker mode).
+          type: boolean
         scmStatus:
           enum:
           - pr_open
@@ -38022,6 +42127,10 @@ components:
         updatedAt:
           format: date-time
           type: string
+        workerQueue:
+          $ref: '#/components/schemas/WorkerQueueStatus'
+          description: 'Set while the project''s worker limit makes this worker wait:
+            for its start, or for automatic messages to an idle worker.'
         workspaceCleanup:
           enum:
           - pending
@@ -39689,6 +43798,21 @@ components:
       required:
       - permissions
       type: object
+    SetProjectReviewerRequest:
+      properties:
+        enabled:
+          type: boolean
+        mode:
+          description: When the reviewer runs. automatic joins every review round
+            once a worker has been idle for a minute, while the worker session has
+            automatic review on.
+          enum:
+          - on_demand
+          - automatic
+          type: string
+      required:
+      - enabled
+      type: object
     SetReviewActivityRequest:
       properties:
         agentSessionId:
@@ -40587,6 +44711,18 @@ components:
       - state
       - createdAt
       type: object
+    SkipReviewRequest:
+      properties:
+        prUrl:
+          description: Skip the reviewer only on this PR. Omit for every open round
+            of the worker.
+          type: string
+        reviewer:
+          description: Custom reviewer id or name, or default for the built-in reviewer.
+          type: string
+      required:
+      - reviewer
+      type: object
     SpawnOrchestratorRequest:
       properties:
         approvalMode:
@@ -40656,6 +44792,8 @@ components:
           maxLength: 100
           type: string
         displayNameExplicit:
+          type: boolean
+        docker:
           type: boolean
         effort:
           maxLength: 32
@@ -40754,6 +44892,8 @@ components:
           - github
           - gitlab
           type: string
+        worktree:
+          type: boolean
       type: object
     SpawnSessionResponse:
       properties:
@@ -40943,6 +45083,12 @@ components:
       required:
       - targetAccountId
       - idempotencyKey
+      type: object
+    StartDockerServicesRequest:
+      properties:
+        reset:
+          description: Delete the data first, so the sample data is loaded again.
+          type: boolean
       type: object
     StartHostMoveRequest:
       properties:
@@ -41215,9 +45361,19 @@ components:
         body:
           description: Review body recorded by AO. Required for changes_requested.
           type: string
+        comments:
+          description: Inline comments for a review AO posts.
+          items:
+            $ref: '#/components/schemas/ReviewFinding'
+          type: array
         githubReviewId:
-          description: Id of the GitHub PR review the reviewer posted, if any.
+          description: Id of the GitHub PR review the reviewer posted itself. Claude
+            Code and Codex reviewers leave it out and AO posts their review.
           type: string
+        liveTest:
+          $ref: '#/components/schemas/LiveTestReport'
+          description: A live tester's report. Orchestrator posts it to the pull request
+            and derives the verdict.
         reviews:
           description: Batched review results recorded by one reviewer CLI command.
           items:
@@ -41235,8 +45391,14 @@ components:
         body:
           description: Review body recorded by AO. Required for changes_requested.
           type: string
+        comments:
+          description: Inline comments for a review AO posts.
+          items:
+            $ref: '#/components/schemas/ReviewFinding'
+          type: array
         githubReviewId:
-          description: Id of the GitHub PR review the reviewer posted, if any.
+          description: Id of the GitHub PR review the reviewer posted itself. Claude
+            Code and Codex reviewers leave it out and AO posts their review.
           type: string
         runId:
           description: Review run id being completed.
@@ -41266,6 +45428,14 @@ components:
           type: string
       required:
       - path
+      type: object
+    SyncDockerAgentsRequest:
+      properties:
+        agents:
+          description: Only these agents; every installed agent when empty.
+          items:
+            type: string
+          type: array
       type: object
     SyncShareLinksRequest:
       properties:
@@ -41577,6 +45747,11 @@ components:
             reuses an active pass from the same reviewer; an agent's rerun returns
             409 REVIEW_ALREADY_RUNNING instead.
           type: boolean
+        reviewer:
+          description: Custom reviewer to run, by id or name. It must be turned on
+            in the session's project, and brings its own agent settings, so it cannot
+            be combined with harness or agentConfig. Omit for the built-in reviewer.
+          type: string
         source:
           description: 'Who requested the pass: manual (a person, the default) or
             agent (an AO session through the CLI).'
@@ -41595,6 +45770,10 @@ components:
           description: True when a new review pass was started; false when an existing
             run for the same commit was reused.
           type: boolean
+        queued:
+          description: True when the review waits for a place under the project's
+            reviewer limit, or for this reviewer to finish another review.
+          type: boolean
         reviewerHandleId:
           type: string
         reviewerSurface:
@@ -41602,6 +45781,10 @@ components:
         reviews:
           items:
             $ref: '#/components/schemas/PRReviewState'
+          type: array
+        rounds:
+          items:
+            $ref: '#/components/schemas/ReviewRound'
           type: array
         runs:
           items:
@@ -41613,6 +45796,8 @@ components:
       - runs
       - created
       - autoInjectEnabled
+      - queued
+      - rounds
       type: object
     UnavailableChatAgent:
       properties:
@@ -42505,6 +46690,25 @@ components:
       required:
       - pairing
       type: object
+    WorkerQueueStatus:
+      properties:
+        kind:
+          description: 'start: the worker has not launched yet. message: an idle worker
+            has automatic messages waiting.'
+          enum:
+          - start
+          - message
+          type: string
+        position:
+          type: integer
+        since:
+          format: date-time
+          type: string
+      required:
+      - kind
+      - position
+      - since
+      type: object
     WorkspaceBranchResponse:
       properties:
         checkedOut:
@@ -43273,6 +47477,15 @@ components:
       - kind
       - rangeMode
       type: object
+    WriteDockerSetupRequest:
+      properties:
+        change:
+          description: What to change in the approved setup.
+          type: string
+        harness:
+          description: Omit for the project's worker agent.
+          type: string
+      type: object
 tags:
 - description: Supported and locally runnable agent adapters
   name: agents
@@ -43317,5 +47530,7 @@ tags:
   name: computer-use
 - description: Server-side unfurl of external links for the CSP-locked renderer
   name: link-preview
+- description: User-written plugins on this computer (loopback only)
+  name: plugins
 - description: Local GitHub personal access token storage and repository listing
   name: github

@@ -122,7 +122,7 @@ func checkLegacyDatabasePath(dataDir string) error {
 		return errors.Errorf("inspect legacy database: %w", readErr)
 	}
 	if n == len(header) && string(header[:]) == "SQLite format 3\x00" {
-		return errors.Errorf("legacy SQLite path parsing stored data at %q; refusing to create an empty database at %q: stop Orchestrator and recover the legacy database explicitly before retrying", legacy, intended)
+		return errors.Errorf("legacy SQLite path parsing stored data at %q; refusing to create an empty database at %q: stop PullCrew and recover the legacy database explicitly before retrying", legacy, intended)
 	}
 	return nil
 }
@@ -1533,7 +1533,8 @@ func reviewHasSessionHarnessUnique(db *sql.DB) (bool, error) {
 		return false, err
 	}
 	for _, name := range uniqueIndexes {
-		if indexColumnsMatch(db, name, []string{"session_id", "harness"}) {
+		if indexColumnsMatch(db, name, []string{"session_id", "harness"}) ||
+			indexColumnsMatch(db, name, []string{"session_id", "harness", "profile_id"}) {
 			return true, nil
 		}
 	}
@@ -2412,7 +2413,7 @@ func reconcileSchema(db *sql.DB) error {
 		return errors.Errorf("schema verification: inspect session revision fence: %w", err)
 	}
 	if revisionColumn > 0 && revisionTrigger != 1 {
-		return errors.New("schema verification: sessions_revision_update trigger is missing; restore the session revision trigger before starting Orchestrator")
+		return errors.New("schema verification: sessions_revision_update trigger is missing; restore the session revision trigger before starting PullCrew")
 	}
 	return nil
 }

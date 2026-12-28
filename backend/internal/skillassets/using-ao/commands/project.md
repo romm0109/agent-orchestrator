@@ -2,7 +2,7 @@
 
 Manage projects: register repos, inspect, configure per-project settings, and remove.
 
-To set Orchestrator up or add the user's first project, read [setup.md](setup.md)
+To set PullCrew up or add the user's first project, read [setup.md](setup.md)
 first. To bring in a repository's Conductor settings, read
 [conductor.md](conductor.md) first.
 
@@ -26,9 +26,9 @@ ao project <subcommand> [args] [flags]
 
 ### ao project add
 
-Register a local git repo as a project so sessions can be spawned in it. The path must be an existing git repository on disk. With `--as-workspace`, the path may be a parent folder containing direct child git repositories; Orchestrator initializes/adopts the parent as the root repo and gitignores children.
+Register a local git repo as a project so sessions can be spawned in it. The path must be an existing git repository on disk. With `--as-workspace`, the path may be a parent folder containing direct child git repositories; PullCrew initializes/adopts the parent as the root repo and gitignores children.
 
-A repository with no remote needs `--default-branch`: Orchestrator does not take a default from the checked-out branch. Without it the command still registers the project and prints a warning, and sessions fail to start until `ao project set-config <id> --default-branch <branch>` sets one.
+A repository with no remote needs `--default-branch`: PullCrew does not take a default from the checked-out branch. Without it the command still registers the project and prints a warning, and sessions fail to start until `ao project set-config <id> --default-branch <branch>` sets one.
 
 **Syntax:**
 ```
@@ -68,7 +68,7 @@ ao project add --path /path/to/side-quests --as-workspace --name "side-quests"
 
 ### ao project repo
 
-List, add and remove a project's repos. A repo can come from anywhere on disk. It must be a git repo with at least one commit and an `origin` remote. Adding a repo to a project whose folder is your own repo moves the project onto a root Orchestrator owns (`~/.ao/data/projects/<id>/`), with your repo as one of its folders; new sessions then start in that root and each repo is a folder inside it. `REPOS.md` in the root lists the repos.
+List, add and remove a project's repos. A repo can come from anywhere on disk. It must be a git repo with at least one commit and an `origin` remote. Adding a repo to a project whose folder is your own repo moves the project onto a root PullCrew owns (`~/.ao/data/projects/<id>/`), with your repo as one of its folders; new sessions then start in that root and each repo is a folder inside it. `REPOS.md` in the root lists the repos.
 
 **Syntax:**
 ```
@@ -206,7 +206,7 @@ ao project rm agent-orchestrator -y
 
 ### ao project set-config
 
-Update a project's saved configuration. Orchestrator reads these settings when it spawns a session. Flags change only the fields they name and keep the rest of the saved config; a repeatable flag replaces that whole list or map. `--config-json` replaces the full object, and `--clear` removes all configuration.
+Update a project's saved configuration. PullCrew reads these settings when it spawns a session. Flags change only the fields they name and keep the rest of the saved config; a repeatable flag replaces that whole list or map. `--config-json` replaces the full object, and `--clear` removes all configuration.
 
 **Warning:** `--config-json` replaces the whole config. The CLI silently ignores unknown keys in it, so a typo can leave the replacement empty. See the [full-config warning](https://docs.orchestrator.inc/configuration/projects/#update-from-the-cli) before updating project settings from the CLI.
 
@@ -227,6 +227,7 @@ ao project set-config <id> [flags]
 | `--default-branch string` | Base branch new session worktrees are created from | - |
 | `--env stringArray` | Env var `KEY=VALUE` forwarded into sessions (repeatable) | - |
 | `--json` | Output the updated project as JSON | - |
+| `--max-reviewers string` | How many reviews may run at once in the project; more wait in line. A number from 1, or `unlimited`. Workers are not counted | `unlimited` |
 | `--model string` | Agent model override (e.g. `claude-opus-4-5`) | - |
 | `--orchestrator-agent string` | Harness override for orchestrator sessions | - |
 | `--orchestrator-rules string` | Project-specific standing instructions appended to orchestrator session prompts. Replaces the full text; an empty string clears it | - |
@@ -242,6 +243,8 @@ ao project set-config <id> [flags]
 | `--reviewer stringArray` | Reviewer harness for worker PRs; only the first one given runs | - |
 | `--paused true\|false` | Orchestrator V2: hold every wake of the project's orchestrator except the user's messages; `false` sends one message with everything held. Takes effect at once, without a restart | `false` |
 | `--worker-agent string` | Harness override for worker sessions | - |
+| `--docker on\|off` | Start the project's new workers in Docker containers. See [docker.md](docker.md) | `off` |
+| `--max-workers <n>\|unlimited` | How many of the project's workers may start or work at once. More wait their turn, oldest first, and start on their own. Idle workers, the orchestrator and reviewers are not counted. Lowering it stops nothing | `unlimited` |
 
 Use `--config-json` for fields without a dedicated flag, including
 `trackerIntake.provider`, `autoReview`, `containerReap.disabled`,

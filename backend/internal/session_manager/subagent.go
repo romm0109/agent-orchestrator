@@ -63,6 +63,8 @@ func (m *Manager) spawnSubagent(ctx context.Context, cfg ports.SpawnConfig) (dom
 		return fail(errors.Errorf("%w: its result cannot be delivered to this terminal. Start it with `ao subagent start --wait`, or have the user switch the session to Chat", ErrSubagentInvalid))
 	case box.Root(parent.Metadata.WorkspacePath) != "":
 		return fail(ports.ErrWalledUnsupported)
+	case box.DockerRoot(parent.Metadata.WorkspacePath) != "":
+		return fail(ports.ErrDockerUnsupported)
 	}
 	if _, err := m.sessionWorkspace(ctx, parent); err != nil {
 		return fail(err)
@@ -139,7 +141,7 @@ func (m *Manager) spawnSubagent(ctx context.Context, cfg ports.SpawnConfig) (dom
 		cfg.DisplayName = subagentName(cfg.Prompt)
 	}
 
-	seed := m.seedRecord(cfg, project.Config, m.clock())
+	seed := m.seedRecord(ctx, cfg, project.Config, m.clock())
 	seed.ParentSessionID = parent.ID
 	seed.BrowserTemporary = cfg.BrowserTemporary || parent.BrowserTemporary
 	seed.ProvisionState = domain.SessionProvisionProvisioning

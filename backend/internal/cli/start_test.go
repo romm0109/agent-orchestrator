@@ -205,7 +205,7 @@ func TestRequireAMD64(t *testing.T) {
 
 func TestWindowsInstalledExe(t *testing.T) {
 	got := windowsInstalledExe("C:\\Users\\me\\AppData\\Local")
-	want := filepath.Join("C:\\Users\\me\\AppData\\Local", "Programs", "Agent Orchestrator", "agent-orchestrator.exe")
+	want := filepath.Join("C:\\Users\\me\\AppData\\Local", "Programs", "PullCrew", "agent-orchestrator.exe")
 	if got != want {
 		t.Fatalf("windowsInstalledExe = %q, want %q", got, want)
 	}
@@ -232,7 +232,7 @@ func TestIsUsableBundle_RegularFileVsDir(t *testing.T) {
 	if err := os.WriteFile(file, []byte("x"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	subdir := filepath.Join(dir, "Agent Orchestrator.app")
+	subdir := filepath.Join(dir, "PullCrew.app")
 	if err := os.MkdirAll(subdir, 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +283,7 @@ func TestRegisterLinuxProtocolHandler(t *testing.T) {
 		},
 	}.withDefaults()}
 
-	appPath := "/tmp/Agent Orchestrator 100%.AppImage"
+	appPath := "/tmp/PullCrew 100%.AppImage"
 	if err := c.registerLinuxProtocolHandler(context.Background(), appPath); err != nil {
 		t.Fatal(err)
 	}
@@ -293,13 +293,13 @@ func TestRegisterLinuxProtocolHandler(t *testing.T) {
 		t.Fatal(err)
 	}
 	content := string(entry)
-	if !strings.Contains(content, "\nName=Orchestrator\n") {
+	if !strings.Contains(content, "\nName=PullCrew\n") {
 		t.Fatalf("desktop entry does not use the visible app name:\n%s", content)
 	}
 	if !strings.Contains(content, "\nNoDisplay=true\n") {
 		t.Fatalf("protocol handler must stay hidden from app menus:\n%s", content)
 	}
-	if !strings.Contains(content, `Exec="/tmp/Agent Orchestrator 100%%.AppImage" %u`) {
+	if !strings.Contains(content, `Exec="/tmp/PullCrew 100%%.AppImage" %u`) {
 		t.Fatalf("desktop entry does not safely target AppImage:\n%s", content)
 	}
 	if !strings.Contains(content, "\nMimeType=x-scheme-handler/ao-app;x-scheme-handler/ao;\n") {
@@ -330,7 +330,7 @@ func TestOpenApp_ArgConstruction(t *testing.T) {
 		},
 	}.withDefaults()}
 
-	opened, err := c.openApp(context.Background(), "/Applications/Agent Orchestrator.app", "npm-bootstrap")
+	opened, err := c.openApp(context.Background(), "/Applications/PullCrew.app", "npm-bootstrap")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,17 +340,17 @@ func TestOpenApp_ArgConstruction(t *testing.T) {
 	if gotName != "open" {
 		t.Fatalf("command = %q, want open", gotName)
 	}
-	wantArgs := []string{"/Applications/Agent Orchestrator.app", "--args", "--installed-via=npm-bootstrap"}
+	wantArgs := []string{"/Applications/PullCrew.app", "--args", "--installed-via=npm-bootstrap"}
 	if !reflect.DeepEqual(gotArgs, wantArgs) {
 		t.Fatalf("args = %v, want %v", gotArgs, wantArgs)
 	}
 
 	// An app that was already installed is opened without an install source,
 	// so it records the one it detects (brew-cask, dmg) instead of npm.
-	if _, err := c.openApp(context.Background(), "/Applications/Agent Orchestrator.app", ""); err != nil {
+	if _, err := c.openApp(context.Background(), "/Applications/PullCrew.app", ""); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"/Applications/Agent Orchestrator.app"}; !reflect.DeepEqual(gotArgs, want) {
+	if want := []string{"/Applications/PullCrew.app"}; !reflect.DeepEqual(gotArgs, want) {
 		t.Fatalf("args without install source = %v, want %v", gotArgs, want)
 	}
 }
@@ -467,7 +467,7 @@ func TestDownload_NonTTYProgress(t *testing.T) {
 		t.Fatalf("non-TTY progress must not emit carriage returns, got %q", out)
 	}
 	// Start line: asset name, size, and repo are all present.
-	if !strings.Contains(out, "Downloading Agent Orchestrator (agent-orchestrator.zip, ") {
+	if !strings.Contains(out, "Downloading PullCrew (agent-orchestrator.zip, ") {
 		t.Fatalf("missing start line in %q", out)
 	}
 	if !strings.Contains(out, "from owner/repo...") {
@@ -506,7 +506,7 @@ func TestDownload_NoContentLengthOmitsSize(t *testing.T) {
 	if strings.Contains(out, "~") {
 		t.Fatalf("size segment should be omitted without Content-Length, got %q", out)
 	}
-	if !strings.Contains(out, "Downloading Agent Orchestrator (asset.bin) from") {
+	if !strings.Contains(out, "Downloading PullCrew (asset.bin) from") {
 		t.Fatalf("unexpected start line in %q", out)
 	}
 	if !strings.Contains(out, "Downloaded ") {
@@ -549,8 +549,8 @@ func TestCLIInstallKindForPath(t *testing.T) {
 		path, want string
 	}{
 		{"/usr/local/lib/node_modules/@aoagents/ao/bin/ao", "npm"},
-		{"/Applications/Agent Orchestrator.app/Contents/Resources/daemon/ao", "app"},
-		{`C:\Users\me\AppData\Local\Programs\Agent Orchestrator\resources\daemon\ao.exe`, "app"},
+		{"/Applications/PullCrew.app/Contents/Resources/daemon/ao", "app"},
+		{`C:\Users\me\AppData\Local\Programs\PullCrew\resources\daemon\ao.exe`, "app"},
 		{"/usr/lib/agent-orchestrator/resources/daemon/ao", "app"},
 		{"/home/me/go/bin/ao", ""},
 	} {
@@ -618,7 +618,7 @@ func TestWaitForDaemonReady(t *testing.T) {
 		}
 		var out bytes.Buffer
 		printStartDaemonStatus(&out, st, 30*time.Second)
-		if !strings.Contains(out.String(), "Orchestrator is running; its daemon is ready on port") {
+		if !strings.Contains(out.String(), "PullCrew is running; its daemon is ready on port") {
 			t.Fatalf("ready message = %q", out.String())
 		}
 	})
@@ -639,7 +639,7 @@ func TestRunStart_InstalledAppFromBundledCLI(t *testing.T) {
 	clock := &startClock{now: time.Unix(1000, 0)}
 	out, errOut, err := executeCLI(t, Deps{
 		Executable: func() (string, error) {
-			return "/Applications/Agent Orchestrator.app/Contents/Resources/daemon/ao", nil
+			return "/Applications/PullCrew.app/Contents/Resources/daemon/ao", nil
 		},
 		CommandOutput: func(_ context.Context, name string, args ...string) ([]byte, error) {
 			if name == "open" {
@@ -698,7 +698,7 @@ func TestRunStart_FailedLaunchDoesNotSayOpened(t *testing.T) {
 	if err != nil {
 		t.Fatalf("start failed: %v\nstderr=%s", err, errOut)
 	}
-	if strings.Contains(out, "Opened the Orchestrator desktop app") || !strings.Contains(out, "Could not open the app automatically") {
+	if strings.Contains(out, "Opened the PullCrew desktop app") || !strings.Contains(out, "Could not open the app automatically") {
 		t.Fatalf("failed launch output = %q", out)
 	}
 }
@@ -825,7 +825,7 @@ func TestStableLinuxAppPath(t *testing.T) {
 	if got := stableLinuxAppPath(ctx, appImage); got != appImage {
 		t.Fatalf("a stable path = %q, want it unchanged", got)
 	}
-	if got := stableLinuxAppPath(ctx, "/opt/Agent Orchestrator/agent-orchestrator"); got != "/opt/Agent Orchestrator/agent-orchestrator" {
+	if got := stableLinuxAppPath(ctx, "/opt/PullCrew/agent-orchestrator"); got != "/opt/PullCrew/agent-orchestrator" {
 		t.Fatalf("an installed binary = %q, want it unchanged", got)
 	}
 	if got := stableLinuxAppPath(ctx, mount); got != "" {
@@ -856,13 +856,13 @@ func TestStableLinuxAppPath(t *testing.T) {
 // GLib decodes the string escapes before the quoting rule, so $ needs \\$ and a backslash four.
 func TestDesktopExecPath_QuotesOnlyWhenNeeded(t *testing.T) {
 	for in, want := range map[string]string{
-		"/home/dev/Apps/AO-1.0_x64.AppImage":    "/home/dev/Apps/AO-1.0_x64.AppImage",
-		"/home/dev/My Apps/AO.AppImage":         `"/home/dev/My Apps/AO.AppImage"`,
-		"/home/dev/d$x/AO.AppImage":             `"/home/dev/d\\$x/AO.AppImage"`,
-		`/home/dev/a\b/AO.AppImage`:             `"/home/dev/a\\\\b/AO.AppImage"`,
-		"/home/dev/say \"hi\"/AO.AppImage":      `"/home/dev/say \\"hi\\"/AO.AppImage"`,
-		"/home/dev/`x`/AO.AppImage":             "\"/home/dev/\\\\`x\\\\`/AO.AppImage\"",
-		"/tmp/Agent Orchestrator 100%.AppImage": `"/tmp/Agent Orchestrator 100%%.AppImage"`,
+		"/home/dev/Apps/AO-1.0_x64.AppImage": "/home/dev/Apps/AO-1.0_x64.AppImage",
+		"/home/dev/My Apps/AO.AppImage":      `"/home/dev/My Apps/AO.AppImage"`,
+		"/home/dev/d$x/AO.AppImage":          `"/home/dev/d\\$x/AO.AppImage"`,
+		`/home/dev/a\b/AO.AppImage`:          `"/home/dev/a\\\\b/AO.AppImage"`,
+		"/home/dev/say \"hi\"/AO.AppImage":   `"/home/dev/say \\"hi\\"/AO.AppImage"`,
+		"/home/dev/`x`/AO.AppImage":          "\"/home/dev/\\\\`x\\\\`/AO.AppImage\"",
+		"/tmp/PullCrew 100%.AppImage":        `"/tmp/PullCrew 100%%.AppImage"`,
 	} {
 		if got := desktopExecPath(in); got != want {
 			t.Errorf("desktopExecPath(%q) = %s, want %s", in, got, want)
@@ -954,7 +954,7 @@ func TestRunStart_RegistersOnlyAnAppImageAndNeverFails(t *testing.T) {
 		}
 	})
 	t.Run("an AppImage whose path a desktop entry cannot launch is skipped", func(t *testing.T) {
-		appImage := filepath.Join(t.TempDir(), "Agent Orchestrator 100%.AppImage")
+		appImage := filepath.Join(t.TempDir(), "PullCrew 100%.AppImage")
 		makeAppImage(t, appImage)
 		commands, errOut := run(t, appImage, nil, nil)
 		if len(commands) != 0 || !strings.Contains(errOut, "cannot launch") {

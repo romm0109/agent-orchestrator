@@ -142,7 +142,7 @@ func (e OpenCodeHistoryError) Error() string { return string(e) }
 
 const (
 	// ErrOpenCodeHistoryNotMoved can be retried.
-	ErrOpenCodeHistoryNotMoved OpenCodeHistoryError = "Orchestrator could not bring this OpenCode 1 chat over to OpenCode 2. The chat was not changed. Try again, or install OpenCode 1 to open it there"
+	ErrOpenCodeHistoryNotMoved OpenCodeHistoryError = "PullCrew could not bring this OpenCode 1 chat over to OpenCode 2. The chat was not changed. Try again, or install OpenCode 1 to open it there"
 	// ErrOpenCodeHistoryGone means the OpenCode 1 store no longer holds the session.
 	ErrOpenCodeHistoryGone OpenCodeHistoryError = "This chat's OpenCode 1 history is no longer on this computer, so OpenCode 2 cannot open it. The chat was not changed"
 )
@@ -634,6 +634,9 @@ type MessageDeliveryOptions struct {
 	SenderSessionID string
 	SenderName      string
 	AuthoredByUser  bool
+	// Automatic marks input no person or session sent just now, such as a
+	// scheduled automation prompt.
+	Automatic bool `json:"-"`
 }
 
 // MessageDeliveryState is what AO knows about a message it accepted for a
@@ -654,6 +657,9 @@ const (
 	// message. Some providers take the turn asynchronously and can still refuse
 	// it, so this does not say the provider has it.
 	MessageDeliveryDispatched MessageDeliveryState = "dispatched"
+	// MessageDeliverySteered means the agent's running Chat turn took the message
+	// as guidance.
+	MessageDeliverySteered MessageDeliveryState = "steered"
 	// MessageDeliveryQueued means AO holds the message durably behind a running
 	// turn, a sleeping session, or an interface handoff. Delivery is not confirmed.
 	MessageDeliveryQueued MessageDeliveryState = "queued"

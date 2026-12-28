@@ -158,6 +158,9 @@ export function toWorkspaceSession(
 		displayStatus: session.displayStatus || undefined,
 		statusReadiness,
 		provisionState: session.provisionState,
+		workerQueue: session.workerQueue,
+		runsInDocker: session.runsInDocker,
+		docker: session.docker,
 		...(typeof session.workspacePublished === "boolean" ? { workspacePublished: session.workspacePublished } : {}),
 		provisionError: session.provisionError || undefined,
 		provisionSteps: session.provisionSteps?.map((step) => ({
@@ -294,6 +297,9 @@ export function toLocalWorkspaceSession(
 		kanbanColumn,
 		displayStatus: session.displayStatus || undefined,
 		provisionState: session.provisionState,
+		workerQueue: session.workerQueue,
+		runsInDocker: session.runsInDocker,
+		docker: session.docker,
 		...(typeof session.workspacePublished === "boolean" ? { workspacePublished: session.workspacePublished } : {}),
 		provisionError: session.provisionError || undefined,
 		provisionSteps: session.provisionSteps?.map((step) => ({
@@ -348,7 +354,7 @@ class DaemonNotReadyError extends Error {
 		return "DAEMON_NOT_READY_ERROR";
 	}
 	constructor() {
-		super("Orchestrator daemon API is not ready");
+		super("PullCrew daemon API is not ready");
 		markApiError(this);
 	}
 }

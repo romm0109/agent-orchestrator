@@ -10,6 +10,8 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/autoreview"
+	"github.com/aoagents/agent-orchestrator/backend/internal/box"
+	"github.com/aoagents/agent-orchestrator/backend/internal/containerlink"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apispec"
@@ -39,6 +41,11 @@ type ListReviewsResponse struct {
 	// AutoReviewDecision is the latest diagnostic decision from the
 	// daemon's auto-review coordinator for this session.
 	AutoReviewDecision *AutoReviewDecision `json:"autoReviewDecision,omitempty"`
+	// Rounds is the newest review round of each PR. An open round holds the
+	// worker's feedback back.
+	Rounds []domain.ReviewRound `json:"rounds"`
+	// HeldFeedback is what the worker gets once its open rounds have ended.
+	HeldFeedback []domain.HeldFeedback `json:"heldFeedback"`
 }
 
 // AutoReviewDecision describes the most recent per-session auto-review
@@ -71,6 +78,21 @@ type TriggerReviewResponse struct {
 	// AutoInjectEnabled is true when this request turned the worker session's
 	// review auto-inject on.
 	AutoInjectEnabled bool `json:"autoInjectEnabled" description:"True when this request turned the worker session's review auto-inject on."`
+	Queued            bool `json:"queued" description:"True when the review waits for a place under the project's reviewer limit, or for this reviewer to finish another review."`
+	// Rounds is the newest review round of each PR after the trigger.
+	Rounds []domain.ReviewRound `json:"rounds"`
+}
+
+// SkipReviewRequest is the body of POST /api/v1/sessions/{sessionId}/reviews/skip.
+type SkipReviewRequest struct {
+	Reviewer string `json:"reviewer" description:"Custom reviewer id or name, or default for the built-in reviewer."`
+	PRURL    string `json:"prUrl,omitempty" description:"Skip the reviewer only on this PR. Omit for every open round of the worker."`
+}
+
+// RetryReviewRequest is the body of POST /api/v1/sessions/{sessionId}/reviews/retry.
+type RetryReviewRequest struct {
+	Reviewer string `json:"reviewer,omitempty" description:"Custom reviewer id or name, or default for the built-in reviewer. Omit to retry every reviewer missing from the latest rounds."`
+	PRURL    string `json:"prUrl,omitempty" description:"Retry only on this PR."`
 }
 
 // CancelReviewResponse is the body of cancel (200). reviews carries the
@@ -98,19 +120,71 @@ type KillReviewResponse struct {
 
 // SubmitReviewItem is one review result in a batched submit request.
 type SubmitReviewItem struct {
-	RunID          string `json:"runId" description:"Review run id being completed."`
-	Verdict        string `json:"verdict" description:"Review verdict: approved or changes_requested."`
-	Body           string `json:"body,omitempty" description:"Review body recorded by AO. Required for changes_requested."`
-	GithubReviewID string `json:"githubReviewId,omitempty" description:"Id of the GitHub PR review the reviewer posted, if any."`
+	RunID          string                 `json:"runId" description:"Review run id being completed."`
+	Verdict        string                 `json:"verdict" description:"Review verdict: approved or changes_requested."`
+	Body           string                 `json:"body,omitempty" description:"Review body recorded by AO. Required for changes_requested."`
+	Comments       []domain.ReviewFinding `json:"comments,omitempty" description:"Inline comments for a review AO posts."`
+	GithubReviewID string                 `json:"githubReviewId,omitempty" description:"Id of the GitHub PR review the reviewer posted itself. Claude Code and Codex reviewers leave it out and AO posts their review."`
 }
 
 // SubmitReviewInput is the body of POST /api/v1/sessions/{sessionId}/reviews/submit.
 type SubmitReviewInput struct {
-	RunID          string             `json:"runId,omitempty" description:"Review run id being completed."`
-	Verdict        string             `json:"verdict,omitempty" description:"Review verdict: approved or changes_requested."`
-	Body           string             `json:"body,omitempty" description:"Review body recorded by AO. Required for changes_requested."`
-	GithubReviewID string             `json:"githubReviewId,omitempty" description:"Id of the GitHub PR review the reviewer posted, if any."`
-	Reviews        []SubmitReviewItem `json:"reviews,omitempty" description:"Batched review results recorded by one reviewer CLI command."`
+	RunID          string                 `json:"runId,omitempty" description:"Review run id being completed."`
+	Verdict        string                 `json:"verdict,omitempty" description:"Review verdict: approved or changes_requested."`
+	Body           string                 `json:"body,omitempty" description:"Review body recorded by AO. Required for changes_requested."`
+	Comments       []domain.ReviewFinding `json:"comments,omitempty" description:"Inline comments for a review AO posts."`
+	GithubReviewID string                 `json:"githubReviewId,omitempty" description:"Id of the GitHub PR review the reviewer posted itself. Claude Code and Codex reviewers leave it out and AO posts their review."`
+	Reviews        []SubmitReviewItem     `json:"reviews,omitempty" description:"Batched review results recorded by one reviewer CLI command."`
+	// LiveTest replaces verdict, body and githubReviewId for a live tester.
+	LiveTest *domain.LiveTestReport `json:"liveTest,omitempty" description:"A live tester's report. Orchestrator posts it to the pull request and derives the verdict."`
+}
+
+// PostReviewInput is the body of POST /api/v1/sessions/{sessionId}/reviews/post.
+type PostReviewInput struct {
+	Endpoint string           `json:"endpoint" description:"The GitHub API path of the pull request's reviews, as given to gh."`
+	Review   PostReviewDetail `json:"review" description:"The review as GitHub's API takes it."`
+}
+
+// PostReviewDetail is a review in the shape of GitHub's API.
+type PostReviewDetail struct {
+	Event    string              `json:"event" description:"Always COMMENT."`
+	CommitID string              `json:"commit_id" description:"The reviewed commit."`
+	Body     string              `json:"body"`
+	Comments []PostReviewComment `json:"comments,omitempty"`
+}
+
+// PostReviewComment is one inline comment of a review.
+type PostReviewComment struct {
+	Path string `json:"path"`
+	Line int    `json:"line"`
+	Side string `json:"side,omitempty" description:"RIGHT or LEFT."`
+	Body string `json:"body"`
+}
+
+// PostReviewResponse names the posted review.
+type PostReviewResponse struct {
+	GithubReviewID string `json:"githubReviewId"`
+}
+
+// ReviewerCapabilityStatus says whether an agent can enforce one optional
+// reviewer permission.
+type ReviewerCapabilityStatus struct {
+	Supported bool   `json:"supported"`
+	Reason    string `json:"reason,omitempty" description:"Why the permission is unavailable, for the user."`
+}
+
+// ReviewerCapabilitySupport is one agent's answer for each optional permission.
+type ReviewerCapabilitySupport struct {
+	Harness     domain.ReviewerHarness   `json:"harness"`
+	Commands    ReviewerCapabilityStatus `json:"commands" description:"Run only the listed commands."`
+	LiveTesting ReviewerCapabilityStatus `json:"liveTesting" description:"Run the app and test it with any command and a browser."`
+	Web         ReviewerCapabilityStatus `json:"web" description:"Search and open web pages."`
+	MCP         ReviewerCapabilityStatus `json:"mcp" description:"Use connected tools."`
+}
+
+// ListReviewerCapabilitiesResponse is the body of GET /api/v1/reviewers/capabilities.
+type ListReviewerCapabilitiesResponse struct {
+	Reviewers []ReviewerCapabilitySupport `json:"reviewers"`
 }
 
 // AutoReviewInspector reads the latest diagnostic auto-review decision for a session.
@@ -125,17 +199,22 @@ type ReviewsController struct {
 }
 
 // Register mounts the review routes on the supplied router.
-func (c *ReviewsController) Register(r chi.Router) {
+func (c *ReviewsController) Register(r chi.Router) { //nolint:dupl // route tables share one shape by design; each line is a distinct route
 	r.Post("/reviews/{reviewSessionID}/activity", c.activity)
+	r.Get("/reviewers/capabilities", c.capabilities)
 	r.Get("/sessions/{sessionId}/reviews", c.list)
 	r.Post("/sessions/{sessionId}/reviews/trigger", c.trigger)
 	r.Post("/sessions/{sessionId}/reviews/rerequest", c.rerequest)
 	r.Post("/sessions/{sessionId}/reviews/comments/resolve", c.resolveComment)
 	r.Post("/sessions/{sessionId}/reviews/cancel", c.cancel)
+	r.Post("/sessions/{sessionId}/reviews/skip", c.skip)
+	r.Post("/sessions/{sessionId}/reviews/retry", c.retry)
+	r.Post("/sessions/{sessionId}/reviews/release", c.release)
 	r.Post("/sessions/{sessionId}/reviews/kill", c.kill)
 	r.Post("/sessions/{sessionId}/reviews/restore", c.restore)
 	r.Post("/sessions/{sessionId}/reviews/switch", c.switchReviewer)
 	r.Post("/sessions/{sessionId}/reviews/submit", c.submit)
+	r.Post("/sessions/{sessionId}/reviews/post", c.post)
 }
 
 func (c *ReviewsController) activity(w http.ResponseWriter, r *http.Request) {
@@ -185,6 +264,25 @@ func (c *ReviewsController) activity(w http.ResponseWriter, r *http.Request) {
 	envelope.WriteJSON(w, http.StatusOK, SetReviewActivityResponse{OK: true, ReviewSessionID: reviewSessionID})
 }
 
+func (c *ReviewsController) capabilities(w http.ResponseWriter, r *http.Request) {
+	if c.Svc == nil {
+		apispec.NotImplemented(w, r, "GET", "/api/v1/reviewers/capabilities")
+		return
+	}
+	response := ListReviewerCapabilitiesResponse{Reviewers: []ReviewerCapabilitySupport{}}
+	for _, harness := range domain.AllReviewerHarnesses {
+		support := c.Svc.CapabilitySupport(harness)
+		response.Reviewers = append(response.Reviewers, ReviewerCapabilitySupport{
+			Harness:     harness,
+			Commands:    ReviewerCapabilityStatus(support.Commands),
+			LiveTesting: ReviewerCapabilityStatus(support.LiveTesting),
+			Web:         ReviewerCapabilityStatus(support.Web),
+			MCP:         ReviewerCapabilityStatus(support.MCP),
+		})
+	}
+	envelope.WriteJSON(w, http.StatusOK, response)
+}
+
 func (c *ReviewsController) list(w http.ResponseWriter, r *http.Request) {
 	if c.Svc == nil {
 		apispec.NotImplemented(w, r, "GET", "/api/v1/sessions/{sessionId}/reviews")
@@ -232,6 +330,7 @@ func (c *ReviewsController) trigger(w http.ResponseWriter, r *http.Request) {
 	res, err := c.Svc.TriggerRequested(r.Context(), sessionID(r), reviewsvc.TriggerRequest{
 		Harness:            in.Harness,
 		Config:             in.AgentConfig,
+		Reviewer:           in.Reviewer,
 		RequesterSessionID: in.RequesterSessionID,
 		Source:             domain.ReviewTriggerSource(strings.TrimSpace(in.Source)),
 		InterfaceMode:      in.InterfaceMode,
@@ -265,6 +364,8 @@ func (c *ReviewsController) trigger(w http.ResponseWriter, r *http.Request) {
 		Created:           res.Created,
 		AutoInjectEnabled: res.AutoInjectEnabled,
 		ReviewerSurface:   reviewerSurfacePayload(res.ReviewerSurface),
+		Queued:            res.Queued,
+		Rounds:            roundsPayload(res.Rounds),
 	})
 }
 
@@ -320,6 +421,53 @@ func (c *ReviewsController) cancel(w http.ResponseWriter, r *http.Request) {
 		ReviewerHandleID: res.ReviewerHandleID,
 		Reviews:          reviews,
 	})
+}
+
+func (c *ReviewsController) skip(w http.ResponseWriter, r *http.Request) {
+	if c.Svc == nil {
+		apispec.NotImplemented(w, r, "POST", "/api/v1/sessions/{sessionId}/reviews/skip")
+		return
+	}
+	var in SkipReviewRequest
+	if err := decodeJSON(r, &in); err != nil {
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", "INVALID_JSON", "Invalid JSON body", nil)
+		return
+	}
+	c.writeRounds(w, r, c.Svc.SkipReviewer(r.Context(), sessionID(r), strings.TrimSpace(in.Reviewer), strings.TrimSpace(in.PRURL)))
+}
+
+func (c *ReviewsController) retry(w http.ResponseWriter, r *http.Request) {
+	if c.Svc == nil {
+		apispec.NotImplemented(w, r, "POST", "/api/v1/sessions/{sessionId}/reviews/retry")
+		return
+	}
+	var in RetryReviewRequest
+	if err := decodeJSON(r, &in); err != nil && !isEmptyBody(err) {
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", "INVALID_JSON", "Invalid JSON body", nil)
+		return
+	}
+	c.writeRounds(w, r, c.Svc.RetryReviewers(r.Context(), sessionID(r), strings.TrimSpace(in.Reviewer), strings.TrimSpace(in.PRURL)))
+}
+
+func (c *ReviewsController) release(w http.ResponseWriter, r *http.Request) {
+	if c.Svc == nil {
+		apispec.NotImplemented(w, r, "POST", "/api/v1/sessions/{sessionId}/reviews/release")
+		return
+	}
+	c.writeRounds(w, r, c.Svc.ReleaseFeedback(r.Context(), sessionID(r)))
+}
+
+func (c *ReviewsController) writeRounds(w http.ResponseWriter, r *http.Request, err error) {
+	if err != nil {
+		writeReviewError(w, r, err)
+		return
+	}
+	res, err := c.Svc.List(r.Context(), sessionID(r))
+	if err != nil {
+		writeReviewError(w, r, err)
+		return
+	}
+	envelope.WriteJSON(w, http.StatusOK, reviewsResponse(res, nil, nil))
 }
 
 func (c *ReviewsController) kill(w http.ResponseWriter, r *http.Request) {
@@ -406,7 +554,23 @@ func reviewsResponse(res reviewcore.SessionReviews, reviews []reviewcore.PRRevie
 		Runs:                  runs,
 		ReviewerSurface:       reviewerSurfacePayload(res.ReviewerSurface),
 		ActiveReviewers:       activeReviewersPayload(res.ActiveReviewers),
+		Rounds:                roundsPayload(res.Rounds),
+		HeldFeedback:          heldFeedbackPayload(res.HeldFeedback),
 	}
+}
+
+func roundsPayload(rounds []domain.ReviewRound) []domain.ReviewRound {
+	if rounds == nil {
+		return []domain.ReviewRound{}
+	}
+	return rounds
+}
+
+func heldFeedbackPayload(held []domain.HeldFeedback) []domain.HeldFeedback {
+	if held == nil {
+		return []domain.HeldFeedback{}
+	}
+	return held
 }
 
 func activeReviewersPayload(surfaces []domain.ReviewerSurface) []domain.ReviewerSurface {
@@ -440,6 +604,7 @@ func (c *ReviewsController) submit(w http.ResponseWriter, r *http.Request) {
 				RunID:          item.RunID,
 				Verdict:        domain.ReviewVerdict(item.Verdict),
 				Body:           item.Body,
+				Findings:       item.Comments,
 				GithubReviewID: item.GithubReviewID,
 			})
 		}
@@ -448,8 +613,20 @@ func (c *ReviewsController) submit(w http.ResponseWriter, r *http.Request) {
 			RunID:          in.RunID,
 			Verdict:        domain.ReviewVerdict(in.Verdict),
 			Body:           in.Body,
+			Findings:       in.Comments,
 			GithubReviewID: in.GithubReviewID,
+			LiveTest:       in.LiveTest,
 		})
+	}
+	reviewer, contained, ok := c.containerReviewer(w, r)
+	if !ok {
+		return
+	}
+	for _, review := range reviews {
+		if contained && review.RunID != reviewer.RunID {
+			writeReviewError(w, r, errors.Errorf("%w: review run %q is not yours", reviewsvc.ErrInvalid, review.RunID))
+			return
+		}
 	}
 	runs, err := c.Svc.SubmitMany(r.Context(), sessionID(r), reviews)
 	if err != nil {
@@ -461,6 +638,56 @@ func (c *ReviewsController) submit(w http.ResponseWriter, r *http.Request) {
 		first = runs[0]
 	}
 	envelope.WriteJSON(w, http.StatusOK, ReviewRunResponse{Review: first, Reviews: runs})
+}
+
+// containerReviewer finds the reviewer whose container the request came from.
+func (c *ReviewsController) containerReviewer(w http.ResponseWriter, r *http.Request) (reviewer reviewcore.ContainerReviewer, contained, ok bool) {
+	container := containerlink.Session(r.RemoteAddr)
+	if !box.DockerReview(container) {
+		return reviewer, false, true
+	}
+	reviewer, found, err := c.Svc.ContainerReviewer(domain.SessionID(container))
+	if err == nil && !found {
+		err = errors.Errorf("%w: this review has ended", reviewsvc.ErrNotFound)
+	}
+	if err != nil {
+		writeReviewError(w, r, err)
+	}
+	return reviewer, true, err == nil
+}
+
+func (c *ReviewsController) post(w http.ResponseWriter, r *http.Request) {
+	if c.Svc == nil {
+		apispec.NotImplemented(w, r, "POST", "/api/v1/sessions/{sessionId}/reviews/post")
+		return
+	}
+	var in PostReviewInput
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&in); err != nil {
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", "INVALID_BODY", "Invalid request body", nil)
+		return
+	}
+	reviewer, contained, ok := c.containerReviewer(w, r)
+	if !ok {
+		return
+	}
+	if !contained {
+		envelope.WriteAPIError(w, r, http.StatusForbidden, "forbidden", "REVIEW_POST_FORBIDDEN", "Only a reviewer in a container posts its review this way", nil)
+		return
+	}
+	review := reviewsvc.ContainerReview{Endpoint: in.Endpoint, Event: in.Review.Event, CommitSHA: in.Review.CommitID, Body: in.Review.Body}
+	for _, comment := range in.Review.Comments {
+		side := comment.Side
+		if side == "" {
+			side = "RIGHT"
+		}
+		review.Comments = append(review.Comments, ports.SCMReviewComment{Path: comment.Path, Line: comment.Line, Side: side, Body: comment.Body})
+	}
+	id, err := c.Svc.PostContainerReview(r.Context(), reviewer, review)
+	if err != nil {
+		writeReviewError(w, r, err)
+		return
+	}
+	envelope.WriteJSON(w, http.StatusOK, PostReviewResponse{GithubReviewID: id})
 }
 
 func writeReviewError(w http.ResponseWriter, r *http.Request, err error) {
@@ -486,6 +713,8 @@ func writeReviewError(w http.ResponseWriter, r *http.Request, err error) {
 			message = authErr.Guidance
 		}
 		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "REVIEWER_AUTH_REQUIRED", message, nil)
+	case errors.Is(err, ports.ErrDockerUnavailable), errors.Is(err, ports.ErrDockerDiskFull), errors.Is(err, ports.ErrDockerAgentNotReady), errors.Is(err, ports.ErrDockerSetupFailed):
+		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "REVIEWER_CONTAINER_FAILED", err.Error(), nil)
 	default:
 		envelope.CaptureError(r, err)
 		envelope.WriteAPIError(w, r, http.StatusInternalServerError, "internal", "REVIEW_OPERATION_FAILED", "Review operation failed", nil)

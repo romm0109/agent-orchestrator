@@ -27,7 +27,7 @@ var (
 	// ErrOtherMachine means the address answers as another machine.
 	ErrOtherMachine = errors.New("the address reaches another machine")
 	// ErrIncompatible means the daemon speaks another API version.
-	ErrIncompatible = errors.New("incompatible Orchestrator version")
+	ErrIncompatible = errors.New("incompatible PullCrew version")
 )
 
 // UnreachableError is a daemon that did not answer. From CheckIdentity it

@@ -130,11 +130,11 @@ struct WakeAssertions {
         if !requestedIdle && idle != 0 { IOPMAssertionRelease(idle); idle = 0 }
         if requestedIdle && idle == 0 {
             guard IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,
-                IOPMAssertionLevel(kIOPMAssertionLevelOn), "Orchestrator Stay Awake" as CFString, &idle) == kIOReturnSuccess else { return false }
+                IOPMAssertionLevel(kIOPMAssertionLevelOn), "PullCrew Stay Awake" as CFString, &idle) == kIOReturnSuccess else { return false }
         }
         if requestedDisplay && display == 0 {
             guard IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
-                IOPMAssertionLevel(kIOPMAssertionLevelOn), "Orchestrator Stay Awake display" as CFString, &display) == kIOReturnSuccess else { return false }
+                IOPMAssertionLevel(kIOPMAssertionLevelOn), "PullCrew Stay Awake display" as CFString, &display) == kIOReturnSuccess else { return false }
         }
         return true
     }

@@ -86,8 +86,17 @@ config surface appears.
 | `go-git` as the primary Git engine                             | AO should match installed Git behavior, credentials, hooks, LFS, submodules, and user config. |
 | `github.com/spf13/viper` / `github.com/knadh/koanf` by default | Env/default loading plus SQLite-backed config is enough for V1.                               |
 | Temporal / NATS / Kafka / Redis                                | V1 is a local daemon with SQLite and CDC, not a distributed control plane.                    |
-| Full plugin framework                                          | Keep adapter interfaces narrow until product needs justify a plugin runtime.                  |
 | Multi-sink CDC fan-out                                         | Start with one durable local delivery path; add fan-out later if needed.                      |
+
+## Plugins
+
+Users' plugins are small TypeScript programs. Each one that is on runs in its
+own process of the Node that ships with the app, started by the daemon, and
+talks to it in JSON lines over stdin and stdout. Node removes the types; there
+is no compiler, bundler or npm install. Plugins run with the user's own access:
+the daemon runs only code the user approved and refuses actions a plugin did not
+list, but it does not sandbox it. Agents, runtimes and source control stay Go
+adapters, not plugins.
 
 ## Current stack mapping
 

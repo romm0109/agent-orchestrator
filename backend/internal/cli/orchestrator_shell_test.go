@@ -18,8 +18,9 @@ var orchestratorRefusedCommands = []string{
 	"account default", "agent-process", "browser batch", "browser chrome",
 	"browser-host", "chat-bridge", "chat-host", "claude-login", "codex-login", "completion", "connector add",
 	"connector connect", "connector disable", "connector disconnect", "connector enable", "connector import",
-	"connector remove", "connector test", "daemon", "dev", "device setup", "hooks", "import", "launch", "login", "logout",
-	"mcp", "opencode-v2-auth", "pane run", "pane send", "pty-host", "remote", "remote-host", "review post-github", "serve",
+	"connector remove", "connector test", "container-bridge", "container-check", "container-exec", "container-forward", "daemon", "dev", "device setup", "docker agents", "docker clean", "docker services", "docker worktree", "hooks", "import", "launch", "login", "logout",
+	"mcp", "opencode-v2-auth", "pane run", "pane send", "plugin add", "plugin check", "plugin new", "plugin off", "plugin on", "plugin reload",
+	"plugin remove", "plugin test", "pty-host", "remote", "remote-host", "review post-github", "review gh", "serve",
 	"service", "setup", "skills", "start", "stop", "token create", "token revoke", "triage", "unreal-provider", "update",
 }
 
@@ -78,6 +79,8 @@ var orchestratorSafeFlags = []string{
 	// Setup hooks: the daemon refuses them from a V2 agent (ORCHESTRATOR_ACCESS_USER_ONLY).
 	"orchestrator set-config --post-create", "orchestrator set-config --pre-remove",
 	"project set-config --post-create", "project set-config --pre-remove",
+	// A command a reviewer may run: the daemon saves it from an agent only once the user approves.
+	"reviewer add --command", "reviewer set --command",
 	// A review run's id and text, and the name of an agent.
 	"review submit --run", "review submit --body-json", "spawn --harness",
 }

@@ -130,17 +130,17 @@ func TestDryRunAsksOnlyForAVerdict(t *testing.T) {
 
 	status, verdict = http.StatusNotFound, `{"code":"ROUTE_NOT_FOUND","message":"route not found"}`
 	out, err = run("session", "kill", "web-12", "--dry-run")
-	if ExitCode(err) != 1 || !strings.Contains(err.Error(), "--dry-run needs a newer Orchestrator") || out != "" {
+	if ExitCode(err) != 1 || !strings.Contains(err.Error(), "--dry-run needs a newer PullCrew") || out != "" {
 		t.Errorf("a machine without the check: exit %d, %v\n%s", ExitCode(err), err, out)
 	}
 	onlyTheCheck("a machine without the check")
 	out, err = run("task", "start", "tidy the readme", "--project", "notes-app", "--worker", "--dry-run")
-	if !strings.Contains(out, "--dry-run needs a newer Orchestrator") || strings.Contains(out, "could not confirm") {
+	if !strings.Contains(out, "--dry-run needs a newer PullCrew") || strings.Contains(out, "could not confirm") {
 		t.Errorf("task start --worker on a machine without the check: %v\n%s", err, out)
 	}
 	sessions = `{"sessions":[{"id":"web-3","projectId":"notes-app","harness":"codex"}]}`
 	_, err = run("session", "switch", "--from", "codex", "claude", "--dry-run")
-	if err == nil || !strings.Contains(err.Error(), "--dry-run needs a newer Orchestrator") || strings.Contains(err.Error(), "may still have completed") {
+	if err == nil || !strings.Contains(err.Error(), "--dry-run needs a newer PullCrew") || strings.Contains(err.Error(), "may still have completed") {
 		t.Errorf("session switch on a machine without the check: %v", err)
 	}
 

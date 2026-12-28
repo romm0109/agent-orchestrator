@@ -1134,6 +1134,38 @@ func (*fakeSessionLifecycle) SetComputerUseSessionTarget(func(context.Context, s
 }
 func (*fakeSessionLifecycle) SetSessionConnectors(func(context.Context, sessionmanager.SessionConnectorsInput) []ports.ChatMCPServerConfig) {
 }
+func (*fakeSessionLifecycle) SetDocker(sessionmanager.DockerEngine) {}
+func (*fakeSessionLifecycle) DockerProjectEnv(context.Context, domain.ProjectID) (map[string]string, error) {
+	return nil, nil
+}
+func (*fakeSessionLifecycle) SetDockerHooks(sessionmanager.DockerHooks) {}
+
+func (*fakeSessionLifecycle) RunDockerWatch(context.Context) {}
+
+func (*fakeSessionLifecycle) DockerContainerStopped(context.Context, domain.SessionID) bool {
+	return false
+}
+
+func (*fakeSessionLifecycle) DockerStatus(context.Context) (ports.DockerStatus, error) {
+	return ports.DockerStatus{}, nil
+}
+
+func (*fakeSessionLifecycle) CleanDocker(context.Context, ports.DockerClean) ([]ports.DockerRemovable, error) {
+	return nil, nil
+}
+
+func (*fakeSessionLifecycle) UseWorktreeInstead(context.Context, domain.SessionID) error {
+	return nil
+}
+
+func (*fakeSessionLifecycle) StartDockerReview(context.Context, domain.SessionID) (ports.ContainerApps, error) {
+	return ports.ContainerApps{}, nil
+}
+
+func (*fakeSessionLifecycle) TryDockerSetup(context.Context, domain.ProjectID, domain.SessionID, domain.DockerSetup) (int64, error) {
+	return 0, nil
+}
+
 func (*fakeSessionLifecycle) SetAOMCP(func(string, string) (ports.ChatMCPServerConfig, bool)) {
 }
 func (*fakeSessionLifecycle) SetDevicesOffered(func() bool)                          {}
@@ -1146,8 +1178,15 @@ func (*fakeSessionLifecycle) RefreshClaudeInChrome(context.Context) {}
 func (*fakeSessionLifecycle) ClaudeInChromeProgress() domain.ClaudeInChromeProgress {
 	return domain.ClaudeInChromeProgress{}
 }
-func (*fakeSessionLifecycle) RetryVersionMoves(context.Context) error                   { return nil }
-func (*fakeSessionLifecycle) ResumeAfterQuit(context.Context) error                     { return nil }
+func (*fakeSessionLifecycle) RetryVersionMoves(context.Context) error { return nil }
+func (*fakeSessionLifecycle) ResumeAfterQuit(context.Context) error   { return nil }
+func (*fakeSessionLifecycle) AdmitAutomaticInput(context.Context, domain.SessionID, bool) bool {
+	return true
+}
+func (*fakeSessionLifecycle) StartWaitingWorker(domain.SessionID) {}
+func (*fakeSessionLifecycle) SetWorkerFeedbackFlush(func(context.Context, domain.SessionID) error) {
+}
+func (*fakeSessionLifecycle) RunWorkerQueue(context.Context)                            {}
 func (*fakeSessionLifecycle) NoteInterruptedWork(context.Context) error                 { return nil }
 func (*fakeSessionLifecycle) ObserveChatVersionSwitch(domain.SessionID, string, string) {}
 func (*fakeSessionLifecycle) MarkHarnessUpdated(context.Context, domain.AgentHarness, string, time.Time) error {

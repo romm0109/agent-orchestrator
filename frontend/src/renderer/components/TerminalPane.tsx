@@ -1626,7 +1626,7 @@ function AttachedTerminal({
 							<TerminalBootStatus subject={session.kind === "orchestrator" ? "orchestrator" : "agent"} label={movingLabel ?? coverLabel} />
 						) : (
 							<div className="text-center">
-								<div className="text-terminal">{"Orchestrator"}</div>
+								<div className="text-terminal">{"PullCrew"}</div>
 								<div className="mt-2 text-terminal-dim">{t("terminal.noSessionSelected")}</div>
 							</div>
 						)}

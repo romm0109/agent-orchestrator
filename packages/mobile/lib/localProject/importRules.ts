@@ -34,20 +34,20 @@ export function needsRemote(actions: readonly ImportAction[]): boolean {
 /** The desktop's words for each reason a folder can't be imported. */
 export function blockingErrorLabel(code: string): string {
 	switch (code) {
-		case "INVALID_PATH": return "Choose a folder Orchestrator can read.";
+		case "INVALID_PATH": return "Choose a folder PullCrew can read.";
 		case "PATH_NOT_FOUND": return "This folder no longer exists. It may have been moved, renamed or deleted. Choose it again.";
 		case "PATH_NOT_DIRECTORY": return "Choose a folder, not a file.";
 		case "BARE_REPOSITORY": return "Choose a normal working checkout instead of a bare Git repository.";
 		case "UNSUPPORTED_GIT_METADATA": return "Repair the Git metadata or choose a different folder.";
-		case "CHILD_REPO_SCAN_FAILED": return "Orchestrator could not inspect the repositories under this folder.";
-		case "IMPORT_PATH_UNSAFE": return "Choose a specific project folder outside Orchestrator's own state directories.";
+		case "CHILD_REPO_SCAN_FAILED": return "PullCrew could not inspect the repositories under this folder.";
+		case "IMPORT_PATH_UNSAFE": return "Choose a specific project folder outside PullCrew's own state directories.";
 		case "DETACHED_HEAD": return "This repository is checked out in detached HEAD state. Check out a named branch before importing it.";
 		case "WORKSPACE_CHILD_REPO_REQUIRED": return "This workspace needs at least one direct child Git repository.";
 		default: return "Choose a different folder or repair the repository before continuing.";
 	}
 }
 
-export const WORKSPACE_ONLY = "This folder contains child Git repositories. Add it as a workspace from Orchestrator on your computer.";
+export const WORKSPACE_ONLY = "This folder contains child Git repositories. Add it as a workspace from PullCrew on your computer.";
 
 /** What a validation lets the form do next. */
 export type ImportState =

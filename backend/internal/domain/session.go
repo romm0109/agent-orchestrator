@@ -843,9 +843,14 @@ type Session struct {
 	// as a model the agent's account cannot use: the agent sits idle and the
 	// request was never answered. It is the provider's error, read from the
 	// turn at read time and cleared by any newer turn. Never persisted.
-	LastTurnError string        `json:"lastTurnError,omitempty" description:"Error of the session's latest Chat turn when that turn failed; absent once a newer turn starts. Best effort: also absent when the turn could not be read, so its absence does not prove the latest turn succeeded."`
-	Status        SessionStatus `json:"status" enum:"working,pr_open,draft,ci_failed,review_pending,changes_requested,commented,approved,mergeable,merged,needs_input,exited,idle,terminated,no_signal"`
-	SCMStatus     SessionStatus `json:"scmStatus,omitempty" enum:"pr_open,draft,ci_failed,review_pending,changes_requested,commented,approved,mergeable,merged"`
+	LastTurnError string `json:"lastTurnError,omitempty" description:"Error of the session's latest Chat turn when that turn failed; absent once a newer turn starts. Best effort: also absent when the turn could not be read, so its absence does not prove the latest turn succeeded."`
+	RunsInDocker  bool   `json:"runsInDocker,omitempty" description:"Whether this worker runs in its own container (Docker mode)."`
+	// Docker is set while the container of a Docker worker does not run.
+	Docker *DockerStatus `json:"docker,omitempty" description:"Set while a Docker mode worker's container does not run: why, and whether the worker starts by itself. Its agent then reads as idle, not as exited."`
+	// WorkerQueue is set while the project's worker limit holds this session.
+	WorkerQueue *WorkerQueueStatus `json:"workerQueue,omitempty" description:"Set while the project's worker limit makes this worker wait: for its start, or for automatic messages to an idle worker."`
+	Status      SessionStatus      `json:"status" enum:"working,pr_open,draft,ci_failed,review_pending,changes_requested,commented,approved,mergeable,merged,needs_input,exited,idle,terminated,no_signal"`
+	SCMStatus   SessionStatus      `json:"scmStatus,omitempty" enum:"pr_open,draft,ci_failed,review_pending,changes_requested,commented,approved,mergeable,merged"`
 	// KanbanColumn is where the session sits in its delivery lifecycle and
 	// which loop is turning it: an AO-driven one (validating) or the
 	// review-feedback loop whose next turn is a person's (needs_review). It is

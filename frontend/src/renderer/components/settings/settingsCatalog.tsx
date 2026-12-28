@@ -1,5 +1,5 @@
 import { BrowserIcon, type AppIcon } from "../icons";
-import { Activity, Bell, Bot, CircleHelp, Cpu, CreditCard, Keyboard, Mic, KeyRound, Lock, MousePointerClick, Plug, RefreshCw, Server, Settings2, Smartphone, Users } from "@/components/app-icons";
+import { Activity, Bell, Bot, Box, CircleHelp, Cpu, CreditCard, FileSearch, Keyboard, Mic, KeyRound, LayoutGrid, Lock, MousePointerClick, Plug, RefreshCw, Server, Settings2, Smartphone, Users } from "@/components/app-icons";
 import { lazy, type ReactNode } from "react";
 import type { TFunction } from "i18next";
 import type { GlobalSettingsSection, HarnessDiagnosticsRequest } from "../../stores/ui-store";
@@ -11,6 +11,7 @@ import { BrowserPasswordsSection } from "./BrowserPasswordsSection";
 import { BrowserProfilesSection } from "./BrowserProfilesSection";
 import { OtherComputersSection } from "./OtherComputersSection";
 import { CoderSettingsSection } from "./CoderSettingsSection";
+import { DockerSection } from "./DockerSection";
 import { DictationSection } from "./DictationSection";
 import { ComputeSettingsSection } from "./ComputeSettingsSection";
 import { ComputerUseSection } from "./ComputerUseSection";
@@ -22,10 +23,13 @@ import { KeyboardShortcutsContent } from "./KeyboardShortcutsContent";
 import { MobileDevicesSection } from "./MobileDevicesSection";
 import { UseTailscaleSection } from "./UseTailscaleSection";
 import { NotificationsSection } from "./NotificationsSection";
+import { PluginsSection } from "./PluginsSection";
 import { ReportProblemContent } from "./ReportProblemContent";
 import { RemoteHostsSettings } from "./RemoteHostsSettings";
 import { PersonalSecretsSection } from "./PersonalSecretsSection";
+import { ReviewersSection } from "./ReviewersSection";
 import { SettingsSection } from "./SettingsSection";
+import { dockerModeOffered } from "../../hooks/useDocker";
 import { teamsUnavailable } from "../../hooks/useTeams";
 import { TeamsSection } from "./TeamsSection";
 
@@ -130,6 +134,27 @@ const globalSettingsCatalog: SettingsCatalogItem[] = [
 		label: (t) => t("settings.connectors"),
 		visible: ({ developerMode }) => developerMode === true,
 		render: (_t, titleHidden) => <ConnectorsSection titleHidden={titleHidden} />,
+	},
+	{
+		id: "reviewers",
+		icon: FileSearch,
+		label: (t) => t("settings.reviewers"),
+		render: (_t, titleHidden) => <ReviewersSection titleHidden={titleHidden} />,
+	},
+	{
+		id: "plugins",
+		icon: LayoutGrid,
+		label: (t) => t("settings.plugins"),
+		pageOnly: true,
+		render: (_t, titleHidden) => <PluginsSection titleHidden={titleHidden} />,
+	},
+	{
+		id: "docker",
+		icon: Box,
+		label: (t) => t("settings.docker"),
+		visible: () => dockerModeOffered(),
+		pageOnly: true,
+		render: (_t, titleHidden) => <DockerSection titleHidden={titleHidden} />,
 	},
 	{
 		id: "teams",

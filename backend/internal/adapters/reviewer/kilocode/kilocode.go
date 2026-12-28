@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	workeragent "github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/kilocode"
+	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/reviewer/reviewperm"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -41,6 +42,19 @@ func (r *Reviewer) InvalidateBinaryResolution() {
 
 var _ ports.Reviewer = (*Reviewer)(nil)
 var _ ports.ReviewerCanceller = (*Reviewer)(nil)
+var _ ports.ReviewerCapabilityProvider = (*Reviewer)(nil)
+
+// ReviewCapabilitySupport reports the permissions Kilo Code's permission
+// config enforces.
+func (r *Reviewer) ReviewCapabilitySupport() ports.ReviewerCapabilitySupport {
+	supported := ports.ReviewerCapabilityStatus{Supported: true}
+	return ports.ReviewerCapabilitySupport{
+		Commands:    supported,
+		LiveTesting: supported,
+		Web:         ports.ReviewerCapabilityStatus{Reason: "Kilo Code can open web pages but has no web search PullCrew can turn on."},
+		MCP:         ports.ReviewerCapabilityStatus{Reason: "Kilo Code names connected tools after each server, so PullCrew can't allow them as a group."},
+	}
+}
 
 // ReviewCommand launches Kilo Code with the same hidden system-prompt agent as
 // the worker adapter, then replaces its normal permission config with the
@@ -59,7 +73,7 @@ func (r *Reviewer) ReviewCommand(ctx context.Context, inv ports.ReviewInvocation
 	if err != nil {
 		return ports.ReviewCommandSpec{}, err
 	}
-	argv, err = withReviewerConfig(argv, inv.TaskPromptRoot, inv.SystemPromptFile)
+	argv, err = withReviewerConfig(argv, inv)
 	if err != nil {
 		return ports.ReviewCommandSpec{}, err
 	}
@@ -73,7 +87,8 @@ func (r *Reviewer) ReviewRestoreCommand(ctx context.Context, inv ports.ReviewInv
 	return cmd, true, err
 }
 
-func withReviewerConfig(argv []string, taskPromptRoot, systemPromptFile string) ([]string, error) {
+func withReviewerConfig(argv []string, inv ports.ReviewInvocation) ([]string, error) {
+	taskPromptRoot, systemPromptFile := inv.TaskPromptRoot, inv.SystemPromptFile
 	config := map[string]any{}
 	assignmentIndex := -1
 	for i, arg := range argv {
@@ -123,6 +138,7 @@ func withReviewerConfig(argv []string, taskPromptRoot, systemPromptFile string) 
 			"printf * | ao review submit *": "allow",
 		},
 	}
+	reviewperm.Apply(permission, inv.Capabilities)
 	if taskPromptRoot != "" {
 		promptPattern := filepath.ToSlash(filepath.Join(taskPromptRoot, "**"))
 		permission["external_directory"] = map[string]string{promptPattern: "allow"}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -95,6 +96,20 @@ func chatNoticeDeliveryState(ctx context.Context, chat reviewNoticeChatStore, id
 	return state, failure, nil
 }
 
+// pendingReviewNotices lists the notices owed to id, without those about its own
+// PRs while a review round on them is open.
+func (m *Manager) pendingReviewNotices(ctx context.Context, store reviewNoticeStore, id domain.SessionID) ([]domain.ReviewRun, error) {
+	runs, err := store.ListPendingReviewRunNotices(ctx, id)
+	if err != nil || len(runs) == 0 {
+		return nil, err
+	}
+	_, open, err := m.undeliveredRounds(ctx, id)
+	if err != nil || !open {
+		return runs, err
+	}
+	return slices.DeleteFunc(runs, func(run domain.ReviewRun) bool { return run.SessionID == id }), nil
+}
+
 // DeliverReviewDoneNotices delivers durable terminal outcomes to the requesting session.
 func (m *Manager) DeliverReviewDoneNotices(ctx context.Context, id domain.SessionID) error {
 	store, ok := m.store.(reviewNoticeStore)
@@ -111,7 +126,7 @@ func (m *Manager) DeliverReviewDoneNotices(ctx context.Context, id domain.Sessio
 	if rec.IsTerminated || rec.Activity.State == domain.ActivityExited {
 		return nil
 	}
-	runs, err := store.ListPendingReviewRunNotices(ctx, id)
+	runs, err := m.pendingReviewNotices(ctx, store, id)
 	if err != nil {
 		return err
 	}
@@ -379,6 +394,10 @@ func (m *Manager) sendChatReviewFeedback(ctx context.Context, chat reviewNoticeC
 // Use the persisted completion time so a restart cannot extend the grace period.
 func (m *Manager) reviewDoneMessage(ctx context.Context, run domain.ReviewRun) (string, bool, error) {
 	msg := formatReviewDoneNotice(run)
+	// The reviewer may still correct a refused post, and the notice should name the posted review.
+	if run.AwaitsPublication() && run.EndedAt != nil && m.clock().Before(run.EndedAt.Add(reviewNoticeObserveGrace)) {
+		return "", false, nil
+	}
 	if run.Status != domain.ReviewRunCompleted || run.GithubReviewID == "" {
 		return msg, true, nil
 	}
@@ -415,7 +434,7 @@ func (m *Manager) reviewDoneMessage(ctx context.Context, run domain.ReviewRun) (
 		msg += "\nReview ID: " + domain.SanitizeControlChars(run.GithubReviewID)
 	}
 	if !observed {
-		return msg + "\nInline comments: unknown. Orchestrator has not observed the posted review yet. Check the review before acting on this verdict.", true, nil
+		return msg + "\nInline comments: unknown. PullCrew has not observed the posted review yet. Check the review before acting on this verdict.", true, nil
 	}
 	comments, err := m.store.ListPRComments(ctx, run.PRURL)
 	if err != nil {
@@ -442,7 +461,11 @@ func formatReviewDoneNotice(run domain.ReviewRun) string {
 	var msg strings.Builder
 	fmt.Fprintf(&msg, "AO review done: %s\nPR: %s\nReviewed commit: %s\nRun: %s", reviewDoneVerdict(run), domain.SanitizeControlChars(run.PRURL), domain.SanitizeControlChars(run.TargetSHA), run.ID)
 	if run.Harness != "" {
-		fmt.Fprintf(&msg, "\nReviewer: %s", run.Harness)
+		if run.ReviewerName != "" {
+			fmt.Fprintf(&msg, "\nReviewer: %s on %s", domain.SanitizeControlChars(run.ReviewerName), run.Harness)
+		} else {
+			fmt.Fprintf(&msg, "\nReviewer: %s", run.Harness)
+		}
 		if run.ReviewerModel != "" {
 			fmt.Fprintf(&msg, " (model %s)", domain.SanitizeControlChars(run.ReviewerModel))
 		}

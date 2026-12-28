@@ -84,6 +84,13 @@ func (s *Service) SetOtherWriterCheck(check func(context.Context, domain.Session
 	s.otherWriter = check
 }
 
+// SetWorkerLimit connects the project worker limit: admit is asked before an
+// automatic turn, and startWaiting launches a waiting worker a person wrote to.
+func (s *Service) SetWorkerLimit(admit func(ctx context.Context, id domain.SessionID, release bool) bool, startWaiting func(domain.SessionID)) {
+	s.admitInput = admit
+	s.startWaiting = startWaiting
+}
+
 // SetResumeAgentCallback connects a Chat session whose agent exited to Session
 // Manager's resume-agent path, so a provider switch has a source to hand over from.
 func (s *Service) SetResumeAgentCallback(resume func(context.Context, domain.SessionID) error) {
@@ -125,6 +132,9 @@ func (s *Service) SetChatView(ctx context.Context, id domain.SessionID, viewID s
 	}
 	if rec.ProvisionState.WithDefault() != domain.SessionProvisionReady ||
 		rec.HibernatedAt == nil || rec.Metadata.ProviderConversationID == "" {
+		return nil
+	}
+	if s.stoppedContainer != nil && s.stoppedContainer(ctx, id) {
 		return nil
 	}
 	err = s.wakeHibernated(ctx, id)
@@ -239,6 +249,7 @@ type hibernateOptions struct {
 	// setting, such as Claude in Chrome.
 	launchChange     bool
 	promptRefresh    bool
+	container        bool // its container stops next
 	endpointRefresh  bool
 	targetController *Controller
 }
@@ -246,7 +257,7 @@ type hibernateOptions struct {
 // enabled reports whether this stop applies. A finished subagent's process
 // stops whatever the hibernation setting.
 func (o hibernateOptions) enabled(s *Service, rec domain.SessionRecord) bool {
-	if o.versionRefresh || o.forUpdate || o.otherWriter || o.launchChange || o.promptRefresh || o.endpointRefresh || rec.Kind == domain.KindSubagent {
+	if o.versionRefresh || o.forUpdate || o.otherWriter || o.launchChange || o.promptRefresh || o.endpointRefresh || o.container || rec.Kind == domain.KindSubagent {
 		return true
 	}
 	return s.hibernationEnabled != nil && s.hibernationEnabled()
@@ -928,7 +939,9 @@ func (s *Service) wakeHibernated(ctx context.Context, id domain.SessionID) error
 		if resultErr != nil {
 			s.log.Warn("chat wake failed", "session", id,
 				"took", time.Since(run.started).Round(time.Millisecond), "err", resultErr)
-			captureChatFault(ctx, resultErr, "", "chat_wake", "wake")
+			if !errors.Is(resultErr, ports.ErrDockerWaiting) {
+				captureChatFault(ctx, resultErr, "", "chat_wake", "wake")
+			}
 		} else {
 			s.log.Info("chat wake finished", "session", id,
 				"took", time.Since(run.started).Round(time.Millisecond))
@@ -1065,6 +1078,10 @@ func (s *Service) startBackgroundWakeWithDrain(id domain.SessionID, allowDrain b
 			}
 			if s.stoppedForLaunchChange(id) {
 				s.log.Warn("chat session could not start again after a launch setting change; queued messages kept for its next start", "session", id, "err", err)
+				return
+			}
+			if errors.Is(err, ports.ErrDockerWaiting) {
+				s.log.Info("chat session waits for its container; queued messages kept", "session", id, "err", err)
 				return
 			}
 			s.log.Warn("chat session could not wake; failing its queued messages", "session", id, "err", err)

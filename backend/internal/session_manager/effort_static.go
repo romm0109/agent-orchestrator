@@ -15,25 +15,24 @@ func harnessTakesEffort(harness domain.AgentHarness) bool {
 	switch harness {
 	case domain.HarnessCodex, domain.HarnessClaudeCode, domain.HarnessCommandCode, domain.HarnessHermes,
 		domain.HarnessKiro, domain.HarnessPi, domain.HarnessPrimeAgent, domain.HarnessOMP, domain.HarnessOpenInterpreter,
-		domain.HarnessPerplexity, domain.HarnessFreebuff:
+		domain.HarnessPerplexity, domain.HarnessFreebuff, domain.HarnessOpenCodeV2:
 		return true
 	}
 	return false
 }
 
 // harnessTakesEffortInMode reports whether this launch can apply an effort
-// level. OpenCode's ACP Chat driver sends it after the model; its terminal
+// level. OpenCode 1's ACP Chat driver sends it after the model; its terminal
 // launch has no effort flag.
 func harnessTakesEffortInMode(harness domain.AgentHarness, mode domain.SessionMode) bool {
 	if harnessTakesEffort(harness) {
 		return true
 	}
-	return mode == domain.SessionModeChat &&
-		(harness == domain.HarnessOpenCode || harness == domain.HarnessOpenCodeV2)
+	return mode == domain.SessionModeChat && harness == domain.HarnessOpenCode
 }
 
 func harnessEffortUnsupportedError(harness domain.AgentHarness) error {
-	return errors.Errorf("%w for harness %q: effort is only supported for codex, claude-code, command-code, hermes, kiro, pi, prime-agent, omp, open-interpreter, perplexity, and freebuff agents, or Grok Chat or OpenCode Chat", ports.ErrUnsupportedEffort, harness)
+	return errors.Errorf("%w for harness %q: effort is only supported for codex, claude-code, command-code, hermes, kiro, pi, prime-agent, omp, open-interpreter, perplexity, freebuff, and opencode-v2 agents, or Grok Chat or OpenCode 1 Chat", ports.ErrUnsupportedEffort, harness)
 }
 
 func kiroEffortLevelError(harness domain.AgentHarness, effort string) error {

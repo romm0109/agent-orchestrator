@@ -8,6 +8,8 @@ import { useIsMobile } from "../hooks/use-mobile";
 import { useNotificationsRevampEnabled } from "../lib/notifications-revamp";
 import { useSidebarChromeClearanceRef } from "../hooks/useSidebarChromeGeometry";
 import { sidebarOccupiesLayout, useUiStore } from "../stores/ui-store";
+import type { PluginContext } from "../lib/plugin-ui";
+import { PluginPlace } from "./plugins/PluginPlace";
 
 /**
  * The one page topbar. Every center-panel page (board, automations, archive,
@@ -135,11 +137,12 @@ function PageTopbarFrame({ className, ...props }: ComponentProps<"header">) {
 	return <header className={cn("flex h-toolbar w-full shrink-0 items-center", className)} data-telemetry-surface="topbar" style={dragStyle} {...props} />;
 }
 
-export const topbarTitleClass = "text-brand font-semibold tracking-tight leading-5 text-foreground whitespace-nowrap";
+export const topbarTitleClass = "text-heading font-bold tracking-tight-lg leading-7 text-foreground whitespace-nowrap";
 
 export function PageTopbar({
 	lead,
 	actions,
+	plugins,
 	className,
 	...props
 }: Omit<ComponentProps<"header">, "children" | "style"> & {
@@ -147,6 +150,8 @@ export function PageTopbar({
 	lead?: ReactNode;
 	/** High-value page actions, right-aligned. */
 	actions?: ReactNode;
+	/** What plugins may add to this page's header knows about it. Absent keeps them out. */
+	plugins?: PluginContext & { page: string };
 }) {
 	const paddingLeft = usePageTopbarPaddingLeft();
 	// On macOS, the sidebar's live width, so the title's clearance
@@ -155,14 +160,16 @@ export function PageTopbar({
 	return (
 		<PageTopbarFrame
 			ref={clearanceRef}
-			className={cn("workspace-topbar-container center-panel-titlebar relative z-chrome gap-3 border-b border-border-strong pr-(--gap-topbar-control)", className)}
+			className={cn("workspace-topbar-container center-panel-titlebar relative z-chrome gap-3 pr-(--gap-topbar-control)", className)}
 			style={{ ...dragStyle, paddingLeft: isMacPlatform() ? undefined : paddingLeft }}
 			{...props}
 		>
 			<div className="flex min-w-0 flex-1 items-center gap-2.5">
 				{lead}
+				{plugins ? <PluginPlace context={plugins} name="page.header" position="inside-start" /> : null}
 			</div>
 			<PageTopbarActions>
+				{plugins ? <PluginPlace className="flex-nowrap" context={plugins} name="page.header" position="inside-end" /> : null}
 				{actions}
 			</PageTopbarActions>
 		</PageTopbarFrame>

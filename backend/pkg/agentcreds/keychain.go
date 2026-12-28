@@ -1,12 +1,16 @@
 package agentcreds
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os/user"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -79,6 +83,35 @@ func readKeychain(ctx context.Context, opts ResolveOptions) (storedOAuth, bool) 
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, keychainTimeout)
 	defer cancel()
+	lookup := keychainLookup(probeCtx, opts, runner)
+
+	// Try the older "Claude Code-credentials" service first. It stores a JSON
+	// document with an OAuth access token, or occasionally a bare token.
+	out, err := lookup(keychainServiceCredentials)
+	if probeCtx.Err() != nil {
+		return storedOAuth{}, false
+	}
+	if err == nil {
+		if stored, ok := keychainCredential(out); ok {
+			return stored, true
+		}
+	}
+
+	// Fall through to "Claude Code", the service Claude Code v2.1.268+ uses
+	// for the /login managed key. The value is a raw sk-ant-api* key, though
+	// a setup token (sk-ant-oat*) could also land here, so the Kind is
+	// chosen by prefix rather than assumed.
+	apiKeyOut, apiKeyErr := lookup(keychainServiceManagedKey)
+	if probeCtx.Err() != nil {
+		return storedOAuth{}, false
+	}
+	if apiKeyErr != nil {
+		return storedOAuth{}, false
+	}
+	return keychainCredential(apiKeyOut)
+}
+
+func keychainLookup(ctx context.Context, opts ResolveOptions, runner func(context.Context, string, ...string) ([]byte, error)) func(string) ([]byte, error) {
 	configDir := opts.env("CLAUDE_SECURESTORAGE_CONFIG_DIR")
 	if configDir == "" {
 		configDir = strings.TrimSpace(opts.ConfigDir)
@@ -99,38 +132,46 @@ func readKeychain(ctx context.Context, opts ResolveOptions) (storedOAuth, bool) 
 	// lookup without one remains for an item filed under another account name, so
 	// it runs only when that account has no item: repeating a read that failed
 	// could prompt again or return the stale item.
-	lookup := func(service string) ([]byte, error) {
-		out, err := runner(probeCtx, "security", "find-generic-password", "-s", service, "-a", account, "-w")
-		if probeCtx.Err() != nil || !keychainItemMissing(err) {
+	return func(service string) ([]byte, error) {
+		service += suffix
+		out, err := runner(ctx, "security", "find-generic-password", "-s", service, "-a", account, "-w")
+		if ctx.Err() != nil || !keychainItemMissing(err) {
 			return out, err
 		}
-		return runner(probeCtx, "security", "find-generic-password", "-s", service, "-w")
+		return runner(ctx, "security", "find-generic-password", "-s", service, "-w")
 	}
+}
 
-	// Try the older "Claude Code-credentials" service first. It stores a JSON
-	// document with an OAuth access token, or occasionally a bare token.
-	out, err := lookup(keychainServiceCredentials + suffix)
-	if probeCtx.Err() != nil {
-		return storedOAuth{}, false
+// ClaudeKeychainDocument returns Claude Code's login in the form of .credentials.json.
+func ClaudeKeychainDocument(ctx context.Context, configDir string) ([]byte, bool) {
+	ctx, cancel := context.WithTimeout(ctx, keychainTimeout)
+	defer cancel()
+	out, err := keychainLookup(ctx, ResolveOptions{ConfigDir: configDir}, execCommand)(keychainServiceCredentials)
+	if err != nil || !json.Valid(out) {
+		return nil, false
 	}
-	if err == nil {
-		if stored, ok := keychainCredential(out); ok {
-			return stored, true
+	return bytes.TrimSpace(out), true
+}
+
+// CodexKeychainDocument returns Codex's login in the form of auth.json.
+func CodexKeychainDocument(ctx context.Context, codexHome string) ([]byte, bool) {
+	if runtime.GOOS != "darwin" {
+		return nil, false
+	}
+	if resolved, err := filepath.EvalSymlinks(codexHome); err == nil {
+		codexHome = resolved
+	}
+	ctx, cancel := context.WithTimeout(ctx, keychainTimeout)
+	defer cancel()
+	sum := sha256.Sum256([]byte(codexHome))
+	account := "cli|" + hex.EncodeToString(sum[:])[:16]
+	for _, service := range []string{"Codex Auth", "Codex CLI Auth"} {
+		out, err := execCommand(ctx, "security", "find-generic-password", "-s", service, "-a", account, "-w")
+		if out = bytes.TrimSpace(out); err == nil && json.Valid(out) {
+			return out, true
 		}
 	}
-
-	// Fall through to "Claude Code", the service Claude Code v2.1.268+ uses
-	// for the /login managed key. The value is a raw sk-ant-api* key, though
-	// a setup token (sk-ant-oat*) could also land here, so the Kind is
-	// chosen by prefix rather than assumed.
-	apiKeyOut, apiKeyErr := lookup(keychainServiceManagedKey + suffix)
-	if probeCtx.Err() != nil {
-		return storedOAuth{}, false
-	}
-	if apiKeyErr != nil {
-		return storedOAuth{}, false
-	}
-	return keychainCredential(apiKeyOut)
+	return nil, false
 }
 
 // keychainCredential reads a value printed by `security find-generic-password -w`:

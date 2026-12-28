@@ -324,8 +324,8 @@ func newRootCommand(deps Deps) (*cobra.Command, *commandContext) {
 
 	root := &cobra.Command{
 		Use:   "ao",
-		Short: "Orchestrator",
-		Long: "Orchestrator manages the local daemon that supervises parallel coding-agent sessions.\n\n" +
+		Short: "PullCrew",
+		Long: "PullCrew manages the local daemon that supervises parallel coding-agent sessions.\n\n" +
 			"Start here:\n" +
 			"  ao setup --json                  Get this repository ready: daemon, agent, GitHub, project\n" +
 			"  ao task start \"<brief>\" --wait   Hand the project a task and confirm it started\n" +
@@ -401,6 +401,7 @@ func newRootCommand(deps Deps) (*cobra.Command, *commandContext) {
 	root.AddCommand(newArtifactCommand(ctx))
 	root.AddCommand(newPreviewCommand(ctx))
 	root.AddCommand(newPaneCommand(ctx))
+	root.AddCommand(newPluginCommand(ctx))
 	root.AddCommand(newCloudCommand(ctx))
 	root.AddCommand(newRenderCommand(ctx))
 	root.AddCommand(newMediaCommand(ctx))
@@ -413,6 +414,10 @@ func newRootCommand(deps Deps) (*cobra.Command, *commandContext) {
 	root.AddCommand(newHooksCommand(ctx))
 	root.AddCommand(newAgentProcessCommand(ctx))
 	root.AddCommand(newChatHostCommand())
+	root.AddCommand(newContainerExecCommand())
+	root.AddCommand(newContainerBridgeCommand())
+	root.AddCommand(newContainerForwardCommand())
+	root.AddCommand(newContainerCheckCommand())
 	root.AddCommand(newUnrealProviderCommand())
 	root.AddCommand(newChatBridgeCommand())
 	root.AddCommand(newLaunchCommand(ctx))
@@ -428,6 +433,8 @@ func newRootCommand(deps Deps) (*cobra.Command, *commandContext) {
 	root.AddCommand(newSubagentCommand(ctx))
 	root.AddCommand(newPRCommand(ctx))
 	root.AddCommand(newReviewCommand(ctx))
+	root.AddCommand(newReviewerCommand(ctx))
+	root.AddCommand(newDockerCommand(ctx))
 	root.AddCommand(newAutomationCommand(ctx))
 	root.AddCommand(newConnectorCommand(ctx))
 	root.AddCommand(newSearchCommand(ctx))
@@ -479,7 +486,7 @@ func shouldEmitCLIInvocation(cmd *cobra.Command) bool {
 	// "ao completion"/"ao help" are shell setup and self-documentation.
 	// "ao pty-host", "ao browser-host", "ao agent-process", and "ao mcp" are internal runtime
 	// processes. None reflect user activity.
-	case "ao triage", "ao daemon", "ao start", "ao serve", "ao completion", "ao help", "ao pty-host", "ao chat-host", "ao browser-host", "ao unreal-provider", "ao chat-bridge", "ao codex-login", "ao claude-login", "ao opencode-v2-auth", "ao agent-process", "ao agent-process supervise", "ao mcp":
+	case "ao triage", "ao daemon", "ao start", "ao serve", "ao completion", "ao help", "ao pty-host", "ao chat-host", "ao container-exec", "ao container-bridge", "ao container-forward", "ao container-check", "ao browser-host", "ao unreal-provider", "ao chat-bridge", "ao codex-login", "ao claude-login", "ao opencode-v2-auth", "ao agent-process", "ao agent-process supervise", "ao mcp":
 		return false
 	default:
 		return true
@@ -574,7 +581,7 @@ func atMostOneArg(cmd *cobra.Command, args []string) error {
 func newDaemonCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:    "daemon",
-		Short:  "Run the Orchestrator backend daemon",
+		Short:  "Run the PullCrew backend daemon",
 		Hidden: true,
 		Args:   noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {

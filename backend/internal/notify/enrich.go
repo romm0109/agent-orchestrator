@@ -22,12 +22,16 @@ func enrich(intent Intent) (domain.NotificationRecord, error) {
 	if !intent.Type.Valid() {
 		return domain.NotificationRecord{}, domain.ErrInvalidNotificationType
 	}
-	if intent.Type == domain.NotificationOrchestratorMessage || intent.Type == domain.NotificationTurnFinished {
+	switch intent.Type {
+	case domain.NotificationOrchestratorMessage, domain.NotificationTurnFinished, domain.NotificationDockerWaiting, domain.NotificationPluginQuestion, domain.NotificationPluginFailed:
 		if rec.SourceKey == "" {
 			return domain.NotificationRecord{}, domain.ErrInvalidNotificationRecord
 		}
-	} else if intent.Type != domain.NotificationNeedsInput && rec.PRURL == "" {
-		return domain.NotificationRecord{}, domain.ErrInvalidNotificationRecord
+	case domain.NotificationNeedsInput:
+	default:
+		if rec.PRURL == "" {
+			return domain.NotificationRecord{}, domain.ErrInvalidNotificationRecord
+		}
 	}
 	rec.Title = titleForIntent(intent)
 	rec.Body = bodyForIntent(intent)
@@ -57,7 +61,9 @@ func titleForIntent(intent Intent) string {
 		return fmt.Sprintf("Review complete for %s", prLabel(intent))
 	case domain.NotificationReviewChangesRequested:
 		return fmt.Sprintf("Review found changes for %s", prLabel(intent))
-	case domain.NotificationOrchestratorMessage:
+	case domain.NotificationReviewIncomplete:
+		return fmt.Sprintf("Review incomplete for %s", prLabel(intent))
+	case domain.NotificationOrchestratorMessage, domain.NotificationDockerWaiting, domain.NotificationPluginQuestion, domain.NotificationPluginFailed:
 		return oneLine(cmp.Or(strings.TrimSpace(intent.Title), sessionLabel(intent)))
 	case domain.NotificationTurnFinished:
 		return oneLine(cmp.Or(strings.TrimSpace(intent.Title), sessionLabel(intent)+" replied"))
@@ -90,10 +96,12 @@ func bodyForIntent(intent Intent) string {
 		}
 		return "Closed without merging. Reopen it if this wasn't intended."
 	case domain.NotificationReviewCompleted:
-		return "Orchestrator finished reviewing this pull request and approved it."
+		return "PullCrew finished reviewing this pull request and approved it."
 	case domain.NotificationReviewChangesRequested:
-		return "Orchestrator finished reviewing this pull request and found changes to address."
-	case domain.NotificationOrchestratorMessage:
+		return "PullCrew finished reviewing this pull request and found changes to address."
+	case domain.NotificationReviewIncomplete:
+		return cmp.Or(strings.TrimSpace(intent.Body), "Some reviews did not finish.")
+	case domain.NotificationOrchestratorMessage, domain.NotificationDockerWaiting, domain.NotificationPluginQuestion, domain.NotificationPluginFailed:
 		return strings.TrimSpace(intent.Body)
 	case domain.NotificationTurnFinished:
 		return cmp.Or(strings.TrimSpace(intent.Body), "Finished replying to your message.")

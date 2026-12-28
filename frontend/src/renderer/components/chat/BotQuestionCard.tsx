@@ -340,7 +340,7 @@ function PickBox({ checked }: { checked: boolean }) {
 		<span
 			aria-hidden="true"
 			className={cn(
-				"grid size-4 shrink-0 place-items-center rounded-sm border",
+				"grid size-4 shrink-0 place-items-center rounded-xs border",
 				checked ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-input/90",
 			)}
 			data-pick-box=""

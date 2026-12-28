@@ -109,6 +109,10 @@ type sessionDTO struct {
 	// example a model the agent's account cannot use. The session then reads
 	// idle although its request was never answered.
 	LastTurnError string `json:"lastTurnError,omitempty"`
+	// WorkerQueue is set while the project's worker limit holds the session.
+	WorkerQueue *workerQueueDTO `json:"workerQueue,omitempty"`
+	// Docker is set while the container of a Docker worker does not run.
+	Docker *dockerWaitDTO `json:"docker,omitempty"`
 }
 
 type sessionArtifactDTO struct {
@@ -267,9 +271,11 @@ type sessionListEntry struct {
 	CreatedAt      time.Time       `json:"createdAt"`
 	UpdatedAt      time.Time       `json:"updatedAt"`
 	// ProvisionState is "failed" when the session never started.
-	ProvisionState string `json:"provisionState,omitempty"`
-	ProvisionError string `json:"provisionError,omitempty"`
-	LastTurnError  string `json:"lastTurnError,omitempty"`
+	ProvisionState string          `json:"provisionState,omitempty"`
+	ProvisionError string          `json:"provisionError,omitempty"`
+	LastTurnError  string          `json:"lastTurnError,omitempty"`
+	WorkerQueue    *workerQueueDTO `json:"workerQueue,omitempty"`
+	Docker         *dockerWaitDTO  `json:"docker,omitempty"`
 }
 
 type sessionListPR struct {
@@ -451,7 +457,7 @@ func newSessionExitAgentCommand(ctx *commandContext) *cobra.Command {
 	var opts sessionOptions
 	cmd := &cobra.Command{
 		Use:   "exit-agent <id>",
-		Short: "Exit an agent without terminating its Orchestrator-managed session",
+		Short: "Exit an agent without terminating its PullCrew-managed session",
 		Args:  oneSessionIDArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := normalizeSessionID(args[0])
@@ -470,7 +476,7 @@ func newSessionResumeAgentCommand(ctx *commandContext) *cobra.Command {
 	var opts sessionOptions
 	cmd := &cobra.Command{
 		Use:   "resume-agent <id>",
-		Short: "Resume an exited agent in its existing Orchestrator-managed session",
+		Short: "Resume an exited agent in its existing PullCrew-managed session",
 		Args:  oneSessionIDArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := normalizeSessionID(args[0])
@@ -527,7 +533,7 @@ func newSessionDeleteCommand(ctx *commandContext) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "delete <id>",
 		Short: "Permanently delete a terminated session",
-		Long: "Permanently delete a terminated session's record and its Orchestrator history (conversation, PR facts and attachments). " +
+		Long: "Permanently delete a terminated session's record and its PullCrew history (conversation, PR facts and attachments). " +
 			"Its artifact files are kept on the Artifacts page, the way the desktop app keeps them: they can't be edited, and comments on them don't go to an agent. Pass --delete-artifacts to delete them too. " +
 			"The session must be terminated and its worktree cleaned up first (ao session cleanup, or --cleanup). Git branches, pull requests and agent account usage totals are kept.",
 		Args: oneSessionIDArg,
@@ -558,7 +564,7 @@ func newSessionClaimPRCommand(ctx *commandContext) *cobra.Command {
 		Short: "Attach an existing PR to a session",
 		Long: "Attach an existing PR to a session. When session-id is omitted, the current session is read from AO_SESSION_ID.\n\n" +
 			"Claiming updates PR ownership metadata only; it does not check out the PR branch. Verify the workspace branch and HEAD before editing.\n\n" +
-			"With --review, the session claims someone else's PR to review it, not to work on it. It implies --no-takeover, so it never takes the PR from a session working on it. Before the claim, Orchestrator turns off the session's " +
+			"With --review, the session claims someone else's PR to review it, not to work on it. It implies --no-takeover, so it never takes the PR from a session working on it. Before the claim, PullCrew turns off the session's " +
 			"automatic fixing of CI failures, merge conflicts and review comments, and its native auto-review, so none of the PR's feedback reaches the agent. " +
 			"These are the session's \"Automatically fix\" switches, so they cover every PR it owns; use one session per review. " +
 			"To take the PR over later, claim it again with --review=false, which turns CI and review-comment fixing back on. " +
@@ -1221,7 +1227,7 @@ func (c *commandContext) resumeSessionAgent(ctx context.Context, cmd *cobra.Comm
 	// for it so a second failure reaches the caller, then report the session as
 	// it is after the start, not as the retry request left it.
 	if res.Session.ProvisionState == "provisioning" {
-		if _, err := c.awaitSpawnStart(ctx, spawnedSession{ID: res.SessionID, ProvisionState: res.Session.ProvisionState}); err != nil {
+		if _, err := c.awaitSpawnStart(ctx, spawnedSession{ID: res.SessionID, ProvisionState: res.Session.ProvisionState}, false); err != nil {
 			return err
 		}
 		settled, err := c.fetchScopedSession(ctx, id, "")
@@ -1468,6 +1474,8 @@ func sessionListEntries(sessions []sessionDTO, summaries map[string][]sessionPRS
 			ProvisionState: sess.ProvisionState,
 			ProvisionError: sess.ProvisionError,
 			LastTurnError:  sess.LastTurnError,
+			WorkerQueue:    sess.WorkerQueue,
+			Docker:         sess.Docker,
 		})
 	}
 	return entries
@@ -1625,6 +1633,12 @@ func sessionActivityLabel(sess sessionDTO) string {
 	if sess.ProvisionState == "failed" {
 		return "start failed"
 	}
+	if sess.Docker.waiting() && !sess.IsTerminated {
+		return "waiting (" + sess.Docker.Reason + ")"
+	}
+	if sess.WorkerQueue != nil && !sess.IsTerminated && sess.Activity.State == "idle" {
+		return fmt.Sprintf("waiting (%d)", sess.WorkerQueue.Position)
+	}
 	// Only where it would otherwise read idle: an exited, working or unknown
 	// ("-") agent keeps its label, and `session get` still shows the error.
 	if sess.LastTurnError != "" && sess.Activity.State == "idle" {
@@ -1687,6 +1701,18 @@ func writeSessionDetails(cmd *cobra.Command, sess sessionDTO, report *sessionRep
 			startFailure = "unknown error"
 		}
 	}
+	waiting := ""
+	if queue := sess.WorkerQueue; queue != nil {
+		what := "to start"
+		if queue.Kind == "message" {
+			what = "to receive automatic messages"
+		}
+		waiting = fmt.Sprintf("for a worker place %s, number %d in line", what, queue.Position)
+	}
+	container := ""
+	if sess.Docker != nil {
+		container = strings.TrimSuffix(fmt.Sprintf("%s (%s): %s", sess.Docker.State, sess.Docker.Reason, sess.Docker.Message), ": ")
+	}
 	fields := [][2]string{
 		{"id", sess.ID},
 		{"project", sess.ProjectID},
@@ -1694,6 +1720,8 @@ func writeSessionDetails(cmd *cobra.Command, sess sessionDTO, report *sessionRep
 		{"role", sessionRole(sess)},
 		{"status", sess.Status},
 		{"activity", sess.Activity.State},
+		{"waiting", waiting},
+		{"container", container},
 		{"start failed", startFailure},
 		{"last turn failed", readableTurnError(sess.LastTurnError)},
 		{"harness", sess.Harness},

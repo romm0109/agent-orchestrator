@@ -1575,3 +1575,98 @@ func TestABotReplyStaysWithTheQueuedMessageThatMentionedIt(t *testing.T) {
 		}
 	}
 }
+
+// orchestratorSender makes the test session a worker and adds its orchestrator.
+func orchestratorSender(t *testing.T, h *harness) ports.MessageDeliveryOptions {
+	t.Helper()
+	worker, _, err := h.st.GetSession(context.Background(), testSession)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker.Kind = domain.KindWorker
+	if err := h.st.UpdateSession(context.Background(), worker); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := h.st.CreateSession(context.Background(), domain.SessionRecord{
+		ProjectID: testProject, Kind: domain.KindOrchestrator, Harness: domain.HarnessCodex,
+		Mode: domain.SessionModeChat, CreatedAt: h.now(), UpdatedAt: h.now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ports.MessageDeliveryOptions{SenderSessionID: string(rec.ID)}
+}
+
+func TestOrchestratorMessageSteersTheWorkersRunningTurn(t *testing.T) {
+	h, provider := steerHarness(t)
+	ctx := context.Background()
+	sender := orchestratorSender(t, h)
+	mine, err := h.svc.Send(ctx, testSession, ports.ChatUserMessage{
+		Text: "then update the changelog", ClientMessageID: "user-queued", Origin: domain.MessageOriginHuman,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, state, err := h.svc.RelaySessionChatTurnState(ctx, testSession, "use staging", "", sender)
+	if err != nil || state != domain.TurnStateCompleted {
+		t.Fatalf("relay = %q, %v; want the message steered", state, err)
+	}
+	calls := provider.steers()
+	if len(calls) != 1 || calls[0].turnID != "provider-turn-1" || calls[0].msg.Text != "use staging" {
+		t.Fatalf("steers = %+v, want the orchestrator's message alone", calls)
+	}
+	next, err := h.st.NextQueuedTurn(ctx, h.ctrl.ConversationID())
+	if err != nil || next.TurnID != mine.ID {
+		t.Fatalf("queue head = %+v, %v; want the user's own message still waiting", next, err)
+	}
+	snapshot := h.awaitSnapshot(t, func(s store.ConversationSnapshot) bool { return len(steerMarkers(s)) == 1 })
+	if detail := string(steerMarkers(snapshot)[0].activity.Detail); !strings.Contains(detail, sender.SenderSessionID) {
+		t.Fatalf("steer detail = %s, want the orchestrator named", detail)
+	}
+
+	if _, state, err = h.svc.RelaySessionChatTurnState(ctx, testSession, "fyi", "",
+		ports.MessageDeliveryOptions{SenderSessionID: string(testSession)}); err != nil || state != domain.TurnStateQueued {
+		t.Fatalf("relay from a worker = %q, %v; want it queued", state, err)
+	}
+	if got := len(provider.steers()); got != 1 {
+		t.Fatalf("steers = %d, want a worker's message left in the queue", got)
+	}
+}
+
+func TestOrchestratorMessageIsSteeredOnceTheAgentCanTakeIt(t *testing.T) {
+	h, provider := steerHarness(t)
+	ctx := context.Background()
+	sender := orchestratorSender(t, h)
+	provider.failWith(ports.ErrChatTurnNotSteerable)
+	for _, text := range []string{"first", "second"} {
+		if _, state, err := h.svc.RelaySessionChatTurnState(ctx, testSession, text, "", sender); err != nil || state != domain.TurnStateQueued {
+			t.Fatalf("relay %s = %q, %v; want it queued while the agent is busy", text, state, err)
+		}
+	}
+	provider.failWith(nil)
+	snapshot := h.awaitSnapshot(t, func(s store.ConversationSnapshot) bool { return len(steerMarkers(s)) == 2 })
+	markers := steerMarkers(snapshot)
+	if markers[0].detail.Text != "first" || markers[1].detail.Text != "second" {
+		t.Fatalf("steered %q then %q, want the order they were sent", markers[0].detail.Text, markers[1].detail.Text)
+	}
+	if got := provider.sendCallCount(); got != 1 {
+		t.Fatalf("provider turns = %d, want only the running one", got)
+	}
+}
+
+func TestOrchestratorMessageToAnAgentThatCannotSteerIsTheNextTurn(t *testing.T) {
+	h, provider := steerHarness(t)
+	provider.setCapabilities(productionCaps())
+	sender := orchestratorSender(t, h)
+	if _, state, err := h.svc.RelaySessionChatTurnState(context.Background(), testSession, "use staging", "", sender); err != nil || state != domain.TurnStateQueued {
+		t.Fatalf("relay = %q, %v; want it queued", state, err)
+	}
+	provider.emit(ports.ChatEvent{
+		Kind: ports.ChatEventTurnCompleted, ProviderTurnID: "provider-turn-1", TurnState: domain.TurnStateCompleted,
+	})
+	h.awaitSnapshot(t, func(store.ConversationSnapshot) bool { return provider.sendCallCount() == 2 })
+	if got := provider.sentTexts(); got[len(got)-1] != "use staging" {
+		t.Fatalf("turns = %q, want the message sent next", got)
+	}
+}

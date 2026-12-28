@@ -16,7 +16,7 @@ describe("slowDaemonStartupStatus", () => {
 
 		expect(status).toMatchObject({
 			state: "starting",
-			message: "Orchestrator daemon is still starting. Session recovery can take a while.",
+			message: "PullCrew daemon is still starting. Session recovery can take a while.",
 			details: "initial recovery output",
 			executablePath: "/Applications/AO.app/ao",
 			workingDirectory: "/Users/example/.ao",

@@ -144,6 +144,8 @@ export type ComposerEditorHandle = {
 	insertReference(path: string, display: string, wire: string): void;
 	/** Inserts a session or pull request chip at the caret (or the end), as the `@` menu would. */
 	insertChip(reference: ComposerReference): void;
+	/** Inserts text, lines and all, at the caret (or the end), kept off the words around it. */
+	insertPassage(text: string): void;
 	/** Types text at the caret (or the end), as if the person had: `@` opens the mention menu. */
 	insertText(text: string): void;
 	/**
@@ -534,6 +536,18 @@ function $insertComposerChip(reference: ComposerReference): void {
 	const nodes: LexicalNode[] = [$createTokenNode("file", reference), $createTextNode(" ")];
 	if (before && !/\s$/.test(before)) nodes.unshift($createTextNode(" "));
 	selection.insertNodes(nodes);
+}
+
+function $insertPassage(text: string): void {
+	let selection = $getSelection();
+	if (!$isRangeSelection(selection)) {
+		$getRoot().selectEnd();
+		selection = $getSelection();
+	}
+	if (!$isRangeSelection(selection)) return;
+	const start = selection.isBackward() ? selection.focus : selection.anchor;
+	const before = start.type === "text" ? start.getNode().getTextContent().slice(0, start.offset) : "";
+	selection.insertRawText(`${before && !/\s$/.test(before) ? " " : ""}${text.replace(/\r\n?/g, "\n").trim()} `);
 }
 
 function $serializeComposer(): string {
@@ -1677,6 +1691,10 @@ const EditorBridge = forwardRef<
 				editor.update(() => {
 					$insertComposerChip(reference);
 				}, { discrete: true });
+				flushPendingRef.current();
+			},
+			insertPassage: (text) => {
+				editor.update(() => $insertPassage(text), { discrete: true });
 				flushPendingRef.current();
 			},
 			insertText: (text) => {

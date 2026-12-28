@@ -33,6 +33,8 @@ import { isFileViewCapture } from "../../shared/chat-file-reference";
 import { cloudFileAnnotationOpen, fileAnnotationRange } from "../lib/file-annotation-open";
 import { BrowserPanelView, useBrowserAnnotationQueue } from "./BrowserPanel";
 import { CenterPane } from "./CenterPane";
+import { WorkerQueueNotice } from "./WorkerQueueNotice";
+import { DockerNotice } from "./DockerWorker";
 import { MoveBanner, Row as BannerRow } from "./MoveBanner";
 import { CloudMark } from "./CloudMark";
 import { AgentAvatar } from "./AgentAvatar";
@@ -246,6 +248,8 @@ import {
 	INSPECTOR_SEPARATOR_RESERVE_PX,
 	inspectorMaxWidthCss,
 } from "../lib/inspector-width";
+import { workerContext } from "../lib/plugin-ui";
+import { PluginPlace } from "./plugins/PluginPlace";
 
 type CenterFileOpenRequest = { path?: string; source?: FileOpenOptions["source"]; annotationRange?: FileOpenOptions["annotationRange"]; previousPath?: string; commitSha?: string; editing: boolean; key: number; line?: number; mode: FileViewMode; scope?: FileOpenOptions["scope"] };
 const EMPTY_AUXILIARY_TAB_ORDER: string[] = [];
@@ -1309,7 +1313,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 				params: { path: { sessionId } },
 			});
 			if (error) throw apiErrorException(error, "Unable to load reviews");
-			return data ?? ({ reviewerHandleId: "", reviews: [], runs: [], activeReviewers: [] } satisfies ReviewsResponse);
+			return data ?? ({ reviewerHandleId: "", reviews: [], runs: [], activeReviewers: [], rounds: [], heldFeedback: [] } satisfies ReviewsResponse);
 		},
 	});
 	const reviewerSwitchPending = useIsMutating({
@@ -2759,7 +2763,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	const paneCommandRef = useRef<PaneCommandHandler>(async () => describeSessionPanesRef.current());
 	paneCommandRef.current = async (request) => {
 		if (!splitPanes) {
-			throw new PaneCommandError("SPLIT_PANES_OFF", "Split panes is off in the AO window. Turn it on in Settings → General (Developer Mode).");
+			throw new PaneCommandError("SPLIT_PANES_OFF", "Split panes is off in the PullCrew window. Turn it on in Settings → General (Developer Mode).");
 		}
 		const tab = request.tab?.trim() ?? "";
 		const requireTab = (key: string) => {
@@ -3009,7 +3013,9 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 					viewOnly={Boolean(session.cloud.automationRunId)}
 				/>
 			) : null}
+			{isOrchestrator ? null : <PluginPlace className="flex-nowrap" context={workerContext(session, hostId)} name="worker.header" position="inside-start" />}
 			<SessionTopbarActions route={sessionTopbarRoute} />
+			{isOrchestrator ? null : <PluginPlace className="flex-nowrap" context={workerContext(session, hostId)} name="worker.header" position="inside-end" />}
 		</div>
 	);
 
@@ -3883,7 +3889,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	}
 
 	const view = (
-		<div className="relative flex h-full min-h-0 flex-col bg-background text-foreground" data-testid="session-detail">
+		<div className="relative flex h-full min-h-0 flex-col bg-background text-foreground" data-plugin-worker={workerContext(session, hostId)?.workerId ?? ""} data-testid="session-detail">
 			{/* Opening a cloud session reads the mentions it raised for this person, while its conversation is in front (no file or other tab over it). */}
 			{session?.cloud && !hostId ? (
 				<CloudSessionNotificationReader
@@ -3950,6 +3956,8 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 						/>
 						<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden" data-slot="session-panel-body">
 						{session ? <MoveBanner session={session} /> : null}
+						<WorkerQueueNotice session={session} />
+						<DockerNotice session={session} />
 						{session?.cloudOrigin && sessionIsActive(session) ? (
 							<BannerRow icon={<CloudMark />} title={t(session.cloudOrigin.walled ? "session.cloudOrigin.walled" : "session.cloudOrigin.full", { project: session.cloudOrigin.projectName })}>
 								<Button size="sm" variant="secondary" onClick={() => terminateSession.mutate(session)}>{t("remote.stopSession")}</Button>

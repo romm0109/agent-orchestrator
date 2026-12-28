@@ -49,6 +49,7 @@ export function useMarkShown(suggestion: CloudSuggestion | null, surface: CloudS
 export function canMoveToCloud(session: WorkspaceSession): boolean {
 	return (
 		!session.cloud
+		&& !session.runsInDocker
 		&& !session.movedTo
 		&& Boolean(session.workspaceId)
 		&& session.workspaceId !== STANDALONE_WORKSPACE_ID

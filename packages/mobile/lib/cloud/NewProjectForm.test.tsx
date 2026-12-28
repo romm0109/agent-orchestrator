@@ -209,7 +209,7 @@ describe("New cloud project form, iOS", () => {
 	it("offers the connected agents for each role, and a way to connect one when there is none", () => {
 		const root = render(<ios.NewProjectForm project={model()} onConnectAgent={onConnectAgent} />);
 		const pickers = root.findAll((node) => is(node, "Picker") && node.props.label !== "Source");
-		expect(pickers.map((picker) => [picker.props.label, picker.props.selection])).toEqual([["Workers run", "claude-code"], ["Orchestrator runs", "codex"]]);
+		expect(pickers.map((picker) => [picker.props.label, picker.props.selection])).toEqual([["Workers run", "claude-code"], ["PullCrew runs", "codex"]]);
 
 		act(() => renderer?.unmount());
 		const none = render(<ios.NewProjectForm project={model({ available: [], workerAgent: undefined, orchestratorAgent: undefined })} onConnectAgent={onConnectAgent} />);

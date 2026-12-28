@@ -158,6 +158,11 @@ type Service struct {
 	// promptStops are sessions stopped to start again on a new prompt.
 	promptStops map[domain.SessionID]bool
 	otherWriter func(context.Context, domain.SessionRecord, time.Time) (bool, bool)
+	// startWaiting launches a worker the worker limit holds: a person wrote to it.
+	startWaiting     func(domain.SessionID)
+	stoppedContainer func(context.Context, domain.SessionID) bool
+	// admitInput asks the worker limit before an automatic turn starts.
+	admitInput func(ctx context.Context, id domain.SessionID, release bool) bool
 
 	runPromptSuggestion   func(context.Context, domain.SessionID, string, string, string) (string, error)
 	promptSuggestionSlots chan struct{}
@@ -2007,6 +2012,9 @@ func (s *Service) Send(
 		}
 		if err == nil && record.HibernatedAt != nil && turn.ID != "" {
 			s.startBackgroundWake(id)
+		}
+		if err == nil && record.ProvisionState.IsProvisioning() && s.startWaiting != nil && msg.Origin != domain.MessageOriginAutomation {
+			s.startWaiting(id)
 		}
 	} else {
 		var controller *Controller
@@ -4086,7 +4094,8 @@ func (s *Service) persistPickedSelection(id domain.SessionID, previous, next dom
 // from a text prefix.
 //
 // Delivery follows the same rules as any other send: a message arriving mid-turn
-// queues instead of racing the running turn.
+// queues instead of racing the running turn. The exception is an orchestrator's
+// message to a worker, which steers the running turn (see SendIntoTurn).
 func (s *Service) RelayChatTurn(ctx context.Context, id domain.SessionID, text string) (string, error) {
 	return relayedTurnID(s.relayChatTurn(ctx, id, text, "", ports.MessageDeliveryOptions{}))
 }
@@ -4152,13 +4161,13 @@ func (s *Service) relayChatTurn(
 			stoppedForOtherWriter = true
 			continue
 		}
-		if record.HibernatedAt != nil {
+		if record.HibernatedAt != nil || record.ProvisionState.IsProvisioning() {
 			turn, err := s.queueWithoutController(ctx, record, msg, false, false)
 			if err == nil {
 				if turn.ID == "" {
 					return s.retriedSendTurn(ctx, id, msg), nil
 				}
-				if !msg.Parked {
+				if !msg.Parked && record.HibernatedAt != nil {
 					s.startBackgroundWake(id)
 				}
 				return turn, nil
@@ -4177,7 +4186,11 @@ func (s *Service) relayChatTurn(
 		if err != nil {
 			return domain.ConversationTurn{}, err
 		}
-		turn, err := controller.Send(ctx, msg)
+		send := controller.Send
+		if s.orchestratorToWorker(ctx, record, msg) {
+			send = controller.SendIntoTurn
+		}
+		turn, err := send(ctx, msg)
 		release()
 		if err != nil {
 			return domain.ConversationTurn{}, err
@@ -4187,6 +4200,14 @@ func (s *Service) relayChatTurn(
 		}
 		return turn, nil
 	}
+}
+
+func (s *Service) orchestratorToWorker(ctx context.Context, target domain.SessionRecord, msg ports.ChatUserMessage) bool {
+	if msg.SenderSessionID == "" || target.Kind != domain.KindWorker || s.sessions == nil {
+		return false
+	}
+	sender, found, err := s.sessions.GetSession(ctx, domain.SessionID(msg.SenderSessionID))
+	return err == nil && found && sender.Kind == domain.KindOrchestrator
 }
 
 func (s *Service) retriedSendTurn(ctx context.Context, id domain.SessionID, msg ports.ChatUserMessage) domain.ConversationTurn {
@@ -4207,8 +4228,8 @@ func (s *Service) RelaySessionChatTurn(ctx context.Context, id domain.SessionID,
 
 // RelaySessionChatTurnState is RelaySessionChatTurn that also reports the state
 // the turn was left in: queued behind a running turn or a sleeping session, or
-// running once started, which an asynchronous provider can still refuse. A
-// duplicate of an already recorded
+// running once started, which an asynchronous provider can still refuse, or
+// completed when the running turn took the message as guidance. A duplicate of an already recorded
 // message returns the recorded turn id and no state.
 //
 // A turn reported queued is read again, because a drain may have claimed it
@@ -4416,7 +4437,7 @@ func copilotConfigOptionAllowed(configID string, value ports.ChatConfigOptionVal
 		return errors.Errorf("%w: Copilot's allow_all follows the session's approval mode", ports.ErrChatConfigOptionInvalid)
 	}
 	if configID == "mode" && isCopilotAutopilot(value.Select) {
-		return errors.Errorf("%w: Copilot Autopilot bypasses Orchestrator approvals; choose bypass permissions instead", ports.ErrChatConfigOptionInvalid)
+		return errors.Errorf("%w: Copilot Autopilot bypasses PullCrew approvals; choose bypass permissions instead", ports.ErrChatConfigOptionInvalid)
 	}
 	return nil
 }

@@ -109,6 +109,8 @@ export type EditorHandoffDeps = {
 	/** Registered macOS shell apps that accept folder-open events. */
 	discoverTerminalApps?: () => Promise<MacTerminalApp[]>;
 	isExecutable?: (candidatePath: string) => boolean;
+	/** Lists a directory's file names. On Windows, only names it returns are checked with isExecutable. */
+	readDirectory?: (directory: string) => Promise<string[]>;
 	isDirectory?: (candidatePath: string) => boolean;
 	/** Reads the first bytes of a file as text, or undefined when unreadable. */
 	readFileHead?: (candidatePath: string) => string | undefined;
@@ -221,15 +223,73 @@ function commandSearchDirs(platform: Platform, env: NodeJS.ProcessEnv): string[]
 	return fromPath;
 }
 
+type DirectoryFilter = (directory: string, name: string) => boolean;
+
+const DIRECTORY_LISTING_MAX_AGE_MS = 15_000;
+const DIRECTORY_LISTING_WAIT_MS = 2_000;
+
+// Windows has thousands of candidate paths (editors x PATH x PATHEXT). Checking
+// each one on the main thread freezes the window, so directories are listed off it.
+function createDirectoryListings(readDirectory: (directory: string) => Promise<string[]>) {
+	type Listing = { names?: Set<string>; unlisted?: boolean; readAt: number; pending?: Promise<void>; late?: boolean };
+	const listings = new Map<string, Listing>();
+	const refresh = (directory: string): Promise<void> | undefined => {
+		const listing = listings.get(directory) ?? { readAt: Number.NEGATIVE_INFINITY };
+		listings.set(directory, listing);
+		if (listing.pending) return listing.late ? undefined : listing.pending;
+		if (performance.now() - listing.readAt < DIRECTORY_LISTING_MAX_AGE_MS) return undefined;
+		listing.pending = readDirectory(directory).then(
+			(names) => {
+				listing.names = new Set(names.map((name) => name.toLowerCase()));
+				listing.unlisted = false;
+			},
+			(error: NodeJS.ErrnoException) => {
+				listing.names = undefined;
+				// A folder can refuse listing and still let its files run.
+				listing.unlisted = error.code === "EPERM" || error.code === "EACCES";
+			},
+		).finally(() => {
+			listing.readAt = performance.now();
+			listing.pending = undefined;
+			listing.late = false;
+		});
+		return listing.pending;
+	};
+	return async (directories: readonly string[]): Promise<DirectoryFilter> => {
+		const reads = [...new Set(directories)].flatMap((directory) => refresh(directory) ?? []);
+		if (reads.length > 0) {
+			// An unreachable network folder can take most of a minute to fail.
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			await Promise.race([
+				Promise.all(reads),
+				new Promise<void>((resolve) => { 
+					timer = setTimeout(() => {
+						for (const listing of listings.values()) if (listing.pending) listing.late = true;
+						resolve();
+					}, DIRECTORY_LISTING_WAIT_MS);
+				}),
+			]);
+			clearTimeout(timer);
+		}
+		return (directory, name) => {
+			const listing = listings.get(directory);
+			return listing?.unlisted === true || listing?.names?.has(name.toLowerCase()) === true;
+		};
+	};
+}
+
 function resolveOnPath(
 	command: string,
 	platform: Platform,
 	env: NodeJS.ProcessEnv,
 	isExecutable: (candidatePath: string) => boolean,
+	mayHold: DirectoryFilter,
 	skip?: (candidatePath: string) => boolean,
 ): string | undefined {
+	const names = executableNames(command, platform, env);
 	for (const directory of commandSearchDirs(platform, env)) {
-		for (const name of executableNames(command, platform, env)) {
+		for (const name of names) {
+			if (!mayHold(directory, name)) continue;
 			const candidatePath = pathAPI(platform).join(directory, name);
 			if (isExecutable(candidatePath) && !skip?.(candidatePath)) return candidatePath;
 		}
@@ -274,9 +334,12 @@ function resolveInDirs(
 	env: NodeJS.ProcessEnv,
 	dirs: readonly string[],
 	isExecutable: (candidatePath: string) => boolean,
+	mayHold: DirectoryFilter,
 ): string | undefined {
+	const names = executableNames(command, platform, env);
 	for (const directory of dirs) {
-		for (const name of executableNames(command, platform, env)) {
+		for (const name of names) {
+			if (!mayHold(directory, name)) continue;
 			const candidatePath = pathAPI(platform).join(directory, name);
 			if (isExecutable(candidatePath)) return candidatePath;
 		}
@@ -290,11 +353,12 @@ function resolveEditor(
 	isExecutable: (candidatePath: string) => boolean,
 	isDirectory: (candidatePath: string) => boolean,
 	readFileHead: (candidatePath: string) => string | undefined,
+	mayHold: DirectoryFilter,
 ): ResolvedCommand | undefined {
 	for (const command of candidate.commands) {
 		// Keep scanning PATH past the agent shim: a real Cursor CLI may follow it.
 		const skip = candidate.id === "cursor" ? (candidatePath: string) => isCursorAgentShim(candidatePath, readFileHead) : undefined;
-		const resolved = resolveOnPath(command, deps.platform, deps.env, isExecutable, skip);
+		const resolved = resolveOnPath(command, deps.platform, deps.env, isExecutable, mayHold, skip);
 		if (resolved) {
 			if (candidate.requiresTerminal) {
 				const terminal = resolveTerminalEditor(resolved, deps, isExecutable);
@@ -317,7 +381,7 @@ function resolveEditor(
 	if (deps.platform === "win32") {
 		const installDirs = winInstallDirsFor(candidate, deps.env);
 		for (const command of candidate.commands) {
-			const resolved = resolveInDirs(command, deps.platform, deps.env, installDirs, isExecutable);
+			const resolved = resolveInDirs(command, deps.platform, deps.env, installDirs, isExecutable, mayHold);
 			if (resolved) return {
 				command: resolved, iconPath: resolved,
 				argsForFile: (filePath) => [...(candidate.fileArgs ?? []), filePath],
@@ -371,7 +435,7 @@ function resolveTerminal(
 		};
 	}
 	for (const launcher of LINUX_TERMINAL_LAUNCHERS) {
-		const resolved = resolveOnPath(launcher.command, deps.platform, deps.env, isExecutable);
+		const resolved = resolveOnPath(launcher.command, deps.platform, deps.env, isExecutable, () => true);
 		if (resolved) {
 			return {
 				target: { id: "terminal", name: "Terminal", kind: "terminal" },
@@ -408,6 +472,7 @@ function resolveInstalledTerminals(
 	isExecutable: (candidatePath: string) => boolean,
 	isDirectory: (candidatePath: string) => boolean,
 	macApps: MacTerminalApp[],
+	mayHold: DirectoryFilter,
 ): { target: OpenTarget; command: ResolvedCommand }[] {
 	const claimedApps = new Set<string>();
 	const known = TERMINAL_CANDIDATES.flatMap((candidate) => {
@@ -438,7 +503,7 @@ function resolveInstalledTerminals(
 			// Ghostty's native macOS app must launch through Launch Services.
 			if (candidate.id === "ghostty" || candidate.id === "iterm2") return [];
 		}
-		const command = candidate.command && resolveOnPath(candidate.command, deps.platform, deps.env, isExecutable);
+		const command = candidate.command && resolveOnPath(candidate.command, deps.platform, deps.env, isExecutable, mayHold);
 		return command ? [{ target, command: { command, argsForWorkspace: candidate.args } }] : [];
 	});
 	const claimedBundleIds = new Set(["com.apple.terminal"]);
@@ -500,13 +565,23 @@ export function createEditorHandoff(deps: EditorHandoffDeps): EditorHandoff {
 		}
 		return terminalRefresh;
 	};
-	const resolveEditors = () => EDITOR_CANDIDATES.flatMap((candidate) => {
-		const command = resolveEditor(candidate, deps, isExecutable, isDirectory, readFileHead);
-		return command ? [{ target: { id: candidate.id, name: candidate.name, kind: "editor" } as OpenTarget, command }] : [];
-	});
-	const resolveTerminals = () => {
+	const listDirectories = deps.platform === "win32" && deps.readDirectory ? createDirectoryListings(deps.readDirectory) : undefined;
+	const directoryFilter = async (): Promise<DirectoryFilter> => listDirectories
+		? listDirectories([
+			...commandSearchDirs(deps.platform, deps.env),
+			...EDITOR_CANDIDATES.flatMap((candidate) => winInstallDirsFor(candidate, deps.env)),
+		])
+		: () => true;
+	const resolveEditors = async () => {
+		const mayHold = await directoryFilter();
+		return EDITOR_CANDIDATES.flatMap((candidate) => {
+			const command = resolveEditor(candidate, deps, isExecutable, isDirectory, readFileHead, mayHold);
+			return command ? [{ target: { id: candidate.id, name: candidate.name, kind: "editor" } as OpenTarget, command }] : [];
+		});
+	};
+	const resolveTerminals = async () => {
 		const terminal = resolveTerminal(deps, isExecutable);
-		return [...(terminal ? [terminal] : []), ...resolveInstalledTerminals(deps, isExecutable, isDirectory, macApps)];
+		return [...(terminal ? [terminal] : []), ...resolveInstalledTerminals(deps, isExecutable, isDirectory, macApps, await directoryFilter())];
 	};
 
 	const openTarget = async (target: OpenTarget, resolved: ResolvedCommand | undefined, directory: string, revealPath?: string) => {
@@ -587,7 +662,7 @@ export function createEditorHandoff(deps: EditorHandoffDeps): EditorHandoff {
 				return;
 			}
 			if (!isEditorId(input.editorId)) throw new Error("That editor is not supported.");
-			const editor = resolveEditors().find(({ target }) => target.id === input.editorId);
+			const editor = (await resolveEditors()).find(({ target }) => target.id === input.editorId);
 			if (!editor) throw new Error("That editor is not installed. Choose another option.");
 			// Batch shims and terminal editors use cmd.exe, which expands percent variables even in quotes.
 			const command = editor.command.command;
@@ -600,8 +675,8 @@ export function createEditorHandoff(deps: EditorHandoffDeps): EditorHandoff {
 		warmTerminals: refreshTerminals,
 		async getState(sessionId, options) {
 			if (options?.refreshTerminals === true) await refreshTerminals();
-			const editors = resolveEditors();
-			const terminals = resolveTerminals();
+			const editors = await resolveEditors();
+			const terminals = await resolveTerminals();
 			// Linux's generic launcher may be the same binary (or an alternatives
 			// symlink) as a named terminal. Show it only as a fallback in the menu;
 			// the generic target remains available to existing shortcut/artifact callers.
@@ -641,12 +716,12 @@ export function createEditorHandoff(deps: EditorHandoffDeps): EditorHandoff {
 		},
 
 		async getEditors() {
-			return { editors: resolveEditors().map(({ target }) => target), preferredEditorId: await deps.readPreference() };
+			return { editors: (await resolveEditors()).map(({ target }) => target), preferredEditorId: await deps.readPreference() };
 		},
 
 		async setPreferredEditor(editorId) {
 			if (!isEditorId(editorId)) throw new Error("That editor is not supported.");
-			if (!resolveEditors().some(({ target }) => target.id === editorId)) {
+			if (!(await resolveEditors()).some(({ target }) => target.id === editorId)) {
 				throw new Error("That editor is not installed. Choose another option.");
 			}
 			await deps.writePreference(editorId);
@@ -662,7 +737,7 @@ export function createEditorHandoff(deps: EditorHandoffDeps): EditorHandoff {
 				throw new Error("That open target is not supported.");
 			}
 			const entry = targetId === "file-manager" ? undefined
-				: (isTerminalId(targetId) ? resolveTerminals() : resolveEditors()).find(({ target }) => target.id === targetId);
+				: (await (isTerminalId(targetId) ? resolveTerminals() : resolveEditors())).find(({ target }) => target.id === targetId);
 			const target = targetId === "file-manager" ? fileManager : entry?.target;
 			if (!target) {
 				if (isEditorId(targetId)) throw new Error("That editor is not installed. Choose another option.");

@@ -2,7 +2,7 @@ import { sessionPreviewUnavailable } from "../lib/artifact-preview";
 import { BrowserIcon } from "./icons";
 import { BrowserSiteBlockRow, continueLabel, useUserBrowser } from "./BrowserContinueElsewhere";
 import { BrowserImportStart } from "./BrowserImportStart";
-import { RutoIllustration } from "./illustrations/RutoIllustration";
+import { EmptyDrawing } from "./illustrations/EmptyDrawing";
 import { canOpenInUserBrowser } from "../../shared/browser-site-block";
 import {
 	memo,
@@ -2052,7 +2052,7 @@ export const BrowserPanelView = memo(function BrowserPanelView({
 						blank={navState.url === "" && !isBlankTabLoading}
 						fallback={
 							<div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-5 text-center text-xs text-muted-foreground">
-								{navState.error ? null : <RutoIllustration className="mb-3" scene="browser" size="panel" />}
+								{navState.error ? null : <EmptyDrawing className="mb-3" size="panel" />}
 								<p>{t("browser.emptyUrl")}</p>
 							</div>
 						}
@@ -2447,7 +2447,7 @@ function StaticPreview({ url }: { url: string }) {
 	return (
 		<div className="absolute inset-0 overflow-auto bg-background text-foreground">
 			<div className="border-b border-border bg-surface px-4 py-3">
-				<div className="text-caption font-semibold uppercase tracking-wide-md text-muted-foreground">Orchestrator Preview</div>
+				<div className="text-caption font-semibold uppercase tracking-wide-md text-muted-foreground">PullCrew Preview</div>
 				<div className="mt-1 truncate font-mono text-xs text-accent">{url}</div>
 			</div>
 			<div className="mx-auto max-w-preview-max px-5 py-6">

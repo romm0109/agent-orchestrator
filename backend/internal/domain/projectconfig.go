@@ -56,6 +56,9 @@ type ProjectConfig struct {
 	ReviewerRules string `json:"reviewerRules,omitempty"`
 	// ReviewerRulesFile is a repo-relative file appended to ReviewerRules, read from the default branch.
 	ReviewerRulesFile string `json:"reviewerRulesFile,omitempty"`
+	// LiveTestInstructions tell a live tester how to install, start and sign in
+	// to the app, and which test accounts to use.
+	LiveTestInstructions string `json:"liveTestInstructions,omitempty"`
 
 	// Bot is the project's identity in Orchestrator V2. Only the bot endpoint
 	// writes it; config and settings writes keep the stored value.
@@ -90,6 +93,9 @@ type ProjectConfig struct {
 	// new session at spawn time. Users can still override the per-session toggle
 	// after spawn.
 	AutoReview bool `json:"autoReview,omitempty"`
+	// MaxReviewers is how many reviews may run at once in this project; more
+	// wait their turn. Zero means no limit.
+	MaxReviewers int `json:"maxReviewers,omitempty"`
 
 	// TerminateOnPRMerge controls whether new worker sessions spawned for this project
 	// have PR-merge auto-termination enabled by default. Nil falls back to the
@@ -134,6 +140,12 @@ type ProjectConfig struct {
 
 	// Paused holds every wake of a V2 orchestrator except the user's own messages.
 	Paused bool `json:"paused,omitempty"`
+	// MaxWorkers is how many of the project's workers may start or work at once;
+	// 0 is no limit. The orchestrator and reviewers are not counted.
+	MaxWorkers int `json:"maxWorkers,omitempty"`
+
+	// DockerMode starts each new worker in its own container unless its task asks for a worktree. Off by default.
+	DockerMode bool `json:"dockerMode,omitempty"`
 
 	// Routines wake a V2 orchestrator on a schedule.
 	Routines []OrchestratorRoutine `json:"routines,omitempty"`
@@ -321,6 +333,9 @@ func (c ProjectConfig) IsZero() bool {
 // Validate rejects values outside the typed vocabulary so a bad config is
 // refused when it is set (CLI/API) rather than surfacing at spawn.
 func (c ProjectConfig) Validate() error {
+	if c.MaxWorkers < 0 {
+		return errors.Errorf("maxWorkers: %d is negative; use 0 for no limit", c.MaxWorkers)
+	}
 	if c.CanonicalRepoURL != "" {
 		if err := c.ValidateCanonicalRepository(c.CanonicalRepoURL); err != nil {
 			return err
@@ -379,8 +394,14 @@ func (c ProjectConfig) Validate() error {
 	if len(c.ReviewerRules) > MaxProjectRulesBytes {
 		return errors.Errorf("reviewerRules exceeds %d bytes", MaxProjectRulesBytes)
 	}
+	if len(c.LiveTestInstructions) > MaxProjectRulesBytes {
+		return errors.Errorf("liveTestInstructions exceeds %d bytes", MaxProjectRulesBytes)
+	}
 	if err := validateRepoRelative(c.ReviewerRulesFile); err != nil {
 		return errors.Errorf("reviewerRulesFile %q: %w", c.ReviewerRulesFile, err)
+	}
+	if c.MaxReviewers < 0 {
+		return errors.Errorf("maxReviewers: %d is negative; use 0 for no limit", c.MaxReviewers)
 	}
 	for i, rv := range c.Reviewers {
 		if !rv.Harness.IsKnown() {

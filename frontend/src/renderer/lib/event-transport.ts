@@ -17,12 +17,16 @@ import { sessionReviewsQueryKey } from "./session-reviews";
 import { sessionUsageQueryRoot } from "../hooks/useSessionUsageSummaries";
 import { backgroundTasksQueryRoot, type BackgroundTaskReading } from "../hooks/useBackgroundTasks";
 import { editorHandoffQueryKey, editorHandoffQueryRoot } from "../hooks/useEditorHandoff";
+import { pluginWorkflowsQueryKey, pluginWorkflowsQueryRoot } from "../hooks/usePluginWorkflows";
 import { shellTerminalsQueryKey, shellTerminalsQueryKeyForHost } from "../hooks/useShellTerminals";
 import { baseUrlForHost, connectedHosts, subscribeConnectedHosts } from "./host-clients";
 import { probeRemoteSse } from "./remote-sse-probe";
 import { persistLocalChats } from "./local-chat-cache";
 import { persistRemoteCache } from "./remote-chat-cache";
 import { idOnlySessionUpdate as isIdOnlySessionUpdate, sessionUpdateRefreshesChat } from "../../../../packages/shared/chat/conversation-refresh";
+import { reviewersQueryRoot } from "../hooks/useReviewers";
+import { pluginsQueryKey } from "../hooks/usePlugins";
+import { loadPluginUi, redrawPlugin } from "./plugin-ui";
 
 export type EventTransport = {
 	connect: () => () => void;
@@ -494,6 +498,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 					}
 					if (allEventScopedCachesInvalidationPending) {
 						invalidate(["session-reviews"]);
+						invalidate(pluginWorkflowsQueryRoot);
 						invalidate(["session-interface-transition"]);
 						invalidate(["agent-models"]);
 						allEventScopedCachesInvalidationPending = false;
@@ -609,6 +614,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 										reviewId?: unknown;
 										reviewSurface?: unknown;
 										reviewerConfigChanged?: unknown;
+										reviewRound?: unknown;
 										interfaceTransitionId?: unknown;
 										activity?: unknown;
 										shellTerminalHandleId?: unknown;
@@ -617,8 +623,14 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 										fromSession?: unknown;
 										toSession?: unknown;
 										projectId?: unknown;
+										pluginWorkflowId?: unknown;
 								  })
 								: undefined;
+						if (typeof payload?.pluginWorkflowId === "string") {
+							void queryClient.invalidateQueries({ queryKey: pluginWorkflowsQueryKey(String(decoded.sessionId)) });
+							void queryClient.invalidateQueries({ queryKey: sessionReviewsQueryKey(String(decoded.sessionId)) });
+							return;
+						}
 						if (typeof decoded.sessionId === "string" && decoded.sessionId) prSummarySessions.push(decoded.sessionId);
 						// Tasks of a chat with no readable provider are read again when its session changes.
 						if (decoded.type === "session_updated" && payload?.reviewSurface !== true && typeof decoded.sessionId === "string" && decoded.sessionId
@@ -659,11 +671,15 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 						}
 						if (
 							decoded.type === "session_updated" &&
-							payload?.reviewerConfigChanged === true &&
+							(payload?.reviewerConfigChanged === true || payload?.reviewRound === true) &&
 							typeof decoded.sessionId === "string" &&
 							decoded.sessionId
 						) {
 							pendingReviewSessions.add(decoded.sessionId);
+						}
+						if (payload?.kind === "reviewers") {
+							invalidate(reviewersQueryRoot);
+							return;
 						}
 						if (payload?.kind === "model_catalog" && typeof payload.agentId === "string" && typeof payload.projectId === "string") {
 							pendingModelCatalogScopes.set(`${payload.agentId}\0${payload.projectId}`, {
@@ -865,6 +881,8 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 						setEventsConnectionState("connected");
 						// Events emitted during the gap were lost; refetch once on (re)open.
 						refreshWorkspaces();
+						void loadPluginUi();
+						invalidate(pluginsQueryKey);
 					};
 					source.onerror = () => {
 						if (disposed || source !== connectedSource) return;
@@ -906,6 +924,15 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 						if (typeof id !== "string" || !id) return;
 						pendingTaskSessions.add(id);
 						scheduleFlush();
+					});
+					source.addEventListener("plugins_changed", (event) => {
+						if (disposed || source !== connectedSource) return;
+						sawFrame();
+						let change: { plugin?: string; redraw?: boolean; parts?: string[] };
+						try { change = JSON.parse((event as MessageEvent).data); } catch { return; }
+						if (change.redraw) return redrawPlugin(change.plugin, change.parts);
+						void loadPluginUi();
+						invalidate(pluginsQueryKey);
 					});
 					source.addEventListener("chat_delta", (event) => {
 						if (disposed || source !== connectedSource) return;

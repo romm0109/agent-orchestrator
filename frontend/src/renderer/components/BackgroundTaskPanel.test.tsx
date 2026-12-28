@@ -135,7 +135,7 @@ describe("background task panel", () => {
 		render(<Panel isVisible sessionId="s" tab={{ task: task() }} />);
 		expect(screen.getByText("No output yet")).toBeVisible();
 		expect(screen.getByRole("status")).toHaveTextContent("Couldn't load the output");
-		expect(document.querySelector("[data-ruto-scene]")).toBeNull();
+		expect(document.querySelector("[data-empty-drawing]")).toBeNull();
 	});
 
 	it("says why a log outside the workspace isn't shown", () => {
@@ -143,7 +143,7 @@ describe("background task panel", () => {
 		render(<Panel isVisible sessionId="s" tab={{ task: task({ command: "npm run dev > /tmp/dev.log 2>&1" }) }} />);
 		expect(screen.getByText("This task writes its output to a log outside the workspace, which isn't shown here.")).toBeVisible();
 		expect(screen.queryByText("No output yet")).toBeNull();
-		expect(document.querySelector("[data-ruto-scene]")).toBeNull();
+		expect(document.querySelector("[data-empty-drawing]")).toBeNull();
 	});
 
 	it.each([

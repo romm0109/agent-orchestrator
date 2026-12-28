@@ -21,6 +21,7 @@ import { useSettings } from "../hooks/useSettings";
 import { useOrchestratorV2Cached } from "../hooks/useOrchestratorMode";
 import { DevicePanel, useSessionDeviceOn } from "./DevicePanel";
 import { AppLink } from "./AppLink";
+import { ReviewRounds, RunReviewerMenu } from "./review/ReviewRounds";
 import { buildReviewBlocks, type ReviewComment, type ReviewPRBlock } from "../lib/review-comments";
 import { reviewCommentsWorkerMessage, reviewCommentWorkerMessage } from "../../../../packages/shared/review/review-messages";
 import { ReviewCommentsSection, type ReviewCommentActions } from "./review/ReviewComments";
@@ -82,6 +83,8 @@ import { SessionArtifactsView, type ArtifactOpenRequest } from "./SessionArtifac
 import { SessionPullRequestsList } from "./PullRequestsView";
 import { OrchestratorChildrenSection } from "./OrchestratorChildrenSection";
 import { SessionForksSection } from "./SessionForksSection";
+import { DockerInspectorSection } from "./DockerWorker";
+import { PluginWorkflowsSection } from "./plugin-workflows/PluginWorkflowsSection";
 import { ProductExternalLink } from "./ProductExternalLink";
 import { activatePRTab, closePRTab, deactivatePRTab, openPR, prSidebarUrl, prSidebarView, usePRTabs } from "../lib/pr-tabs";
 import { PRTabPane } from "./PRTabPane";
@@ -158,17 +161,23 @@ import type { MessageKey } from "../i18n";
 import { usesPreviewWorkspaceData as usePreviewData } from "../lib/preview-mode";
 import {
 	openReviewStatesFor,
+	combinedFromStatus,
 	reviewIsRunning,
 	reviewPhase,
 	reviewPhaseRun,
 	reviewRunDisabled,
+	reviewRunIsActive,
 	sessionReviewsQueryOptions,
 	sessionReviewsQueryKey,
 	type PRReviewState,
 	type ReviewRunFacts,
+	type ReviewsResponse,
 } from "../lib/session-reviews";
 import type { CloudCpAOReviewRun, CloudCpProjectRepo, CloudCpSession, CloudCpSessionReviewState, CloudCpPullRequestSummary } from "../lib/cloud-cp";
 import { pullRequestDragProps } from "../lib/reference-drag";
+import { type PlacedPart, usePluginParts, workerContext } from "../lib/plugin-ui";
+import { pluginIcon } from "./plugins/plugin-icons";
+import { PluginPartView, PluginPlace } from "./plugins/PluginPlace";
 
 const INSPECTOR_SURFACES: Record<InspectorPanel, UiSurface> = {
 	summary: "inspector_summary",
@@ -186,6 +195,7 @@ const INSPECTOR_SURFACES: Record<InspectorPanel, UiSurface> = {
 	pr: "pr_tab",
 	pullRequests: "inspector_pull_requests",
 	session: "inspector_session",
+	plugin: "inspector_plugin",
 };
 
 type ProjectConfig = components["schemas"]["ProjectConfig"];
@@ -194,7 +204,7 @@ type ReviewerSurface = components["schemas"]["DomainReviewerSurface"];
 
 export type { InspectorView } from "@aoagents/product-ui";
 
-type ListedPanel = Exclude<InspectorPanel, "session">;
+type ListedPanel = Exclude<InspectorPanel, "session" | "plugin">;
 // Computer use is listed only once the session has made a call (availableViewDefs).
 const LAUNCHER_ORDER: readonly ListedPanel[] = ["summary", "browser", "desktop", "files", "reviews", "pullRequests", "device", "computerUse", "artifacts", "canvas", "sideChat", "subagents", "task"];
 
@@ -695,7 +705,11 @@ export const SessionInspector = memo(function SessionInspector({
 			// Background tasks shows once the chat has run one.
 			&& (entry.id !== "task" || Boolean(taskTabs?.length))))
 		.filter((entry) => summaryShown || entry.id !== "summary");
+	const pluginContext = orchestrator ? null : workerContext(session, hostId);
+	const pluginPanels = usePluginParts("panel", pluginContext?.projectId);
+	const pluginPanelFor = (target: InspectorView) => (pluginContext ? pluginPanels.find((placed) => pluginPanelView(placed) === target) : undefined);
 	const viewAvailable = (target: InspectorView) => {
+		if (target.startsWith("plugin:")) return pluginPanelFor(target) !== undefined;
 		if (prSidebarUrl(target) !== undefined) return sidebarPRFor(target) !== undefined;
 		if (sessionTabId(target) !== undefined) return sessionTabFor(target) !== undefined && !dockedSet.has(target);
 		const browserTabId = browserTabIdFromView(target);
@@ -766,7 +780,7 @@ export const SessionInspector = memo(function SessionInspector({
 	const hasBrowserInStrip = rawOpenTabIds.some((id) => isBrowserInspectorView(id)) || isBrowserInspectorView(view);
 	const openTabIds: InspectorView[] = (() => {
 		if (!modularBrowserTabs || !hasBrowserInStrip || liveBrowserTabs.length === 0) {
-			return rawOpenTabIds.filter((id) => sideTabs.has(id) || (
+			return rawOpenTabIds.filter((id) => sideTabs.has(id) || pluginPanelFor(id) !== undefined || (
 				prSidebarUrl(id) !== undefined
 					? sidebarPRFor(id) !== undefined
 					: sessionTabId(id) !== undefined
@@ -807,7 +821,7 @@ export const SessionInspector = memo(function SessionInspector({
 				if (sessionTabFor(id) !== undefined && !dockedSet.has(id)) pushUnique(id);
 				continue;
 			}
-			if (sideTabs.has(id) || (id !== "pr" && !dockedSet.has(id) && availableById.has(id as ListedPanel))) {
+			if (sideTabs.has(id) || pluginPanelFor(id) !== undefined || (id !== "pr" && !dockedSet.has(id) && availableById.has(id as ListedPanel))) {
 				pushUnique(id);
 			}
 		}
@@ -1059,6 +1073,8 @@ export const SessionInspector = memo(function SessionInspector({
 			const browserTab = liveBrowserTabById.get(browserTabId);
 			return browserTab ? [buildBrowserTab(id, browserTab)] : [];
 		}
+		const placed = pluginPanelFor(id);
+		if (placed) return [{ id, label: placed.part.title ?? placed.plugin.name, icon: pluginPanelIcon(placed), closable: true }];
 		const entry = availableById.get(id as ListedPanel);
 		return entry ? [buildTab(entry)] : [];
 	});
@@ -1162,6 +1178,11 @@ export const SessionInspector = memo(function SessionInspector({
 			label: labelOf(entry),
 			shortcut: entry.id === "files" ? diffShortcutLabel : undefined,
 		}));
+	for (const placed of pluginContext ? pluginPanels : []) {
+		const id = pluginPanelView(placed);
+		launcherTabs.push({ icon: pluginPanelIcon(placed), id, isOpen: openTabSet.has(id), label: placed.part.title ?? placed.plugin.name });
+	}
+	const activePluginPanel = pluginPanelFor(view);
 	// Opens the panel's tab, or goes to it when it is already open.
 	const openLauncherTab = (next: InspectorView) => {
 		if (next === "sideChat" && sideChatTabs?.create) {
@@ -1226,6 +1247,8 @@ export const SessionInspector = memo(function SessionInspector({
 					) : undefined,
 		reviews: session ? <ReviewsView hostId={hostId} key={sessionUiKey(session.id, hostId)} onOpenReviewFile={onOpenReviewFile} onOpenReviewerTerminal={onOpenReviewerTerminal} onOpenReviewerChat={onOpenReviewerChat} onWorkerMessageSent={onWorkerMessageSent} session={session} /> : undefined,
 		summary: session && summaryShown ? (
+						<>
+						<PluginPlace className="px-3 pt-2" context={pluginContext} name="worker.panel" position="inside-start" />
 						<SummaryView
 							canOpenReviews={reviewsAvailable}
 							hostId={hostId}
@@ -1239,6 +1262,8 @@ export const SessionInspector = memo(function SessionInspector({
 							session={session}
 							standaloneAgent={standaloneAgent}
 						/>
+						<PluginPlace className="px-3 pt-3" context={pluginContext} name="worker.panel" position="inside-end" />
+						</>
 					) : undefined,
 	};
 	for (const docked of dockedViews) {
@@ -1368,6 +1393,11 @@ export const SessionInspector = memo(function SessionInspector({
 				taskView={session && taskTabs?.length ? (
 					<BackgroundTasksPanel hostId={hostId} isVisible={isInspectorVisible} openTask={activeTaskTab} sessionId={session.id} stale={tasksStale} tasks={taskTabs} uiKey={uiKey} />
 				) : undefined}
+				pluginView={activePluginPanel && pluginContext ? (
+					<div className="p-3">
+						<PluginPartView context={pluginContext} density="page" key={view} name={activePluginPanel.plugin.name} part={activePluginPanel.part.id} plugin={activePluginPanel.plugin.id} />
+					</div>
+				) : undefined}
 				toolbar={toolbar}
 			/>
 			</InspectorPanelVisibleContext.Provider>
@@ -1402,6 +1432,13 @@ const NO_CANVAS_FRAMES: CanvasFrame[] = [];
 const NO_BROWSER_TABS: BrowserViewModel["tabs"] = [];
 const BROWSER_TAB_PREFIX = "browser:";
 const PENDING_BROWSER_TAB_ID = "__pending__";
+const pluginPanelView = ({ plugin, part }: PlacedPart): InspectorView => `plugin:${plugin.id}/${part.id}`;
+
+function pluginPanelIcon({ part }: PlacedPart): ReactNode {
+	const Icon = pluginIcon(part.icon);
+	return <Icon aria-hidden="true" />;
+}
+
 const browserTabView = (tabId: string): InspectorView => `${BROWSER_TAB_PREFIX}${tabId}`;
 
 const browserTabIdFromView = (view: InspectorView | undefined | null): string | undefined =>
@@ -1592,8 +1629,8 @@ const SummaryView = memo(function SummaryView({
 				/>
 			)}
 			completion={showSessionControls && !guest ? <SessionControls hostId={hostId} policies={hasPRs} scratchpad={scratchpadSession} session={session} stopTurn={stopTurn} /> : undefined}
-			scripts={session.cloud ? <CloudScriptRunSections cloud={session.cloud} sessionId={session.id} /> : undefined}
-			workers={<>{lead}{showWorkers ? <OrchestratorChildrenSection session={session} /> : <SessionForksSection session={session} />}</>}
+			scripts={session.cloud ? <CloudScriptRunSections cloud={session.cloud} sessionId={session.id} /> : session.runsInDocker && !hostId ? <DockerInspectorSection session={session} /> : undefined}
+			workers={<>{lead}{orchestrator ? null : <PluginWorkflowsSection session={session} />}{showWorkers ? <OrchestratorChildrenSection session={session} /> : <SessionForksSection session={session} />}</>}
 		/>
 	);
 });
@@ -2837,7 +2874,7 @@ function LocalReviewsSection({
 	const workspaceKey = workspaceQueryKeyForHost(hostId);
 	const reviewsKey = sessionReviewsQueryKey(session.id, hostId);
 	const reviewsEnabled = hasPr || session.autoReviewEnabled === true;
-	const [rerunConfirmation, setRerunConfirmation] = useState<{ ownerKey: string; heads: string } | null>(null);
+	const [rerunConfirmation, setRerunConfirmation] = useState<{ ownerKey: string; heads: string; reviewer?: string } | null>(null);
 	const reviewsQuery = useQuery(
 		sessionReviewsQueryOptions(session, reviewsEnabled, undefined, hostId),
 	);
@@ -2926,7 +2963,7 @@ function LocalReviewsSection({
 		},
 	});
 	const triggerReview = useMutation({
-		mutationFn: async ({ ownerKey, rerun = false }: { ownerKey: string; rerun?: boolean }) => {
+		mutationFn: async ({ ownerKey, rerun = false, reviewer }: { ownerKey: string; rerun?: boolean; reviewer?: string }) => {
 			// Keep agent/model/effort overrides scoped to this pass; the daemon selects the surface.
 			const reviewerConfig = reviewerModel || reviewerMode || reviewerEffort
 				? { ...(reviewerModel ? { model: reviewerModel } : {}), ...(reviewerMode ? { mode: reviewerMode } : {}), ...(reviewerEffort ? { effort: reviewerEffort } : {}) }
@@ -2934,22 +2971,27 @@ function LocalReviewsSection({
 			const selectedHarness = reviewerOverride || undefined;
 			const { data, error, response } = await clientForSessionHost(hostId).POST("/api/v1/sessions/{sessionId}/reviews/trigger", {
 				params: { path: { sessionId: session.id } },
-				body: { ...(selectedHarness ? { harness: selectedHarness } : {}), ...(reviewerConfig ? { agentConfig: reviewerConfig } : {}), ...(rerun ? { rerun: true } : {}) },
+				body: {
+					...(reviewer ? { reviewer } : { ...(selectedHarness ? { harness: selectedHarness } : {}), ...(reviewerConfig ? { agentConfig: reviewerConfig } : {}) }),
+					...(rerun ? { rerun: true } : {}),
+				},
 			});
 			if (error) throw apiErrorException(error, t("inspector.unableStartReview"));
-			return { data, reused: response?.status === 200, rerun, ownerKey, reviewsKey, workspaceKey };
+			return { data, reused: response?.status === 200, rerun, reviewer, ownerKey, reviewsKey, workspaceKey };
 		},
 		onMutate: async () => {
 			await queryClient.cancelQueries({ queryKey: reviewsKey });
 			return { reviewsKey };
 		},
-		onSuccess: ({ data, reused, rerun, ownerKey, reviewsKey: requestReviewsKey, workspaceKey: requestWorkspaceKey }) => {
-			if (data) queryClient.setQueryData(requestReviewsKey, data);
+		onSuccess: ({ data, reused, rerun, reviewer, ownerKey, reviewsKey: requestReviewsKey, workspaceKey: requestWorkspaceKey }) => {
+			if (data) queryClient.setQueryData<ReviewsResponse>(requestReviewsKey, (current) => ({ activeReviewers: [], heldFeedback: [], ...current, ...data }));
 			void queryClient.invalidateQueries({ queryKey: requestReviewsKey });
 			void queryClient.invalidateQueries({ queryKey: requestWorkspaceKey });
 			if (ownerKey !== reviewerOwnerKey) return;
-			const started = data?.reviews?.some((review) => review.status === "running" && review.latestRun);
-			if (!started && reused && !rerun) setRerunConfirmation({ ownerKey, heads: reviewHeads });
+			const started = data?.queued || data?.reviews?.some((review) => reviewer
+				? review.customRuns?.some((run) => run.profileId === reviewer && reviewRunIsActive(run.status))
+				: review.status === "running" && review.latestRun);
+			if (!started && reused && !rerun) setRerunConfirmation({ ownerKey, heads: reviewHeads, reviewer });
 		},
 		onError: (_error, _variables, context) => {
 			void queryClient.invalidateQueries({ queryKey: context?.reviewsKey ?? reviewsKey });
@@ -3159,6 +3201,10 @@ function LocalReviewsSection({
 				autoReviewDecision={reviewsQuery.data?.autoReviewDecision}
 				onKill={() => killReview.mutate()}
 				onTrigger={reviewNow}
+				onRunReviewer={(reviewer) => {
+					if (reviewer) triggerReview.mutate({ ownerKey: reviewerOwnerKey, reviewer });
+					else reviewNow();
+				}}
 				reviewerHandleId={reviewsQuery.data?.reviewerHandleId ?? ""}
 				reviewerSurface={reviewsQuery.data?.reviewerSurface}
 				reviewerActivityState={reviewsQuery.data?.reviewerActivityState}
@@ -3192,10 +3238,17 @@ function LocalReviewsSection({
 				onConfirm={() => {
 					if (rerunConfirmation?.ownerKey !== reviewerOwnerKey || rerunConfirmation.heads !== reviewHeads) return;
 					setRerunConfirmation(null);
-					triggerReview.mutate({ ownerKey: reviewerOwnerKey, rerun: true });
+					triggerReview.mutate({ ownerKey: reviewerOwnerKey, rerun: true, reviewer: rerunConfirmation.reviewer });
 				}}
 			/>
 
+			<ReviewRounds
+				heldFeedback={reviewsQuery.data?.heldFeedback ?? []}
+				hostId={hostId}
+				reviewStates={openReviewStates}
+				rounds={reviewsQuery.data?.rounds ?? []}
+				sessionId={session.id}
+			/>
 			<MergedReviewsSection
 				hostId={hostId}
 				githubPRs={openProviderPRs}
@@ -3545,6 +3598,7 @@ function cloudReviewsToLocal(
 			targetSha: review.targetSha,
 			title: review.title,
 			status: review.status,
+			combined: combinedFromStatus(review.status),
 			latestRun: convert(review.latestRun),
 			previousRun: convert(review.previousRun),
 		})),
@@ -3778,6 +3832,7 @@ function ReviewPanel({
 	reviewerEffort,
 	onReviewerOverrideChange,
 	onTrigger,
+	onRunReviewer,
 	onCancel,
 	onAutoReviewChange,
 	onKill,
@@ -3808,6 +3863,8 @@ function ReviewPanel({
 	reviewerEffort: string;
 	onReviewerOverrideChange: (next: ReviewerHarness | "", config: { model?: string; mode?: string; effort?: string }) => void;
 	onTrigger: () => void;
+	/** Runs one reviewer on its own; no id means the built-in one. Absent for Cloud. */
+	onRunReviewer?: (reviewer?: string) => void;
 	onCancel: () => void;
 	onAutoReviewChange: (enabled: boolean) => void;
 	isAutoReviewSaving: boolean;
@@ -4021,6 +4078,7 @@ function ReviewPanel({
 											: t("inspector.review.reviewNow")}
 								</Button>
 							)}
+							{onRunReviewer ? <RunReviewerMenu disabled={!hasOpenPR || isTriggering || isKilling} hostId={hostId} onRun={onRunReviewer} projectId={session.workspaceId} /> : null}
 							{showMore ? (
 								<DropdownMenu>
 									<DropdownMenuTrigger asChild>
@@ -4059,6 +4117,7 @@ function ReviewPanel({
 						activeHarness={activeReviewerHarness}
 						failed={Boolean(reviewFailure)}
 						hasOpenPR={hasOpenPR}
+						hasVerdict={openReviewStates.some((review) => (review.combined?.state ?? "not_reviewed") !== "not_reviewed")}
 						isCancelling={isCancelling}
 						lastCompleted={lastCompletedRun}
 						notice={notice ?? null}
@@ -4099,6 +4158,7 @@ function ReviewStatusLine({
 	activeHarness,
 	failed,
 	hasOpenPR,
+	hasVerdict,
 	isCancelling,
 	lastCompleted,
 	notice,
@@ -4110,6 +4170,7 @@ function ReviewStatusLine({
 	activeHarness: string;
 	failed: boolean;
 	hasOpenPR: boolean;
+	hasVerdict: boolean;
 	isCancelling: boolean;
 	/** The newest completed pass, which says when the PR was last reviewed. */
 	lastCompleted?: ReviewRunFacts;
@@ -4150,6 +4211,7 @@ function ReviewStatusLine({
 	if (notice) return <p className={cn(lineClass, "text-muted-foreground")} role="status">{notice}</p>;
 	if (failed) return <p className={cn(lineClass, "text-error")} role="status">{t("inspector.review.lastFailed")}</p>;
 	const lastReviewed = lastCompleted;
+	if (!lastReviewed && hasVerdict) return null;
 	if (!lastReviewed) return <p className={cn(lineClass, "text-muted-foreground")}>{t("inspector.review.notReviewedYet")}</p>;
 	return (
 		<p className={cn(lineClass, "text-muted-foreground")}>

@@ -29,11 +29,11 @@ import (
 // AgentWrapper URLs still resolve only through GitHub's rename redirect, which
 // is not a contract: the same staleness that stranded the baked update feed
 // (#3523) would strand every `ao start` download the day that redirect stops.
-var releaseRepo = "Untrivial-ai/agent-orchestrator"
+var releaseRepo = "romm0109/agent-orchestrator"
 
 // appBundleName is the macOS bundle directory name produced by electron-forge
 // (spaced, per frontend/forge.config.ts).
-const appBundleName = "Agent Orchestrator.app"
+const appBundleName = "PullCrew.app"
 
 // appStateFileName is the marker the desktop app writes under ~/.ao on every
 // launch (spec §5). `ao start` is a read-only consumer of it.
@@ -82,8 +82,8 @@ func newStartCommand(ctx *commandContext) *cobra.Command {
 	opts := startOptions{}
 	cmd := &cobra.Command{
 		Use:   "start",
-		Short: "Fetch (if needed) and open the Orchestrator desktop app",
-		Long: "Fetch (if needed) and open the Orchestrator desktop app.\n\n" +
+		Short: "Fetch (if needed) and open the PullCrew desktop app",
+		Long: "Fetch (if needed) and open the PullCrew desktop app.\n\n" +
 			"The desktop app now owns the daemon, state, and updates. `ao start` no\n" +
 			"longer runs a daemon: it resolves the installed app (or downloads the\n" +
 			"latest release), opens it, and exits.",
@@ -191,7 +191,7 @@ func (c *commandContext) waitForDaemonReady(ctx context.Context, budget time.Dur
 // `ao start` that opened the app but left the daemon stopped is not silent.
 func printStartDaemonStatus(w io.Writer, st daemonStatus, waited time.Duration) {
 	if st.State == stateReady {
-		_, _ = fmt.Fprintf(w, "Orchestrator is running; its daemon is ready on port %d.\n", st.Port)
+		_, _ = fmt.Fprintf(w, "PullCrew is running; its daemon is ready on port %d.\n", st.Port)
 		return
 	}
 	reason := string(st.State)
@@ -344,7 +344,7 @@ func knownAppLocations() []string {
 		}
 		// Per-machine fallback (if a user chose an all-users install).
 		if pf := os.Getenv("ProgramFiles"); pf != "" {
-			paths = append(paths, filepath.Join(pf, "Agent Orchestrator", "agent-orchestrator.exe"))
+			paths = append(paths, filepath.Join(pf, "PullCrew", "agent-orchestrator.exe"))
 		}
 		return paths
 	case "linux":
@@ -361,7 +361,7 @@ func knownAppLocations() []string {
 // windowsInstalledExe is the default per-user electron-builder NSIS install
 // target for the app exe under %LOCALAPPDATA%.
 func windowsInstalledExe(localAppData string) string {
-	return filepath.Join(localAppData, "Programs", "Agent Orchestrator", "agent-orchestrator.exe")
+	return filepath.Join(localAppData, "Programs", "PullCrew", "agent-orchestrator.exe")
 }
 
 // linuxAppImagePath is the stable location `ao start` downloads the AppImage to
@@ -387,7 +387,7 @@ var linuxURLSchemes = []string{"ao-app", "ao"}
 func (c *commandContext) registerLinuxLinkHandler(ctx context.Context, stderr io.Writer, appPath string) {
 	handlerPath := stableLinuxAppPath(ctx, appPath)
 	if handlerPath == "" {
-		_, _ = fmt.Fprintln(stderr, "Skipped the ao-app:// link handler: Orchestrator is running from a temporary AppImage mount. It registers the handler itself when it starts.")
+		_, _ = fmt.Fprintln(stderr, "Skipped the ao-app:// link handler: PullCrew is running from a temporary AppImage mount. It registers the handler itself when it starts.")
 		return
 	}
 	if !isAppImageFile(handlerPath) {
@@ -399,7 +399,7 @@ func (c *commandContext) registerLinuxLinkHandler(ctx context.Context, stderr io
 		return
 	}
 	if err := c.registerLinuxProtocolHandler(ctx, handlerPath); err != nil {
-		_, _ = fmt.Fprintf(stderr, "Could not register the ao-app:// link handler (Orchestrator retries when it starts): %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "Could not register the ao-app:// link handler (PullCrew retries when it starts): %v\n", err)
 	}
 }
 
@@ -483,7 +483,7 @@ func (c *commandContext) registerLinuxProtocolHandler(
 	}
 	entry := fmt.Sprintf(`[Desktop Entry]
 Type=Application
-Name=Orchestrator
+Name=PullCrew
 Exec=%s %%u
 Terminal=false
 NoDisplay=true
@@ -745,9 +745,9 @@ func (c *commandContext) download(ctx context.Context, w io.Writer, url, asset, 
 	// percentage is unknown and we report transferred bytes instead.
 	total := resp.ContentLength
 	if total > 0 {
-		_, _ = fmt.Fprintf(w, "Downloading Agent Orchestrator (%s, ~%s) from %s...\n", asset, humanBytes(total), releaseRepo)
+		_, _ = fmt.Fprintf(w, "Downloading PullCrew (%s, ~%s) from %s...\n", asset, humanBytes(total), releaseRepo)
 	} else {
-		_, _ = fmt.Fprintf(w, "Downloading Agent Orchestrator (%s) from %s...\n", asset, releaseRepo)
+		_, _ = fmt.Fprintf(w, "Downloading PullCrew (%s) from %s...\n", asset, releaseRepo)
 	}
 
 	f, err := os.OpenFile(dst, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
@@ -937,13 +937,13 @@ func (c *commandContext) openApp(ctx context.Context, appPath, installedVia stri
 func (c *commandContext) printDeprecationNotice(w io.Writer, kind string) {
 	switch kind {
 	case "npm":
-		_, _ = fmt.Fprint(w, "Agent Orchestrator is now a desktop app, and the npm `ao` is just its launcher.\n"+
+		_, _ = fmt.Fprint(w, "PullCrew is now a desktop app, and the npm `ao` is just its launcher.\n"+
 			"The app is distributed from the website and GitHub Releases; it owns the daemon and updates itself.\n"+
 			"You can keep running `ao start` to fetch (if needed) and open it.\n")
 	case "app":
-		_, _ = fmt.Fprint(w, "Opened the Orchestrator desktop app. It runs the daemon this `ao` talks to and updates itself.\n")
+		_, _ = fmt.Fprint(w, "Opened the PullCrew desktop app. It runs the daemon this `ao` talks to and updates itself.\n")
 	default:
-		_, _ = fmt.Fprint(w, "Opened the Orchestrator desktop app. It runs the daemon the `ao` CLI talks to and updates itself.\n")
+		_, _ = fmt.Fprint(w, "Opened the PullCrew desktop app. It runs the daemon the `ao` CLI talks to and updates itself.\n")
 	}
 }
 

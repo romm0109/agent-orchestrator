@@ -779,7 +779,7 @@ const artifactToolName = "Artifact"
 
 // The nudge blocks only the first use, so the reason must say a retry works:
 // otherwise an agent told to make a Claude artifact reads it as a ban.
-const artifactNudgeReason = "Orchestrator does not show Claude artifacts. Write the deliverable as a file in the session artifact directory; " +
+const artifactNudgeReason = "PullCrew does not show Claude artifacts. Write the deliverable as a file in the session artifact directory; " +
 	"in a chat session, use html_render. This is a one-time reminder: if the user asked for a Claude artifact, " +
 	"call Artifact again and it will be allowed."
 
@@ -839,13 +839,13 @@ const claudeComputerUseToolPrefix = "mcp__computer-use__"
 // daemon the Orchestrator desktop app started.
 const envDesktopApp = "AO_DESKTOP_APP"
 
-const computerUsePermissionNotice = "Computer use needs Orchestrator to have Accessibility and Screen Recording: macOS checks Orchestrator for " +
-	"everything this session runs, not Claude. Grant them in Orchestrator under Settings > Computer use agents > Native computer use > Grant macOS permissions to Orchestrator, " +
+const computerUsePermissionNotice = "Computer use needs PullCrew to have Accessibility and Screen Recording: macOS checks PullCrew for " +
+	"everything this session runs, not Claude. Grant them in PullCrew under Settings > Computer use agents > Native computer use > Grant macOS permissions to PullCrew, " +
 	"then restart this session's agent if it still says not granted."
 
-const computerUsePermissionContext = "This session runs inside Orchestrator, so macOS checks Orchestrator's permissions, not the Claude desktop app's " +
+const computerUsePermissionContext = "This session runs inside PullCrew, so macOS checks PullCrew's permissions, not the Claude desktop app's " +
 	"or a terminal's, for everything it runs. Ignore the advice to grant Claude: tell the user to grant Accessibility and Screen Recording to " +
-	"Orchestrator in Orchestrator's Settings > Computer use agents > Native computer use > Grant macOS permissions to Orchestrator, and that if it still says not granted afterwards, " +
+	"PullCrew in PullCrew's Settings > Computer use agents > Native computer use > Grant macOS permissions to PullCrew, and that if it still says not granted afterwards, " +
 	"this session's agent needs a restart to see them."
 
 // computerUsePermissionDenied reports whether a tool result is Claude Code's
@@ -907,17 +907,18 @@ func (c *commandContext) emitComputerUsePermissionNotice(agent, event, sessionID
 	}
 }
 
-const reviewerPermissionDenyMessage = "Orchestrator headless reviewer: no human can answer permission prompts. " +
+const reviewerPermissionDenyMessage = "PullCrew headless reviewer: no human can answer permission prompts. " +
 	"Use only the allowlisted read commands (git diff/log/show/status, gh pr view/diff/checks, Read, Grep, Glob) " +
 	"and the exact submit commands from the review task, fed by a quoted <<'" + ports.ReviewSubmitHeredocDelimiter + "' heredoc " +
 	"or, in a read-only sandbox, by `printf '%s' '<text>' | ...`."
 
 // reviewerPermissionDecision answers a Claude Code reviewer's PermissionRequest:
 // allow the exact submit shapes (claudecode.ReviewerSubmitCommandAllowed, which
-// checks the captured session against AO_REVIEW_WORKER_SESSION_ID), deny
-// everything else so the session degrades into a denial the model can route
+// checks the captured session against AO_REVIEW_WORKER_SESSION_ID) and what the
+// reviewer's own optional permissions cover, deny everything else so the
+// session degrades into a denial the model can route
 // around instead of an unanswered prompt.
-func reviewerPermissionDecision(payload []byte, workerSessionID string) claudePermissionHookOutput {
+func reviewerPermissionDecision(payload []byte, workerSessionID string, capabilities domain.ReviewerCapabilities) claudePermissionHookOutput {
 	var p struct {
 		ToolName  string `json:"tool_name"`
 		ToolInput struct {
@@ -929,7 +930,7 @@ func reviewerPermissionDecision(payload []byte, workerSessionID string) claudePe
 	out.HookSpecificOutput.HookEventName = "PermissionRequest"
 	out.HookSpecificOutput.Decision.Behavior = "deny"
 	out.HookSpecificOutput.Decision.Message = reviewerPermissionDenyMessage
-	if p.ToolName != "Bash" || !claudecode.ReviewerSubmitCommandAllowed(p.ToolInput.Command, workerSessionID) {
+	if !claudecode.ReviewerToolAllowed(capabilities, p.ToolName, p.ToolInput.Command, workerSessionID) {
 		return out
 	}
 	out.HookSpecificOutput.Decision.Behavior = "allow"
@@ -1329,7 +1330,8 @@ func (c *commandContext) runReviewHook(ctx context.Context, agent, event, review
 	}
 	if domain.AgentHarness(agent) == domain.HarnessClaudeCode && event == "permission-request" {
 		// Answered here, so the reviewer never parks in blocked (#4810).
-		out := reviewerPermissionDecision(payload, strings.TrimSpace(os.Getenv("AO_REVIEW_WORKER_SESSION_ID")))
+		out := reviewerPermissionDecision(payload, strings.TrimSpace(os.Getenv("AO_REVIEW_WORKER_SESSION_ID")),
+			domain.DecodeReviewerCapabilities(os.Getenv(domain.EnvReviewerCapabilities)))
 		if err := json.NewEncoder(c.deps.Out).Encode(out); err != nil {
 			c.reportHookFailure(agent, event, reviewSessionID, fmt.Errorf("write permission response: %w", err))
 		}

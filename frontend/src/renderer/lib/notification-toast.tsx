@@ -2,7 +2,7 @@ import type { ToastMarker } from "../components/ui/toast-art";
 import type { QueryClient } from "@tanstack/react-query";
 import { workspaceQueryKey } from "../hooks/useWorkspaceQuery";
 import type { AgentProvider, WorkspaceSummary } from "../types/workspace";
-import { useUiStore } from "../stores/ui-store";
+import { useUiStore, type GlobalToastOptions } from "../stores/ui-store";
 import { ringNotificationBell } from "./notification-bell-anchor";
 import { notificationsRevampEnabled } from "./notifications-revamp";
 
@@ -16,6 +16,7 @@ export type IncomingNotification = {
 	hostLabel?: string;
 	/** The agent of the session it is about, drawn on the tile. */
 	provider?: AgentProvider;
+	action?: GlobalToastOptions["action"];
 };
 
 /**
@@ -74,6 +75,7 @@ export function showNotificationToast(
 		durationMs,
 		tone: notificationTone(notification.type),
 		art: { kind: "tile", marker: notificationMarker(notification.type), provider: notification.provider },
+		action: notification.action,
 		onOpen: open,
 		onDismiss: read,
 	});
@@ -83,7 +85,10 @@ export function showNotificationToast(
 function notificationTone(type: string): "info" | "success" | "error" {
 	switch (type) {
 		case "agent_failed":
+		case "plugin_failed":
 		case "pr_closed_unmerged":
+		case "review_incomplete":
+		case "docker_waiting":
 			return "error";
 		case "ready_to_merge":
 		case "review_completed":
@@ -100,10 +105,14 @@ function notificationTone(type: string): "info" | "success" | "error" {
 export function notificationMarker(type: string): ToastMarker {
 	switch (type) {
 		case "needs_input":
+		case "plugin_question":
 			return "input";
 		case "review_feedback":
 		case "review_changes_requested":
 		case "agent_failed":
+		case "review_incomplete":
+		case "plugin_failed":
+		case "docker_waiting":
 			return "attention";
 		case "ready_to_merge":
 		case "pr_opened":

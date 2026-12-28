@@ -25,6 +25,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/chatdriver/persistenthost"
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/chatdriver/processenv"
 	"github.com/aoagents/agent-orchestrator/backend/internal/agentlaunch"
+	"github.com/aoagents/agent-orchestrator/backend/internal/box"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -36,7 +37,7 @@ import (
 // reported user agent, which makes a stray process attributable.
 const (
 	clientName    = "agent-orchestrator"
-	clientTitle   = "Agent Orchestrator"
+	clientTitle   = "PullCrew"
 	clientVersion = "0.1.0"
 	// This is the oldest Codex build whose complete Chat surface AO exercised:
 	// thread start/resume, turn start/interrupt, approvals, and every advertised
@@ -203,7 +204,7 @@ func (d *Driver) Probe(ctx context.Context) (ports.ChatCapabilities, error) {
 	}
 	installed, ok := parseCodexVersion(versionOutput)
 	if !ok {
-		return nil, errors.Errorf("%w: unrecognized Codex version %q (Orchestrator requires %s or newer)",
+		return nil, errors.Errorf("%w: unrecognized Codex version %q (PullCrew requires %s or newer)",
 			ports.ErrChatDriverIncompatible, strings.TrimSpace(versionOutput), minimumCodexVersion)
 	}
 	minimum, _ := parseCodexVersion(minimumCodexVersion)
@@ -419,6 +420,9 @@ func (d *Driver) Start(ctx context.Context, cfg ports.ChatStartConfig) (ports.Ch
 
 	d.addSkillRoots(ctx, conv, cfg.DataDir, ports.SkillsOf(cfg.SessionID, cfg.SkillSessionID))
 	policy, sandbox, reviewer := launchApprovalSettings(cfg.Permissions, cfg.ReadOnly, cfg.NoFileEdits)
+	if box.DockerRoot(cfg.WorkspacePath) != "" && !cfg.ReadOnly && !cfg.NoFileEdits {
+		policy, sandbox = containerApproval(policy, sandbox)
+	}
 	conv.readOnly = cfg.ReadOnly
 	conv.noFileEdits = cfg.NoFileEdits
 	conv.writableDir = writableDir(cfg.NoFileEdits, cfg.DataDir, cfg.SessionID, cfg.SkillSessionID)
@@ -579,6 +583,9 @@ func (d *Driver) Resume(ctx context.Context, cfg ports.ChatResumeConfig) (ports.
 
 	d.addSkillRoots(ctx, conv, cfg.DataDir, ports.SkillsOf(cfg.SessionID, cfg.SkillSessionID))
 	policy, sandbox, reviewer := launchApprovalSettings(cfg.Permissions, cfg.ReadOnly, cfg.NoFileEdits)
+	if box.DockerRoot(cfg.WorkspacePath) != "" && !cfg.ReadOnly && !cfg.NoFileEdits {
+		policy, sandbox = containerApproval(policy, sandbox)
+	}
 	conv.readOnly = cfg.ReadOnly
 	conv.noFileEdits = cfg.NoFileEdits
 	conv.writableDir = writableDir(cfg.NoFileEdits, cfg.DataDir, cfg.SessionID, cfg.SkillSessionID)
@@ -826,7 +833,7 @@ func (d *Driver) connectSession(
 			return nil, false, errors.Errorf("%w: %w", ports.ErrChatDriverUnavailable, err)
 		}
 	}
-	share = share && sessionID != "" && env["AO_REVIEW_SESSION_ID"] == "" &&
+	share = share && box.DockerRoot(workdir) == "" && sessionID != "" && env["AO_REVIEW_SESSION_ID"] == "" &&
 		env["AO_SIDE_CONVERSATION_ID"] == "" && len(codexagent.SkillRoots(dataDir, string(sessionID))) == 0
 	var shellEnv map[string]string
 	launchEnv := func(values map[string]string) []string {
@@ -1014,6 +1021,14 @@ func approvalSettings(mode ports.PermissionMode) (policy, sandbox string) {
 	}
 }
 
+// Codex's sandbox cannot start in a container, which takes its place.
+func containerApproval(policy, sandbox string) (containerPolicy, containerSandbox string) {
+	if sandbox == "read-only" {
+		policy = "untrusted"
+	}
+	return policy, "danger-full-access"
+}
+
 // approvalReviewer selects whether Codex asks the user directly or first lets
 // its built-in reviewer approve routine safe actions. Explicitly sending "user"
 // also resets a thread that previously used auto review.
@@ -1032,7 +1047,7 @@ func (c *conversation) SandboxAllowsNetwork(turnMode ports.PermissionMode) bool 
 	if c.disableNetwork {
 		return false
 	}
-	if c.readOnly || c.noFileEdits {
+	if c.readOnly || c.noFileEdits || box.DockerRoot(c.workspace) != "" {
 		return true
 	}
 	if turnMode == "" {
@@ -1204,6 +1219,9 @@ func (d *Driver) ForkIntoHost(ctx context.Context, sourceProviderConversationID,
 	}
 	d.addSkillRoots(ctx, conv, cfg.DataDir, ports.SkillsOf(cfg.SessionID, cfg.SkillSessionID))
 	policy, sandbox, reviewer := launchApprovalSettings(cfg.Permissions, cfg.ReadOnly, cfg.NoFileEdits)
+	if box.DockerRoot(cfg.WorkspacePath) != "" && !cfg.ReadOnly && !cfg.NoFileEdits {
+		policy, sandbox = containerApproval(policy, sandbox)
+	}
 	conv.readOnly = cfg.ReadOnly
 	conv.noFileEdits = cfg.NoFileEdits
 	conv.writableDir = writableDir(cfg.NoFileEdits, cfg.DataDir, cfg.SessionID, cfg.SkillSessionID)

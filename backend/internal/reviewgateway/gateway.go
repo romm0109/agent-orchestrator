@@ -69,18 +69,23 @@ func (e Environment) TUIEnvironment() map[string]string {
 	}
 }
 
+// Root is the folder that a reviewer keeps for itself.
+func Root(dataDir, reviewerID string) string {
+	return filepath.Join(dataDir, "reviewer-runtime", reviewerID)
+}
+
 // PrepareHostTrustedEnvironment creates AO-owned discovery and state roots for
 // an experimental host-trusted reviewer. It limits where the CLI stores its own
 // files but intentionally does not claim process, filesystem, or network
 // containment.
 func PrepareHostTrustedEnvironment(dataDir, reviewerID string) (Environment, error) {
 	if strings.TrimSpace(dataDir) == "" || !filepath.IsAbs(dataDir) {
-		return Environment{}, errors.New("review gateway: absolute Orchestrator data directory is required")
+		return Environment{}, errors.New("review gateway: absolute PullCrew data directory is required")
 	}
 	if !safeID.MatchString(reviewerID) {
 		return Environment{}, errors.New("review gateway: invalid reviewer id")
 	}
-	root := filepath.Join(dataDir, "reviewer-runtime", reviewerID)
+	root := Root(dataDir, reviewerID)
 	env := Environment{
 		DataDir: dataDir, Root: root,
 		WorkingDirectory: filepath.Join(root, "workspace"),
@@ -100,15 +105,15 @@ func PrepareHostTrustedEnvironment(dataDir, reviewerID string) (Environment, err
 // in the project checkout.
 func PrepareEnvironment(dataDir string, manifest Manifest) (Environment, error) {
 	if strings.TrimSpace(dataDir) == "" {
-		return Environment{}, errors.New("review gateway: Orchestrator data directory is required")
+		return Environment{}, errors.New("review gateway: PullCrew data directory is required")
 	}
 	if !filepath.IsAbs(dataDir) {
-		return Environment{}, errors.New("review gateway: Orchestrator data directory must be absolute")
+		return Environment{}, errors.New("review gateway: PullCrew data directory must be absolute")
 	}
 	if err := validateManifest(&manifest); err != nil {
 		return Environment{}, err
 	}
-	root := filepath.Join(dataDir, "reviewer-runtime", manifest.ReviewerID)
+	root := Root(dataDir, manifest.ReviewerID)
 	env := Environment{
 		DataDir:          dataDir,
 		Root:             root,
@@ -175,7 +180,7 @@ func validateManifest(manifest *Manifest) error {
 		}
 		prompt, err := filepath.Abs(task.TaskPromptFile)
 		if err != nil || !pathWithin(manifest.TaskPromptRoot, prompt) {
-			return errors.New("review gateway: task prompt is outside the Orchestrator prompt root")
+			return errors.New("review gateway: task prompt is outside the PullCrew prompt root")
 		}
 		seen[task.RunID] = true
 	}

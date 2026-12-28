@@ -181,7 +181,7 @@ func (d daemonClient) sendReader(ctx context.Context, method, path string, body 
 			return nil, err
 		}
 		if info == nil || !processalive.Alive(info.PID) {
-			return nil, errors.New("the Orchestrator daemon is not running")
+			return nil, errors.New("the PullCrew daemon is not running")
 		}
 		targetURL = fmt.Sprintf("http://%s:%d%s", config.LoopbackHost, info.Port, path)
 	}

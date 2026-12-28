@@ -40,9 +40,9 @@ export async function machineText(queryClient: QueryClient, remoteClient?: Retur
 	if (!app && !system) return "";
 	const lines = ["Machine"];
 	if (app && system) {
-		lines.push(`Memory: Orchestrator ${formatMemory(app.rssBytes)} · available ${formatMemory(system.availableBytes)} of ${formatMemory(system.totalBytes)}`);
+		lines.push(`Memory: PullCrew ${formatMemory(app.rssBytes)} · available ${formatMemory(system.availableBytes)} of ${formatMemory(system.totalBytes)}`);
 	} else if (app) {
-		lines.push(`Memory: Orchestrator ${formatMemory(app.rssBytes)}`);
+		lines.push(`Memory: PullCrew ${formatMemory(app.rssBytes)}`);
 	}
 	if (system) {
 		// Windows has no load average and reports the sentinel -1 rather than a
@@ -109,7 +109,7 @@ export function healthText(details: HarnessDetails, { hostId, authCheckError, t 
 			step.reason,
 			step.nextStep ? `Next step: ${step.nextStep}` : "",
 		].filter(Boolean).join("\n")),
-		`${details.isBuiltIn ? "Orchestrator version" : "Installed version"}: ${details.currentVersion ?? "unknown"}`,
+		`${details.isBuiltIn ? "PullCrew version" : "Installed version"}: ${details.currentVersion ?? "unknown"}`,
 		`Latest version: ${advisory?.latestVersion ?? "unknown"}`,
 		advisory?.checkedAt ? `Update checked: ${advisory.checkedAt}` : "",
 		advisory?.status ? `Update status: ${advisory.status}${advisory.reason ? ` (${advisory.reason})` : ""}` : "",

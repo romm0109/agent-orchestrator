@@ -225,7 +225,7 @@ func command(ctx context.Context, binary string, cfg ports.LaunchConfig, nativeI
 	if err != nil {
 		return nil, err
 	}
-	content, err := prepareConfigContent(launchEnv(cfg.Env, "OPENCODE_CONFIG_CONTENT"), cfg.SessionID, prompt, cfg.Config.Model, cfg.Permissions)
+	content, err := prepareConfigContent(launchEnv(cfg.Env, "OPENCODE_CONFIG_CONTENT"), cfg.SessionID, prompt, modelWithEffort(cfg.Config), cfg.Permissions)
 	if err != nil {
 		return nil, err
 	}
@@ -268,6 +268,16 @@ func command(ctx context.Context, binary string, cfg ports.LaunchConfig, nativeI
 		cmd = append(cmd, "--prompt="+cfg.Prompt)
 	}
 	return cmd, nil
+}
+
+// modelWithEffort names the effort the way OpenCode 2 config does:
+// provider/model#variant. OpenCode ignores a variant the model lacks.
+func modelWithEffort(config ports.AgentConfig) string {
+	model, effort := strings.TrimSpace(config.Model), strings.TrimSpace(config.Effort)
+	if model == "" || effort == "" || strings.EqualFold(effort, "default") || strings.Contains(model, "#") {
+		return model
+	}
+	return model + "#" + effort
 }
 
 type permissionRule struct {

@@ -63,7 +63,7 @@ function ThreadsPage() {
 	const empty = unreadOnly ? t("threads.empty.unread") : status === "open" ? t("threads.empty.open") : t("threads.empty.resolved");
 	return (
 		<div className="flex min-h-0 flex-1 flex-col bg-background" data-testid="threads-view">
-			<PageTopbar lead={<PageTopbarTitle as="h1" icon={<MessagesSquare className="size-icon-sm" aria-hidden="true" />}>{t("threads.title")}</PageTopbarTitle>} />
+			<PageTopbar plugins={{ page: "threads" }} lead={<PageTopbarTitle as="h1" icon={<MessagesSquare className="size-icon-sm" aria-hidden="true" />}>{t("threads.title")}</PageTopbarTitle>} />
 			<div className="flex min-h-0 flex-1">
 				<section aria-label={t("threads.list")} className="flex min-h-0 min-w-0 flex-1 flex-col">
 					<div className="flex min-h-control-md shrink-0 items-center gap-1 pt-3 pr-4 pl-(--space-4_5)">

@@ -340,7 +340,7 @@ describe("useNewLocalProject", () => {
 		await act_(() => project().chooseSource("new"));
 		await act_(() => project().setName("app"));
 		await act_(() => project().create());
-		expect(project().error).toMatch(/Update Orchestrator on this machine to create new projects/);
+		expect(project().error).toMatch(/Update PullCrew on this machine to create new projects/);
 		expect(fixtures.addFolderProject).not.toHaveBeenCalled();
 	});
 
@@ -365,7 +365,7 @@ describe("useNewLocalProject", () => {
 	it("says when the machine predates the routes", async () => {
 		fixtures.listDirectories.mockRejectedValue(new ApiError(404, "404 Not Found"));
 		await mount();
-		expect(project().listingError).toMatch(/Update Orchestrator/);
+		expect(project().listingError).toMatch(/Update PullCrew/);
 	});
 
 	it("starts over on another machine", async () => {

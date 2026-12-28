@@ -1,5 +1,5 @@
 /*
- * Design tokens — Agent Orchestrator frontend
+ * Design tokens — PullCrew frontend
  * ============================================
  * Source of truth for the app (Electron renderer) visual system.
  * Extracted from the existing dark-first Cursor-like UI in
@@ -19,41 +19,41 @@
 	/* ── Color scheme hint for native form controls / scrollbars ── */
 	color-scheme: dark;
 
-	/* Near-neutral graphite with a trace of warmth: the default app surfaces lean warm only slightly. */
-	--background: oklch(0.222 0.002 75);
-	--foreground: oklch(0.970 0.002 85);
-	--card: oklch(0.260 0.002 75);
-	--card-foreground: oklch(0.970 0.002 85);
-	--popover: oklch(0.308 0.002 75);
-	--popover-foreground: oklch(0.970 0.002 85);
-	--primary: oklch(0.905 0.002 85);
-	--primary-foreground: oklch(0.222 0.002 75);
-	--secondary: oklch(0.303 0.002 75);
-	--secondary-foreground: oklch(0.970 0.002 85);
-	--muted: oklch(0.303 0.002 75);
-	--muted-foreground: oklch(0.730 0.003 80);
-	--accent: oklch(0.303 0.002 75);
-	--accent-foreground: oklch(0.970 0.002 85);
-	--destructive: #fb4934; /* Shared Gruvbox red across palettes. */
+	/* Deep teal canvas with cream text and one coral accent. */
+	--background: #05282c;
+	--foreground: #fff6ea;
+	--card: #0f474c;
+	--card-foreground: #fff6ea;
+	--popover: #11505a;
+	--popover-foreground: #fff6ea;
+	--primary: #ff7657;
+	--primary-foreground: #2a0b03;
+	--secondary: #11505a;
+	--secondary-foreground: #fff6ea;
+	--muted: #11505a;
+	--muted-foreground: #a5cdc8;
+	--accent: #11505a;
+	--accent-foreground: #fff6ea;
+	--destructive: #ff8078;
 	/* Hairlines separate, they do not decorate: below the shadcn dark default of
 	 * 10% so column rules and card edges recede behind content. */
-	--border: oklch(1 0 0 / 7%);
-	--input: oklch(1 0 0 / 4%);
-	--ring: oklch(0.620 0.002 75);
-	--chart-1: oklch(0.84 0 0);
-	--chart-2: oklch(0.6 0 0);
-	--chart-3: oklch(0.48 0 0);
-	--chart-4: oklch(0.4 0 0);
-	--chart-5: oklch(0.29 0 0);
-	--radius: 0.625rem;
-	--sidebar: oklch(0.192 0.002 75);
-	--sidebar-foreground: oklch(0.970 0.002 85);
-	--sidebar-primary: oklch(0.905 0.002 85);
-	--sidebar-primary-foreground: oklch(0.222 0.002 75);
-	--sidebar-accent: oklch(0.303 0.002 75);
-	--sidebar-accent-foreground: oklch(0.970 0.002 85);
+	--border: rgb(255 246 234 / 0.1);
+	--input: rgb(255 246 234 / 0.07);
+	--ring: #ff7657;
+	--chart-1: #d9e4db;
+	--chart-2: #a5cdc8;
+	--chart-3: #7fa9a5;
+	--chart-4: #54807e;
+	--chart-5: #2a5a5c;
+	--radius: 0.875rem;
+	--sidebar: #05282c;
+	--sidebar-foreground: #fff6ea;
+	--sidebar-primary: #ff7657;
+	--sidebar-primary-foreground: #2a0b03;
+	--sidebar-accent: #11505a;
+	--sidebar-accent-foreground: #fff6ea;
 	--sidebar-border: var(--border);
-	--sidebar-ring: oklch(0.62 0 0);
+	--sidebar-ring: #ff7657;
 
 	/* ═══════════════════════════════════════════════════════════════
 	   COLOR — semantic (swap these per theme; do not invent new roles
@@ -73,34 +73,44 @@
 	/* Opaque backing for terminal swaps/covers; prevents retained frames leaking through. */
 	--color-bg-terminal-opaque: var(--background);
 
+	/* Raised panels that float on the canvas: the sidebar and the board's columns. */
+	--color-bg-panel: #083a3f;
+	--color-bg-board-card: #0f5058;
+	--color-bg-board-card-hover: color-mix(in srgb, var(--color-bg-board-card) 93%, var(--foreground));
+	/* A card's status strip mixes its status colour into this. */
+	--color-bg-board-strip: #0a3338;
+	/* The selected sidebar row. */
+	--color-bg-nav-selected: var(--primary);
+	--color-nav-selected-foreground: var(--primary-foreground);
+
 	/* Text */
 	--color-text-primary: var(--foreground);
 	--color-text-muted: var(--muted-foreground);
 	/* The quietest text tier still has to be read: 4.5:1 on the canvas, and
 	   clearly below muted (7:1). It is not tied to a chart colour. */
-	--color-text-passive: oklch(0.62 0.003 80);
-	--color-brand-logo: #338ad3;
-	--color-brand-logo-bright: #66a4de;
-	--color-brand-logo-foreground: #ffffff;
+	--color-text-passive: #93bab5;
+	--color-brand-logo: #ff7657;
+	--color-brand-logo-bright: #ffa892;
+	--color-brand-logo-foreground: #2a0b03;
 	/* The accent as small text: a lighter shade of the fill so links and labels
 	 * stay above 4.5:1 on canvas, cards and bubbles. */
-	--color-brand-logo-text: #66a4de;
+	--color-brand-logo-text: #ffa892;
 	--color-text-markdown-code: var(--color-brand-logo-text);
 	--color-text-markdown-link: var(--color-brand-logo-text); /* underline distinguishes links */
 	/* The user's bubble in a chat drawn as bubbles: the text colour, inverted. */
-	--color-chat-user-bubble: #dddcdb;
-	--color-chat-user-bubble-foreground: #1c1b1a;
+	--color-chat-user-bubble: #ff7657;
+	--color-chat-user-bubble-foreground: #2a0b03;
 	/* A theme may put the agent's bubble on its card colour, inside a hairline. */
 	--color-chat-reply-bubble: initial;
 	--color-chat-reply-bubble-line: transparent;
-	--color-text-markdown-link-hover: #88b8e5;
+	--color-text-markdown-link-hover: #ffc3b3;
 	/* A workspace file named in chat: the accent as a faint wash, with a pale
 	 * shade of it as text. Both mix from the accent, so a named theme recolours them. */
 	--color-chat-file-bg: color-mix(in srgb, var(--color-brand-logo) 16%, transparent);
 	--color-chat-file-bg-hover: color-mix(in srgb, var(--color-brand-logo) 24%, transparent);
 	--color-chat-file-text: color-mix(in srgb, var(--color-brand-logo-text) 45%, var(--foreground));
-	--color-text-terminal: #d6d6d6;
-	--color-text-terminal-dim: #8e8e8e;
+	--color-text-terminal: #e6e4d8;
+	--color-text-terminal-dim: #8db3ae;
 
 	/* Borders */
 	--color-border: var(--border);
@@ -115,7 +125,7 @@
 	--color-border-topbar-strong: var(--input);
 	--color-text-topbar: var(--foreground);
 	--color-text-topbar-muted: var(--muted-foreground);
-	--color-text-topbar-passive: var(--chart-3);
+	--color-text-topbar-passive: var(--color-text-passive);
 
 	/* Accent and destructive roles */
 	--color-accent: var(--primary);
@@ -126,12 +136,12 @@
 	--color-danger-strong: var(--destructive);
 
 	/* Board lane signals, matched to the landing hero's board preview. */
-	--color-status-working: #60a5fa;
-	--color-status-needs-you: #f06445;
-	--color-status-validating: #e58bb5;
-	--color-status-in-review: #f59e0b;
-	--color-status-ready: #4ade80;
-	--color-status-merged: #c084fc;
+	--color-status-working: #6fd8ff;
+	--color-status-needs-you: #ff9177;
+	--color-status-validating: #ffb199;
+	--color-status-in-review: #ffc65c;
+	--color-status-ready: #5fe0a8;
+	--color-status-merged: #c9b8ff;
 	/* GitHub's own dark status colours, for PR checks and reviews, so they read as they do on GitHub. */
 	--color-github-success: #3fb950;
 	--color-github-danger: #f85149;
@@ -157,7 +167,7 @@
 	--color-working: var(--color-status-working);
 	--color-warning: var(--color-status-needs-you);
 	/* Amber for "close to a limit": warning reads red in the dark theme. Fill with --caution-foreground text. */
-	--caution: #f59e0b;
+	--caution: #ffc65c;
 	--caution-foreground: #1a1204;
 	--color-success: var(--color-status-ready);
 	--color-success-bright: var(--chart-1);
@@ -194,7 +204,7 @@
 	   TYPOGRAPHY
 	   ═══════════════════════════════════════════════════════════════ */
 
-	--font-family-base: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+	--font-family-base: "Figtree Variable", "Figtree", ui-sans-serif, system-ui, sans-serif;
 	--font-family-mono:
 		"Geist Mono Variable", "Geist Mono", "JetBrainsMono Nerd Font Mono", "JetBrainsMono Nerd Font",
 		"FiraCode Nerd Font Mono", "FiraCode Nerd Font", "MesloLGS NF", ui-monospace, SFMono-Regular, Menlo, Monaco,
@@ -211,7 +221,8 @@
 	--font-size-brand: 16px; /* titlebar / board project name */
 	--font-size-heading-sm: 18px; /* empty-state headings */
 	--font-size-dialog-title: 18px; /* import and first-run dialog titles */
-	--font-size-heading: 22px; /* route-level title */
+	--font-size-heading: 24px;
+	--font-size-display: 46px; /* the home screen's question */
 	--font-size-heading-lg: 22px; /* preview mock headings */
 	/* Marks inside an icon, avatar or count badge only. Never a label. */
 	--font-size-nano: 8px; /* initials in a 16px avatar */
@@ -220,6 +231,7 @@
 
 	--font-weight-medium: 500;
 	--font-weight-semibold: 600;
+	--font-weight-bold: 700;
 
 	--line-height-normal: 1.5;
 	--line-height-snug: 1.42;
@@ -247,6 +259,7 @@
 	--duration-moderate: 200ms; /* entries: toasts, rows, accordions */
 	--duration-slow: 250ms; /* larger entries and fades, docks */
 	--duration-panel: 280ms; /* sidebar and shell layout settling */
+	--duration-spring: 420ms; /* entries that overshoot and settle, with --ease-spring */
 	--duration-shell: 200ms; /* Interface v2 sidebars' spring (SHELL_SPRING) and the chrome following it */
 
 	/* State opacity */
@@ -299,11 +312,16 @@
 	--radius-sm: calc(var(--radius) * 0.6);
 	--radius-md: calc(var(--radius) * 0.8);
 	--radius-lg: var(--radius);
-	/* Buttons, inputs and select triggers. */
+	/* Fields and the small boxes that sit among them. */
 	--radius-control: var(--radius-md);
+	/* Buttons, select triggers and segmented switches are pills. */
+	--radius-button: var(--radius-full);
 	--radius-panel: calc(var(--radius) * 1.4);
 	/* A chat message's bubble and the cards beside it (a bot's question, its setup). A question card's rows are --radius-md and sit 6px in from its edge, so the card is that plus the 6px. */
 	--radius-chat-bubble: calc(var(--radius-md) + 6px);
+	--radius-side-panel: 24px; /* the sidebar's floating panel */
+	--radius-board-column: 22px;
+	--radius-board-card: 16px;
 	--radius-full: 999px; /* pills, avatars, status dots */
 	--radius-swatch: 2px; /* board lane squares: square-reading, not a dot */
 
@@ -366,6 +384,8 @@
 	--size-browser-min: 320px;
 	--size-sidebar-icon: 48px;
 	--size-sidebar-default: 240px;
+	--size-side-panel-gap: var(--size-center-panel-bottom-inset); /* the sidebar panel and the page end on one line */
+	--size-side-panel-gutter: 0px; /* macOS: room between the sidebar panel and the page */
 	--size-sidebar-mobile: 288px;
 	--size-titlebar-cluster-left: calc(84px / var(--ao-window-zoom, 1));
 	/* Linux has no traffic lights: with the sidebar open the cluster sits at the
@@ -500,7 +520,7 @@
 	/* Shared inset-panel geometry (welcome board + settings page) */
 	--size-center-panel-inset: 24px;
 	--size-center-panel-inline-inset: 16px;
-	--size-center-panel-bottom-inset: 14px;
+	--size-center-panel-bottom-inset: 12px;
 	/* macOS frames the panel with one uniform inset on all four sides. It stays
 	 * near-flush so in-panel titles align with the fixed TitlebarNav row. */
 	--size-center-panel-inset-mac: 6px;
@@ -527,7 +547,7 @@
 	--size-import-folder-dialog: 640px;
 	--size-composer-prompt-min: 112px;
 	--size-composer-start-button: 7.25rem;
-	--radius-chat-composer: 20px;
+	--radius-chat-composer: 26px;
 	/* Task composer — inline toolbar values. Quieter than a filled control at rest
 	 * so the task field stays the only thing with visual weight. */
 	--color-bg-composer-chip: color-mix(in oklab, var(--input) 55%, transparent);
@@ -629,30 +649,30 @@
 	/* Mock project accent swatches (sidebar dots) */
 --color-project-accent-mint: var(--chart-1);
 	--color-project-accent-sky: var(--chart-2);
-	--color-project-accent-violet: #c4b5fd;
+	--color-project-accent-violet: #ffc65c;
 
 	/* Terminal ANSI palette. Keep this independent from product status colors:
 	   agent TUIs own the semantic meaning of these slots. */
-	--color-term-black: #1f2329;
-	--color-term-red: #f05d5e;
-	--color-term-green: #44c97a;
-	--color-term-yellow: #e5c34b;
-	--color-term-blue: #5b9cff;
-	--color-term-magenta: #c678dd;
-	--color-term-cyan: #56b6c2;
-	--color-term-white: #d7dae0;
-	--color-term-selection-dark: rgb(77 141 255 / 0.3);
-	--color-term-selection-light: rgb(37 99 235 / 0.25);
+	--color-term-black: #0b3337;
+	--color-term-red: #ff8a83;
+	--color-term-green: #5fe0a8;
+	--color-term-yellow: #ffc65c;
+	--color-term-blue: #6fb8ff;
+	--color-term-magenta: #d9a5e8;
+	--color-term-cyan: #6fd8e0;
+	--color-term-white: #d9e4db;
+	--color-term-selection-dark: rgb(255 118 87 / 0.3);
+	--color-term-selection-light: rgb(255 118 87 / 0.25);
 	--color-term-selection-inactive: rgb(128 128 128 / 0.2);
 	--color-term-selection-inactive-light: rgb(128 128 128 / 0.15);
-	--color-term-bright-black: #7f8792;
-	--color-term-bright-red: #ff7b7c;
-	--color-term-bright-green: #62df91;
-	--color-term-bright-yellow: #f2d66d;
-	--color-term-bright-blue: #79b1ff;
-	--color-term-bright-magenta: #d99aee;
-	--color-term-bright-cyan: #79d4df;
-	--color-term-bright-white: #f4f5f7;
+	--color-term-bright-black: #7fa9a5;
+	--color-term-bright-red: #ffa59f;
+	--color-term-bright-green: #8aebc1;
+	--color-term-bright-yellow: #ffd88c;
+	--color-term-bright-blue: #9ccfff;
+	--color-term-bright-magenta: #e8c4f2;
+	--color-term-bright-cyan: #9ce6ec;
+	--color-term-bright-white: #fff6ea;
 
 	/* ═══════════════════════════════════════════════════════════════
 	   SHADOWS
@@ -731,11 +751,10 @@
 	--font-mono: var(--font-family-mono);
 }
 
-/* macOS uses the system faces (SF Pro / SF Mono). Preload sets data-ao-platform
+/* macOS uses the system monospace face (SF Mono). Preload sets data-ao-platform
    before first paint; the Nerd Font entries stay as per-glyph fallbacks for
    terminal powerline and file-type icons. */
 :root[data-ao-platform="darwin"] {
-	--font-family-base: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 	--font-family-mono:
 		"SF Mono", SFMono-Regular, ui-monospace, "JetBrainsMono Nerd Font Mono", "JetBrainsMono Nerd Font",
 		"FiraCode Nerd Font Mono", "FiraCode Nerd Font", "MesloLGS NF", Menlo, monospace;
@@ -746,39 +765,39 @@
 :root[data-theme="light"] {
 	color-scheme: light;
 
-	--background: oklch(0.985 0.002 85);
-	--foreground: oklch(0.180 0.002 70);
-	--card: oklch(1.000 0.000 0);
-	--card-foreground: oklch(0.180 0.002 70);
-	--popover: oklch(1.000 0.000 0);
-	--popover-foreground: oklch(0.180 0.002 70);
-	--primary: oklch(0.240 0.002 70);
-	--primary-foreground: oklch(0.970 0.002 85);
-	--secondary: oklch(0.955 0.002 80);
-	--secondary-foreground: oklch(0.180 0.002 70);
-	--muted: oklch(0.955 0.002 80);
-	--muted-foreground: oklch(0.480 0.003 70);
-	--accent: oklch(0.945 0.002 80);
-	--accent-foreground: oklch(0.180 0.002 70);
-	--destructive: #9d0006;
+	--background: #eef5f3;
+	--foreground: #05282c;
+	--card: #ffffff;
+	--card-foreground: #05282c;
+	--popover: #ffffff;
+	--popover-foreground: #05282c;
+	--primary: #ff7657;
+	--primary-foreground: #2a0b03;
+	--secondary: #e2eeeb;
+	--secondary-foreground: #05282c;
+	--muted: #e2eeeb;
+	--muted-foreground: #41605f;
+	--accent: #dcebe8;
+	--accent-foreground: #05282c;
+	--destructive: #b3261e;
 	/* Translucent like dark: hairlines and input wells are overlays on whatever
 	 * surface they sit on, so a card edge never reads as an opaque gray stroke. */
-	--border: oklch(0 0 0 / 8%);
-	--input: oklch(0 0 0 / 4%);
-	--ring: oklch(0.64 0 0);
-	--chart-1: oklch(0.72 0 0);
-	--chart-2: oklch(0.52 0 0);
-	--chart-3: oklch(0.4 0 0);
-	--chart-4: oklch(0.32 0 0);
-	--chart-5: oklch(0.24 0 0);
-	--sidebar: oklch(0.968 0.002 80);
-	--sidebar-foreground: oklch(0.180 0.002 70);
-	--sidebar-primary: oklch(0.240 0.002 70);
-	--sidebar-primary-foreground: oklch(0.970 0.002 85);
-	--sidebar-accent: oklch(0.940 0.002 80);
-	--sidebar-accent-foreground: oklch(0.180 0.002 70);
+	--border: rgb(5 40 44 / 0.12);
+	--input: rgb(5 40 44 / 0.06);
+	--ring: #c2431f;
+	--chart-1: #7fa9a5;
+	--chart-2: #54807e;
+	--chart-3: #41605f;
+	--chart-4: #2a5a5c;
+	--chart-5: #0f474c;
+	--sidebar: #eef5f3;
+	--sidebar-foreground: #05282c;
+	--sidebar-primary: #ff7657;
+	--sidebar-primary-foreground: #2a0b03;
+	--sidebar-accent: #d2e4e0;
+	--sidebar-accent-foreground: #05282c;
 	--sidebar-border: var(--border);
-	--sidebar-ring: oklch(0.64 0 0);
+	--sidebar-ring: #c2431f;
 
 	--color-bg-primary: var(--background);
 	--color-bg-secondary: var(--card);
@@ -789,24 +808,28 @@
 	--color-bg-terminal: var(--background);
 	--color-bg-terminal-opaque: var(--background);
 
+	--color-bg-panel: #dcebe8;
+	--color-bg-board-card: var(--card);
+	--color-bg-board-strip: var(--card);
+
 	--color-text-primary: var(--foreground);
 	--color-text-muted: var(--muted-foreground);
-	--color-text-passive: oklch(0.55 0.003 70); /* 4.6:1 on the light canvas */
-	--color-brand-logo: #338ad3;
-	--color-brand-logo-bright: #2f6da4;
-	--color-brand-logo-foreground: #ffffff;
-	--color-brand-logo-text: #2f6da4;
+	--color-text-passive: #4d6b69;
+	--color-brand-logo: #ff7657;
+	--color-brand-logo-bright: #a83c1f;
+	--color-brand-logo-foreground: #2a0b03;
+	--color-brand-logo-text: #a83c1f;
 	--color-text-markdown-code: var(--color-brand-logo-text);
 	--color-text-markdown-link: var(--color-brand-logo-text);
-	--color-chat-user-bubble: #292727;
-	--color-chat-user-bubble-foreground: #fbfaf9;
-	--color-text-markdown-link-hover: #295984;
+	--color-chat-user-bubble: #ff7657;
+	--color-chat-user-bubble-foreground: #2a0b03;
+	--color-text-markdown-link-hover: #7d2a13;
 	--color-chat-file-bg: color-mix(in srgb, var(--color-brand-logo) 12%, transparent);
 	--color-chat-file-bg-hover: color-mix(in srgb, var(--color-brand-logo) 18%, transparent);
 	/* More foreground than in dark, so the text stays above 4.5:1 on its tint in every palette. */
 	--color-chat-file-text: color-mix(in srgb, var(--color-brand-logo-text) 40%, var(--foreground));
-	--color-text-terminal: #3d3d3d;
-	--color-text-terminal-dim: #757575;
+	--color-text-terminal: #17393c;
+	--color-text-terminal-dim: #4d6b69;
 
 	--color-border: var(--border);
 	--color-border-strong: var(--input);
@@ -824,16 +847,16 @@
 	--color-accent-foreground: var(--primary-foreground);
 	--color-accent-weak: color-mix(in oklch, var(--primary) 12%, transparent);
 	--color-accent-dim: var(--chart-1);
-	--color-accent-strong: var(--primary);
+	--color-accent-strong: #a83c1f;
 	--color-danger-strong: var(--destructive);
 
 	/* Same lane hues as dark, deepened so they hold contrast on a light canvas. */
-	--color-status-working: #2563eb;
-	--color-status-needs-you: #c2412d;
-	--color-status-validating: #9b4871;
-	--color-status-in-review: #d97706;
-	--color-status-ready: #16a34a;
-	--color-status-merged: #9333ea;
+	--color-status-working: #0b679c;
+	--color-status-needs-you: #c22a12;
+	--color-status-validating: #a83c1f;
+	--color-status-in-review: #855300;
+	--color-status-ready: #12704a;
+	--color-status-merged: #6b3fb5;
 	/* GitHub's light status colours, for the same. */
 	--color-github-success: #1a7f37;
 	--color-github-danger: #d1242f;
@@ -946,7 +969,7 @@
 	--color-bg-settings-input: var(--input);
 	--color-text-settings-input: var(--foreground);
 	--color-text-settings-placeholder: var(--muted-foreground);
-	--color-settings-accent: var(--primary);
+	--color-settings-accent: #a83c1f;
 	--color-settings-switch-on: var(--primary);
 
 	--color-term-black: #24292f;
@@ -975,7 +998,7 @@
    Named palettes live in renderer/lib/theme-palettes.ts. theme-tokens.ts
    derives every color token from them (surfaces, status, links, terminal
    ANSI) and injects one stylesheet at startup, so a theme never shows
-   Orchestrate colors through the gaps.
+   PullCrew colors through the gaps.
    ═══════════════════════════════════════════════════════════════ */
 
 /* A named palette owns the terminal's default plate and text as well as the
@@ -985,4 +1008,10 @@
 	--color-bg-terminal: var(--background);
 	--color-text-terminal: var(--foreground);
 	--color-text-terminal-dim: var(--muted-foreground);
+	--color-bg-board-card: var(--card);
+	--color-bg-board-strip: var(--color-bg-panel);
+}
+
+:root[data-style-theme][data-theme="light"] {
+	--color-bg-board-strip: var(--card);
 }

@@ -247,7 +247,7 @@ export default function SettingsScreen() {
 							testID="settings-account"
 						/>
 					) : !waitingForBrowser && !failed ? (
-						<SettingsButtonRow icon="account" label="Sign in to Orchestrator" loading={accountState.kind === "loading" || signingIn} onPress={() => signIn()} testID="settings-sign-in" />
+						<SettingsButtonRow icon="account" label="Sign in to Orchestrator Cloud" loading={accountState.kind === "loading" || signingIn} onPress={() => signIn()} testID="settings-sign-in" />
 					) : null}
 					{/* A first sign-in (no person to show yet) still open in the browser, or
 					    one that didn't finish: the rows that continue or retry it. */}
@@ -338,7 +338,7 @@ export default function SettingsScreen() {
 					<SoftwareUpdateRow />
 				</SettingsSection>
 
-				<SettingsSection title="Support" footer={`Orchestrator ${formatVersionLine(buildInfo())}`}>
+				<SettingsSection title="Support" footer={`PullCrew ${formatVersionLine(buildInfo())}`}>
 					<ReportProblemRow toast={toast.show} />
 					<FeatureRequestRow />
 				</SettingsSection>
@@ -481,7 +481,7 @@ function useNotificationsRow(): ReactElement | null {
 
 	async function onToggle(next: boolean) {
 		if (toggle.blocked) {
-			Alert.alert("Notifications are blocked", "Allow notifications for Orchestrator in your system settings, then come back.", [
+			Alert.alert("Notifications are blocked", "Allow notifications for PullCrew in your system settings, then come back.", [
 				{ text: "Not now", style: "cancel" },
 				{ text: "Open settings", onPress: openNotificationSettings },
 			]);

@@ -1491,7 +1491,7 @@ export function useBrowserView({
 				setNavState((current) => ({
 					...current,
 					url: normalized,
-					title: normalized ? "Orchestrator preview" : "",
+					title: normalized ? "PullCrew preview" : "",
 					isLoading: false,
 				}));
 				return Promise.resolve();

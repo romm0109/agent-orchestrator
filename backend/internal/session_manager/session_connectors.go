@@ -76,7 +76,7 @@ func (m *Manager) connectorServers(ctx context.Context, harness domain.AgentHarn
 		}
 		servers = append(servers, connector)
 	}
-	return servers
+	return m.dockerMCPServers(env[EnvSessionID], servers)
 }
 
 func (m *Manager) terminalConnectors(ctx context.Context, agent ports.Agent, harness domain.AgentHarness, id domain.SessionID, projectID domain.ProjectID, workspace string, argv []string, env map[string]string) []string {

@@ -3749,7 +3749,7 @@ function TerminalInput({ text, truncated }: { text: string; truncated?: boolean 
 			</pre>
 			{truncated ? (
 				<p className="text-caption text-passive">
-					Orchestrator stopped recording keystrokes at its cap; more were sent.
+					PullCrew stopped recording keystrokes at its cap; more were sent.
 				</p>
 			) : null}
 		</div>
@@ -3875,7 +3875,7 @@ function CommandOutputView({
 			) : null}
 			{detail?.outputTruncated ? (
 				<p className="text-xs leading-relaxed text-warning">
-					This command printed more than Orchestrator stores, so the output above stops early. Open a shell in
+					This command printed more than PullCrew stores, so the output above stops early. Open a shell in
 					the worktree to see the rest.
 				</p>
 			) : null}
@@ -4220,7 +4220,7 @@ function ReasoningBlock({ activity }: { activity: ConversationActivity }) {
 				<ChatMarkdown text={text} streaming={streaming} muted />
 				{activity.detail?.textTruncated ? (
 					<p className="mt-1 text-caption text-passive">
-						This summary is longer than Orchestrator stores, so it stops early.
+						This summary is longer than PullCrew stores, so it stops early.
 					</p>
 				) : null}
 			</div>
@@ -4758,9 +4758,9 @@ function payloadCap(value: unknown): { note?: string; kept?: unknown } {
 	const bytes = typeof record.bytes === "number" ? ` (${formatBytes(record.bytes)})` : "";
 	const rest = Object.fromEntries(Object.entries(record).filter(([key]) => !PAYLOAD_CAP_KEYS.has(key)));
 	if (Object.keys(rest).length === 0) {
-		return { note: `This payload${bytes} was larger than Orchestrator stores, so it was not kept.` };
+		return { note: `This payload${bytes} was larger than PullCrew stores, so it was not kept.` };
 	}
-	return { note: `This payload${bytes} was larger than Orchestrator stores, so its long text was left out.`, kept: rest };
+	return { note: `This payload${bytes} was larger than PullCrew stores, so its long text was left out.`, kept: rest };
 }
 
 function formatBytes(bytes: number): string {
@@ -5611,7 +5611,7 @@ export function ApprovalCard({
 			))}
 			{decisions.length === 0 ? (
 				<p className="text-xs text-warning">
-					The agent offered no decisions Orchestrator can present. Open diagnostics.
+					The agent offered no decisions PullCrew can present. Open diagnostics.
 				</p>
 			) : null}
 		</>

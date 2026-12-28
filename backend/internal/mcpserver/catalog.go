@@ -215,7 +215,7 @@ func (s *server) callerSettings(ctx context.Context) (settings callerSettings, s
 		if s.cfg.agentToken() != "" {
 			return callerSettings{}, false, nil
 		}
-		return callerSettings{}, false, errors.New("this tool must run inside an Orchestrator session, or with an agent token in " + agentTokenEnv)
+		return callerSettings{}, false, errors.New("this tool must run inside a PullCrew session, or with an agent token in " + agentTokenEnv)
 	}
 	if err := s.daemon.DoJSON(ctx, http.MethodGet, "sessions/"+url.PathEscape(caller)+"/conversation?limit=1", nil, &settings); err != nil {
 		return callerSettings{}, false, errors.Errorf("could not read this session's permission mode: %w", err)
@@ -249,7 +249,7 @@ func (s *server) requireFullAccess(ctx context.Context) error {
 			mode = "not set"
 		}
 		return errors.Errorf("this session's permission mode is %q. Tools that start or change sessions need full access (%s). "+
-			"Ask the user to set this session to full access in its mode picker, or to do this step in Orchestrator", mode, fullAccessMode)
+			"Ask the user to set this session to full access in its mode picker, or to do this step in PullCrew", mode, fullAccessMode)
 	}
 	if conversation.Settings.PlanMode {
 		return errPlanMode
@@ -637,7 +637,7 @@ var catalog = []catalogTool{
 				return keep(pr, "number", "title", "state", "htmlUrl", "sourceBranch", "targetBranch", "headSha", "mergeability", "ci", "review")
 			})}
 		}}),
-	routed("review_list", "List a session's reviews", "Lists Orchestrator's code reviews of a worker session's pull request.", false,
+	routed("review_list", "List a session's reviews", "Lists PullCrew's code reviews of a worker session's pull request.", false,
 		map[string]any{"sessionId": sessionProp}, nil,
 		routeTool{method: http.MethodGet, path: "sessions/{sessionId}/reviews", pick: func(m map[string]any) any { return keep(m, "reviews", "runs", "reviewerHarness") }}),
 	routed("automation_list", "List automations", "Lists the recurring session automations.", false,
@@ -760,11 +760,11 @@ var catalog = []catalogTool{
 		routeTool{method: http.MethodPost, path: "sessions/{sessionId}/pr/claim",
 			body: func(string, map[string]any) map[string]any { return map[string]any{"allowTakeover": false} },
 			pick: func(m map[string]any) any { return keep(m, "ok", "sessionId", "branchChanged", "takenOverFrom") }})),
-	routed("review_trigger", "Start a code review", "Starts Orchestrator's code reviewer on a worker session's pull request.", true,
+	routed("review_trigger", "Start a code review", "Starts PullCrew's code reviewer on a worker session's pull request.", true,
 		map[string]any{
 			"sessionId": sessionProp,
 			"rerun":     map[string]any{"type": "boolean", "description": "Review the same commit again."},
-			"prUrl":     stringProp("URL of the pull request to review, when Orchestrator does not track it yet."),
+			"prUrl":     stringProp("URL of the pull request to review, when PullCrew does not track it yet."),
 		}, nil,
 		routeTool{method: http.MethodPost, path: "sessions/{sessionId}/reviews/trigger", body: reviewTriggerBody,
 			pick: func(m map[string]any) any { return keep(m, "created", "reviews", "runs") }}),

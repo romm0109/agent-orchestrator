@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "../styles/tokens.css";
+@import "@fontsource-variable/figtree";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 @import "./components/artifact-document.css";
@@ -89,6 +90,7 @@ html[data-window-translucent="true"]::view-transition-old(root) {
 	--text-dialog-title: var(--font-size-dialog-title);
 	--text-heading: var(--font-size-heading);
 	--text-heading-lg: var(--font-size-heading-lg);
+	--text-welcome: clamp(var(--font-size-heading-lg), 8cqi, var(--font-size-display));
 
 	/* Radius — align Tailwind rounded-* with token scale */
 	--radius-xs: var(--radius-xs);
@@ -156,6 +158,9 @@ html[data-window-translucent="true"]::view-transition-old(root) {
 	--color-popover-foreground: var(--color-text-primary);
 	--color-input: var(--bridge-border);
 	--color-sidebar: var(--color-bg-sidebar);
+	--color-panel: var(--color-bg-panel);
+	--color-board-card: var(--color-bg-board-card);
+	--color-board-card-hover: var(--color-bg-board-card-hover);
 	--color-sidebar-foreground: var(--sidebar-foreground);
 	--color-sidebar-primary: var(--sidebar-primary);
 	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
@@ -236,6 +241,7 @@ html[data-window-translucent="true"]::view-transition-old(root) {
 	--transition-duration-moderate: var(--duration-moderate);
 	--transition-duration-slow: var(--duration-slow);
 	--transition-duration-panel: var(--duration-panel);
+	--transition-duration-spring: var(--duration-spring);
 	--transition-duration-shell: var(--duration-shell);
 
 	/* Motion — press-feedback scale for interactive elements */
@@ -365,6 +371,8 @@ html[data-window-translucent="true"]::view-transition-old(root) {
 	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 	/* Drawer settle for the sidebar and shell panel. */
 	--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+	/* An underdamped spring sampled into linear(): 8% past the target, then settles. */
+	--ease-spring: linear(0, 0.119, 0.368, 0.629, 0.84, 0.981, 1.056, 1.082, 1.078, 1.059, 1.037, 1.018, 1.004, 0.997, 0.993, 0.993, 0.995, 0.996, 0.998, 0.999, 1);
 
 	--animate-status-pulse: status-pulse 1.8s ease-in-out infinite;
 	--animate-overlay-in: overlay-in var(--duration-quick) var(--ease-out);
@@ -466,7 +474,7 @@ html[data-modal-handoff] .dialog-overlay,
 }
 
 @utility toast-enter {
-	animation: toast-enter var(--duration-moderate) var(--ease-out);
+	animation: toast-enter var(--duration-spring) var(--ease-spring);
 }
 
 @utility toast-exit {
@@ -543,6 +551,13 @@ html[data-modal-handoff] .dialog-overlay,
 		0 0 8px var(--color-working);
 }
 
+/* The home screen's question: display size on a page, smaller in a side panel. */
+/* The status strip along a board card's foot. Its text colour is the card's
+ * status colour, which tints the fill. */
+@utility board-card-strip {
+	background-color: color-mix(in srgb, currentColor 18%, var(--color-bg-board-strip));
+}
+
 @utility session-card-terminated {
 	border-color: color-mix(in srgb, var(--color-status-terminated) 32%, var(--color-border));
 	background-color: color-mix(in srgb, var(--color-status-terminated) 7%, var(--color-bg-primary));
@@ -607,7 +622,7 @@ html[data-modal-handoff] .dialog-overlay,
 	flex-direction: column;
 	overflow: hidden;
 	border-radius: var(--radius-center-panel);
-	border: 1px solid var(--color-border-strong);
+	border: 1px solid transparent;
 	background-color: var(--color-bg-primary);
 }
 
@@ -670,7 +685,7 @@ html[data-ao-platform="darwin"] .settings-dialog-body :is(button, a, input, sele
 }
 
 .sidebar-hidden .center-panel-shell--mac > .center-panel-surface {
-	border-color: color-mix(in srgb, var(--color-border-strong) 50%, transparent);
+	border-color: transparent;
 }
 
 /* Floating top bar (macOS, windowed). The top bar keeps its place in the
@@ -763,11 +778,7 @@ html[data-ao-platform="darwin"] .settings-dialog-body :is(button, a, input, sele
 
 .center-panel-shell--floating-topbar > .center-panel-surface::after {
 	z-index: var(--z-index-chrome);
-	border: 1px solid var(--color-border-strong);
-}
-
-.sidebar-hidden .center-panel-shell--floating-topbar > .center-panel-surface::after {
-	border-color: color-mix(in srgb, var(--color-border-strong) 50%, transparent);
+	border: 1px solid transparent;
 }
 
 
@@ -1112,6 +1123,48 @@ html:not([data-window-translucent="true"]) .sidebar-v2-projects [data-active-pro
 .sidebar-v2-projects [data-project-at-end] ~ .edge-fade-cap--end,
 .sidebar-v2-projects [data-fade-start-offset] ~ .edge-fade-cap--start {
 	--edge-fade-surface: var(--project-surface);
+}
+
+/* The sidebar is a rounded panel floating on the window's canvas. It is drawn
+ * behind the content, so rows keep their own geometry; sticky rows inside read
+ * the same colour from --sidebar. */
+[data-slot="sidebar-container"] {
+	padding: 0 var(--size-side-panel-gutter) var(--size-side-panel-gap) var(--size-side-panel-gap);
+}
+
+html[data-ao-platform="darwin"] {
+	--size-side-panel-gap: var(--size-center-panel-inset-mac);
+	--size-side-panel-gutter: calc(var(--size-center-panel-inset-mac) - 2px);
+}
+
+[data-slot="sidebar-inner"] {
+	--sidebar: var(--color-bg-panel);
+	--color-bg-sidebar: var(--color-bg-panel);
+	border-radius: var(--radius-side-panel);
+	background-color: var(--color-bg-panel);
+	padding-block: var(--space-2) var(--space-1);
+}
+
+/* The selected row is a filled pill in the accent. Everything on it, marks and
+ * actions included, takes the pill's own text colour. */
+[data-slot="sidebar"] .group\/nav-row[data-active="true"],
+[data-slot="sidebar"] .group\/nav-row[data-active="true"] ~ * {
+	--foreground: var(--color-nav-selected-foreground);
+	--color-text-primary: var(--color-nav-selected-foreground);
+	--sidebar-foreground: var(--color-nav-selected-foreground);
+	--muted-foreground: var(--color-nav-selected-foreground);
+	--color-text-muted: var(--color-nav-selected-foreground);
+	--color-text-passive: var(--color-nav-selected-foreground);
+	--color-status-working: var(--color-nav-selected-foreground);
+	--color-status-needs-you: var(--color-nav-selected-foreground);
+	--color-status-validating: var(--color-nav-selected-foreground);
+	--color-status-in-review: var(--color-nav-selected-foreground);
+	--color-status-ready: var(--color-nav-selected-foreground);
+	--color-status-merged: var(--color-nav-selected-foreground);
+}
+
+[data-slot="sidebar"] .group\/nav-row[data-active="true"] > [data-nav-row-highlight] {
+	background-color: var(--color-bg-nav-selected);
 }
 
 /* The Orchestrators / Sessions split (SidebarSectionsSplit). Until its divider
@@ -3291,7 +3344,7 @@ html[data-theme="light"] .chat-scroll-viewport.edge-fade--surface[data-fade-end]
 @keyframes session-marker-pop {
 	from {
 		opacity: 0;
-		transform: scale(0.6);
+		transform: scale(0.3);
 	}
 	to {
 		opacity: 1;
@@ -3300,7 +3353,7 @@ html[data-theme="light"] .chat-scroll-viewport.edge-fade--surface[data-fade-end]
 }
 
 .session-marker-pop {
-	animation: session-marker-pop var(--duration-moderate) var(--ease-out) both;
+	animation: session-marker-pop var(--duration-spring) var(--ease-spring) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3473,7 +3526,7 @@ html[data-theme="light"] .chat-scroll-viewport.edge-fade--surface[data-fade-end]
 }
 
 @keyframes toast-enter {
-	from { opacity: 0; transform: translateY(8px) scale(0.98); }
+	from { opacity: 0; transform: translateY(24px) scale(0.92); }
 	to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
@@ -5133,15 +5186,12 @@ html [data-bubble-turn] [data-chat-focus-bubble].chat-bubble {
 	text-wrap: balance;
 }
 
-/* In a bot's chat the person's own bubble takes the bot's colour, with white
-   text. The palette's colours share one lightness, so the same 18% darkening
-   gives every one of them the same contrast against white (about 5:1). A queued
-   message keeps its dashed outline. */
+/* In a bot's chat the person's own bubble takes the theme's bubble colour in
+   both of its forms. A queued message keeps its dashed outline. */
 :root:root [data-bot-bubbles] [data-bubble-turn] .cursor-chat-human-message.cursor-chat-human-message:not([data-queued]),
 /* A message sent while the bot worked is drawn by its own bubble. */
 :root:root [data-bot-bubbles] [data-bubble-turn] [data-chat-focus-bubble].bg-raised {
-	--color-chat-user-bubble-foreground: #fff;
-	background: color-mix(in oklch, var(--bot-bubble) 82%, black);
+	background: var(--color-chat-user-bubble);
 	color: var(--color-chat-user-bubble-foreground);
 	box-shadow: none;
 	border-color: transparent;
@@ -5168,14 +5218,14 @@ html [data-bubble-turn] [data-chat-focus-bubble].chat-bubble {
 	}
 
 	& :is([data-message-token], [data-image-chip], [data-mention-chip], [data-pr-chip], [data-named-path], .bg-chat-file, code.text-markdown-code) {
-		background: color-mix(in oklch, var(--bot-bubble) 72%, black);
+		background: color-mix(in oklch, var(--color-chat-user-bubble) 86%, var(--color-chat-user-bubble-foreground));
 		color: var(--color-chat-user-bubble-foreground);
 	}
 
 	& .group:hover > .bg-chat-file,
 	& a:is([data-pr-chip], [data-message-token]):hover,
 	& [data-image-chip]:hover {
-		background: color-mix(in oklch, var(--bot-bubble) 64%, black);
+		background: color-mix(in oklch, var(--color-chat-user-bubble) 78%, var(--color-chat-user-bubble-foreground));
 	}
 }
 
@@ -5248,7 +5298,7 @@ html [data-bubble-turn] [data-chat-focus-bubble].chat-bubble {
 }
 
 :root[data-theme="light"] .chat-agent-card:hover {
-	background: color-mix(in oklch, var(--color-raised) 92%, black);
+	background: color-mix(in oklab, var(--color-raised) 92%, black);
 }
 
 @keyframes chat-bot-row-in {
@@ -5265,25 +5315,25 @@ html [data-bubble-turn] [data-chat-focus-bubble].chat-bubble {
 	}
 }
 
-/* A bubble arriving in a bubbles chat fades in and scales from 0.96 where it
+/* A bubble arriving in a bubbles chat fades in and springs up from 0.8 where it
    will sit, from the corner nearest its sender: the bot's top left, the
    user's top right. It does not rise: the view jumps to the end as it lands,
    so the scale alone says it arrived. */
 @keyframes chat-bubble-in {
 	from {
 		opacity: 0;
-		transform: scale(0.96);
+		transform: scale(0.8);
 	}
 }
 
 .chat-reply-enter {
 	transform-origin: 0 0;
-	animation: chat-bubble-in var(--duration-moderate) var(--ease-out) both;
+	animation: chat-bubble-in var(--duration-spring) var(--ease-spring) both;
 }
 
 [data-bubble-turn] .chat-human-message-enter {
 	transform-origin: 100% 0;
-	animation: chat-bubble-in var(--duration-moderate) var(--ease-out) both;
+	animation: chat-bubble-in var(--duration-spring) var(--ease-spring) both;
 }
 
 /* What the bot is doing sits beside its face, not in a bubble: a reply bubble's
@@ -8283,6 +8333,10 @@ html:root[data-window-translucent="true"] {
 	--solid-secondary: var(--secondary);
 	--solid-accent: var(--accent);
 	--solid-sidebar-accent: var(--sidebar-accent);
+	--solid-panel: var(--color-bg-panel);
+	--solid-board-card: var(--color-bg-board-card);
+	--solid-board-card-hover: var(--color-bg-board-card-hover);
+	--solid-board-strip: var(--color-bg-board-strip);
 }
 
 /* Light follows native light apps: a frosted sidebar over a solid content
@@ -8320,7 +8374,16 @@ html[data-window-translucent="true"] body {
 	--secondary: color-mix(in oklch, var(--foreground) 6%, transparent);
 	--accent: color-mix(in oklch, var(--foreground) 8%, transparent);
 	--sidebar-accent: color-mix(in oklch, var(--foreground) 7%, transparent);
+	--color-bg-panel: color-mix(in oklch, var(--foreground) 5%, transparent);
+	--color-bg-board-card: color-mix(in oklch, var(--foreground) 7%, transparent);
+	--color-bg-board-card-hover: color-mix(in oklch, var(--foreground) 11%, transparent);
+	--color-bg-board-strip: transparent;
 	background: transparent;
+}
+
+/* The panel is one wash over the material; a sticky row inside adds no second. */
+html[data-window-translucent="true"] [data-slot="sidebar-inner"] {
+	--color-bg-sidebar: transparent;
 }
 
 /* Floating surfaces sit above the material: back to solid theme values.
@@ -8352,6 +8415,10 @@ html[data-window-translucent="true"] :is(
  * opaque panel does (the native browser rules above). Dark keeps the clear
  * single-tint panel. */
 html[data-theme="light"][data-window-translucent="true"] .center-panel-surface {
+	--color-bg-panel: var(--solid-panel);
+	--color-bg-board-card: var(--solid-board-card);
+	--color-bg-board-card-hover: var(--solid-board-card-hover);
+	--color-bg-board-strip: var(--solid-board-strip);
 	--color-bg-primary: var(--solid-bg-primary);
 	--color-bg-secondary: var(--solid-bg-secondary);
 	--color-bg-tertiary: var(--solid-bg-tertiary);
@@ -8577,68 +8644,26 @@ html:not([data-window-translucent="true"]) .onboarding-preview-stage {
 	background-color: color-mix(in srgb, var(--background) 100%, transparent);
 }
 
-/* Ruto empty-state drawings (components/illustrations): an ink sketch tinted
- * by the active theme. Every colour is mixed from --primary, --foreground and
- * the opaque page colour (a translucent window clears --background), so neutral
- * themes stay grey and coloured themes tint Ruto and his props. */
-.ruto-illustration {
-	--ruto-surface: var(--solid-bg-primary, var(--color-bg-primary));
-	--ruto-tint: color-mix(in srgb, var(--primary) 55%, var(--foreground));
-	--ruto-prop-tint: color-mix(in srgb, var(--primary) 28%, var(--foreground));
-	--ruto-fill: color-mix(in srgb, var(--ruto-tint) 30%, var(--ruto-surface));
-	--ruto-top: color-mix(in srgb, var(--ruto-fill), white 16%);
-	--ruto-side: color-mix(in srgb, var(--ruto-fill), black 28%);
-	--ruto-hi: color-mix(in srgb, var(--ruto-fill), white 32%);
-	--ruto-ink: color-mix(in srgb, var(--ruto-fill), black 64%);
-	--ruto-line: color-mix(in srgb, var(--ruto-tint) 42%, var(--ruto-surface));
-	--ruto-p-front: color-mix(in srgb, var(--ruto-prop-tint) 22%, var(--ruto-surface));
-	--ruto-p-top: color-mix(in srgb, var(--ruto-p-front), white 14%);
-	--ruto-p-side: color-mix(in srgb, var(--ruto-p-front), black 28%);
-	--ruto-p-hi: var(--ruto-hi);
+.empty-drawing {
 	display: block;
 	flex: none;
 	max-width: 100%;
 	height: auto;
-	overflow: visible;
 	pointer-events: none;
 	user-select: none;
 }
 
-:is(.dark, :root:not([data-theme="light"])) .ruto-illustration {
-	--ruto-fill: color-mix(in srgb, var(--ruto-tint) 38%, var(--ruto-surface));
-	--ruto-ink: color-mix(in srgb, var(--ruto-fill), black 50%);
-	--ruto-line: color-mix(in srgb, var(--ruto-tint) 50%, var(--ruto-surface));
-	--ruto-p-front: color-mix(in srgb, var(--ruto-prop-tint) 28%, var(--ruto-surface));
+.empty-drawing path {
+	fill: none;
+	stroke-width: 8;
+	stroke-linecap: round;
 }
 
-.ruto-illustration :is(.ruto-rf, .ruto-rt, .ruto-rs, .ruto-pf, .ruto-pt, .ruto-ps, .ruto-ph, .ruto-pd) {
-	stroke: var(--ruto-ink);
-	stroke-width: 1.3;
-	stroke-linejoin: round;
-}
-.ruto-illustration .ruto-rf { fill: var(--ruto-fill); }
-.ruto-illustration .ruto-rt { fill: var(--ruto-top); }
-.ruto-illustration .ruto-rs { fill: var(--ruto-side); }
-.ruto-illustration .ruto-pf { fill: var(--ruto-p-front); }
-.ruto-illustration .ruto-pt { fill: var(--ruto-p-top); }
-.ruto-illustration .ruto-ps { fill: var(--ruto-p-side); }
-.ruto-illustration .ruto-ph { fill: var(--ruto-p-hi); }
-.ruto-illustration .ruto-pd { fill: var(--ruto-ink); }
-.ruto-illustration .ruto-ol { fill: none; stroke: var(--ruto-ink); stroke-linejoin: round; stroke-linecap: round; }
-/* Only outlines without their own width: a stylesheet width beats the attribute, and the
-   wide 4.2 outlines under light strokes (wand, clock legs, easel) need theirs. */
-.ruto-illustration .ruto-ol:not([stroke-width]) { stroke-width: 1.3; }
-.ruto-illustration .ruto-ln { fill: none; stroke: var(--ruto-line); stroke-linecap: round; stroke-linejoin: round; }
-.ruto-illustration .ruto-lf { fill: var(--ruto-line); }
-.ruto-illustration .ruto-eye { fill: var(--ruto-ink); }
-.ruto-illustration .ruto-ew1 { fill: var(--ruto-side); }
-.ruto-illustration .ruto-ew2 { fill: var(--ruto-fill); }
-.ruto-illustration .ruto-se { fill: none; stroke: var(--ruto-ink); stroke-linecap: round; stroke-linejoin: round; }
-.ruto-illustration .ruto-glint { fill: var(--ruto-hi); }
-.ruto-illustration .ruto-blush { fill: var(--ruto-top); opacity: 0.7; }
-.ruto-illustration .ruto-sp { fill: var(--ruto-hi); }
-.ruto-illustration .ruto-shadow { opacity: 0.75; }
-.ruto-illustration .ruto-hatch { stroke: var(--ruto-ink); stroke-width: 0.9; }
+.empty-drawing-a { fill: var(--primary); stroke: var(--primary); }
+.empty-drawing-b { fill: var(--color-status-ready); stroke: var(--color-status-ready); }
+.empty-drawing-c { fill: var(--color-status-in-review); stroke: var(--color-status-in-review); }
+.empty-drawing-end { fill: var(--foreground); }
+.empty-drawing circle { stroke: none; }
 
 /* Onboarding illustration style: a black-and-white line drawing. Strokes
  * only: every fill is clear, so the drawing sits on the onboarding page, and
@@ -9122,32 +9147,10 @@ body.is-pane-dragging webview {
  * !important, except where a hammer has to beat explicit utility durations.
  * ------------------------------------------------------------------------- */
 
-/* Centre panel edge: a whisper, 30% of the strong hairline; 15% with the
- * sidebar closed. */
+/* The page and the panel beside it share the canvas, so a hairline marks each
+ * while both are open. */
 html[data-new-desktop-ui] .center-panel-surface {
-	--center-panel-edge: color-mix(in srgb, var(--color-border-strong) 30%, transparent);
-	border-color: var(--center-panel-edge);
-}
-
-html[data-new-desktop-ui] .center-panel-shell--floating-topbar > .center-panel-surface::after {
-	border-color: var(--center-panel-edge);
-}
-
-html[data-new-desktop-ui] .sidebar-hidden .center-panel-shell--mac > .center-panel-surface,
-html[data-new-desktop-ui] .sidebar-hidden .center-panel-shell--floating-topbar > .center-panel-surface::after {
-	border-color: color-mix(in srgb, var(--color-border-strong) 15%, transparent);
-}
-
-/* In dark the strong hairline at 30% all but vanishes against the frame, so
- * the edge is a slight text tint instead, a step lighter than the frame it
- * meets: 3%, 2% with the sidebar closed. */
-html[data-new-desktop-ui]:not([data-theme="light"]) .center-panel-surface {
-	--center-panel-edge: color-mix(in srgb, var(--color-text-primary) 3%, transparent);
-}
-
-html[data-new-desktop-ui]:not([data-theme="light"]) .sidebar-hidden .center-panel-shell--mac > .center-panel-surface,
-html[data-new-desktop-ui]:not([data-theme="light"]) .sidebar-hidden .center-panel-shell--floating-topbar > .center-panel-surface::after {
-	border-color: color-mix(in srgb, var(--color-text-primary) 2%, transparent);
+	--center-panel-edge: var(--color-border);
 }
 
 /* A page with no top bar (new chat) keeps the floating frame with its top at
@@ -9248,9 +9251,10 @@ html[data-new-desktop-ui] .center-panel-shell--floating-topbar.center-panel-shel
 html[data-new-desktop-ui] {
 	/* The nav rows' height, so a collapsed row is square. */
 	--sidebar-rail-button: 32px;
-	/* 12px from the window edge to a button and 12px from it to the panel,
-	 * whose own 8px inset sits inside that. */
-	--sidebar-width-rail: calc(var(--sidebar-rail-button) + 16px);
+	/* The rail is the sidebar's panel narrowed to one button, 9px of panel on
+	 * either side of it. */
+	--sidebar-width-rail: calc(var(--size-side-panel-gap) + var(--sidebar-rail-button) + 2 * var(--sidebar-rail-inset) + var(--size-side-panel-gutter));
+	--sidebar-rail-inset: 9px;
 }
 
 /* Open, 2px past the right edge stay painted: the resize line is centered on
@@ -9261,7 +9265,7 @@ html[data-new-desktop-ui] .sidebar-rail-clip {
 }
 
 html[data-new-desktop-ui] [data-rail-collapsed="true"] .sidebar-rail-clip {
-	clip-path: inset(0 calc(100% - var(--sidebar-width-rail)) 0 0);
+	clip-path: inset(0 calc(100% - var(--sidebar-width-rail) + var(--size-side-panel-gutter)) var(--size-side-panel-gap) 0 round 0 var(--radius-side-panel) var(--radius-side-panel) 0);
 }
 
 html[data-new-desktop-ui] .sidebar-rail-clip :is([data-sidebar-topnav], [data-sidebar-settings-nav]) [data-sidebar="menu-button"] {
@@ -9348,7 +9352,7 @@ html[data-new-desktop-ui] [data-rail-collapsed="true"] :is([data-sidebar-rail-fo
 }
 
 html[data-new-desktop-ui] {
-	--spacing-titlebar-cluster-left-fullscreen: calc(13px + var(--sidebar-rail-button) / 2 - var(--size-control-md) / 2);
+	--spacing-titlebar-cluster-left-fullscreen: calc(var(--size-side-panel-gap) + var(--sidebar-rail-inset) + var(--sidebar-rail-button) / 2 - var(--size-control-md) / 2);
 	--titlebar-history-inset-fullscreen: calc(var(--sidebar-width-rail) + var(--size-center-panel-inset-mac) - var(--spacing-titlebar-cluster-left-fullscreen) - var(--size-control-md) - 4px);
 }
 
@@ -9434,7 +9438,7 @@ html[data-new-desktop-ui][data-theme="light"] .browser-popout-overlay--tab-pills
  * inside the panel, and the panel corners, which drop to 10px to stay
  * concentric with the 18px window corner. The top bar keeps its 50px band
  * (the traffic-light row): its controls are 32px, the sidebar rows' height,
- * with 8.5px above and below, and their centre line stays put. The sidebar's content moves 2px right and its footer 2px
+ * with 8.5px above and below, and their centre line stays put. The sidebar's panel takes the same inset and its footer moves 2px
  * up, and main moves the native window buttons 2px right to match
  * (MAC_INTERFACE_V2_EDGE_EXTRA in shared/window-chrome.ts). */
 html[data-new-desktop-ui][data-ao-platform="darwin"] {
@@ -9447,10 +9451,6 @@ html[data-new-desktop-ui][data-ao-platform="darwin"] {
 html[data-new-desktop-ui][data-ao-platform="darwin"] .center-panel-shell.center-panel-shell--floating-topbar {
 	--floating-topbar-height: calc(var(--size-topbar-primary) + 14px);
 	--floating-topbar-gap: calc(var(--space-2) + 0.5px);
-}
-
-html[data-new-desktop-ui][data-ao-platform="darwin"] [data-slot="sidebar-container"] {
-	padding-left: 3px;
 }
 
 /* The sidebar footer's bottom inset grows by the same 2px (8px to 10px). Its
@@ -9858,9 +9858,9 @@ html[data-new-desktop-ui] :is(.center-panel-shell--tab-pills, .browser-popout-ov
 	border-radius: var(--radius-control);
 }
 
-/* The composer's add, picker, dictate and send controls, one padding inside its corner. */
+/* The composer's add, picker, dictate and send controls are pills like every button. */
 html[data-new-desktop-ui] .cursor-chat-composer button:is(.rounded-full, .rounded-lg) {
-	border-radius: calc(var(--radius-chat-composer) - var(--composer-inset));
+	border-radius: var(--radius-button);
 }
 
 /* Sidebar row actions (project and session rows, section "+") keep their
@@ -9967,14 +9967,13 @@ html[data-new-desktop-ui][data-window-translucent="true"]:not([data-theme="light
 	--color-bg-primary: var(--solid-bg-sidebar);
 }
 
-/* Motion: hovers are instant and nothing fades. Dialogs, backdrops, tooltips
- * and hover cards open and close with no animation. A menu or popover opening
- * only grows from its trigger side, fully opaque from the first frame, on an
- * expo ease-out; closing is instant. Content motion (streaming, toasts,
- * loaders, panel slides) is untouched. */
+/* Motion: backdrops, tooltips and hover cards open and close with no
+ * animation. A menu or popover springs open from its trigger side, fully
+ * opaque from the first frame; closing is instant. Content motion (streaming,
+ * toasts, loaders, panel slides) is untouched. */
 @keyframes new-ui-menu-in {
 	from {
-		scale: 0.96;
+		scale: 0.9;
 	}
 	to {
 		scale: 1;
@@ -9982,7 +9981,7 @@ html[data-new-desktop-ui][data-window-translucent="true"]:not([data-theme="light
 }
 
 html[data-new-desktop-ui] [class*="animate-popover-in"]:not([data-state="closed"]) {
-	animation: new-ui-menu-in var(--duration-normal) var(--ease-out);
+	animation: new-ui-menu-in var(--duration-spring) var(--ease-spring);
 }
 
 html[data-new-desktop-ui] :is([class*="animate-popover-out"], [class*="animate-overlay-out"], [class*="animate-modal-out"])[data-state="closed"],
@@ -10243,23 +10242,7 @@ html[data-new-desktop-ui]:not([data-theme="light"]) .cursor-chat-surface .chat-m
 	border-color: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
 }
 
-/* Board cards. In dark the card's fill draws it: a 9% edge on the 5% face
- * added up into a ring, so the edge drops to 4% and the footer line with
- * it; under the pointer the face brightens (the hover tint replaced it
- * with a fainter one, so the card sank). A selected, needs-you or ended
- * card keeps its own edge and tint. No card shrinks on press. */
-html[data-new-desktop-ui]:not([data-theme="light"]) [data-testid="board-session-card"]:not([data-selected], .border-status-needs-you, .session-card-terminated) {
-	border-color: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
-}
-
-html[data-new-desktop-ui]:not([data-theme="light"]) [data-testid="board-session-card"] .border-t {
-	border-color: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
-}
-
-html[data-new-desktop-ui]:not([data-theme="light"]) [data-testid="board-session-card"]:not([data-selected], .border-status-needs-you, .session-card-terminated):is(:hover, :focus-within) {
-	background-color: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
-}
-
+/* No card shrinks on press. */
 html[data-new-desktop-ui] [data-testid="board-session-card"] {
 	scale: none;
 }
@@ -10528,7 +10511,7 @@ html[data-new-desktop-ui] .cursor-chat-composer [data-context-meter] > svg {
  * (ui/command.tsx), not a dialog. */
 html[data-new-desktop-ui] {
 	--dialog-inset: 12px;
-	--radius-dialog: 14px;
+	--radius-dialog: 20px;
 	/* One step under --radius-control, for a control set close inside a
 	 * container whose own corner is near the control's. */
 	--radius-control-nested: var(--radius-md);
@@ -10557,11 +10540,12 @@ html[data-new-desktop-ui][data-window-translucent="true"]:not([data-theme="light
 	--color-bg-elevated: var(--ao-float-fill);
 }
 
-/* A dialog opens from 0.98 to 1, opaque throughout: a larger surface than a
- * menu, so a smaller step. The scrim appears at once, and both leave at once. */
+/* A dialog springs up from 0.95 to 1, opaque throughout: a larger surface than
+ * a menu, so a smaller step. The scrim appears at once, and both leave at once. */
 @keyframes new-ui-dialog-in {
 	from {
-		scale: 0.98;
+		scale: 0.95;
+		translate: 0 12px;
 	}
 	to {
 		scale: 1;
@@ -10570,7 +10554,7 @@ html[data-new-desktop-ui][data-window-translucent="true"]:not([data-theme="light
 
 @media (prefers-reduced-motion: no-preference) {
 	html[data-new-desktop-ui] [data-slot="dialog-content"][data-state="open"]:not(:has(> [data-slot="command"]), [data-dialog-surface="bare"]) {
-		animation: new-ui-dialog-in var(--duration-normal) var(--ease-out);
+		animation: new-ui-dialog-in var(--duration-spring) var(--ease-spring);
 	}
 }
 
@@ -10578,7 +10562,7 @@ html[data-new-desktop-ui][data-window-translucent="true"]:not([data-theme="light
 html[data-new-desktop-ui] [data-slot="dialog-content"] > [data-dialog-x] {
 	top: var(--dialog-inset);
 	right: var(--dialog-inset);
-	border-radius: var(--radius-control);
+	border-radius: var(--radius-button);
 }
 
 html[data-new-desktop-ui] [data-slot="dialog-content"] > [data-dialog-x] {
@@ -10641,8 +10625,8 @@ html[data-new-desktop-ui] .dialog-section-footer {
  * control, as tall as the ✕. Icon buttons keep theirs. */
 html[data-new-desktop-ui] :is(.dialog-section-footer, [data-slot="dialog-footer"]) button[class*="h-control-"] {
 	height: var(--size-control-form);
-	padding-inline: 12px;
-	border-radius: var(--radius-control-nested);
+	padding-inline: 14px;
+	border-radius: var(--radius-button);
 	font-size: var(--text-sm);
 }
 
@@ -11162,5 +11146,125 @@ html[data-new-desktop-ui][data-window-translucent="true"]:not([data-theme="light
 	}
 	.media-viewer-thumb {
 		transition: none;
+	}
+}
+
+/* Playful motion (DESIGN.md §10). Entries spring in once and settle; the
+ * individual translate, scale and rotate properties leave any transform the
+ * element already carries alone. No fill is kept afterwards. */
+@media (prefers-reduced-motion: no-preference) {
+	.page-enter,
+	.page-enter-host > * {
+		animation: page-in var(--duration-spring) var(--ease-out);
+	}
+
+	.welcome-word {
+		display: inline-block;
+		animation: rise-in var(--duration-spring) var(--ease-spring) calc(var(--word) * 45ms) backwards;
+	}
+
+	[data-testid="home-recents"] > * {
+		animation: rise-in var(--duration-spring) var(--ease-spring) 180ms backwards;
+	}
+
+	[data-testid="home-recents"] > :nth-child(2) { animation-delay: 230ms; }
+	[data-testid="home-recents"] > :nth-child(3) { animation-delay: 280ms; }
+	[data-testid="home-recents"] > :nth-child(n + 4) { animation-delay: 330ms; }
+
+	.welcome-prompt-suggestion {
+		animation: rise-in var(--duration-spring) var(--ease-spring) 120ms backwards;
+	}
+
+	li:nth-child(2) > .welcome-prompt-suggestion { animation-delay: 170ms; }
+	li:nth-child(3) > .welcome-prompt-suggestion { animation-delay: 220ms; }
+	li:nth-child(n + 4) > .welcome-prompt-suggestion { animation-delay: 270ms; }
+
+	[data-unread-count],
+	[data-slot="checkbox-tick"] {
+		animation: pop-in var(--duration-spring) var(--ease-spring);
+	}
+
+	[data-orchestrator-row] [data-bot-character] {
+		transition: scale var(--duration-spring) var(--ease-spring), rotate var(--duration-spring) var(--ease-spring);
+	}
+
+	[data-orchestrator-row]:hover [data-bot-character] {
+		scale: 1.12;
+		rotate: -7deg;
+	}
+
+	:is([data-telemetry-id="composer.send"], [data-telemetry-id="composer.stop"]) svg {
+		animation: pop-in var(--duration-spring) var(--ease-spring);
+		transition: translate var(--duration-fast) var(--ease-out);
+	}
+
+	[data-telemetry-id="composer.send"]:active svg {
+		translate: 0 -4px;
+	}
+
+	.empty-drawing path {
+		stroke-dasharray: 1;
+		animation: strand-draw 620ms var(--ease-out) 120ms backwards;
+	}
+
+	.empty-drawing circle {
+		transform-box: fill-box;
+		transform-origin: center;
+		animation: pop-in var(--duration-spring) var(--ease-spring) backwards;
+	}
+
+	.empty-drawing circle.empty-drawing-b { animation-delay: 70ms; }
+	.empty-drawing circle.empty-drawing-c { animation-delay: 140ms; }
+	.empty-drawing circle.empty-drawing-end { animation-delay: 480ms; }
+
+	.empty-drawing-live circle {
+		animation:
+			pop-in var(--duration-spring) var(--ease-spring) backwards,
+			crew-bob 1.6s ease-in-out 900ms infinite;
+	}
+
+	.empty-drawing-live circle.empty-drawing-b { animation-delay: 70ms, 1050ms; }
+	.empty-drawing-live circle.empty-drawing-c { animation-delay: 140ms, 1200ms; }
+	.empty-drawing-live circle.empty-drawing-end { animation-delay: 480ms, 1500ms; }
+}
+
+@keyframes page-in {
+	from {
+		opacity: 0;
+		translate: 0 14px;
+	}
+}
+
+@keyframes rise-in {
+	from {
+		opacity: 0;
+		translate: 0 18px;
+		scale: 0.94;
+	}
+}
+
+@keyframes pop-in {
+	from {
+		scale: 0.2;
+	}
+}
+
+@keyframes strand-draw {
+	from {
+		stroke-dashoffset: 1;
+	}
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+@keyframes crew-bob {
+	0%,
+	60%,
+	100% {
+		translate: 0 0;
+	}
+	30% {
+		translate: 0 -5px;
 	}
 }

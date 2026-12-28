@@ -5,7 +5,7 @@ set -euo pipefail
 
 usage() {
 	printf '%s\n' 'Usage: setup-self-hosted.sh [--nightly | --bundle PATH] [--tunnel] [--install-only | --upgrade]'
-	printf '%s\n' 'Installs Orchestrator under ~/.ao/host, starts a user service, and links it to your Orchestrator account (or prints pairing details).'
+	printf '%s\n' 'Installs PullCrew under ~/.ao/host, starts a user service, and links it to your Orchestrator account (or prints pairing details).'
 	printf '%s\n' 'Downloads stable by default; --nightly downloads the newest published nightly.'
 	printf '%s\n' '--upgrade replaces the release of an installed systemd or launchd host and restarts it, keeping its service, access and pairing.'
 }
@@ -34,7 +34,7 @@ if "$upgrade" && { "$install_only" || "$tunnel"; }; then
 fi
 
 if [[ "$(id -u)" == 0 ]]; then
-	printf '%s\n' 'Run this as the user who will own Orchestrator sessions, not as root.' >&2
+	printf '%s\n' 'Run this as the user who will own PullCrew sessions, not as root.' >&2
 	exit 1
 fi
 
@@ -90,7 +90,7 @@ case "$platform:$arch" in
 	Linux:aarch64|Linux:arm64) asset='ao-host-linux-arm64.tar.gz' ;;
 	*) printf 'Unsupported host platform: %s/%s\n' "$platform" "$arch" >&2; exit 1 ;;
 esac
-command -v git >/dev/null || { printf '%s\n' 'git is required for Orchestrator projects and worktrees.' >&2; exit 1; }
+command -v git >/dev/null || { printf '%s\n' 'git is required for PullCrew projects and worktrees.' >&2; exit 1; }
 service_file="$HOME/.config/systemd/user/ao-self-hosted.service"
 [[ "$platform" == Darwin ]] && service_file="$HOME/Library/LaunchAgents/dev.aoagents.self-hosted.plist"
 if "$upgrade" && [[ ! -L "$host_root/current" || ! -x "$host_root/run-daemon.sh" || ! -f "$service_file" ]]; then
@@ -139,7 +139,7 @@ if not item or not re.fullmatch(r'sha256:[0-9a-f]{64}', item.get('digest') or ''
     hint = ('; this release predates Linux arm64 support: build from source with'
             ' bootstrap-self-hosted.sh --source-ref main, or pass --bundle') if sys.argv[2].startswith('ao-host-') else ''
     raise SystemExit(f'No verified release asset: {sys.argv[2]}{hint}')
-print(f"Downloading Orchestrator release: {release['tag_name']}", file=sys.stderr)
+print(f"Downloading PullCrew release: {release['tag_name']}", file=sys.stderr)
 print(item['browser_download_url'])
 print(item['digest'][7:])
 PY
@@ -164,7 +164,7 @@ PY
 			(cd "$stage/extracted" && chmod +x "$archive" && "$archive" --appimage-extract >/dev/null)
 		fi
 		mapfile_path="$(find "$stage/extracted" \( -path '*/resources/daemon/ao' -o -path '*/Resources/daemon/ao' \) -type f -print -quit)"
-		[[ -n "$mapfile_path" ]] || { printf '%s\n' 'Orchestrator daemon missing from release artifact.' >&2; exit 1; }
+		[[ -n "$mapfile_path" ]] || { printf '%s\n' 'PullCrew daemon missing from release artifact.' >&2; exit 1; }
 		resources="$(dirname "$(dirname "$mapfile_path")")"
 	fi
 fi
@@ -173,7 +173,7 @@ ao="$resources/daemon/ao"
 node="$resources/acp-runtime/node/bin/node"
 adapter="$resources/acp-runtime/node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js"
 for required in "$ao" "$node" "$adapter"; do
-	[[ -f "$required" ]] || { printf 'Incomplete Orchestrator host package: %s\n' "$required" >&2; exit 1; }
+	[[ -f "$required" ]] || { printf 'Incomplete PullCrew host package: %s\n' "$required" >&2; exit 1; }
 done
 "$ao" version >/dev/null
 if "$ao" remote --help >/dev/null 2>&1; then
@@ -187,7 +187,7 @@ elif "$ao" remote-host --help >/dev/null; then
 	share=(remote-host enable)
 	login=(remote-host link)
 else
-	printf '%s\n' 'This Orchestrator build predates self-hosted remote support; use --bundle from this PR.' >&2
+	printf '%s\n' 'This PullCrew build predates self-hosted remote support; use --bundle from this PR.' >&2
 	exit 1
 fi
 "$node" --version >/dev/null
@@ -201,10 +201,10 @@ if [[ "$state" == ready ]]; then
 	[[ "$current_exe" == "$real_root"/* ]] && current_exe="$host_root/${current_exe#"$real_root"/}"
 	case "$current_exe" in
 		"$host_root"/releases/*/resources/daemon/ao|"$host_root"/current/resources/daemon/ao) ;;
-		*) printf 'Another Orchestrator daemon is already running: %s. Stop it before setting up this host.\n' "$current_exe" >&2; exit 1 ;;
+		*) printf 'Another PullCrew daemon is already running: %s. Stop it before setting up this host.\n' "$current_exe" >&2; exit 1 ;;
 	esac
 elif [[ "$state" != stopped && "$state" != stale ]]; then
-	printf 'An Orchestrator daemon is already present but not ready (%s); resolve it before host setup.\n' "$state" >&2
+	printf 'A PullCrew daemon is already present but not ready (%s); resolve it before host setup.\n' "$state" >&2
 	exit 1
 fi
 
@@ -246,7 +246,7 @@ prune_old_releases() {
 		rm -rf -- "$old"
 	done
 }
-printf 'Installed Orchestrator host at %s\n' "$release"
+printf 'Installed PullCrew host at %s\n' "$release"
 
 install_cli_link() {
 	[[ -z "${AO_HOST_INSTALL_DIR:-}" ]] || return 0
@@ -289,7 +289,7 @@ if [[ "$platform" == Linux ]]; then
 	escaped_runner="${escaped_runner//\\/\\\\}"
 	escaped_runner="${escaped_runner//\"/\\\"}"
 	# Intentional KillMode=process: a cgroup kill would stop sessions the next daemon must adopt.
-	printf '[Unit]\nDescription=Orchestrator self-hosted daemon\nAfter=network-online.target\n\n[Service]\nType=simple\nExecStart="%s"\nKillMode=process\nRestart=on-failure\nRestartSec=3\n\n[Install]\nWantedBy=default.target\n' \
+	printf '[Unit]\nDescription=PullCrew self-hosted daemon\nAfter=network-online.target\n\n[Service]\nType=simple\nExecStart="%s"\nKillMode=process\nRestart=on-failure\nRestartSec=3\n\n[Install]\nWantedBy=default.target\n' \
 		"$escaped_runner" > "$unit_dir/ao-self-hosted.service"
 	systemctl --user daemon-reload
 	systemctl --user enable ao-self-hosted.service
@@ -297,24 +297,24 @@ if [[ "$platform" == Linux ]]; then
 	restore_previous_service() {
 		if [[ -z "$previous_target" ]]; then
 			if ! systemctl --user disable --now ao-self-hosted.service; then
-				printf '%s\n' 'Could not stop and disable the failed Orchestrator service.' >&2
+				printf '%s\n' 'Could not stop and disable the failed PullCrew service.' >&2
 			fi
 			rm -- "$host_root/current"
 			return
 		fi
 		ln -sfn "$previous_target" "$host_root/current"
 		if ! systemctl --user restart ao-self-hosted.service; then
-			printf 'Previous Orchestrator release restored at %s/current, but its service did not restart.\n' "$host_root" >&2
+			printf 'Previous PullCrew release restored at %s/current, but its service did not restart.\n' "$host_root" >&2
 		fi
 	}
 	ln -sfn "$release" "$host_root/current"
 	if ! systemctl --user restart ao-self-hosted.service; then
 		restore_previous_service
-		printf '%s\n' 'Orchestrator service restart failed; inspect the service logs.' >&2
+		printf '%s\n' 'PullCrew service restart failed; inspect the service logs.' >&2
 		exit 1
 	fi
 	if command -v loginctl >/dev/null && [[ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null || true)" != yes ]]; then
-		printf 'To keep Orchestrator running after logout: sudo loginctl enable-linger %s\n' "$(id -un)" >&2
+		printf 'To keep PullCrew running after logout: sudo loginctl enable-linger %s\n' "$(id -un)" >&2
 	fi
 else
 	plist="$HOME/Library/LaunchAgents/dev.aoagents.self-hosted.plist"
@@ -342,14 +342,14 @@ PY
 		fi
 		ln -sfn "$previous_target" "$host_root/current"
 		if ! launchctl bootstrap "gui/$(id -u)" "$plist"; then
-			printf 'Previous Orchestrator release restored at %s/current, but its LaunchAgent did not start.\n' "$host_root" >&2
+			printf 'Previous PullCrew release restored at %s/current, but its LaunchAgent did not start.\n' "$host_root" >&2
 		fi
 	}
 	ln -sfn "$release" "$host_root/current"
 	launchctl bootout "gui/$(id -u)" "$plist" >/dev/null 2>&1 || true
 	if ! launchctl bootstrap "gui/$(id -u)" "$plist"; then
 		restore_previous_launch_agent
-		printf '%s\n' 'Orchestrator LaunchAgent start failed; inspect its logs.' >&2
+		printf '%s\n' 'PullCrew LaunchAgent start failed; inspect its logs.' >&2
 		exit 1
 	fi
 fi
@@ -368,13 +368,13 @@ done
 	else
 		restore_previous_launch_agent
 	fi
-	printf '%s\n' 'Orchestrator service did not become ready; inspect the service logs.' >&2
+	printf '%s\n' 'PullCrew service did not become ready; inspect the service logs.' >&2
 	exit 1
 }
 if "$upgrade"; then
 	install_cli_link
 	prune_old_releases
-	printf 'Updated Orchestrator host to %s\n' "$("$host_root/current/resources/daemon/ao" version)"
+	printf 'Updated PullCrew host to %s\n' "$("$host_root/current/resources/daemon/ao" version)"
 	exit 0
 fi
 

@@ -37,7 +37,7 @@ describe("renderAuthCallbackPage", () => {
 		const failure = renderAuthCallbackPage({ provider: "claude-code", ok: false, returnUrl: APP_RETURN_URL });
 		expect(failure).not.toContain("<script");
 		expect(failure).toContain(`href="${APP_RETURN_URL}"`);
-		expect(failure).toContain("Try signing in again from Orchestrator.");
+		expect(failure).toContain("Try signing in again from PullCrew.");
 	});
 
 	it("tells a dev build to close the tab instead of linking to the app", () => {

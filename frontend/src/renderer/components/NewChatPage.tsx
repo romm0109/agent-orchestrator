@@ -2,7 +2,7 @@ import { useTelemetrySurface } from "../lib/ui-usage-telemetry";
 import { apiErrorException } from "../lib/api-error-exception";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { Cloud, Folder, Monitor, Plus, Smartphone, StickyNote } from "@/components/app-icons";
+import { Box, Cloud, Folder, GitBranch, Monitor, Plus, Smartphone, StickyNote } from "@/components/app-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -25,6 +25,8 @@ import { openComposerModelPicker, toggleComposerDictation } from "../lib/compose
 import { useSessionShortcut } from "../hooks/useAppShortcut";
 import { CLOUD_PROJECT_KIND, CLOUD_STANDALONE_WORKSPACE_ID, isScratchpadWorkspace, sessionLastMessageTimestamp, STANDALONE_WORKSPACE_ID, type WorkspaceSummary } from "../types/workspace";
 import { useCloudOffering } from "../hooks/useCloudOffering";
+import type { DockerAgent } from "../hooks/useDocker";
+import { agentLabel } from "../lib/agent-options";
 import { STANDALONE_AGENTS_FEATURE } from "../lib/cloud-offering";
 import { standaloneAgentProjectId } from "../lib/cloud-standalone-agents";
 import type { ApprovalMode, ChatConfigOption, ChatConfigOptionValue, ChatModel, ConversationSnapshot, TurnSettings } from "../types/conversation";
@@ -49,7 +51,7 @@ import { CloudMark } from "./CloudMark";
 import { HomeRecents, useOpenOrchestratorShortcut } from "./HomeRecents";
 import { ProjectIcon } from "./ProjectIcon";
 import { SessionTabsTopbar } from "./PageTopbar";
-import { useTaskLaunch, type LaunchReplay } from "./TaskComposer";
+import { type LaunchReplay, type TaskPlace, useTaskLaunch } from "./TaskComposer";
 import { agentAccountChoiceOption, agentAccountUsable, oneRowPerLogin, useAgentAccounts } from "../hooks/useAgentAccounts";
 import { switchEffort, type AccountChoice } from "./chat/AgentSwitchPicker";
 import { accountLetters } from "../lib/account-identity";
@@ -214,10 +216,12 @@ export function NewChatPage({ projectId, hostId, report, home = false }: { proje
 			: t("newTask.cloudProjectNoFiles", { defaultValue: "Files can't start a task in this Cloud project yet. Remove them to continue." })
 		: undefined;
 	const workspaceReady = Boolean(preparedId && workspaceFiles.data);
-	// Files staged into one project's worktree do not exist in another's.
-	const attachmentsProject = useRef(projectId);
-	if (attachmentsProject.current !== projectId) {
-		attachmentsProject.current = projectId;
+	// Files staged into one project's worktree do not exist in another's, nor in a container.
+	const inDocker = task.place?.value === "docker";
+	const attachmentsPlace = `${projectId}:${inDocker}`;
+	const attachmentsPlaceRef = useRef(attachmentsPlace);
+	if (attachmentsPlaceRef.current !== attachmentsPlace) {
+		attachmentsPlaceRef.current = attachmentsPlace;
 		writeChatAttachments(draftScope, []);
 	}
 	// "/" skills come from this computer's agent; a Cloud task's agent runs in its sandbox without them.
@@ -655,6 +659,8 @@ export function NewChatPage({ projectId, hostId, report, home = false }: { proje
 			{loadErrorInComposer ? null : <span>{task.remoteLoadError}</span>}
 			{task.remoteLoadErrorAction ? <Button size="sm" variant="ghost" onClick={task.remoteLoadErrorAction.onClick}>{task.remoteLoadErrorAction.label}</Button> : null}
 		</div>
+	) : task.place?.blockedAgent ? (
+		<DockerAgentNotice agent={task.place.blockedAgent} onUseWorktree={() => task.place?.onChange("worktree")} />
 	) : typeof task.modelWarning === "string" ? (
 		<div className="flex items-center gap-2 px-1">
 			<p role="status" className="min-w-0 text-xs text-warning">{task.modelWarning}</p>
@@ -687,7 +693,7 @@ export function NewChatPage({ projectId, hostId, report, home = false }: { proje
 				// A different project is a different worktree: the composer reloads its
 				// draft (text kept, staged files dropped above). So does a draft written
 				// from outside this page.
-				key={`${projectId}:${draftRevision}`}
+				key={`${attachmentsPlace}:${draftRevision}`}
 				snapshot={snapshot}
 				onSessionLinkOpen={openSessionLink}
 				uiSessionId={draftId}
@@ -715,7 +721,7 @@ export function NewChatPage({ projectId, hostId, report, home = false }: { proje
 				cloudAttachments={cloudFiles}
 				attachmentsRefusal={pendingLaunch ? undefined : attachmentsRefusal}
 				onHeldAttachmentsChange={onHeldAttachmentsChange}
-				onStageAttachments={workspaceReady ? stagePrepared : undefined}
+				onStageAttachments={workspaceReady && !inDocker ? stagePrepared : undefined}
 				filePaths={workspaceFiles.data?.paths}
 				filePathsTruncated={workspaceFiles.data?.truncated}
 				filePathsLoading={workspaceFiles.isLoading}
@@ -725,6 +731,7 @@ export function NewChatPage({ projectId, hostId, report, home = false }: { proje
 					<>
 						<NewChatProjectPicker projectId={projectId} hostId={hostId} disabled={frozen || report} onChange={(project) => void navigate({ to: pagePath, search: { project, host: hostId }, replace: true })} />
 						{developerMode ? <NewChatHostPicker projectId={projectId} hostId={hostId} disabled={frozen || report} onChange={switchHost} /> : null}
+						{task.place ? <NewChatPlacePicker disabled={frozen || report} onChange={task.place.onChange} value={task.place.value} /> : null}
 						{hostId ? null : <MobileConnected />}
 					</>
 				}
@@ -1070,6 +1077,49 @@ function NewChatHostPicker({ projectId, hostId, disabled, onChange }: { projectI
 				</span>
 			)}
 		/>
+	);
+}
+
+/** Whether the task runs in its own container or in a worktree. */
+function NewChatPlacePicker({ value, disabled, onChange }: { value: TaskPlace; disabled?: boolean; onChange: (value: TaskPlace) => void }) {
+	const { t } = useTranslation();
+	const labels: Record<TaskPlace, string> = { docker: t("settings.docker"), worktree: t("docker.worktree") };
+	const icon = (place: TaskPlace) => place === "docker" ? <Box aria-hidden="true" className="size-icon-sm shrink-0" /> : <GitBranch aria-hidden="true" className="size-icon-sm shrink-0" />;
+	return (
+		<SettingsOptionMenu
+			aria-label={t("docker.runIn", { place: labels[value] })}
+			value={value}
+			options={(["docker", "worktree"] as const).map((place) => ({ value: place, label: labels[place], icon: icon(place) }))}
+			onChange={onChange}
+			disabled={disabled}
+			menuAlign="start"
+			menuClassName="w-48"
+			triggerVariant="ghost"
+			// oxlint-disable-next-line shadcn/require-static-classes -- the same trigger as the project and host pickers beside it
+			triggerClassName={cn(TRIGGER_CLASS, "w-fit shrink-0")}
+			showCaret={false}
+			renderTrigger={() => (
+				<span className="inline-flex min-w-0 items-center gap-1.5">
+					{icon(value)}
+					<span className="min-w-0 truncate">{labels[value]}</span>
+				</span>
+			)}
+		/>
+	);
+}
+
+function DockerAgentNotice({ agent, onUseWorktree }: { agent: DockerAgent; onUseWorktree: () => void }) {
+	const { t } = useTranslation();
+	const openGlobalSettings = useUiStore((state) => state.openGlobalSettings);
+	const name = agentLabel(agent.agent);
+	return (
+		<div className="flex items-center gap-2 px-1" data-docker-agent-blocked={agent.state}>
+			<p role="status" className="min-w-0 flex-1 text-xs text-warning">
+				{t(agent.state === "needs_sign_in" ? "docker.agentNeedsSignIn" : agent.state === "failed" ? "docker.agentFailed" : "docker.agentNotPossible", { agent: name })}
+			</p>
+			{agent.state === "not_possible" ? null : <Button className="shrink-0" onClick={() => openGlobalSettings("docker")} size="xs" type="button" variant="ghost">{t(agent.state === "needs_sign_in" ? "docker.signIn" : "docker.openSettings")}</Button>}
+			<Button className="shrink-0" onClick={onUseWorktree} size="xs" type="button" variant="ghost">{t("docker.useWorktree")}</Button>
+		</div>
 	);
 }
 

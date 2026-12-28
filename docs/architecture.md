@@ -1,6 +1,6 @@
-# Agent Orchestrator architecture
+# PullCrew architecture
 
-Agent Orchestrator is a long-running Go daemon that supervises multiple
+PullCrew is a long-running Go daemon that supervises multiple
 parallel AI coding-agent sessions. Project sessions own isolated Git
 worktrees. Projectless standalone workers own AO-managed plain-directory
 workspaces. Every session uses one interface mode at a time.
@@ -34,6 +34,7 @@ boundaries.
 - [Observation loops](#observation-loops)
 - [HTTP layer](#http-layer)
 - [Terminal multiplexing](#terminal-multiplexing)
+- [Docker mode](#docker-mode)
 - [Browser runtime bridge](#browser-runtime-bridge)
 
 ---
@@ -83,6 +84,27 @@ Display status like `working`, `needs_input`, `ci_failed`, `mergeable` are **com
 The daemon starts with Chat hibernation disabled; the desktop synchronizes its Developer Mode toggle when the daemon becomes ready. TUI sessions keep their runtime lifecycle. The Chat view renews its lease every 10 seconds; an abandoned lease expires after 30 seconds. A renewal only extends the lease: after a failed wake, reopening the view, sending work, or using the visible retry action can attempt native resume again. Hibernation records a process boundary, not a display status: the session's derived board status continues to use activity and PR facts.
 
 ---
+
+### Worker limit
+
+`maxWorkers` in a project's config caps how many of its workers start or work at
+once; 0 is unlimited. A worker counts while it is starting or its activity is
+`active`. Idle workers, the orchestrator, reviewers and standalone workers do not
+count, and lowering the limit stops nothing.
+
+What does not fit waits in `worker_queue`, one row per session, oldest first:
+
+- `start`: a new worker. Its session row exists and stays `provisioning`; the row
+  keeps the spawn request, and launching runs `Spawn` again into that session.
+- `message`: automatic input for an idle worker (PR feedback, messages from other
+  sessions and automations, usage-limit retries). A person's message never waits,
+  and one sent to a waiting worker starts it.
+
+Session Manager's `RunWorkerQueue` gives out free places after the startup
+reconcile. Workers a quit stopped mid-task keep their places until they are
+resumed, so they go before anything waiting; one stopped over 24 hours ago does
+not. Forks, sessions moved from another machine and subagents continue existing
+work and are never held.
 
 ### Session background work
 
@@ -305,6 +327,47 @@ runtime is not torn down until the tree has been captured. Survivors of an
 unconfirmed attempt are carried into the retry, and still killed if a new
 launch takes over the reviewer. Suspend gaps
 are kept for a pending stop's grace as they are for active runs.
+
+A reviewer that may run project code (listed commands or live testing) works in
+its own clone of the commit under review, under
+`<data dir>/reviewer-runtime/live/`, never in the worker's worktree. A live
+tester also gets its own port and browser there and none of the user's Git or
+GitHub logins, so it submits a report and the daemon posts the review. Each
+clone has a manifest naming its run. Every reaper pass, the boot pass included,
+stops whatever still runs from a clone whose run ended and then deletes it
+(`internal/review/environment.go`, `environment_sweep.go`). Processes that left
+the reviewer's tree are found by their launch id or working directory; Windows
+can only find the ones still in the tree. An agent that cannot enforce one of
+these permissions reports why through `GET /api/v1/reviewers/capabilities`, and
+a review that asks for it is refused.
+
+A reviewer with permissions gets a new process for every review, started with
+its current ones, and reopens its last conversation there, so its clone always
+uses the same path. It starts a fresh conversation after its settings changed,
+after a failed review, or when the old one is gone. A live tester's task for a
+new commit carries its last report and the commits since, whether or not the
+conversation reopened, and asks it to recheck those problems and test the
+changes instead of everything (`lastLiveTest`, `prompt_capabilities.go`).
+
+Reviews start through rounds (`internal/service/review/rounds.go`). Every
+trigger puts its reviewers into the PR's open `review_round`, and a tick starts
+waiting ones, oldest first, while the project's `maxReviewers` has a place. The
+tick also reads finished `review_run` rows back into the round, gives a failed
+reviewer its one retry, and ends the round when nobody in it is left to wait
+for. While a session has an open round, the lifecycle manager keeps its feedback
+batch in `review_held_feedback` instead of sending it
+(`internal/lifecycle/review_rounds.go`). After the last round ends it checks
+each item against current PR facts and sends what is left as one message. A quit
+freezes rounds before reviewers stop, so the next daemon settles them. A review
+cut off by a daemon crash goes back to the front of the queue without using its
+retry; one stopped by a complete quit stays cancelled.
+
+A plugin workflow that checks a worker's pull request joins its open round
+through `review_round_plugin`, or opens one (`internal/service/review/plugins.go`).
+Its status there is read from the workflow. The round waits while the workflow
+runs, until it asks the user something. Its send-back is one more item in the
+round's message, and a failed workflow leaves the review incomplete. A plugin
+never counts as an approval.
 
 ### 4. Change data capture
 
@@ -764,7 +827,10 @@ gets a turn of its own, so the agent answers each one before the next is sent.
 Agent and Orchestrator messages waiting next to each other (agent messages,
 review comments, conflict notices) go together as one provider input, stopping
 before the next typed message. A steer claims the whole waiting queue and
-appends its guidance to one active turn input. Each source message keeps its
+appends its guidance to one active turn input. An orchestrator's message to a
+worker is queued and then steered on its own, without the rest of the queue. If
+the agent cannot take it yet, the daemon tries again until the turn ends; it
+then goes out as the next turn. Each source message keeps its
 own transcript row, origin, sender, and delivery handle. Messages arriving after the claim wait for the next
 turn. AO does not truncate a batch or impose a provider input size limit;
 provider limits and refusals are surfaced as delivery failures. An uncertain
@@ -807,6 +873,10 @@ tables that carry the model above:
 | `conversations`, `conversation_turns`, `conversation_messages`, `conversation_activities` | Durable Chat history. A worker conversation belongs to its session, an orchestrator narrative to its project |
 | `pr`, `pr_checks`, `pr_comment`, `pr_reviews`, `pr_review_threads` | SCM facts, keyed by PR URL |
 | `notifications` | Durable user notifications |
+| `worker_queue` | Worker starts and automatic messages a project's worker limit holds |
+| `plugins`, `plugin_values` | What the user approved for each plugin (code hash, uses, projects), and the data plugins save. The code is in `~/.ao/plugins` |
+| `plugin_workflows`, `plugin_workflow_steps`, `plugin_seen` | One row per run of a plugin's event function and per step with its input and result, so a run continues after a restart; and what each plugin already heard about |
+| `review_round_plugin` | Which plugin workflows belong to which review round, and whether the workflow let go of it |
 | `change_log` | CDC feed: `seq`, `project_id`, `session_id`, `event_type`, `payload`, `created_at`. Event types are in `backend/internal/cdc/event.go` |
 
 ### CDC pipeline
@@ -1286,6 +1356,116 @@ sequenceDiagram
     WS->>Mux: Detach
     Mux->>Runtime: Close attachment stream
 ```
+
+## Docker mode
+
+`ao spawn --docker` gives one worker its own container, and
+`dockerMode` in a project's config makes that its new workers' default. It is off
+by default, and nothing below runs without it.
+
+- **Clone.** The worker's files are in
+  `<data dir>/worktrees/.orchestrator-docker/<project>/<session>`, a checkout of a
+  repository of its own in `.orchestrator-docker-state/<session>/repos`. The
+  container mounts both at the same paths, so paths mean the same on both sides.
+  Files that a project links into worktrees are copied instead. Removal follows
+  the worktree rules: a clone with uncommitted changes stays. Its commits stay in
+  the session's repository even after the clone is removed.
+- **Where programs run.** The path is the switch. `box.Enter` turns the command of
+  any program started inside a Docker clone (agent, terminal, setup or plugin command) into
+  `ao container-exec`, which enters the container. The daemon's own git runs on
+  the computer, with hooks and `core.fsmonitor` off for these clones.
+- **Agents.** `recipes` in `internal/adapters/container/docker/agents.go` says for
+  each agent how its Linux version is installed, which settings and login files it
+  needs, and which folders of the data dir it uses. `ao docker agents sync`
+  (`sync.go`) builds each installed agent's image, copies those files, starts the
+  agent in a container that is then removed, and saves the result in
+  `<data dir>/docker/agents.json`. The first project that turns Docker mode on
+  starts the first sync. `POST /docker/agents/{agent}/sign-in/terminal` opens a
+  hidden terminal that runs `ao docker agents login`. A spawn is refused with
+  `DOCKER_AGENT_NOT_READY` and the reason when the agent is not ready.
+- **Engine.** `internal/adapters/container/docker` builds one image per agent
+  version, starts and removes containers, and copies logins. Session Manager
+  reaches it through its `DockerEngine` interface.
+- **Logins.** `logins.go` keeps one copy per agent account in
+  `<data dir>/docker/logins`, shared by every container of that account. Before a
+  container starts, the computer's login replaces the copy only when it changed
+  and is newer. Orchestrator never writes the computer's own login. The GitHub
+  token is copied too; SSH keys never are, and git uses HTTPS. Claude Code and
+  Codex have one configuration folder; every other agent gets a home folder with
+  only its own files (`homes.go`), mounted where the user's home is so that paths
+  in settings stay valid. Containers can write to these copies, so the daemon
+  writes them through `os.Root` and never follows a link out of them. On macOS,
+  `keychain.go` reads the logins that agents keep in the Keychain and writes them
+  in the file that the Linux version reads.
+- **Reaching the daemon.** `internal/containerlink` carries HTTP/2 over the pipes
+  of a `docker exec` command. `ao` in the container connects to the container's
+  own loopback port 43117, and the daemon opens no other listener. The link
+  reconnects after a daemon restart.
+- **Project setup.** `domain.DockerSetup` says what to install and how to run the
+  project's apps, services, sample data and tests. `internal/service/dockersetup`
+  keeps the approved and the proposed one in the `docker_setup` table. Containers
+  run only the approved one, and the approve route refuses agents and every request
+  that arrives over a container's link. Unknown fields are refused, so a setup
+  cannot ask for a mount, a privilege or Docker.
+- **Try-out.** Session Manager makes a clone like a new worker's under a
+  `docker-try-` id. The engine runs the whole setup in it without logins or a link
+  to the daemon, then removes everything.
+- **Setup in a container.** Packages and tools become an image on top of the
+  agent's. A container keeps the version it was made with, in
+  `.orchestrator-docker-state/<session>/setup.json`, until it is next started.
+  `folders` are volumes over the clone.
+- **Services** are containers that share the worker's network, so they answer at
+  its `localhost`. Their data is in volumes of that session, and so is the mark
+  that the sample data is loaded. They start with the apps or `ao docker services`,
+  never with the worker.
+- **Apps** run in the worker's container and are found again by process id and
+  start time, so a daemon restart does not lose them. Each has a port that Docker
+  picks on `127.0.0.1`; `ao container-forward` joins it to the app, also when the app
+  listens on loopback only. `previewserver` hands Docker sessions to the engine.
+- **Reviewers.** `internal/review/container.go` gives each reviewer of a Docker
+  worker a container of its own under a `docker-review-` id, never the worker's. It has
+  its own clones: the reviewed repository at the pull request's commit, others where
+  the worker has an open pull request at that commit, the rest at their default
+  branch. It gets a copy of its agent's login, but no Git or GitHub login:
+  `ao review gh` stands in for `gh` and hands the review to
+  `POST /sessions/{id}/reviews/post`, and the daemon posts it only on the pull
+  request and commit of that run. `httpd/review_container.go` refuses every other
+  request from it. A live tester and a reviewer with allowed commands can also start
+  the app, services and sample data with `ao docker services`. The container goes
+  with the review. The conversation is in the agent's login folder, so the reviewer's
+  next review continues it. These reviewers run in a terminal, not as chats, and
+  each reviews one pull request at a time. While Docker is stopped a review waits.
+- **When containers run.** `session_manager/docker_wait.go` holds these rules, and
+  `RunDockerWatch` applies them every few seconds. A worker's container starts
+  with its agent. After 15 minutes without work it stops the agent, then the
+  container and its services, unless the browser panel shows one of the worker's
+  apps or something else started in it lately. The next
+  message, or any program started in the clone, starts it again. A full quit stops
+  the containers too. The session keeps its conversation, clone and data.
+- **Waiting.** A worker whose container cannot run gets a row in `docker_wait`:
+  `docker` (Docker is not running), `setup` (the approved setup does not build),
+  `disk` (under 5 GB free), `memory` (its agent ran out of memory) or `idle`. The
+  row also says how the worker continues. Every start of a Docker worker goes
+  through the durable worker queue, so a waiting one starts by itself, also after
+  a restart of the daemon. Messages stay queued until then. Orchestrator tries to
+  open the Docker app once, and sends one `docker_waiting` notification for each
+  outage or broken setup, not one per worker. A worker never moves to a worktree
+  by itself: `POST /sessions/{id}/docker-worktree` does that, for the user only and
+  only before its first start. The session's `docker` field is made from the row
+  at read time.
+- **When Docker stops.** A container that is gone is a fact only when Docker
+  answers. When it does not, workers are shown as waiting and nothing ends them.
+  A turn that was cut off is continued afterwards, as after a quit.
+- **Clean-up.** Closing a worker removes its container and data. Hourly, and when
+  Docker comes back, the daemon removes those of sessions it no longer knows, only
+  with its own data-folder label. `ao docker clean` also removes unused images, old
+  Linux copies of Orchestrator and, with `--logins`, the copied credentials. Agents
+  keep conversations in the same folder, so only the credential file goes. No
+  clean-up touches a clone.
+- **Network.** All containers are on one bridge network where containers cannot
+  reach each other.
+- **Codex's sandbox** cannot start in a container, so the container replaces it.
+  Codex's read-only mode still asks before edits and commands it does not trust.
 
 ## Browser runtime bridge
 

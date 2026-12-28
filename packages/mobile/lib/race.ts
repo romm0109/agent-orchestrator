@@ -8,7 +8,7 @@ export type ProbeFn = (endpoint: Endpoint, signal: AbortSignal) => Promise<Probe
 export class IncompatibleHostVersionError extends Error {
 	readonly code: string = "INCOMPATIBLE_HOST_VERSION_ERROR";
 	constructor(readonly hostId: string) {
-		super("Orchestrator versions are incompatible. Update Orchestrator on this phone and the machine.");
+		super("PullCrew versions are incompatible. Update PullCrew on this phone and the machine.");
 		this.name = "IncompatibleHostVersionError";
 	}
 }

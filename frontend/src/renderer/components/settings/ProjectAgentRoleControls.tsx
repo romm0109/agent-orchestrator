@@ -4,6 +4,7 @@ import { Switch } from "../ui/switch";
 import { useTranslation } from "react-i18next";
 import { agentModelsQueryKey, agentModelsQueryOptions, refreshAgentModels, revalidateAgentModels, type AgentModelCatalog } from "../../hooks/useAgentModelsQuery";
 import { useOfferedModels } from "../../hooks/useOfferedModels";
+import { useProbedModelEfforts } from "../../hooks/useProbedModelEfforts";
 import { agentModelDisplayLabel, isConcreteModelID, modelChoiceLabel } from "../../lib/agent-model-choices";
 import { agentLabel } from "../../lib/agent-options";
 import { cloudModelVerdict, listsLocalModelsForCloud } from "../../lib/cloud-model-catalog";
@@ -114,7 +115,8 @@ export function AgentModelField({
 		await cloud.query.refetch();
 	};
 	// Settings → Harness → Models picks which local models are offered; Cloud keeps its own catalog.
-	const { models: offeredModels } = useOfferedModels(agentId, catalog?.models, { hostId, keep: [model, mode, savedModel], skip: !followCatalogDefaults });
+	const { models: listedModels } = useOfferedModels(agentId, catalog?.models, { hostId, keep: [model, mode, savedModel], skip: !followCatalogDefaults });
+	const offeredModels = useProbedModelEfforts(listedModels, { agentId, scope: projectId, model, hostId, enabled: followCatalogDefaults && !cloudOrgId });
 	const revalidationQuery = useQuery({
 		queryKey: ["agent-model-revalidation", hostId ?? LOCAL_HOST, agentId, projectId, catalog?.validatedAt ?? ""],
 		queryFn: () => revalidateAgentModels(agentId, projectId, hostId),
@@ -246,12 +248,19 @@ export function AgentModelField({
 		onModelChange(value);
 		if (!independentMode) onModeChange("");
 	};
+	// Only a local catalog marks defaults; Cloud saves every explicit pick.
+	const pinDefaults = pinCatalogDefaults && followCatalogDefaults;
+	const selectEffort = (value: string) => {
+		// OpenCode 2's terminal takes the effort as part of a named model.
+		const unnamed = agentId === "opencode-v2" && pinDefaults && value !== "" && !isConcreteModelID(model);
+		const current = unnamed ? models.find((item) => item.isDefault && isConcreteModelID(item.id)) : undefined;
+		if (current) onModelChange(current.id);
+		onEffortChange(value);
+	};
 	const selectCustomModel = (value: string) => {
 		onModelChange(value);
 		if (!independentMode) onModeChange("");
 	};
-	// Only a local catalog marks defaults; Cloud saves every explicit pick.
-	const pinDefaults = pinCatalogDefaults && followCatalogDefaults;
 	const pinned = pinDefaults && (isConcreteModelID(model) || effort !== "");
 	const followAgentDefault = () => {
 		onModelChange("");
@@ -292,7 +301,7 @@ export function AgentModelField({
 					effort,
 					effortsWithoutModel: supportedEfforts,
 					defaultEffortWithoutModel: followCatalogDefaults ? undefined : cloudStart?.reasoningEffort,
-					onEffortChange,
+					onEffortChange: selectEffort,
 					onValidityChange,
 					roleLabel: t(`settings.models.${role}Role`),
 				}}

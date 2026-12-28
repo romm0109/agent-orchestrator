@@ -29,6 +29,9 @@ type asyncChatSpawn struct {
 	earlyAgent     bool
 	releaseHarness func()
 	retry          bool
+	// queued means the worker limit held this start: its attachments and
+	// opening prompt are already stored, and a failure keeps its row.
+	queued bool
 	// attribution is the trailer decision made before the first prompt,
 	// applied by the workspace setup in the background.
 	attribution spawnAttribution
@@ -44,7 +47,7 @@ type asyncChatSpawnRun struct {
 func (m *Manager) beginAsyncChatSpawn(ctx context.Context, in asyncChatSpawn) (domain.SessionRecord, int, int, error) {
 	id := in.record.ID
 	rollback := func() {
-		if in.retry {
+		if in.retry || in.queued {
 			return // the session and its existing queue already belong to the user
 		}
 		if in.preparation == nil {
@@ -66,7 +69,7 @@ func (m *Manager) beginAsyncChatSpawn(ctx context.Context, in asyncChatSpawn) (d
 	} else if m.provisionObserver != nil {
 		m.provisionObserver(ctx, rec, domain.SessionProvisionProvisioning, nil)
 	}
-	if !in.retry && len(in.cfg.Attachments) > 0 {
+	if !in.retry && !in.queued && len(in.cfg.Attachments) > 0 {
 		stageStarted := time.Now()
 		for i, attachment := range in.cfg.Attachments {
 			if err := m.attachments.PutCanonicalSource(ctx, id, spawnAttachmentName(i, attachment), attachmentSource(attachment)); err != nil {
@@ -96,7 +99,7 @@ func (m *Manager) beginAsyncChatSpawn(ctx context.Context, in asyncChatSpawn) (d
 			return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrSpawnAttachments, err)
 		}
 	}
-	if in.prompt != "" {
+	if in.prompt != "" && !in.queued {
 		if _, err := m.chat.QueueChatPrompt(ctx, id, in.prompt, automationPromptSender(in.cfg)); err != nil {
 			rollback()
 			return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrSpawnDeliverPrompt, err)
@@ -171,7 +174,7 @@ func (m *Manager) completeAsyncChatSpawn(ctx context.Context, in asyncChatSpawn)
 	var ws ports.WorkspaceInfo
 	var workspaceProject *ports.WorkspaceProjectInfo
 	var err error
-	reusePublishedWorkspace := in.retry && in.record.Metadata.WorkspacePath != ""
+	reusePublishedWorkspace := (in.retry || in.queued) && in.record.Metadata.WorkspacePath != ""
 	if reusePublishedWorkspace {
 		if missing, _ := workspacePathMissing(in.record.Metadata.WorkspacePath); missing {
 			// A saved worktree that no longer exists (removed by hand, or left
@@ -466,7 +469,8 @@ func (p *provisionProgress) publish(ctx context.Context) {
 // provisionPlan lists the stages completeAsyncChatSpawn will run, in order.
 func provisionPlan(in asyncChatSpawn, reusePublishedWorkspace bool) []domain.SessionProvisionStepID {
 	var plan []domain.SessionProvisionStepID
-	if !reusePublishedWorkspace && (!in.retry || len(in.record.ProvisionSteps) == 0) {
+	resumed := in.retry || in.queued
+	if !reusePublishedWorkspace && (!resumed || len(in.record.ProvisionSteps) == 0) {
 		if in.preparation == nil {
 			plan = append(plan, domain.SessionProvisionStepFetch)
 		}
@@ -477,7 +481,7 @@ func provisionPlan(in asyncChatSpawn, reusePublishedWorkspace bool) []domain.Ses
 			plan = append(plan, domain.SessionProvisionStepSetup)
 		}
 	}
-	if in.retry && len(in.record.ProvisionSteps) > 0 {
+	if resumed && len(in.record.ProvisionSteps) > 0 {
 		for _, step := range in.record.ProvisionSteps {
 			if step.ID != domain.SessionProvisionStepAgent && step.Status != domain.SessionProvisionStepDone {
 				plan = append(plan, step.ID)
@@ -514,8 +518,11 @@ func (m *Manager) failAsyncChatSpawn(ctx context.Context, id domain.SessionID, c
 	// Started after the lookup so recovery keeps its full rollback budget.
 	cleanupCtx, cancel := spawnRollbackContext(ctx)
 	defer cancel()
-	captureBackgroundFaultFor(cleanupCtx, cause, "chat_spawn", "", agent)
 	m.stopChatBestEffort(cleanupCtx, id)
+	if m.holdDockerStart(cleanupCtx, id, cause) {
+		return
+	}
+	captureBackgroundFaultFor(cleanupCtx, cause, "chat_spawn", "", agent)
 	// A failed Setup step already explains itself; the spawn stage prefix is noise.
 	message := cause.Error()
 	var setupErr *SetupStepError
@@ -710,10 +717,16 @@ func (m *Manager) setProvisionStateCause(
 	message string,
 	cause error,
 ) (domain.SessionRecord, error) {
+	if m.keepsQueuedStart(ctx, id, state) {
+		return m.getRecord(ctx, id)
+	}
 	if _, err := m.store.SetSessionProvisionState(ctx, id, state, message, m.clock()); err != nil {
 		return domain.SessionRecord{}, err
 	}
 	rec, err := m.getRecord(ctx, id)
+	if err == nil {
+		m.settleQueuedStart(ctx, rec, state)
+	}
 	if err == nil && m.provisionObserver != nil {
 		if cause == nil && state == domain.SessionProvisionFailed {
 			cause = errors.New("asynchronous start failed")
@@ -738,12 +751,21 @@ func (m *Manager) FailInterruptedProvisioning(ctx context.Context) error {
 func (m *Manager) failInterruptedProvisioningRecords(ctx context.Context, recs []domain.SessionRecord) ([]domain.SessionRecord, error) {
 	var failures []error
 	var retries []domain.SessionRecord
+	queued, err := m.queuedStarts(ctx)
+	if err != nil {
+		failures = append(failures, err)
+	}
 	for _, rec := range recs {
 		if rec.IsTerminated || rec.IsTaskPreparation || !rec.ProvisionState.IsProvisioning() {
 			continue
 		}
+		// A worker the limit held starts from the queue, unless its agent had
+		// already begun: starting that one again could repeat its work.
+		if queued[rec.ID] && rec.Metadata.ProviderConversationID == "" && rec.Metadata.RuntimeHandleID == "" {
+			continue
+		}
 		if _, err := m.setProvisionState(ctx, rec.ID, domain.SessionProvisionFailed,
-			"Orchestrator restarted before this session finished starting"); err != nil {
+			"PullCrew restarted before this session finished starting"); err != nil {
 			failures = append(failures, errors.Errorf("session %s: %w", rec.ID, err))
 			retries = append(retries, rec)
 		}

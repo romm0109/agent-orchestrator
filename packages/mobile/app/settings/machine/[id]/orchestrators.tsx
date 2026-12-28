@@ -67,7 +67,7 @@ export default function OrchestratorNotificationsScreen() {
 		});
 	}
 
-	const title = <Stack.Screen options={{ title: "Orchestrator notifications" }} />;
+	const title = <Stack.Screen options={{ title: "PullCrew notifications" }} />;
 	if (value === undefined && connected) {
 		return <View style={[styles.screen, styles.center, { backgroundColor: t.bgBase }]}>{title}<Spinner size="large" accessibilityLabel="Loading" /></View>;
 	}

@@ -467,7 +467,7 @@ const claudeAuthFlow: ProviderAuthFlow = {
 	},
 };
 
-// GitHub OAuth scopes requested by Agent Orchestrator:
+// GitHub OAuth scopes requested by PullCrew:
 //   repo        – full control of public and private repos (clone, push, pull, PRs, issues, hooks)
 //   read:org    – read org membership and team membership
 //   repo_hook   – full control of repo webhooks (needed for some cloud features)
@@ -688,7 +688,7 @@ const agyAuthFlow: ProviderAuthFlow = {
 				}
 				if (claimed) {
 					res.writeHead(409, { "Content-Type": "text/plain; charset=utf-8" });
-					res.end("This sign-in is already being completed. Return to Orchestrator.");
+					res.end("This sign-in is already being completed. Return to PullCrew.");
 					return;
 				}
 				const errorParam = url.searchParams.get("error");

@@ -3,8 +3,10 @@ package claudecode
 import (
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
@@ -29,11 +31,9 @@ import (
 //     default mode and prompts on --output, which AO then denies.
 //   - `ao review submit`: a prefix rule would admit any --session and any
 //     --reviews file, skipping the worker-session pin the matcher enforces.
-//   - `gh api --method POST .../reviews`: a blanket Bash(gh:*) rule would admit
-//     merges, closes, and arbitrary API mutations that a prefix deny list
-//     cannot enumerate (flag spellings, flag order, graphql).
-//
-// Both submit commands therefore go through the matcher only.
+//     It therefore goes through the matcher only.
+//   - `gh api --method POST .../reviews`: AO posts the review itself, so the
+//     reviewer needs no GitHub write and the matcher admits none.
 var ReviewerAllowedTools = []string{
 	"Read",
 	"Grep",
@@ -93,15 +93,69 @@ var ReviewerDisallowedTools = []string{
 	"AskUserQuestion",
 }
 
+// ReviewerTools returns the tool lists for a reviewer with capabilities. A
+// listed command is an exact rule, so any longer or chained form still prompts
+// and is denied. File edits open up only for live testing, inside checkout.
+func ReviewerTools(capabilities domain.ReviewerCapabilities, checkout string) (allowed, disallowed []string) {
+	allowed = slices.Clone(ReviewerAllowedTools)
+	for _, command := range capabilities.Commands {
+		allowed = append(allowed, "Bash("+command+")")
+	}
+	if capabilities.Web {
+		allowed = append(allowed, reviewerWebTools...)
+	}
+	if capabilities.LiveTesting {
+		pattern := claudeAbsolutePattern(filepath.Clean(checkout)) + "/**"
+		allowed = append(allowed, "Bash", "Edit("+pattern+")", "Write("+pattern+")")
+	}
+	for _, tool := range ReviewerDisallowedTools {
+		switch tool {
+		case "mcp__*":
+			if capabilities.MCP {
+				continue
+			}
+		case "Edit", "Write":
+			if capabilities.LiveTesting {
+				continue
+			}
+		}
+		disallowed = append(disallowed, tool)
+	}
+	if !capabilities.IsZero() && !capabilities.Web {
+		disallowed = append(disallowed, reviewerWebTools...)
+	}
+	return allowed, disallowed
+}
+
+var reviewerWebTools = []string{"WebFetch", "WebSearch"}
+
+// ReviewerToolAllowed answers a permission prompt the tool lists left open.
+// Claude Code also prompts for an allowed command it cannot analyze.
+func ReviewerToolAllowed(capabilities domain.ReviewerCapabilities, tool, command, workerSessionID string) bool {
+	switch {
+	case tool == "Bash":
+		return capabilities.LiveTesting || slices.Contains(capabilities.Commands, command) || ReviewerSubmitCommandAllowed(command, workerSessionID)
+	case slices.Contains(reviewerWebTools, tool):
+		return capabilities.Web
+	case strings.HasPrefix(tool, "mcp__"):
+		return capabilities.MCP
+	default:
+		return false
+	}
+}
+
 // reviewerSubmitJSONLiteral is a single-quoted shell literal. An embedded single
 // quote may use either common escape: quote-backslash-quote-quote, or a
 // double-quoted quote between closing and reopening quotes. Neither can expand
 // anything, and models pick either one for apostrophes in review text.
 const reviewerSubmitJSONLiteral = `'[^']*(?:(?:'\\''|'"'"')[^']*)*'`
 
-// Both transports accept only the same two downstream commands.
-const reviewerSubmitCommand = `(?:` + ports.ReviewPostCommandPattern +
-	`|ao review submit --session (?P<session>[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*) ` + ports.ReviewRunArgsPattern + `)`
+// reviewerCommentArgs matches repeated inline comment groups. Paths and bodies
+// are plain words or single-quoted literals, so they expand nothing.
+const reviewerCommentArgs = `(?: --comment-path (?:[A-Za-z0-9_./@+-]+|` + reviewerSubmitJSONLiteral + `) --comment-line (?:LEFT:)?[0-9]+ --comment-body ` + reviewerSubmitJSONLiteral + `)*`
+
+// Both transports accept only the submit command.
+const reviewerSubmitCommand = `ao review submit --session (?P<session>[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*) ` + ports.ReviewRunArgsPattern + reviewerCommentArgs
 
 var reviewerSubmitPipe = regexp.MustCompile(`^printf '%s' ` + reviewerSubmitJSONLiteral + ` \| ` + reviewerSubmitCommand + `$`)
 var reviewerSubmitHeredoc = regexp.MustCompile(`^` + reviewerSubmitCommand + ` <<'` + ports.ReviewSubmitHeredocDelimiter + `'\n(?P<body>(?s:.*\n)?)` + ports.ReviewSubmitHeredocDelimiter + `\n?$`)

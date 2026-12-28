@@ -89,7 +89,7 @@ function fixture(platform, { version = "0.15.11-rc.1", plistVersion = version, e
 	const extracted = path.join(root, "extracted");
 	const files = asarFiles ?? { "package.json": pkg(version) };
 	if (platform.startsWith("darwin")) {
-		const contents = path.join(extracted, "Agent Orchestrator.app", "Contents");
+		const contents = path.join(extracted, "PullCrew.app", "Contents");
 		mkdirSync(path.join(contents, "MacOS"), { recursive: true });
 		mkdirSync(path.join(contents, "Resources"), { recursive: true });
 		writeFileSync(path.join(contents, "Info.plist"), plist("agent-orchestrator", plistVersion));
@@ -157,11 +157,11 @@ describe("readAsarFile", () => {
 
 describe("buildReceipt", () => {
 	it.each([
-		["darwin-arm64", "darwin", "arm64", "mac-arm64", "Agent.Orchestrator-darwin-arm64-0.15.11-rc.1.zip", "Mach-O header of Agent Orchestrator.app/Contents/MacOS/agent-orchestrator"],
-		["darwin-x64", "darwin", "x64", "mac-x64", "Agent.Orchestrator-darwin-x64-0.15.11-rc.1.zip", "Mach-O header of Agent Orchestrator.app/Contents/MacOS/agent-orchestrator"],
-		["win32-x64", "win32", "x64", "win", "Agent.Orchestrator.Setup.0.15.11-rc.1.exe", "PE header of agent-orchestrator.exe"],
-		["win32-arm64", "win32", "arm64", "win-arm64", "Agent.Orchestrator.Setup.0.15.11-rc.1-arm64.exe", "PE header of agent-orchestrator.exe"],
-		["linux-x64", "linux", "x64", "linux", "Agent.Orchestrator-0.15.11-rc.1.AppImage", "ELF header of agent-orchestrator"],
+		["darwin-arm64", "darwin", "arm64", "mac-arm64", "PullCrew-darwin-arm64-0.15.11-rc.1.zip", "Mach-O header of PullCrew.app/Contents/MacOS/agent-orchestrator"],
+		["darwin-x64", "darwin", "x64", "mac-x64", "PullCrew-darwin-x64-0.15.11-rc.1.zip", "Mach-O header of PullCrew.app/Contents/MacOS/agent-orchestrator"],
+		["win32-x64", "win32", "x64", "win", "PullCrew.Setup.0.15.11-rc.1.exe", "PE header of agent-orchestrator.exe"],
+		["win32-arm64", "win32", "arm64", "win-arm64", "PullCrew.Setup.0.15.11-rc.1-arm64.exe", "PE header of agent-orchestrator.exe"],
+		["linux-x64", "linux", "x64", "linux", "PullCrew-0.15.11-rc.1.AppImage", "ELF header of agent-orchestrator"],
 	])("records %s exactly as the v1 interface specifies", (platform, osName, arch, runArtifact, updater, archEvidence) => {
 		const f = fixture(platform);
 		const r = receipt(platform, f, { requestedVersion: "0.15.11-rc.1+build.7" });
@@ -203,7 +203,7 @@ describe("buildReceipt", () => {
 
 	it("refuses a run artifact whose file name is not the uploaded one", () => {
 		const f = fixture("linux-x64");
-		const renamed = path.join(path.dirname(f.artifact), "Agent.Orchestrator-0.15.11-rc.1.AppImage");
+		const renamed = path.join(path.dirname(f.artifact), "PullCrew-0.15.11-rc.1.AppImage");
 		cpSync(f.artifact, renamed);
 		expect(() => receipt("linux-x64", { ...f, artifact: renamed })).toThrow(/unexpected run artifact file name/);
 	});

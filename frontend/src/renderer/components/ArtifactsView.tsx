@@ -551,7 +551,7 @@ export function ArtifactsView() {
 	return (
 		<SessionFilesContext.Provider value={sessionFilesOf}>
 		<div className="flex min-h-0 flex-1 flex-col bg-background">
-			<PageTopbar lead={<PageTopbarTitle as="h1" icon={<Package className="size-icon-sm" aria-hidden="true" />}>{t("artifacts.title")}</PageTopbarTitle>} />
+			<PageTopbar plugins={{ page: "artifacts" }} lead={<PageTopbarTitle as="h1" icon={<Package className="size-icon-sm" aria-hidden="true" />}>{t("artifacts.title")}</PageTopbarTitle>} />
 			<div className="shrink-0 pt-3 pr-4 pl-(--space-4_5)">
 				<div className="flex min-h-control-md items-center gap-2">
 					{hasArtifacts ? (
@@ -1124,7 +1124,7 @@ function EmptyArtifacts({ workspaces, illustration = true, className }: { worksp
 			)}
 			className={className}
 			description={t("artifacts.empty.description")}
-			scene={illustration ? "artifacts" : undefined}
+			drawing={illustration}
 			title={t("artifacts.empty.title")}
 		/>
 	);

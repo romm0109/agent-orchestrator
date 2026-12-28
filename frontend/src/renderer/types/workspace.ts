@@ -16,6 +16,7 @@ import {
 } from "@aoagents/product-ui";
 
 import type { CloudCpSessionAgentUsageLimit } from "../lib/cloud-cp/types";
+import type { components } from "../../api/schema";
 import type { ReviewerHarnessId } from "../lib/reviewer-harnesses";
 
 export { toKanbanColumn, toSessionActivity, toSessionStatus };
@@ -217,6 +218,12 @@ export type WorkspaceSession = {
 	 * what every session created before asynchronous spawn reads as.
 	 */
 	provisionState?: "provisioning" | "ready" | "failed";
+	/** Set while the project's worker limit holds this session back. */
+	workerQueue?: { kind: "start" | "message"; position: number; since: string };
+	/** Whether this worker runs in its own container (Docker mode). */
+	runsInDocker?: boolean;
+	/** Set while its container does not run. */
+	docker?: components["schemas"]["DomainDockerStatus"];
 	/** Why a failed start stopped, in the daemon's words. */
 	provisionError?: string;
 	/**

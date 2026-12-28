@@ -110,7 +110,7 @@ final class ProgressController: NSObject, NSApplicationDelegate, NSWindowDelegat
     lazy var detail = NSTextField(wrappingLabelWithString: "")
     lazy var spinner = NSProgressIndicator()
     lazy var recovery = NSStackView()
-    lazy var reopenButton = NSButton(title: "Reopen Orchestrator", target: self, action: #selector(reopenApp))
+    lazy var reopenButton = NSButton(title: "Reopen PullCrew", target: self, action: #selector(reopenApp))
     lazy var keepWaitingButton = NSButton(title: "Keep Waiting", target: self, action: #selector(keepWaiting))
     lazy var downloadButton = NSButton(title: "Download Latest App", target: self, action: #selector(download))
     lazy var closeButton = NSButton(title: "Close", target: self, action: #selector(closeWindow))
@@ -122,7 +122,7 @@ final class ProgressController: NSObject, NSApplicationDelegate, NSWindowDelegat
         self.resolvedAppPath = appURL.resolvingSymlinksInPath().path
         let infoURL = appURL.appendingPathComponent("Contents/Info.plist")
         let info = NSDictionary(contentsOf: infoURL)
-        self.bundleID = (info?["CFBundleIdentifier"] as? String) ?? "dev.agent-orchestrator.desktop"
+        self.bundleID = (info?["CFBundleIdentifier"] as? String) ?? "dev.pullcrew.desktop"
         if let customLog = request.shipItLogPath, !customLog.isEmpty {
             self.shipItLogURL = URL(fileURLWithPath: customLog)
         } else {
@@ -150,7 +150,7 @@ final class ProgressController: NSObject, NSApplicationDelegate, NSWindowDelegat
         NSApp.setActivationPolicy(.accessory)
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: 270),
                           styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.title = "Updating Orchestrator"
+        window.title = "Updating PullCrew"
         window.isReleasedWhenClosed = false
         window.delegate = self
         title.font = .systemFont(ofSize: 22, weight: .semibold)
@@ -348,26 +348,26 @@ final class ProgressController: NSObject, NSApplicationDelegate, NSWindowDelegat
         if next.presentsWindow { presentWindow() }
         switch next {
         case .closing:
-            title.stringValue = "Closing Orchestrator"
-            detail.stringValue = "Preparing to install your update. This window will stay open while Orchestrator restarts."
+            title.stringValue = "Closing PullCrew"
+            detail.stringValue = "Preparing to install your update. This window will stay open while PullCrew restarts."
             recovery.isHidden = true
             spinner.startAnimation(nil)
         case .installing:
-            title.stringValue = "Installing and reopening Orchestrator"
-            detail.stringValue = "macOS is installing the update. Orchestrator will reopen automatically when it is ready."
+            title.stringValue = "Installing and reopening PullCrew"
+            detail.stringValue = "macOS is installing the update. PullCrew will reopen automatically when it is ready."
             recovery.isHidden = true
             spinner.startAnimation(nil)
         case .slowInstalling:
             logOnce("slowInstalling", event: "update_helper_slow_install")
             window.setContentSize(NSSize(width: 500, height: 240))
-            title.stringValue = "Installing Orchestrator update"
-            detail.stringValue = "macOS is replacing Orchestrator. Please wait — do not reopen the app until installation finishes."
+            title.stringValue = "Installing PullCrew update"
+            detail.stringValue = "macOS is replacing PullCrew. Please wait — do not reopen the app until installation finishes."
             recovery.isHidden = true
             spinner.startAnimation(nil)
         case .shipItFailed(let message):
             logOnce("shipItFailed", event: "update_helper_shipit_failed", detail: message)
             window.setContentSize(NSSize(width: 540, height: 320))
-            title.stringValue = "Couldn't finish updating Orchestrator"
+            title.stringValue = "Couldn't finish updating PullCrew"
             detail.stringValue = String(message.prefix(260))
             reopenButton.isHidden = false
             keepWaitingButton.isHidden = true
@@ -380,7 +380,7 @@ final class ProgressController: NSObject, NSApplicationDelegate, NSWindowDelegat
             let parentAlive = processAlive(request.parentPID)
             let shipItActive = !parentAlive && cachedProcessSnapshot.shipItActive
             window.setContentSize(NSSize(width: 560, height: 340))
-            title.stringValue = "Still waiting for Orchestrator"
+            title.stringValue = "Still waiting for PullCrew"
             detail.stringValue = String(message.prefix(260))
             reopenButton.isHidden = !canReopenManually(parentAlive: parentAlive, shipItActive: shipItActive)
             keepWaitingButton.isHidden = false
@@ -389,8 +389,8 @@ final class ProgressController: NSObject, NSApplicationDelegate, NSWindowDelegat
             recovery.isHidden = false
             spinner.stopAnimation(nil)
         case .reopened:
-            title.stringValue = "Orchestrator has reopened"
-            detail.stringValue = "This version of Orchestrator cannot confirm when its window is ready. You can close this progress window."
+            title.stringValue = "PullCrew has reopened"
+            detail.stringValue = "This version of PullCrew cannot confirm when its window is ready. You can close this progress window."
             reopenButton.isHidden = true
             keepWaitingButton.isHidden = true
             downloadButton.isHidden = true

@@ -71,6 +71,15 @@ func (w *Workspace) FetchDefaultBranch(ctx context.Context, repoPath string, tar
 	return w.git.FetchDefaultBranch(ctx, repoPath, target)
 }
 
+// DiscardDockerClones removes what a project's throwaway containers left behind.
+func (w *Workspace) DiscardDockerClones(ctx context.Context, project domain.ProjectID, pattern string, sources []string) {
+	if git, ok := w.git.(interface {
+		DiscardDockerClones(ctx context.Context, project domain.ProjectID, pattern string, sources []string)
+	}); ok {
+		git.DiscardDockerClones(ctx, project, pattern, sources)
+	}
+}
+
 // RenameTaskBranch delegates task branch naming to the Git adapter.
 func (w *Workspace) RenameTaskBranch(ctx context.Context, info ports.WorkspaceProjectInfo, branch string) (ports.WorkspaceProjectInfo, error) {
 	namer, ok := w.git.(ports.WorkspaceTaskNamer)

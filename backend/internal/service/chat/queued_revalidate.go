@@ -23,7 +23,7 @@ type QueuedDeliveryCheck func(ctx context.Context, sessionID domain.SessionID, c
 // QueuedDeliveryDropped is told about a queued automated message the check
 // reported stale and the queue then cancelled, so the sender can forget that it
 // counted the message as sent: it never reached the agent.
-type QueuedDeliveryDropped func(ctx context.Context, sessionID domain.SessionID, clientMessageID string) error
+type QueuedDeliveryDropped func(ctx context.Context, sessionID domain.SessionID, clientMessageID, text string) error
 
 // queuedDeliveryCheckSlot holds the hooks late-bound by the daemon, read by
 // controllers that may already exist when they are set.
@@ -91,7 +91,7 @@ func (c *Controller) dropStaleQueuedAutomation(ctx context.Context) {
 		c.log.Info("chat: dropped queued automated message that no longer applies",
 			"session", c.sessionID, "turn", row.TurnID, "clientMessageId", row.ClientMessageID, "reason", reason)
 		if dropped != nil {
-			if err := dropped(ctx, c.sessionID, row.ClientMessageID); err != nil {
+			if err := dropped(ctx, c.sessionID, row.ClientMessageID, row.Text); err != nil {
 				c.log.Warn("chat: report dropped queued automated message", "session", c.sessionID, "turn", row.TurnID, "error", err)
 			}
 		}

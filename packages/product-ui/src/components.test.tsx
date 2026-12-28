@@ -179,7 +179,7 @@ describe("portable leaf components", () => {
 				countNounLabel={(count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`}
 				externalLink={ExternalLink}
 				inline
-				openedViaLabel="via Orchestrator"
+				openedViaLabel="via PullCrew"
 				pr={{
 					provider: "github",
 					author: "ao-by-untrivial[bot]",
@@ -197,7 +197,7 @@ describe("portable leaf components", () => {
 		expect(screen.getByText("+21,018")).toBeInTheDocument();
 		expect(screen.getByText("−664")).toBeInTheDocument();
 		// A PR AO's app opened names the person, and says so.
-		expect(screen.getByRole("link", { name: "ada via Orchestrator" })).toHaveAttribute("href", "https://github.com/ada");
+		expect(screen.getByRole("link", { name: "ada via PullCrew" })).toHaveAttribute("href", "https://github.com/ada");
 	});
 
 	it("renders precomputed PR presentation without controller dependencies", () => {

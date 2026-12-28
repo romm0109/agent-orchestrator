@@ -70,7 +70,7 @@ export type ReviewCommentsWorkerMessage = { text: string; included: readonly Rev
 export function reviewCommentsWorkerMessage(block: Pick<ReviewPRBlock, "number" | "webUrl">, comments: readonly ReviewComment[], maxBytes?: number): ReviewCommentsWorkerMessage {
 	const header = `Pull request #${block.number} has ${comments.length} open review ${comments.length === 1 ? "comment" : "comments"}. Address the actionable ones, run the relevant tests, commit the fixes, and push the branch.`;
 	const entries = comments.map((comment, index) => {
-		const reviewer = capPart(sanitizeWorkerMessagePart(comment.source === "orchestrator" ? `Orchestrator review (${comment.harness || "reviewer"})` : `@${comment.author}`), NAME_MAX_BYTES, maxBytes);
+		const reviewer = capPart(sanitizeWorkerMessagePart(comment.source === "orchestrator" ? `PullCrew review (${comment.harness || "reviewer"})` : `@${comment.author}`), NAME_MAX_BYTES, maxBytes);
 		const location = comment.file ? capPart(sanitizeWorkerMessagePart(`${comment.file}${comment.line ? `:${comment.line}` : ""}`), LOCATION_MAX_BYTES, maxBytes) : comment.kind === "summary" ? "review summary" : "general PR comment";
 		return {
 			head: `${index + 1}. ${reviewer} · ${location}`,
@@ -124,7 +124,7 @@ export function formatInlineReviewCommentMessage(comment: { body?: string; file?
 		if (url) {
 			lines.push("", `Comment URL: ${url}`);
 		}
-		lines.push("", "You should not need to re-fetch review data unless you need additional context beyond what Orchestrator has provided here.");
+		lines.push("", "You should not need to re-fetch review data unless you need additional context beyond what PullCrew has provided here.");
 		return lines.join("\n");
 	};
 	if (maxBytes === undefined) return build(body);
@@ -136,7 +136,7 @@ export function formatReviewSummaryMessage(summary: { body: string; pullRequestU
 	const reviewer = capPart(sanitizeWorkerMessagePart(summary.reviewerId.trim() || "reviewer"), NAME_MAX_BYTES, maxBytes);
 	const body = sanitizeWorkerMessagePart(summary.body.trim());
 	const url = capPart(sanitizeWorkerMessagePart((summary.url || summary.pullRequestUrl || "").trim()), URL_MAX_BYTES, maxBytes);
-	const source = summary.source === "agent" ? "Orchestrator review" : "external PR review";
+	const source = summary.source === "agent" ? "PullCrew review" : "external PR review";
 	const build = (text: string) => {
 		const lines = [
 			`An ${source} from ${reviewer} has feedback for your pull request. Address the actionable items, run relevant tests, commit the fixes, and push the branch.`,

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Docker mode: spec</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1d2126;--mut:#5d6670;--line:#d9dee3;--soft:#f4f6f8;--acc:#2458b8;--warn:#8a5200;--warnbg:#fff6e6}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e7ea;--mut:#a0a8b1;--line:#343a41;--soft:#1e2227;--acc:#8ab4ff;--warn:#f0bd6a;--warnbg:#2b2417}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px}h2{font-size:22px;margin:48px 0 12px;padding-top:16px;border-top:1px solid var(--line)}h3{font-size:17px;margin:28px 0 6px}
+p,ul,ol{margin:8px 0 12px}li{margin:5px 0}.mut{color:var(--mut)}a{color:var(--acc)}
+nav{background:var(--soft);padding:14px 20px;border-radius:8px;margin:20px 0;columns:2;column-gap:32px}nav a{display:block;padding:2px 0}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:600}
+.q{background:var(--warnbg);border-radius:8px;padding:14px 18px;margin:12px 0}.q h3{margin:0 0 4px;color:var(--warn)}.q p{margin:4px 0}
+.flow{list-style:none;padding:0;counter-reset:s}.flow>li{counter-increment:s;position:relative;padding:0 0 18px 46px;margin:0}.flow>li:before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--acc);color:var(--bg);text-align:center;line-height:28px;font-weight:600;font-size:14px}
+.flow>li:not(:last-child):after{content:"";position:absolute;left:13px;top:32px;bottom:4px;width:2px;background:var(--line)}
+@media(max-width:600px){nav{columns:1}}
+pre{background:var(--soft);border-radius:8px;padding:14px 16px;overflow-x:auto;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+</style></head><body><main>
+<h1>Docker mode</h1>
+<p class="mut">Approved spec. 27 December 2026.</p>
+<p>An option to run each worker in its own container: its clone, its agent, and the app it builds. Several workers can then run the same project at once without fighting over ports or databases.</p>
+<nav><a href="#open">Open questions</a><a href="#today">What changes from today</a><a href="#one">What one worker gets</a><a href="#repos">Projects with several repos</a><a href="#setup">Setting up a project</a><a href="#agents">Bringing in your agents</a><a href="#logins">Logins</a><a href="#life">When containers run</a><a href="#reviewers">Reviewers</a><a href="#how">How it connects to the app</a><a href="#safety">Safety</a><a href="#cost">What this costs</a><a href="#fail">Failure handling</a><a href="#screens">Screens and commands</a><a href="#build">Build order and checks</a></nav>
+
+<h2 id="open">Open questions</h2>
+<p>None. These choices are part of the approved spec, and can still be changed:</p><ul><li><b>The app never changes the logins on your computer.</b> It only copies them. See <a href="#logins">Logins</a>.</li>
+<li><b>Your GitHub login is copied for workers too</b>, so they can push and open PRs. SSH keys are never copied. Reviewers get neither.</li>
+<li><b>A container stops after 15 minutes without work</b> and starts again with your next message. Its database is kept until the worker is removed.</li>
+<li><b>Orchestrators stay on your computer.</b> They only coordinate, so they don't clash. Workers and reviewers go inside.</li>
+<li><b>Containers can use the internet freely.</b> Docker mode is there to stop clashes, not to lock agents in. See <a href="#safety">Safety</a>.</li></ul>
+
+
+<h2 id="today">What changes from today</h2>
+<p>Docker mode is <b>off by default everywhere</b>. Until you turn it on for a project or a task, nothing changes.</p><div class="tw"><table><tr><th>Area</th><th>Today, and with Docker mode off</th><th>With Docker mode on</th></tr>
+<tr><td>Code</td><td>A worktree: a second folder of the same repository.</td><td>A separate clone for each worker, in a folder you can open.</td></tr>
+<tr><td>Agent</td><td>Runs on your computer.</td><td>Runs in the worker's container.</td></tr>
+<tr><td>App, tests and database</td><td>Run on your computer, so two workers can want the same port or change the same data.</td><td>Run in the worker's container, with their own ports and data.</td></tr>
+<tr><td>Reviewers</td><td>Run on your computer.</td><td>Each runs in its own container.</td></tr></table></div>
+
+
+<h2 id="one">What one worker gets</h2>
+<ul><li><b>Its own clone</b> under <code>~/.ao</code>, shared with the container at the same path. You can open it in your editor, and the app's diffs, reviews and file views read it as they do now.</li>
+<li><b>Its own container</b> with the agent, the project's tools and the app. A terminal you open on the worker opens inside it.</li>
+<li><b>Its own services</b>, such as Postgres, beside the container. The app still finds them at <code>localhost</code>, so most projects need no changes.</li>
+<li><b>Its own address for you.</b> Every worker can use port 3000 inside. Outside, each gets a free port on your computer, and the app's browser opens the right one.</li>
+<li><b>Its own packages.</b> Folders such as <code>node_modules</code> stay inside the container. Mac and Linux need different ones, and it keeps them fast. Your editor won't see them, so autocomplete for packages may be missing in a worker's folder.</li></ul>
+
+
+<h2 id="repos">Projects with several repos</h2>
+<p>The app already supports a project made of a main folder with several repositories inside it. In Docker mode, a worker still gets <b>one container</b>, with a clone of every repository in it:</p>
+<ul><li>The folders are laid out as in your project, so a web app can still find the API next to it.</li>
+<li>The project has one approved setup. It can start several apps, such as the web app and the API, with one shared set of services. Each app gets its own address on your computer.</li>
+<li>The worker opens a separate PR for each repository it changes, as it does today.</li>
+<li>A main folder that isn't on GitHub is cloned from your computer. Work in it stays local.</li>
+<li>A reviewer's container also has every repository. The one under review is at the PR's commit. If the worker also has an open PR in another repository, that one is at its PR's commit, so a live tester tries the changes together. The others are at their default branch.</li></ul>
+<p>Every clone and its packages take disk space, so a project with many repositories starts more slowly and uses more of it.</p>
+
+<h2 id="setup">Setting up a project</h2>
+<p>Docker needs instructions for starting your app. An agent writes them, and you approve them once per project.</p><ol class="flow"><li><b>Turn it on.</b> You switch on Docker mode in project settings.</li>
+<li><b>Write.</b> An agent reads the project and writes the setup: tools to install, commands to start and test the app, services, packages, and sample data. If the project already has Docker files, it starts from those and reuses their services.</li>
+<li><b>Try.</b> The app builds it, starts it, loads the sample data and runs the tests in a throwaway container. The agent fixes what fails.</li>
+<li><b>Approve.</b> You see what it installs and runs, and whether the try-out passed.</li></ol>
+<ul><li>The app runs only the version you approved. If a worker changes the setup, its container keeps the old one until you approve the change.</li>
+<li>Files the project settings link into each worktree, such as <code>.env</code>, are copied into the clone. A link to a file outside it wouldn't work in a container.</li>
+<li>The setup can't share other folders of your computer or give a container control of Docker itself. The app refuses that.</li></ul>
+
+
+<h2 id="agents">Bringing in your agents</h2>
+<p><code>ao docker agents sync</code>, also a button in Settings, finds every agent on your computer and prepares it for containers. It also runs when you first turn Docker mode on.</p><ol class="flow"><li><b>Find.</b> It uses the app's own list of installed agents.</li>
+<li><b>Install.</b> It installs the Linux version of each. A Mac program can't run in a container.</li>
+<li><b>Copy.</b> It copies settings, skills and the login. Settings that point to programs on your Mac are listed, because they may not work inside.</li>
+<li><b>Test.</b> It starts each agent in a container and checks that it is signed in.</li>
+<li><b>Report.</b> You see each agent as ready, needs sign-in, or not possible, with the reason.</li></ol>
+<p>The first version is done when every agent installed on your computer is ready or has a clear reason why it can't be. The command can meet any of the 46 agents the app lists. This is what I found in the app's code and in the Claude and Codex docs. Nothing here has been tested in a container yet:</p><div class="tw"><table><tr><th>Agents</th><th>What to expect</th></tr>
+<tr><td>Claude Code</td><td>On a Mac the login is in the <a href="https://code.claude.com/docs/en/team">Keychain</a>. In Linux it is a file, so the command reads it from the Keychain and writes that file. macOS may ask you to allow it.</td></tr>
+<tr><td>Codex</td><td>The login is a file or in the Keychain, depending on its settings. <a href="https://learn.chatgpt.com/docs/auth">Copying the file to a container is documented</a>.</td></tr>
+<tr><td>OpenCode, Pi, OMP, Grok, Gemini, Qwen, Kilo Code, Hermes, MiMo Code and Prime Agent</td><td>The app finds their login in a file, so copying should work.</td></tr>
+<tr><td>Antigravity, Muse, Freebuff, Vibe, Goose</td><td>The login can be in the Keychain. Expect a sign-in for some of them.</td></tr>
+<tr><td>Agents that use an API key</td><td>The key is copied.</td></tr>
+<tr><td>Codewhale, Mastra Code, Docker Agent</td><td>The app has no automatic Linux install for these that works without Homebrew. Each needs its own steps.</td></tr>
+<tr><td>Unreal Agent</td><td>It is part of the app itself, not a separate program, so it needs extra work to run inside.</td></tr>
+<tr><td>All others</td><td>Checked when the command finds them on your computer.</td></tr></table></div>
+
+
+<h2 id="logins">Logins</h2>
+<ul><li>All containers share <b>one copy</b> of each agent's login, so they renew it together instead of each renewing its own.</li>
+<li>If you sign in again on your computer, the newer login is copied before the next container starts.</li>
+<li>If a login can't be copied or stops working, you are asked to sign in to that agent only. Its workers wait, and the others continue.</li>
+<li>Copies are stored under <code>~/.ao</code>, readable only by your user. They never go into a clone, a project's setup or an image. <b>Remove copied logins</b> in Settings deletes them.</li></ul>
+<div class="q"><h3>The risk you accepted</h3><p>Codex renews its login as it is used, and <a href="https://learn.chatgpt.com/docs/auth/ci-cd-auth">its docs</a> say not to use one login file on several machines. One shared copy avoids that between containers, but not between the containers and your computer. Either side could be signed out. Other agents may behave the same way. Task 1 tests this for Claude and Codex before anything is built on it.</p></div>
+
+<h2 id="life">When containers run</h2>
+<div class="tw"><table><tr><th>Moment</th><th>What happens</th></tr>
+<tr><td>A worker starts</td><td>Its clone is made and its container starts. If Docker is closed, the app tries to open it. If that fails, the worker waits, you are notified, and it starts by itself once Docker runs.</td></tr>
+<tr><td>The app or tests are needed</td><td>The services start then, not before. The agent can start them, and so can you, with the usual preview button.</td></tr>
+<tr><td>No work for 15 minutes</td><td>The container stops. It stays on while you have the app open in the browser panel.</td></tr>
+<tr><td>You message the worker</td><td>The container starts again and the agent continues the same conversation.</td></tr>
+<tr><td>You close the worker</td><td>The container and its database are deleted. As with worktrees today, a clone with unsaved work is never deleted by force.</td></tr>
+<tr><td>You restart the computer</td><td>Workers continue as they do today. Containers left over from removed workers are cleaned up.</td></tr></table></div>
+<p>Each running container uses memory, and Docker on a Mac has a fixed share of it. The worker limit from <a href="https://github.com/romm0109/agent-orchestrator/pull/3">PR 3</a> applies as usual. When you turn Docker mode on without a limit, the app suggests one, based on how much memory the try-out used.</p>
+
+<h2 id="reviewers">Reviewers</h2>
+<p>If the worker runs in Docker mode, its reviewers do too. Each gets its own container, never the worker's:</p><ul><li>It has its own clone of the commit under review, and can't reach the worker's files, app or data.</li>
+<li>It gets its agent's login, but not your Git or GitHub login. The app posts the review, as it does today.</li>
+<li>A live tester or a reviewer that runs tests also gets the app with fresh sample data. A reviewer that only reads code doesn't, which saves memory.</li>
+<li>The container is deleted when the review ends. A tester still continues its earlier conversation after a new commit, because conversations are stored outside the container.</li></ul>
+<p>This makes a live tester safer than today, when only its instructions keep it away from your other files.</p>
+
+<h2 id="how">How it connects to the app</h2>
+<ul><li><b>Starting agents.</b> The app already wraps the agent's start command for its macOS sandbox. Docker mode adds a second kind of wrapper at the same point, so chats and terminals work through the existing code.</li>
+<li><b>Messages back to the app.</b> Agents report their progress with the <code>ao</code> command. Inside a container it talks to the app through a private pipe that belongs to that worker. The app's service stays reachable only from your computer, and no network port is opened.</li>
+<li><b>The <code>ao</code> command for Linux</b> ships with the desktop app, so it always matches your version. A build of it is 86 MB before compression.</li>
+<li><b>Git.</b> The clone uses GitHub over HTTPS, even if your own repository uses SSH.</li>
+<li><b>Plugins.</b> The <code>run</code> action in the <a href="https://github.com/romm0109/agent-orchestrator/pull/6">plugins spec</a> runs in the worker's container, where its packages are.</li></ul>
+<h3>What I tried</h3><p>On Linux, with real containers: two workers' setups each used port 3000 and a Postgres at <code>localhost:5432</code> at the same time. Emptying the orders table in one left the other unchanged. A file made in a container appeared in its shared folder and stayed after the container was deleted. A message went from a container to the computer and back with no network port. The app's <code>ao</code> command started in a container.</p><p><b>Not tried:</b> a Mac, any real agent or login in a container, and speed.</p>
+
+<h2 id="safety">Safety</h2>
+<p>Docker mode keeps workers out of each other's way. It also keeps an agent away from most of your files, but it is <b>not a full lock</b>:</p><ul><li>A worker can use the copied logins it was given, and the internet.</li>
+<li>It can change its own clone, which you may open or run on your computer.</li>
+<li>Through the <code>ao</code> command it can do what a worker can do today, such as message other workers.</li>
+<li>It can't see your other folders, your SSH keys or Docker itself.</li></ul>
+
+
+<h2 id="cost">What this costs</h2>
+<p>Compared with the earlier design, where only the app ran in Docker:</p><div class="tw"><table><tr><th>Cost</th><th>What it means for you</th></tr>
+<tr><td>Bigger build</td><td>Six tasks. Supporting every agent you have installed is the least predictable part.</td></tr>
+<tr><td>Slower on a Mac</td><td>Shared folders are slower there. Packages stay inside to reduce this. Docker's <a href="https://docs.docker.com/desktop/features/synchronized-file-sharing/">faster sharing</a> needs a paid plan, so the design doesn't depend on it.</td></tr>
+<tr><td>Memory and disk</td><td>Every running worker has its own agent, app and database, and every clone its own packages.</td></tr>
+<tr><td>Waiting</td><td>The first start of a project builds its setup. Later starts reuse it.</td></tr>
+<tr><td>No Mac-only work</td><td>Containers run Linux, so building or testing iPhone and Mac apps needs a worktree.</td></tr></table></div>
+
+
+<h2 id="fail">Failure handling</h2>
+<div class="tw"><table><tr><th>What happens</th><th>Result</th></tr>
+<tr><td>Docker isn't installed</td><td>Docker mode can't be turned on. Settings links to the installer.</td></tr>
+<tr><td>Docker stops while workers run</td><td>They show as waiting, not finished or failed. When Docker is back, they continue. Nothing falls back to a worktree unless you choose it.</td></tr>
+<tr><td>The setup no longer builds</td><td>New workers wait and you get one notification with the error. An agent can suggest a fix for you to approve.</td></tr>
+<tr><td>The app or a service doesn't start</td><td>The agent gets the log and can fix its own code. A live tester reports it as a failed test environment.</td></tr>
+<tr><td>An agent isn't ready for containers</td><td>You are told before the task starts, and can sign in, choose another agent, or use a worktree for that task.</td></tr>
+<tr><td>A container runs out of memory</td><td>You are told that memory was the reason. The clone is kept.</td></tr>
+<tr><td>Disk is nearly full</td><td>No new container starts, and you are shown what can be removed.</td></tr></table></div>
+
+
+<h2 id="screens">Screens and commands</h2>
+<ul><li><b>Project settings, Docker mode:</b> the switch, the approved setup, <b>Try again</b> and <b>Ask an agent to change it</b>.</li>
+<li><b>New task:</b> Docker or worktree, starting with the project's choice.</li>
+<li><b>On a worker:</b> a small Docker label, its state, and its app's address.</li>
+<li><b>Settings, Docker:</b> your agents and whether each is ready, copied logins, memory and disk use, and clean up.</li>
+<li><b>Command line:</b> <code>ao docker status</code>, <code>setup</code>, <code>agents sync</code> and <code>clean</code>, plus <code>ao spawn --docker</code> and <code>--worktree</code>.</li></ul>
+<p>These names are proposed. None of them exist yet.</p>
+
+<h2 id="build">Build order and checks</h2>
+<p>Six tasks, with one draft PR each. Tasks 2 and 3 can run side by side.</p><div class="tw"><table><tr><th>Draft PR</th><th>Starts after</th><th>Done when</th></tr>
+<tr><td>1. One worker in a container</td><td>Approval of this spec</td><td>Claude and Codex each finish a real task in a container on your Mac with a copied login, and open a PR. Their logins still work on both sides after renewal, or we know exactly when they don't. With the mode off, nothing has changed.</td></tr>
+<tr><td>2. All your agents</td><td>Task 1</td><td><code>ao docker agents sync</code> has run on your Mac. Every agent on it does a small task in a container, or shows why it can't.</td></tr>
+<tr><td>3. Project setup, app and data</td><td>Task 1</td><td>An agent writes a setup for a project with a database, and you approve it. Two workers run the app and its tests at the same time without affecting each other. The same works for a project with two repositories, and a worker opens a PR in each.</td></tr>
+<tr><td>4. Start, stop and recover</td><td>Task 3</td><td>Every row in the two tables above, for running and for failures, behaves as written, also after a full quit. No unsaved work is lost.</td></tr>
+<tr><td>5. Screens</td><td>Tasks 2 and 4</td><td>Everything can be done without the command line, in light and dark themes.</td></tr>
+<tr><td>6. Reviewers</td><td>Tasks 3 and 4, and PR 5 merged</td><td>A worker, a code reviewer and a live tester each run in their own container on a real PR, and on a change that spans two repositories. The reviewers have no Git or GitHub login, and the worker gets one message.</td></tr></table></div>
+<ul><li>PRs open as drafts on your fork only.</li>
+<li>Tasks 1 and 2 need your Mac switched on with Docker running, because the Keychain and your logins are only there. Everything else is built and tested in the cloud first.</li>
+<li>If task 1 shows that copied logins don't hold up, I stop and ask you before building further.</li></ul>
+<h3>Not included</h3><ul><li>Windows. The first version is for Mac and Linux.</li>
+<li>The phone app, Orchestrator Cloud, and workers on another computer.</li>
+<li>Moving a running worker between a worktree and a container.</li>
+<li>iPhone, Android and Mac app testing, and computer use, from inside a container.</li>
+<li>Projects whose tests start their own Docker containers.</li>
+<li>Blocking internet access.</li></ul>
+</main></body></html>

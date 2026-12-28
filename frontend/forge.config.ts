@@ -23,16 +23,16 @@ assertPackagingNode();
 // workflows set AO_RELEASE_REPO to the repo they run in, and build-artifacts.yml
 // asserts the baked app-update.yml matches it, so a future org/repo rename
 // fails the build instead of stranding the fleet on a redirect (#3523).
-const DEFAULT_RELEASE_REPO = "Untrivial-ai/agent-orchestrator";
+const DEFAULT_RELEASE_REPO = "romm0109/agent-orchestrator";
 
 // The packaged binary name (no extension). Single source of truth: the packager
 // names the exe/ELF from this, and the NSIS + deb makers must point their
 // shortcut/launcher at the SAME name. Drift here means a broken Start menu
 // shortcut on Windows (#2414) or "could not find the Electron app binary" on deb.
 const EXECUTABLE_NAME = "agent-orchestrator";
-export const WINDOWS_DISPLAY_NAME = "Orchestrator.inc";
+export const WINDOWS_DISPLAY_NAME = "PullCrew";
 const AUTH_PROTOCOL = {
-	name: "Orchestrator authentication callback",
+	name: "PullCrew authentication callback",
 	schemes: ["ao-app"],
 };
 const AUTH_PROTOCOL_MIME_TYPE = "x-scheme-handler/ao-app";
@@ -46,7 +46,7 @@ const LINUX_DESKTOP_MAIN_CATEGORY = "Development";
 const LINUX_DESKTOP_CATEGORIES = [LINUX_DESKTOP_MAIN_CATEGORY];
 // ao://sessions/{project}/{session} opens a session from outside the app.
 const SESSION_PROTOCOL = {
-	name: "Orchestrator session link",
+	name: "PullCrew session link",
 	schemes: ["ao"],
 };
 const SESSION_PROTOCOL_MIME_TYPE = "x-scheme-handler/ao";
@@ -59,9 +59,8 @@ function ignoreFromVitePackage(file: string): boolean {
 }
 
 // Packager app name. It sets the bundle filename ("<name>.app"), which the
-// installed path, updater, and `ao start` keep using, so it is not the label
-// people see in Finder.
-const PACKAGER_NAME = "Agent Orchestrator";
+// installed path, updater, and `ao start` use.
+const PACKAGER_NAME = "PullCrew";
 
 // Finder uses the localized label only when the base display name matches the
 // bundle filename, but the packager defaults it to the executable name. Set it,
@@ -106,14 +105,14 @@ function macHelpersPresent(arch: string): boolean {
 	const binaries = [
 		"update-helper/ao-update-progress",
 		"wake-helper/ao-wake",
-		"dictation-helper/Orchestrator.app/Contents/MacOS/Orchestrator",
+		"dictation-helper/PullCrew.app/Contents/MacOS/PullCrew",
 	];
 	if (!binaries.every((rel) => existsSync(path.resolve(rel)))) return false;
 	for (const rel of binaries) {
 		const check = spawnSync("lipo", ["-archs", path.resolve(rel)], { encoding: "utf8" });
 		if (check.status !== 0 || !check.stdout.trim().split(/\s+/).includes(cpu)) return false;
 	}
-	const seal = spawnSync("codesign", ["--verify", "--strict", path.resolve("dictation-helper/Orchestrator.app")], {
+	const seal = spawnSync("codesign", ["--verify", "--strict", path.resolve("dictation-helper/PullCrew.app")], {
 		stdio: "ignore",
 	});
 	return seal.status === 0;
@@ -127,9 +126,6 @@ export function extraResourcesForPlatform(platform: NodeJS.Platform): string[] {
 		"agent-browser",
 		"resources/acp-runtime",
 		...(platform === "darwin" ? ["update-helper", "wake-helper", "dictation-helper", "cloudflared", "assets/mac/en.lproj"] : []),
-		// macOS 26+ Liquid Glass app icon (CFBundleIconName below), precompiled
-		// from assets/brand/AO.icon by scripts/generate-brand-assets.swift.
-		...(platform === "darwin" ? ["assets/Assets.car"] : []),
 		"assets/icon.png",
 		"assets/icon.ico",
 		"assets/trayIconTemplate.png",
@@ -165,8 +161,8 @@ const ACP_RUNTIME_NODE_ENTITLEMENTS = [
 // terminal launches: signed and nested here, macOS checks the app's usage
 // strings instead (see extendInfo). osx-sign signs its executable, then its bundle.
 const DICTATION_HELPER_PATHS = [
-	"/Contents/Resources/dictation-helper/Orchestrator.app",
-	"/Contents/Resources/dictation-helper/Orchestrator.app/Contents/MacOS/Orchestrator",
+	"/Contents/Resources/dictation-helper/PullCrew.app",
+	"/Contents/Resources/dictation-helper/PullCrew.app/Contents/MacOS/PullCrew",
 ];
 const DICTATION_HELPER_ENTITLEMENTS = ["com.apple.security.device.audio-input"];
 
@@ -198,7 +194,7 @@ const config: ForgeConfig = {
 	packagerConfig: {
 		asar: true,
 		ignore: ignoreFromVitePackage,
-		appBundleId: "dev.agent-orchestrator.desktop",
+		appBundleId: "dev.pullcrew.desktop",
 		name: PACKAGER_NAME,
 		executableName: EXECUTABLE_NAME,
 		// Match the Windows installer without changing the executable name.
@@ -208,9 +204,6 @@ const config: ForgeConfig = {
 			ProductName: WINDOWS_DISPLAY_NAME,
 		},
 		extendInfo: {
-			// macOS 26+ draws the Icon Composer icon from Resources/Assets.car;
-			// older macOS keeps using CFBundleIconFile (assets/icon.icns).
-			CFBundleIconName: "AppIcon",
 			LSHasLocalizedDisplayName: true,
 			CFBundleDevelopmentRegion: "en",
 			// In a signed build, macOS checks the dictation helper's speech and
@@ -218,17 +211,14 @@ const config: ForgeConfig = {
 			// helper's own usage strings and its disclaim. Without the speech key
 			// it kills the helper. The microphone string also covers terminals and
 			// agents, which macOS attributes to this app.
-			NSSpeechRecognitionUsageDescription: "Orchestrator turns your speech into message text.",
-			NSMicrophoneUsageDescription: "Orchestrator uses the microphone for dictation and for tools you run in it.",
+			NSSpeechRecognitionUsageDescription: "PullCrew turns your speech into message text.",
+			NSMicrophoneUsageDescription: "PullCrew uses the microphone for dictation and for tools you run in it.",
 		},
 		protocols: [AUTH_PROTOCOL, SESSION_PROTOCOL],
 		appCategoryType: "public.app-category.developer-tools",
 		// App icon. electron-packager appends the per-platform extension
 		// (.icns on macOS, .ico on Windows); Linux menu icons come from the
 		// deb/rpm makers below, and the runtime window icon from src/main.ts.
-		// Keep the .icon bundle out of assets/: packager compiles an
-		// assets/icon.icon itself, which fails on macOS 15 build hosts. The
-		// precompiled Assets.car ships as an extra resource instead.
 		icon: "assets/icon",
 		extraResource: extraResourcesForPlatform(process.platform),
 		afterCopyExtraResources: [(buildPath, _version, platform, _arch, callback) => {
@@ -308,8 +298,7 @@ const config: ForgeConfig = {
 					const helper = path.join(resourcesPath, "update-helper", "ao-update-progress");
 					if (!existsSync(helper)) throw new Error(`packaged macOS update helper missing from ${helper}`);
 					if (!existsSync(path.join(resourcesPath, "wake-helper", "ao-wake"))) throw new Error(`packaged macOS wake helper missing from ${resourcesPath}`);
-					if (!existsSync(path.join(resourcesPath, "Assets.car"))) throw new Error(`packaged macOS app icon catalog missing from ${resourcesPath}`);
-					if (!existsSync(path.join(resourcesPath, "dictation-helper", "Orchestrator.app", "Contents", "MacOS", "Orchestrator"))) throw new Error(`packaged macOS dictation helper missing from ${resourcesPath}`);
+					if (!existsSync(path.join(resourcesPath, "dictation-helper", "PullCrew.app", "Contents", "MacOS", "PullCrew"))) throw new Error(`packaged macOS dictation helper missing from ${resourcesPath}`);
 					// Run it: remote access depends on this signed copy starting, not just existing.
 					const cloudflared = path.join(resourcesPath, "cloudflared", "cloudflared");
 					if (!existsSync(cloudflared)) throw new Error(`packaged cloudflared missing from ${cloudflared}`);
@@ -372,12 +361,12 @@ const config: ForgeConfig = {
 		// custom install dir or proper uninstaller (issue #401).
 		new MakerNSIS(
 			{
-				appId: "dev.agent-orchestrator.desktop",
+				appId: "dev.pullcrew.desktop",
 				// The name shown in the installer, the updater, the shortcuts, and
 				// Windows Apps. It matches the app's display name in main.ts.
 				productName: WINDOWS_DISPLAY_NAME,
 				// Match the packaged binary name so the Start menu shortcut targets
-				// the real "agent-orchestrator.exe" (not "Agent Orchestrator.exe").
+				// the real "agent-orchestrator.exe" (not "PullCrew.exe").
 				executableName: EXECUTABLE_NAME,
 				icon: "assets/icon.ico",
 				// The maker owns the installer file name: it keeps the existing x64
@@ -396,8 +385,8 @@ const config: ForgeConfig = {
 		// break the signature seal on the way in (see makers/maker-dmg.ts, #3267).
 		new MakerDMG(
 			{
-				appId: "dev.agent-orchestrator.desktop",
-				productName: "Agent Orchestrator",
+				appId: "dev.pullcrew.desktop",
+				productName: "PullCrew",
 			},
 			["darwin"],
 		),
@@ -407,9 +396,9 @@ const config: ForgeConfig = {
 		// prefer a system package.
 		new MakerAppImage(
 			{
-				appId: "dev.agent-orchestrator.desktop",
-				productName: "Orchestrator",
-				appImage: { artifactName: "Agent Orchestrator-${version}.${ext}" },
+				appId: "dev.pullcrew.desktop",
+				productName: "PullCrew",
+				appImage: { artifactName: "PullCrew-${version}.${ext}" },
 				icon: "assets/icon.png",
 				category: LINUX_DESKTOP_MAIN_CATEGORY,
 				protocols: [AUTH_PROTOCOL, SESSION_PROTOCOL],

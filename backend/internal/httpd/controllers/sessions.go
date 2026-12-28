@@ -32,7 +32,9 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/artifactsnapshot"
 	"github.com/aoagents/agent-orchestrator/backend/internal/attachmentstore"
+	"github.com/aoagents/agent-orchestrator/backend/internal/caller"
 	"github.com/aoagents/agent-orchestrator/backend/internal/canvas"
+	"github.com/aoagents/agent-orchestrator/backend/internal/containerlink"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
@@ -253,6 +255,8 @@ type SessionsController struct {
 	// ShareLinks nil leaves the share-links routes unimplemented.
 	ShareLinks *sessionartifacts.ShareLinks
 	HostID     string
+	// ContainerURL turns an address in a Docker mode worker into this computer's; nil changes nothing.
+	ContainerURL func(ctx context.Context, session domain.SessionID, address string) string
 	// LatestMessages fills each listed chat session's latestMessage; nil
 	// leaves chats with only what their metadata holds.
 	LatestMessages SessionLatestMessageReader
@@ -553,7 +557,7 @@ func (c *SessionsController) startSession(w http.ResponseWriter, r *http.Request
 	}
 	// A standalone worker has no project to start in the background.
 	async := in.Async && in.ProjectID != ""
-	sess, promptBytes, systemPromptBytes, err := c.Svc.Spawn(r.Context(), ports.SpawnConfig{ProjectID: in.ProjectID, IssueID: in.IssueID, ParentSessionID: in.ParentSessionID, TrackerProvider: in.TrackerProvider, Kind: in.Kind, Harness: in.Harness, Branch: in.Branch, BaseBranch: strings.TrimSpace(in.BaseBranch), RequestedMode: in.Mode, Prompt: in.Prompt, RequestedOutput: in.RequestedOutput, DisplayName: displayName, DisplayNameExplicit: in.DisplayNameExplicit && displayName != "", TerminateOnPRMerge: in.TerminateOnPRMerge, Attachments: attachments, AgentConfig: ports.AgentConfig{Model: in.Model, Effort: in.Effort, Permissions: in.ApprovalMode}, EffortOverride: strings.TrimSpace(in.Effort) != "", AgentAccountID: strings.TrimSpace(in.AccountID), ClientRequestID: in.ClientRequestID, ClientRequestHash: requestHash, Async: async, FastMode: in.FastMode, AutoCompactWindow: in.AutoCompactWindow, IsolateSubagent: in.Isolation == "worktree", SenderSessionID: in.SenderSessionID, AwaitSubagent: in.AwaitResult, Walled: origin != nil && origin.Walled, CloudOrigin: origin, BrowserTemporary: in.BrowserTemporary})
+	sess, promptBytes, systemPromptBytes, err := c.Svc.Spawn(r.Context(), ports.SpawnConfig{ProjectID: in.ProjectID, IssueID: in.IssueID, ParentSessionID: in.ParentSessionID, TrackerProvider: in.TrackerProvider, Kind: in.Kind, Harness: in.Harness, Branch: in.Branch, BaseBranch: strings.TrimSpace(in.BaseBranch), RequestedMode: in.Mode, Prompt: in.Prompt, RequestedOutput: in.RequestedOutput, DisplayName: displayName, DisplayNameExplicit: in.DisplayNameExplicit && displayName != "", TerminateOnPRMerge: in.TerminateOnPRMerge, Attachments: attachments, AgentConfig: ports.AgentConfig{Model: in.Model, Effort: in.Effort, Permissions: in.ApprovalMode}, EffortOverride: strings.TrimSpace(in.Effort) != "", AgentAccountID: strings.TrimSpace(in.AccountID), ClientRequestID: in.ClientRequestID, ClientRequestHash: requestHash, Async: async, FastMode: in.FastMode, AutoCompactWindow: in.AutoCompactWindow, IsolateSubagent: in.Isolation == "worktree", SenderSessionID: in.SenderSessionID, AwaitSubagent: in.AwaitResult, Walled: origin != nil && origin.Walled, Docker: in.Docker, Worktree: in.Worktree, CloudOrigin: origin, BrowserTemporary: in.BrowserTemporary})
 	if errors.Is(err, ports.ErrWalledUnsupported) {
 		envelope.WriteAPIError(w, r, http.StatusUnprocessableEntity, "validation", "WALLED_UNSUPPORTED", ports.ErrWalledUnsupported.Error(), nil)
 		return
@@ -2115,6 +2119,9 @@ func (c *SessionsController) setPreview(w http.ResponseWriter, r *http.Request) 
 	// Managed process execution uses the separately capability-protected
 	// /preview/server route.
 	previewURL := strings.TrimSpace(in.URL)
+	if c.ContainerURL != nil && previewURL != "" {
+		previewURL = c.ContainerURL(r.Context(), sess.ID, previewURL)
+	}
 	if previewURL == "" {
 		if entry, ok := discoverPreviewEntry(sess.Metadata.WorkspacePath); ok {
 			previewURL, err = previewFileURL(r, sessionID(r), entry)
@@ -2229,7 +2236,7 @@ func (c *SessionsController) startPreviewServer(w http.ResponseWriter, r *http.R
 		writePreviewServerError(w, r, err)
 		return
 	}
-	if status.TargetKind == previewserver.TargetApp {
+	if status.TargetKind == previewserver.TargetApp && status.State != previewserver.StateStarting {
 		if _, err := c.Svc.SetPreview(r.Context(), sessionID(r), status.URL); err != nil {
 			_, _ = c.PreviewServer.Stop(context.Background(), sessionID(r))
 			envelope.WriteError(w, r, err)
@@ -2278,6 +2285,9 @@ func (c *SessionsController) authorizePreviewServer(w http.ResponseWriter, r *ht
 		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "SESSION_TERMINATED", "Session is terminated", nil)
 		return false
 	}
+	if sess.RunsInDocker && caller.From(r.Context()) == "" && !containerlink.FromContainer(r.RemoteAddr) {
+		return true
+	}
 	if c.Capabilities.Valid(
 		id,
 		strings.TrimSpace(r.Header.Get(browserCapabilityHeader)),
@@ -2314,7 +2324,13 @@ func previewServerStatusResponse(status previewserver.Status) PreviewServerStatu
 	if logs == nil {
 		logs = []string{}
 	}
+	apps := make([]PreviewServerApp, 0, len(status.Apps))
+	for _, app := range status.Apps {
+		apps = append(apps, PreviewServerApp{Name: app.Name, State: app.State, TargetKind: app.Kind, URL: app.URL})
+	}
 	return PreviewServerStatusResponse{
+		Step:          status.Step,
+		Apps:          apps,
 		SessionID:     status.SessionID,
 		State:         string(status.State),
 		Configuration: status.Configuration,
@@ -2339,6 +2355,10 @@ func writePreviewServerError(w http.ResponseWriter, r *http.Request, err error) 
 	case "PREVIEW_CONFIG_NOT_FOUND", "PREVIEW_CONFIGURATION_NOT_FOUND":
 		status = http.StatusNotFound
 		typeName = "not_found"
+	case "DOCKER_NO_SETUP":
+		status, typeName = http.StatusConflict, "conflict"
+	case "DOCKER_UNAVAILABLE":
+		status, typeName = http.StatusServiceUnavailable, "unavailable"
 	case "PREVIEW_CONFIGURATION_REQUIRED":
 		status = http.StatusBadRequest
 		typeName = "bad_request"
@@ -2827,6 +2847,10 @@ func (c *SessionsController) send(w http.ResponseWriter, r *http.Request) {
 			"the session is switching agents or interfaces; send again after the handoff completes", nil)
 		return
 	}
+	if errors.Is(err, chatsvc.ErrPromotionUncertain) {
+		writeQueuedTurnSteerError(w, r, err)
+		return
+	}
 	if errors.Is(err, ports.ErrChatConfigOptionInvalid) {
 		// A setting the session cannot apply, such as a model its agent does not
 		// offer: the caller can fix it, as the chat composer's send path says.
@@ -2924,6 +2948,8 @@ func (c *SessionsController) delegateTask(w http.ResponseWriter, r *http.Request
 		AccountID:         strings.TrimSpace(in.AccountID),
 		Attachments:       attachments,
 		TaskPreparation:   domain.TaskPreparationToken(strings.TrimSpace(in.TaskPreparation)),
+		Docker:            in.Docker,
+		Worktree:          in.Worktree,
 		FastMode:          in.FastMode,
 		AutoCompactWindow: in.AutoCompactWindow,
 	})

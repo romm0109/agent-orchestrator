@@ -15,15 +15,17 @@ import (
 // instead of surfacing a raw storage error after a reviewer may have launched.
 var ErrDuplicateReviewRun = errors.New("domain: review run already exists for session and target sha")
 
-// Review is the per-worker, per-reviewer-harness code-review record. A repeat
-// trigger for the same harness reuses this row; the per-pass facts live on
+// Review is the per-worker, per-reviewer code-review record. A repeat trigger
+// for the same reviewer reuses this row; the per-pass facts live on
 // ReviewRun.
 type Review struct {
 	ID        string          `json:"id"`
 	SessionID SessionID       `json:"sessionId"`
 	ProjectID ProjectID       `json:"projectId"`
 	Harness   ReviewerHarness `json:"harness"`
-	PRURL     string          `json:"prUrl"`
+	// ProfileID names the custom reviewer; empty means the built-in reviewer.
+	ProfileID string `json:"profileId,omitempty"`
+	PRURL     string `json:"prUrl"`
 	// ReviewerHandleID is the runtime handle of the live reviewer pane, reused
 	// across passes and exposed so the UI can attach its terminal.
 	ReviewerHandleID string `json:"reviewerHandleId"`
@@ -64,6 +66,7 @@ type ReviewerSurface struct {
 	Mode            ReviewerInterfaceMode `json:"mode"`
 	ReviewID        string                `json:"reviewId"`
 	Harness         ReviewerHarness       `json:"harness"`
+	ProfileID       string                `json:"profileId,omitempty"`
 	HandleID        string                `json:"handleId,omitempty"`
 	ControllerError string                `json:"controllerError,omitempty"`
 }
@@ -78,6 +81,13 @@ type ReviewRun struct {
 	// legacy/single-run delivery.
 	BatchID string          `json:"batchId"`
 	Harness ReviewerHarness `json:"harness"`
+	// ProfileID names the custom reviewer; empty means the built-in reviewer.
+	ProfileID string `json:"profileId,omitempty"`
+	// ReviewerName is the custom reviewer's name when the pass started, so
+	// history survives a rename or delete.
+	ReviewerName string `json:"reviewerName,omitempty"`
+	// TimeLimitMinutes is the limit the pass started with; 0 means the default.
+	TimeLimitMinutes int `json:"timeLimitMinutes,omitempty"`
 	// RequesterSessionID is the agent to notify when this pass ends.
 	RequesterSessionID SessionID `json:"-"`
 	// TriggerSource records whether this pass was requested by a user, by an
@@ -88,17 +98,21 @@ type ReviewRun struct {
 	TargetSHA string          `json:"targetSha"`
 	Status    ReviewRunStatus `json:"status" enum:"queued,launching,running,cancelling,completed,failed,cancelled,superseded"`
 	Verdict   ReviewVerdict   `json:"verdict"`
-	// Body is the review text the reviewer submitted. It is recorded for AO's
-	// own tracking; the reviewer also posts the review to the PR itself.
+	// Body is the review text the reviewer submitted.
 	Body string `json:"body"`
-	// GithubReviewID is the id of the GitHub PR review the reviewer posted for
-	// this pass (the `gh api .../pulls/{n}/reviews` object id), recorded at
-	// submit time. It is empty when the reviewer could not post to the provider.
-	// When the pass requests changes, AO includes it in the message to the
-	// worker so the worker knows exactly which review to address and reply to.
-	GithubReviewID string     `json:"githubReviewId"`
-	CreatedAt      time.Time  `json:"createdAt"`
-	DeliveredAt    *time.Time `json:"deliveredAt,omitempty"`
+	// Findings are the inline comments the reviewer submitted with Body.
+	Findings []ReviewFinding `json:"findings,omitempty"`
+	// GithubReviewID is the id of this pass's GitHub PR review, posted by AO or,
+	// for older reviewer tasks, by the reviewer itself. It is empty until the
+	// review is published. When the pass requests changes, AO includes it in
+	// the message to the worker so the worker knows which review to address.
+	GithubReviewID string `json:"githubReviewId"`
+	// PublishState is how AO's post of this pass's review to the PR went;
+	// PublishError is the provider's refusal when it failed.
+	PublishState ReviewPublishState `json:"publishState,omitempty" enum:",pending,publishing,published,failed,uncertain"`
+	PublishError string             `json:"publishError,omitempty"`
+	CreatedAt    time.Time          `json:"createdAt"`
+	DeliveredAt  *time.Time         `json:"deliveredAt,omitempty"`
 	// AutoInjectReview snapshots the session policy when this result is first
 	// recorded. Later toggle changes must not rewrite or deliver this run.
 	AutoInjectReview bool `json:"autoInjectReview"`
@@ -116,7 +130,7 @@ type ReviewRun struct {
 	WorkerNoticeError       string     `json:"workerNoticeError,omitempty"`
 	WorkerNoticeAttemptedAt *time.Time `json:"workerNoticeAttemptedAt,omitempty"`
 	// FailureReason is set only on failed runs.
-	FailureReason ReviewFailureReason `json:"failureReason,omitempty" enum:"preflight_failed,launch_failed,never_started,exited_during_launch,turn_ended_without_submit,process_exited,timed_out,daemon_restarted,cancel_unconfirmed"`
+	FailureReason ReviewFailureReason `json:"failureReason,omitempty" enum:"preflight_failed,launch_failed,never_started,exited_during_launch,turn_ended_without_submit,process_exited,timed_out,daemon_restarted,cancel_unconfirmed,test_environment_failed,rate_limited"`
 	// CancelledBy is set only on cancelled runs.
 	CancelledBy ReviewCancelledBy `json:"cancelledBy,omitempty" enum:"user,worker_lifecycle"`
 	// LaunchID is the reviewer launch serving this run; only activity carrying
@@ -128,6 +142,40 @@ type ReviewRun struct {
 	CancelRequestedAt *time.Time `json:"cancelRequestedAt,omitempty"`
 	EndedAt           *time.Time `json:"endedAt,omitempty"`
 }
+
+// AwaitsPublication reports whether a completed review is still being posted, or
+// was refused in a way its reviewer may still correct.
+func (r ReviewRun) AwaitsPublication() bool {
+	switch r.PublishState {
+	case ReviewPublishPending, ReviewPublishPublishing, ReviewPublishFailed:
+		return r.Status == ReviewRunCompleted
+	default:
+		return false
+	}
+}
+
+// ReviewFinding is one inline review comment on a line of the PR diff.
+type ReviewFinding struct {
+	Path string `json:"path"`
+	Line int    `json:"line"`
+	// Side is RIGHT for the PR's version of the line, LEFT for the base's.
+	Side string `json:"side,omitempty" enum:",LEFT,RIGHT"`
+	Body string `json:"body"`
+}
+
+// ReviewPublishState is the state of AO's post of a submitted review.
+type ReviewPublishState string
+
+// Review publish states. Uncertain means the provider call ended without a
+// clear answer, so AO does not post again.
+const (
+	ReviewPublishNone       ReviewPublishState = ""
+	ReviewPublishPending    ReviewPublishState = "pending"
+	ReviewPublishPublishing ReviewPublishState = "publishing"
+	ReviewPublishPublished  ReviewPublishState = "published"
+	ReviewPublishFailed     ReviewPublishState = "failed"
+	ReviewPublishUncertain  ReviewPublishState = "uncertain"
+)
 
 // ReviewWorkerNotice is the delivery state of a pass's "review done" message.
 type ReviewWorkerNotice string
@@ -210,7 +258,7 @@ const (
 )
 
 // ActiveReviewRunStatuses lists the states that hold a review lock for their
-// PR head and reviewer harness.
+// PR head and reviewer.
 var ActiveReviewRunStatuses = []ReviewRunStatus{ReviewRunQueued, ReviewRunLaunching, ReviewRunRunning, ReviewRunCancelling}
 
 // IsActive reports whether the run still has an owner working towards a final
@@ -249,8 +297,8 @@ func (s ReviewRunStatus) ContractStatus() contract.AOReviewRunStatus {
 	}
 }
 
-// ReviewFailureReason is the daemon-assigned reason a run failed. The reviewer
-// never reports one. Clients show one generic message; the code is kept for
+// ReviewFailureReason is the daemon-assigned reason a run failed. A reviewer
+// can cause only test_environment_failed, through its live test report. Clients show one generic message; the code is kept for
 // `ao review ls`, telemetry and auto-review retry decisions.
 type ReviewFailureReason string
 
@@ -266,13 +314,17 @@ const (
 	ReviewFailureTimedOut               ReviewFailureReason = "timed_out"
 	ReviewFailureDaemonRestarted        ReviewFailureReason = "daemon_restarted"
 	ReviewFailureCancelUnconfirmed      ReviewFailureReason = "cancel_unconfirmed"
+	// ReviewFailureTestEnvironmentFailed means a live tester could not test the
+	// app for a reason the pull request did not cause. The run's Body says why.
+	ReviewFailureTestEnvironmentFailed ReviewFailureReason = "test_environment_failed"
+	ReviewFailureRateLimited           ReviewFailureReason = "rate_limited"
 )
 
 // AutoRetryable reports whether auto review may retry a head after a run
-// failed for this reason. A failed preflight needs a person to fix the
-// harness, and an unconfirmed cancel may still have a reviewer working.
+// failed for this reason. A failed preflight or test environment needs a
+// person to fix it, and an unconfirmed cancel may still have a reviewer working.
 func (r ReviewFailureReason) AutoRetryable() bool {
-	return r != ReviewFailurePreflightFailed && r != ReviewFailureCancelUnconfirmed
+	return r != ReviewFailurePreflightFailed && r != ReviewFailureCancelUnconfirmed && r != ReviewFailureTestEnvironmentFailed
 }
 
 // ReviewCancelledBy records who stopped a cancelled run.
@@ -291,6 +343,8 @@ type ReviewRunPatch struct {
 	Verdict          ReviewVerdict
 	Body             *string
 	GithubReviewID   *string
+	Findings         []ReviewFinding
+	PublishState     ReviewPublishState
 	AutoInjectReview *bool
 	ReviewerModel    *string
 	FailureReason    ReviewFailureReason
@@ -322,6 +376,7 @@ const (
 type CurrentHeadReviewRun struct {
 	SessionID SessionID
 	Harness   ReviewerHarness
+	ProfileID string
 	PRURL     string
 	Status    ReviewRunStatus
 	Verdict   ReviewVerdict
@@ -333,7 +388,7 @@ type CurrentHeadReviewRun struct {
 	// FailedAutoRuns counts every failed auto review pass on this PR head.
 	FailedAutoRuns int
 	// AutoRetryBlocked reports a cancelled pass or a verdict on this PR head for
-	// this harness, either of which stops auto review from retrying the head.
+	// this reviewer, either of which stops auto review from retrying the head.
 	AutoRetryBlocked bool
 }
 

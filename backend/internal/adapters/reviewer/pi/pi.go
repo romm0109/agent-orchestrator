@@ -207,7 +207,7 @@ func (*Reviewer) ReviewCancel(context.Context) (ports.ReviewCancelSpec, error) {
 
 const piPolicy = `Pi reviewer security policy
 
-You are running in Pi's interactive TUI with no built-in tools and no project or user resources. Use only the Orchestrator review tools supplied by the loaded Orchestrator extension. Use github_post_review instead of the task file's gh command, and use ao_review_submit instead of its ao CLI command. Those structured tools enforce the current review queue and do not provide arbitrary shell execution. Never ask for or attempt to enable other tools or resources.`
+You are running in Pi's interactive TUI with no built-in tools and no project or user resources. Use only the PullCrew review tools supplied by the loaded PullCrew extension. Use github_post_review instead of the task file's gh command, and use ao_review_submit instead of its ao CLI command. Those structured tools enforce the current review queue and do not provide arbitrary shell execution. Never ask for or attempt to enable other tools or resources.`
 
 // seedMarkerFilename records what seeding inherited from the host, so cleanup
 // removes only inherited entries and keeps reviewer-local logins and settings.
@@ -584,4 +584,9 @@ func isOAuthEntry(raw json.RawMessage) bool {
 		Type string `json:"type"`
 	}
 	return json.Unmarshal(raw, &e) == nil && strings.EqualFold(strings.TrimSpace(e.Type), "oauth")
+}
+
+// ReviewFolders implements ports.ReviewerFolders.
+func (*Reviewer) ReviewFolders(dataDir, reviewerID string) []string {
+	return []string{reviewgateway.Root(dataDir, reviewerID)}
 }

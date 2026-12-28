@@ -160,15 +160,19 @@ func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func()) ports.Cha
 			if walled {
 				probeDir = os.TempDir()
 			}
+			docker := box.DockerRoot(cfg.WorkspacePath) != ""
 			authStarted := time.Now()
-			if err := validateClaudeLaunchAuth(ctx, plugin, probeDir, cfg.Env, log); err != nil {
-				return acpdriver.Launch{}, err
+			// Claude Code on this computer must not renew the login its containers share.
+			if !docker {
+				if err := validateClaudeLaunchAuth(ctx, plugin, probeDir, cfg.Env, log); err != nil {
+					return acpdriver.Launch{}, err
+				}
 			}
 			authDuration := time.Since(authStarted)
 			var models []ports.AgentModelInfo
 			configuredOnly := false
 			modelsStarted := time.Now()
-			if _, preserve := claudeACPModelConfig(cfg.Env); !preserve {
+			if _, preserve := claudeACPModelConfig(cfg.Env); !preserve && !docker {
 				var modelErr error
 				modelCtx, cancel := context.WithTimeout(ctx, agentcreds.DefaultTimeout)
 				models, modelErr = claudecode.ProviderModels(modelCtx, claudeBinary, probeDir, cfg.Env)
@@ -194,7 +198,7 @@ func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func()) ports.Cha
 				selected = models[0].ID
 			}
 			env := claudeACPLaunchEnv(cfg.Env, claudeBinary, selected, models)
-			share := !walled && runtimeLaunch.sharedEntry != "" && sharesClaudeHost(cfg, env)
+			share := !walled && !docker && runtimeLaunch.sharedEntry != "" && sharesClaudeHost(cfg, env)
 			if share {
 				runtimeLaunch.args = []string{runtimeLaunch.sharedEntry}
 			}
@@ -721,21 +725,11 @@ func resolveRuntime(ctx context.Context) (runtimeLaunch, error) {
 		return runtimeLaunch{command: resolved}, nil
 	}
 
-	runtimeDir := strings.TrimSpace(os.Getenv("AO_ACP_RUNTIME_DIR"))
-	if runtimeDir == "" {
-		runtimeDir = runtimeDirectoryBesideExecutable()
-	}
-	if runtimeDir == "" {
-		return runtimeLaunch{}, errors.New("the Orchestrator ACP runtime is not installed")
-	}
-	node := filepath.Join(runtimeDir, "node", "bin", "node")
-	if runtime.GOOS == "windows" {
-		node = filepath.Join(runtimeDir, "node", "node.exe")
-	}
-	entry := filepath.Join(runtimeDir, "node_modules", "@agentclientprotocol", "claude-agent-acp", "dist", "index.js")
-	if err := requireFile(node, "packaged Node runtime"); err != nil {
+	runtimeDir, node, err := packagedNode()
+	if err != nil {
 		return runtimeLaunch{}, err
 	}
+	entry := filepath.Join(runtimeDir, "node_modules", "@agentclientprotocol", "claude-agent-acp", "dist", "index.js")
 	if err := requireFile(entry, "claude-agent-acp entrypoint"); err != nil {
 		return runtimeLaunch{}, err
 	}
@@ -744,7 +738,7 @@ func resolveRuntime(ctx context.Context) (runtimeLaunch, error) {
 	}
 	// The entry stays in the packaged runtime, so module resolution is
 	// unchanged even when an Intel Mac launches a re-signed copy of Node.
-	node, err := jitCapableNode(ctx, node)
+	node, err = jitCapableNode(ctx, node)
 	if err != nil {
 		return runtimeLaunch{}, err
 	}
@@ -756,6 +750,33 @@ func resolveRuntime(ctx context.Context) (runtimeLaunch, error) {
 	return launch, nil
 }
 
+func packagedNode() (runtimeDir, node string, err error) {
+	runtimeDir = strings.TrimSpace(os.Getenv("AO_ACP_RUNTIME_DIR"))
+	if runtimeDir == "" {
+		runtimeDir = runtimeDirectoryBesideExecutable()
+	}
+	if runtimeDir == "" {
+		return "", "", errors.New("the PullCrew ACP runtime is not installed")
+	}
+	node = filepath.Join(runtimeDir, "node", "bin", "node")
+	if runtime.GOOS == "windows" {
+		node = filepath.Join(runtimeDir, "node", "node.exe")
+	}
+	return runtimeDir, node, requireFile(node, "packaged Node runtime")
+}
+
+// Node returns the Node executable that ships with Orchestrator.
+func Node(ctx context.Context) (string, error) {
+	_, node, err := packagedNode()
+	if err != nil {
+		return "", err
+	}
+	if err := requireNodeVersion(ctx, node); err != nil {
+		return "", err
+	}
+	return jitCapableNode(ctx, node)
+}
+
 // SandboxLauncher returns the command that starts a walled session's sandbox.
 func SandboxLauncher(ctx context.Context) ([]string, error) {
 	launch, err := resolveRuntime(ctx)
@@ -763,13 +784,19 @@ func SandboxLauncher(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	if launch.dir == "" {
-		return nil, errors.New("walled sessions need the packaged Orchestrator runtime")
+		return nil, errors.New("walled sessions need the packaged PullCrew runtime")
 	}
 	script := filepath.Join(launch.dir, "sandbox-launcher.mjs")
 	if err := requireFile(script, "sandbox launcher"); err != nil {
 		return nil, err
 	}
 	return []string{launch.command, script}, nil
+}
+
+// RuntimeDir returns the folder of the packaged runtime.
+func RuntimeDir(ctx context.Context) (string, error) {
+	launch, err := resolveRuntime(ctx)
+	return launch.dir, err
 }
 
 func runtimeDirectoryBesideExecutable() string {

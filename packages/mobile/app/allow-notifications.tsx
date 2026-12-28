@@ -93,7 +93,7 @@ function LockScreenPicture() {
 	}));
 
 	return (
-		<View style={styles.art} accessible accessibilityRole="image" accessibilityLabel="A notification from Orchestrator on the lock screen">
+		<View style={styles.art} accessible accessibilityRole="image" accessibilityLabel="A notification from PullCrew on the lock screen">
 			<View style={[styles.phone, phoneFill]}>
 				<View style={styles.stack}>
 					<View style={[styles.card, backFill, styles.cardBack2]} />

@@ -160,8 +160,8 @@ func newSetupCommand(ctx *commandContext) *cobra.Command {
 	var opts setupOptions
 	cmd := &cobra.Command{
 		Use:   "setup",
-		Short: "Set up Orchestrator on this machine and project in one command",
-		Long: "Set up Orchestrator so it is ready to take a task: start (or reuse) the daemon, pick and check\n" +
+		Short: "Set up PullCrew on this machine and project in one command",
+		Long: "Set up PullCrew so it is ready to take a task: start (or reuse) the daemon, pick and check\n" +
 			"a coding agent, check GitHub access, and register the project.\n\n" +
 			"--worker-agent and --orchestrator-agent set one role each and take priority over --agent,\n" +
 			"which sets the roles they leave. Without them, the agents an already registered project runs,\n" +
@@ -437,13 +437,13 @@ func finishSetup(res *setupResult, opts setupOptions) {
 		}
 	}
 	res.Ready = !blocked && !res.pending
-	verify := setupStep{Step: setupStepVerify, Status: setupOK, Detail: "Orchestrator is ready to take a task"}
+	verify := setupStep{Step: setupStepVerify, Status: setupOK, Detail: "PullCrew is ready to take a task"}
 	switch {
 	case blocked && res.Task != nil && res.Task.TaskID != "" && res.Task.Status == taskStatusNeedsInput:
 		// The task was submitted: rerunning `ao setup --start` would send it
 		// again.
 		verify.Status = setupNeedsHuman
-		verify.Detail = fmt.Sprintf("setup is done and task %s is waiting on you: answer it in Orchestrator and follow it with `ao task wait %s`; do not run `ao setup --start` again", res.Task.TaskID, res.Task.TaskID)
+		verify.Detail = fmt.Sprintf("setup is done and task %s is waiting on you: answer it in PullCrew and follow it with `ao task wait %s`; do not run `ao setup --start` again", res.Task.TaskID, res.Task.TaskID)
 	case blocked:
 		verify.Status = setupNeedsHuman
 		verify.Detail = fmt.Sprintf("not ready: finish next_actions, then run `%s`", setupApplyCommand(res, opts))
@@ -658,7 +658,7 @@ func (c *commandContext) setupAgentStep(ctx context.Context, opts setupOptions, 
 					agent.ID, agent.Source, agent.DetectedFrom = id, "caller", match.Env
 				}
 			default:
-				callerNote = fmt.Sprintf("the calling agent (%s from %s) is not supported by this Orchestrator; ", id, match.Env)
+				callerNote = fmt.Sprintf("the calling agent (%s from %s) is not supported by this PullCrew; ", id, match.Env)
 			}
 			if agent.ID != "" {
 				break
@@ -818,7 +818,7 @@ func (c *commandContext) setupCheckAgent(ctx context.Context, id string, res *se
 	case !probe.Supported:
 		check.unusable = true
 		check.status = setupFailed
-		check.problem = fmt.Sprintf("agent %q is not supported by this Orchestrator", id)
+		check.problem = fmt.Sprintf("agent %q is not supported by this PullCrew", id)
 		check.fix = "ao agent ls"
 		check.problem += "; pick a supported agent from `ao agent ls` and pass --agent <id>"
 	case !probe.Installed && probe.installUnknown:
@@ -1342,7 +1342,7 @@ func (c *commandContext) setupProjectStep(ctx context.Context, opts setupOptions
 			if plan := c.setupNewProjectBranch(ctx, path); plan.why != "" {
 				if plan.branch == "" {
 					step.Status = setupNeedsHuman
-					step.Detail = fmt.Sprintf("%s is not registered; %s, so Orchestrator could not pick a base branch", path, plan.why)
+					step.Detail = fmt.Sprintf("%s is not registered; %s, so PullCrew could not pick a base branch", path, plan.why)
 					step.Fix = c.branchFix(ctx, plan, path, "")
 					return step
 				}
@@ -1393,7 +1393,7 @@ func (c *commandContext) setupProjectStep(ctx context.Context, opts setupOptions
 			return step
 		case errors.As(err, &apiErr) && apiErr.ErrorBody.Code == "PROJECT_UNBORN":
 			step.Status = setupNeedsHuman
-			step.Detail = fmt.Sprintf("%s has no commits yet; Orchestrator needs one to create agent workspaces", path)
+			step.Detail = fmt.Sprintf("%s has no commits yet; PullCrew needs one to create agent workspaces", path)
 			step.Fix = fmt.Sprintf("git -C %s commit --allow-empty -m \"initial commit\"", setupShellQuote(path))
 			return step
 		case err != nil:
@@ -1432,7 +1432,7 @@ func (c *commandContext) setupProjectStep(ctx context.Context, opts setupOptions
 			switch {
 			case branch == "":
 				step.Status = setupNeedsHuman
-				step.Detail = fmt.Sprintf("project %s: %s, so Orchestrator cannot pick a base branch", project.ID, plan.why) + plan.manual(project.ID)
+				step.Detail = fmt.Sprintf("project %s: %s, so PullCrew cannot pick a base branch", project.ID, plan.why) + plan.manual(project.ID)
 				step.Fix = c.branchFix(ctx, plan, project.Path, project.ID)
 				res.Project = setupProjectFrom(project, reused)
 				return step
@@ -1709,7 +1709,7 @@ func (c *commandContext) setupCheckRepo(ctx context.Context, path string) *setup
 	}
 	if _, err := c.deps.CommandOutputInDir(ctx, path, "git", "rev-parse", "--verify", "-q", "HEAD"); err != nil {
 		return &setupStep{Step: setupStepProject, Status: setupNeedsHuman,
-			Detail: fmt.Sprintf("%s has no commits yet; Orchestrator needs one to create agent workspaces", path),
+			Detail: fmt.Sprintf("%s has no commits yet; PullCrew needs one to create agent workspaces", path),
 			Fix:    fmt.Sprintf("git -C %s commit --allow-empty -m \"initial commit\"", setupShellQuote(path))}
 	}
 	return nil
@@ -1910,7 +1910,7 @@ func setupFirstRunStep(project setupStep, registered *setupProject) setupStep {
 	switch {
 	case project.Status == setupOK || project.Status == setupFixed || (registered != nil && registered.ID != ""):
 		step.Status = setupOK
-		step.Detail = "a project is registered, so the Orchestrator app skips its first-run screens"
+		step.Detail = "a project is registered, so the PullCrew app skips its first-run screens"
 		if app := darwinApplicationsBundle(); app != "" {
 			if _, err := os.Stat(app); err == nil {
 				step.Detail += fmt.Sprintf("; open it with: open %q", app)
@@ -2053,7 +2053,7 @@ func writeSetupResult(w io.Writer, res setupResult, opts setupOptions) error {
 	}
 	switch {
 	case res.Ready:
-		b.WriteString("\nOrchestrator is ready.")
+		b.WriteString("\nPullCrew is ready.")
 		if opts.start == "" {
 			if res.Project != nil && res.Project.ID != "" {
 				fmt.Fprintf(&b, " Start a task with: ao task start --project %s \"<task>\"", setupShellQuote(res.Project.ID))

@@ -88,7 +88,7 @@ const (
 
 var (
 	unsafeScopeChars         = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
-	errRemoteSettingsCorrupt = apierr.Conflict("COMPUTER_USE_REMOTE_SETTINGS_DAMAGED", "This computer's settings for computer use on other computers are damaged. Remove "+remoteFileName+" from Orchestrator's data folder and restart Orchestrator to reset them.", nil)
+	errRemoteSettingsCorrupt = apierr.Conflict("COMPUTER_USE_REMOTE_SETTINGS_DAMAGED", "This computer's settings for computer use on other computers are damaged. Remove "+remoteFileName+" from PullCrew's data folder and restart PullCrew to reset them.", nil)
 	errRemoteBusy            = apierr.TooManyRequests("COMPUTER_USE_REMOTE_BUSY", fmt.Sprintf("This computer is already running %d computer-use calls from other computers. Try again when one finishes.", maxRemoteCalls))
 	errRemoteHostMismatch    = errors.New("computeruse: another host answered at the remote host's address")
 	errRemoteOff             = apierr.Forbidden("COMPUTER_USE_REMOTE_OFF", "This computer does not let the calling computer's agents use it. Turn on that computer's row in Settings > Computer use agents > Other computers on it.")
@@ -933,7 +933,7 @@ func (s *Service) remoteRequest(ctx context.Context, target RemoteTarget, creden
 		if ctx.Err() != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return apierr.Unavailable("COMPUTER_USE_REMOTE_TIMEOUT", fmt.Sprintf("%s did not answer the computer-use call in time.", target.Label))
 		}
-		return apierr.Unavailable("COMPUTER_USE_REMOTE_UNREACHABLE", fmt.Sprintf("Could not reach %s for computer use. Check that it is on and Orchestrator is running there.", target.Label))
+		return apierr.Unavailable("COMPUTER_USE_REMOTE_UNREACHABLE", fmt.Sprintf("Could not reach %s for computer use. Check that it is on and PullCrew is running there.", target.Label))
 	}
 	defer func() { _ = response.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxRemoteResponseBytes+1))
@@ -967,7 +967,7 @@ func remoteFailure(target RemoteTarget, status int, data []byte) error {
 	case status == http.StatusNotFound && envelope.Code != "" && strings.HasPrefix(envelope.Code, "COMPUTER_USE_"):
 		// A real computer-use answer, not a missing route.
 	case status == http.StatusNotFound || status == http.StatusMethodNotAllowed:
-		return apierr.Conflict("COMPUTER_USE_REMOTE_UNSUPPORTED", fmt.Sprintf("%s does not offer computer use to other computers. Update Orchestrator there.", target.Label), nil)
+		return apierr.Conflict("COMPUTER_USE_REMOTE_UNSUPPORTED", fmt.Sprintf("%s does not offer computer use to other computers. Update PullCrew there.", target.Label), nil)
 	case envelope.Code == "COMPUTER_USE_REMOTE_DEVICE_REQUIRED":
 		return apierr.Forbidden(envelope.Code, fmt.Sprintf("%s accepts computer use only from computers paired with it as a device, and this computer reaches it with its pairing password or through your account. On %s, turn on this computer's row in Settings > Computer use agents > Other computers.", target.Label, target.Label))
 	case status == http.StatusMisdirectedRequest || envelope.Code == "HOST_ID_MISMATCH":

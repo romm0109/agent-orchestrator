@@ -299,6 +299,10 @@ type Controller struct {
 	// sendMu serializes command dispatch so only one operation mutates the
 	// provider conversation at a time.
 	sendMu sync.Mutex
+	// relayedSteers are queued orchestrator messages still to be steered into the
+	// running turn, and relayedSteerRetrying whether a retry loop runs. Under sendMu.
+	relayedSteers        []string
+	relayedSteerRetrying bool
 	// A current-context copy fences dispatch, but Stop cancels it before waiting.
 	forkCancel context.CancelFunc
 	forkDone   chan struct{}
@@ -2281,7 +2285,7 @@ func retryPromptContent(raw string, capabilities ports.ChatCapabilities) ([]port
 		switch item.Type {
 		case "text":
 			if !item.Internal || strings.TrimSpace(item.Text) == "" {
-				return nil, errors.Errorf("%w: text context must be Orchestrator-owned and nonempty", ErrRetryContentInvalid)
+				return nil, errors.Errorf("%w: text context must be PullCrew-owned and nonempty", ErrRetryContentInvalid)
 			}
 		case "image":
 			if item.Data == "" || !strings.HasPrefix(strings.ToLower(item.MIMEType), "image/") {

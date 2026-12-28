@@ -1,7 +1,8 @@
 /**
- * Sessions, pull requests and artifacts dragged onto a chat. Dropped there they
- * go in its composer the way the `@` menu puts them: a session or a pull
- * request as its chip, an artifact as an attached file.
+ * Sessions, pull requests, artifacts and plugin list items dragged onto a chat.
+ * Dropped there they go in its composer the way the `@` menu puts them: a session
+ * or a pull request as its chip, an artifact as an attached file. A plugin's item
+ * goes in as the text the plugin gave it.
  *
  * Nothing follows the pointer: the cursor alone says a drag is on, and the
  * chat under it lights its composer (data-dragging) where the drop would land.
@@ -25,7 +26,8 @@ export const REFERENCE_DRAG_TYPE = "application/x-ao-reference";
 export type DraggedReference =
 	| { kind: "session"; href: string; title: string; provider: string }
 	| { kind: "link"; href: string }
-	| { kind: "artifact"; row: ArtifactRow };
+	| { kind: "artifact"; row: ArtifactRow }
+	| { kind: "text"; text: string };
 
 /** How far past the sidebar's edge a row has to go before it leaves the list. */
 const LIFT_DISTANCE_PX = 14;
@@ -48,6 +50,7 @@ function highlight(target: ComposerDropTarget | undefined, reference?: DraggedRe
 
 /** The link a reference is, for a drop outside a chat (a text field, another app). */
 function referenceHref(reference: DraggedReference): string | undefined {
+	if (reference.kind === "text") return undefined;
 	if (reference.kind !== "artifact") return reference.href;
 	const { projectId, sessionId, path } = reference.row;
 	return projectId ? artifactLink(projectId, sessionId, path) : undefined;
@@ -70,6 +73,7 @@ export function startReferenceDrag(event: DragEvent | ReactDragEvent, reference:
 		transfer.setData("text/uri-list", href);
 		transfer.setData("text/plain", href);
 	}
+	if (reference.kind === "text") transfer.setData("text/plain", reference.text);
 	if (blankImage) transfer.setDragImage(blankImage, 0, 0);
 	routeNativeDrag(reference);
 }
@@ -135,6 +139,12 @@ export function artifactDragProps(row: ArtifactRow | undefined): { draggable?: t
 /** What makes an element that is not a link drag a pull request onto a chat. */
 export function pullRequestDragProps(url: string): { draggable: true; onDragStart: (event: ReactDragEvent) => void } {
 	return { draggable: true, onDragStart: (event) => startReferenceDrag(event, { kind: "link", href: url }) };
+}
+
+/** What makes a plugin's list item drag its text onto a chat; nothing when it has none. */
+export function textDragProps(text: string | undefined): { draggable?: true; onDragStart?: (event: ReactDragEvent) => void } {
+	if (!text) return {};
+	return { draggable: true, onDragStart: (event) => startReferenceDrag(event, { kind: "text", text }) };
 }
 
 /** A local session as the chip a drop onto a chat puts in its message. */

@@ -51,7 +51,7 @@ it.each([["signed-in"], ["signed-out"], ["loading"], ["refreshing"]])("says noth
 it("says the phone is signed out, with Sign in at the end of the line", () => {
 	fixtures.state = { kind: "expired", account: PERSON };
 	const root = render();
-	expect(texts(root)).toEqual(["Signed out of Orchestrator", "Sign in"]);
+	expect(texts(root)).toEqual(["Signed out of Orchestrator Cloud", "Sign in"]);
 	act(() => button(root, "Sign in").props.onPress());
 	expect(fixtures.signIn).toHaveBeenCalledOnce();
 	expect(fixtures.tap).toHaveBeenCalledOnce();
@@ -60,7 +60,7 @@ it("says the phone is signed out, with Sign in at the end of the line", () => {
 it("shows the sign-in under way instead of its action", () => {
 	fixtures.state = { kind: "signing-in", account: PERSON };
 	const root = render();
-	expect(texts(root)).toEqual(["Signed out of Orchestrator"]);
+	expect(texts(root)).toEqual(["Signed out of Orchestrator Cloud"]);
 	expect(root.findAll((node) => (node.type as unknown) === "Spinner")).toHaveLength(1);
 });
 

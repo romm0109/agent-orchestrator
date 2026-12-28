@@ -45,7 +45,7 @@ describe("palette parity", () => {
 	// The accent flips polarity between themes — near-white ink on dark, near-black
 	// on light — so the ink has to flip with it.
 	it("flips the accent ink between themes", () => {
-		expect(darkTheme.onAccent).toBe("#0a0a0a");
+		expect(darkTheme.onAccent).toBe("#2a0b03");
 		expect(lightTheme.onAccent).toBe("#ffffff");
 	});
 
@@ -145,8 +145,8 @@ describe("theme-aware helpers", () => {
 	});
 
 	it("uses the desktop blue treatment for an exited worker", () => {
-		expect(statusVisual(darkTheme, "exited").color).toBe("#60a5fa");
-		expect(statusVisual(lightTheme, "exited").color).toBe("#2563eb");
+		expect(statusVisual(darkTheme, "exited").color).toBe("#6fd8ff");
+		expect(statusVisual(lightTheme, "exited").color).toBe("#0b679c");
 		expect(statusVisual(darkTheme, "exited").color).not.toBe(darkTheme.red);
 	});
 

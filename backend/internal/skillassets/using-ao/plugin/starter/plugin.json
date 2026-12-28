@@ -1,0 +1,12 @@
+{
+  "id": "PLUGIN_ID",
+  "name": "PLUGIN_NAME",
+  "description": "Tells you when a worker starts and counts them.",
+  "version": "1.0.0",
+  "api": 1,
+  "main": "index.ts",
+  "uses": {
+    "events": ["worker.started"],
+    "actions": ["notify"]
+  }
+}

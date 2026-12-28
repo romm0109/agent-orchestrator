@@ -36,7 +36,7 @@ type sendResult struct {
 	ClientMessageID string                  `json:"clientMessageId,omitempty"`
 	Delivery        *steerOrSendAPIResponse `json:"delivery,omitempty"`
 	// DeliveryState is the daemon's delivery state for a plain send:
-	// seen_active, dispatched, queued or accepted. Empty from an older daemon.
+	// seen_active, dispatched, steered, queued or accepted. Empty from an older daemon.
 	DeliveryState string             `json:"deliveryState,omitempty"`
 	Wait          *sessionWaitResult `json:"wait,omitempty"`
 	Reply         string             `json:"reply,omitempty"`
@@ -91,8 +91,10 @@ func newSendCommand(ctx *commandContext) *cobra.Command {
 			"flags, and more than two arguments is refused. Put -- before a message that\n" +
 			"starts with a dash: ao send <session> -- \"--steer is broken\".\n\n" +
 			"A plain send prints what the daemon knew when it answered: the agent was\n" +
-			"seen taking the message up, a Chat turn was started with it, it was queued,\n" +
-			"or it was only accepted. None of these means the agent acted on it.\n\n" +
+			"seen taking the message up, a Chat turn was started with it, it joined the\n" +
+			"running Chat turn, it was queued, or it was only accepted. None of these\n" +
+			"means the agent acted on it. An orchestrator's message to a worker joins the\n" +
+			"worker's running Chat turn; any other plain send waits for that turn to end.\n\n" +
 			"This messages agents, not shell terminals. To type a command into one of\n" +
 			"this session's terminal tabs, use `ao pane run <tab> <command>` or\n" +
 			"`ao pane send <tab> <text>`; `ao pane` lists the terminal tab keys.\n\n" +
@@ -250,13 +252,15 @@ func (c *commandContext) printSendDelivery(opts sendOptions, delivery string) {
 	var line string
 	switch delivery {
 	case "seen_active":
-		line = "Orchestrator delivered the message to %s, and the agent was seen taking it up."
+		line = "PullCrew delivered the message to %s, and the agent was seen taking it up."
 	case "dispatched":
-		line = "Orchestrator started a new turn in %s with the message; the agent has not been seen taking it up yet."
+		line = "PullCrew started a new turn in %s with the message; the agent has not been seen taking it up yet."
+	case "steered":
+		line = "PullCrew added the message to the running turn in %s; the agent has not been seen acting on it yet."
 	case "queued":
-		line = "Orchestrator queued the message for %s; delivery to the agent is not confirmed."
+		line = "PullCrew queued the message for %s; delivery to the agent is not confirmed."
 	default:
-		line = "Orchestrator accepted the message for %s; delivery to the agent is not confirmed."
+		line = "PullCrew accepted the message for %s; delivery to the agent is not confirmed."
 	}
 	_, _ = fmt.Fprintf(c.deps.Out, line+"\n", session)
 }
@@ -324,7 +328,7 @@ func (c *commandContext) sendMessage(ctx context.Context, opts sendOptions) (str
 			delivery = "accepted"
 		}
 		switch delivery {
-		case "", "seen_active", "dispatched", "queued", "accepted":
+		case "", "seen_active", "dispatched", "steered", "queued", "accepted":
 			// Empty is an older daemon that reports no state.
 		default:
 			// A state this CLI does not know only says the daemon accepted it.

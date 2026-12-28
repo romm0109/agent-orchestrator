@@ -38,6 +38,7 @@ import { SessionArchiveDialog, type SessionArchiveChoice } from "./SessionArchiv
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { captureTopbarAction } from "../lib/topbar-telemetry";
 import { SessionOwnerTag } from "./SessionOwnerTag";
+import { DockerLabel } from "./DockerWorker";
 import { FreeCloudChip } from "./FreeCloud";
 
 // The action cluster a session's tab strip hosts: the orchestrator / board /
@@ -126,6 +127,7 @@ export function SessionTopbarActions({
 			data-testid="workspace-topbar-actions"
 		>
 			{session ? <SessionOwnerTag session={session} /> : null}
+			{session ? <DockerLabel session={session} /> : null}
 			{/* While the org runs on the free hour, the minutes it has left. */}
 			{session?.cloud && !hostId ? <FreeCloudChip session={session} /> : null}
 			{isOrchestrator ? <ProjectTerminationFeedback projectId={projectId} hostId={hostId} /> : null}

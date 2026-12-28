@@ -448,14 +448,14 @@ func TestReviewUpsertReusesRowAndRunRoundTrip(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("upsert review (second harness): %v", err)
 	}
-	got, ok, err := s.GetReviewBySessionAndHarness(ctx, rec.ID, domain.ReviewerClaudeCode)
+	got, ok, err := s.GetReviewBySessionAndReviewer(ctx, rec.ID, domain.ReviewerKey{Harness: domain.ReviewerClaudeCode})
 	if err != nil || !ok {
 		t.Fatalf("get claude review: ok=%v err=%v", ok, err)
 	}
 	if got.ID != "rev-1" {
 		t.Fatalf("claude review id = %q, want rev-1", got.ID)
 	}
-	got, ok, err = s.GetReviewBySessionAndHarness(ctx, rec.ID, domain.ReviewerHarness("greptile"))
+	got, ok, err = s.GetReviewBySessionAndReviewer(ctx, rec.ID, domain.ReviewerKey{Harness: domain.ReviewerHarness("greptile")})
 	if err != nil || !ok {
 		t.Fatalf("get greptile review: ok=%v err=%v", ok, err)
 	}
@@ -475,7 +475,7 @@ func TestReviewUpsertReusesRowAndRunRoundTrip(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("upsert review (agent session): %v", err)
 	}
-	got, ok, err = s.GetReviewBySessionAndHarness(ctx, rec.ID, domain.ReviewerHarness("greptile"))
+	got, ok, err = s.GetReviewBySessionAndReviewer(ctx, rec.ID, domain.ReviewerKey{Harness: domain.ReviewerHarness("greptile")})
 	if err != nil || !ok {
 		t.Fatalf("get review after agent session update: ok=%v err=%v", ok, err)
 	}
@@ -489,7 +489,7 @@ func TestReviewUpsertReusesRowAndRunRoundTrip(t *testing.T) {
 	if err != nil || !updated {
 		t.Fatalf("update claude activity/native session: updated=%v err=%v", updated, err)
 	}
-	got, ok, err = s.GetReviewBySessionAndHarness(ctx, rec.ID, domain.ReviewerClaudeCode)
+	got, ok, err = s.GetReviewBySessionAndReviewer(ctx, rec.ID, domain.ReviewerKey{Harness: domain.ReviewerClaudeCode})
 	if err != nil || !ok {
 		t.Fatalf("get claude review after native update: ok=%v err=%v", ok, err)
 	}
@@ -499,7 +499,7 @@ func TestReviewUpsertReusesRowAndRunRoundTrip(t *testing.T) {
 	if got.ReviewerActivityState != domain.ActivityIdle {
 		t.Fatalf("claude reviewer activity state = %q, want idle", got.ReviewerActivityState)
 	}
-	got, ok, err = s.GetReviewBySessionAndHarness(ctx, rec.ID, domain.ReviewerHarness("greptile"))
+	got, ok, err = s.GetReviewBySessionAndReviewer(ctx, rec.ID, domain.ReviewerKey{Harness: domain.ReviewerHarness("greptile")})
 	if err != nil || !ok {
 		t.Fatalf("get greptile review after claude update: ok=%v err=%v", ok, err)
 	}
@@ -516,7 +516,7 @@ func TestReviewUpsertReusesRowAndRunRoundTrip(t *testing.T) {
 	if updated {
 		t.Fatal("stale launch update unexpectedly succeeded")
 	}
-	got, ok, err = s.GetReviewBySessionAndHarness(ctx, rec.ID, domain.ReviewerHarness("greptile"))
+	got, ok, err = s.GetReviewBySessionAndReviewer(ctx, rec.ID, domain.ReviewerKey{Harness: domain.ReviewerHarness("greptile")})
 	if err != nil || !ok {
 		t.Fatalf("get greptile review after stale launch update: ok=%v err=%v", ok, err)
 	}
@@ -530,7 +530,7 @@ func TestReviewUpsertReusesRowAndRunRoundTrip(t *testing.T) {
 	if updated {
 		t.Fatal("empty launch update unexpectedly succeeded against claimed generation")
 	}
-	got, ok, err = s.GetReviewBySessionAndHarness(ctx, rec.ID, domain.ReviewerHarness("greptile"))
+	got, ok, err = s.GetReviewBySessionAndReviewer(ctx, rec.ID, domain.ReviewerKey{Harness: domain.ReviewerHarness("greptile")})
 	if err != nil || !ok {
 		t.Fatalf("get greptile review after empty launch update: ok=%v err=%v", ok, err)
 	}
@@ -541,7 +541,7 @@ func TestReviewUpsertReusesRowAndRunRoundTrip(t *testing.T) {
 	if err != nil || !updated {
 		t.Fatalf("matching launch update: updated=%v err=%v", updated, err)
 	}
-	got, ok, err = s.GetReviewBySessionAndHarness(ctx, rec.ID, domain.ReviewerHarness("greptile"))
+	got, ok, err = s.GetReviewBySessionAndReviewer(ctx, rec.ID, domain.ReviewerKey{Harness: domain.ReviewerHarness("greptile")})
 	if err != nil || !ok {
 		t.Fatalf("get greptile review after matching launch update: ok=%v err=%v", ok, err)
 	}
@@ -551,7 +551,7 @@ func TestReviewUpsertReusesRowAndRunRoundTrip(t *testing.T) {
 	if err := s.ClearReviewerHandle(ctx, rec.ID); err != nil {
 		t.Fatalf("clear reviewer handle: %v", err)
 	}
-	got, ok, err = s.GetReviewBySessionAndHarness(ctx, rec.ID, domain.ReviewerHarness("greptile"))
+	got, ok, err = s.GetReviewBySessionAndReviewer(ctx, rec.ID, domain.ReviewerKey{Harness: domain.ReviewerHarness("greptile")})
 	if err != nil || !ok {
 		t.Fatalf("get review after clear: ok=%v err=%v", ok, err)
 	}
@@ -588,14 +588,14 @@ func TestReviewUpsertReusesRowAndRunRoundTrip(t *testing.T) {
 	if bySHA.Status != domain.ReviewRunCompleted || bySHA.Verdict != domain.VerdictChangesRequested || bySHA.Body != "please fix" || bySHA.GithubReviewID != "rev-987" {
 		t.Fatalf("run result not persisted: %+v", bySHA)
 	}
-	byHarness, ok, err := s.GetReviewRunBySessionPRSHAAndHarness(ctx, rec.ID, got.PRURL, "sha1", domain.ReviewerHarness("greptile"))
+	byHarness, ok, err := s.GetReviewRunBySessionPRSHAAndReviewer(ctx, rec.ID, got.PRURL, "sha1", domain.ReviewerKey{Harness: domain.ReviewerHarness("greptile")})
 	if err != nil || !ok {
 		t.Fatalf("by harness: ok=%v err=%v", ok, err)
 	}
 	if byHarness.ID != "run-1" {
 		t.Fatalf("by harness = %+v, want run-1", byHarness)
 	}
-	if _, ok, _ := s.GetReviewRunBySessionPRSHAAndHarness(ctx, rec.ID, got.PRURL, "sha1", domain.ReviewerCodex); ok {
+	if _, ok, _ := s.GetReviewRunBySessionPRSHAAndReviewer(ctx, rec.ID, got.PRURL, "sha1", domain.ReviewerKey{Harness: domain.ReviewerCodex}); ok {
 		t.Fatal("unexpected run for a different harness")
 	}
 	if _, ok, _ := s.GetReviewRunBySessionPRAndSHA(ctx, rec.ID, got.PRURL, "other"); ok {
@@ -1226,5 +1226,59 @@ func TestReviewNoticeChatDeliveryReadsABatchedTurn(t *testing.T) {
 	state, failure, _, found, err := s.ReviewNoticeChatDelivery(ctx, session, "review-done:run-1:0")
 	if err != nil || !found || state != domain.TurnStateCompleted || failure != "" {
 		t.Fatalf("batched notice: state=%q failure=%q found=%v err=%v", state, failure, found, err)
+	}
+}
+
+// Only one caller can claim a run's publication, so two submits of the same
+// result cannot both post a review; only a refused post becomes postable again.
+func TestReviewRunPublicationIsClaimedOnce(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	seedProject(t, s, "mer")
+	rec, err := s.CreateSession(ctx, sampleRecord("mer"))
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	if err := s.UpsertReview(ctx, domain.Review{ID: "rev-1", SessionID: rec.ID, ProjectID: rec.ProjectID, Harness: domain.ReviewerClaudeCode, CreatedAt: now, UpdatedAt: now}); err != nil {
+		t.Fatalf("upsert review: %v", err)
+	}
+	if err := s.InsertReviewRun(ctx, domain.ReviewRun{ID: "run-1", ReviewID: "rev-1", SessionID: rec.ID, Harness: domain.ReviewerClaudeCode, PRURL: "https://example/pr/1", TargetSHA: "sha1", Status: domain.ReviewRunRunning, CreatedAt: now}); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	finding := domain.ReviewFinding{Path: "calc.py", Line: 10, Side: "RIGHT", Body: "[P2] off by one"}
+	body := "Fix median."
+	if ok, err := s.TransitionReviewRun(ctx, "run-1", []domain.ReviewRunStatus{domain.ReviewRunRunning}, domain.ReviewRunCompleted, domain.ReviewRunPatch{
+		Verdict: domain.VerdictChangesRequested, Body: &body, Findings: []domain.ReviewFinding{finding}, PublishState: domain.ReviewPublishPending, EndedAt: &now,
+	}); err != nil || !ok {
+		t.Fatalf("complete: ok=%v err=%v", ok, err)
+	}
+	if ok, err := s.ResubmitReviewRunAfterFailedPublish(ctx, "run-1", "other", nil); err != nil || ok {
+		t.Fatalf("resubmit of a pending publication: ok=%v err=%v", ok, err)
+	}
+	if ok, err := s.ClaimReviewRunPublication(ctx, "run-1"); err != nil || !ok {
+		t.Fatalf("first claim: ok=%v err=%v", ok, err)
+	}
+	if ok, err := s.ClaimReviewRunPublication(ctx, "run-1"); err != nil || ok {
+		t.Fatalf("second claim: ok=%v err=%v", ok, err)
+	}
+	if err := s.FinishReviewRunPublication(ctx, "run-1", domain.ReviewPublishFailed, "line 10 is not in the diff", ""); err != nil {
+		t.Fatalf("finish: %v", err)
+	}
+	if ok, err := s.ResubmitReviewRunAfterFailedPublish(ctx, "run-1", body, nil); err != nil || !ok {
+		t.Fatalf("resubmit after failure: ok=%v err=%v", ok, err)
+	}
+	if ok, err := s.ClaimReviewRunPublication(ctx, "run-1"); err != nil || !ok {
+		t.Fatalf("claim after resubmit: ok=%v err=%v", ok, err)
+	}
+	if err := s.FinishReviewRunPublication(ctx, "run-1", domain.ReviewPublishPublished, "", "555"); err != nil {
+		t.Fatalf("finish: %v", err)
+	}
+	run, ok, err := s.GetReviewRun(ctx, "run-1")
+	if err != nil || !ok {
+		t.Fatalf("get: ok=%v err=%v", ok, err)
+	}
+	if run.PublishState != domain.ReviewPublishPublished || run.GithubReviewID != "555" || run.PublishError != "" || run.Findings != nil {
+		t.Fatalf("run = %+v, want published 555 with the resubmitted (empty) findings", run)
 	}
 }

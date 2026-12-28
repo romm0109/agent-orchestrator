@@ -2077,7 +2077,7 @@ describe("agent picker effort names", () => {
 		expect(agentPicker.current!.ultracode).toBe(false);
 	});
 
-	it("offers Ultracode and auto-compact when Orchestrator lists Claude Code's models", () => {
+	it("offers Ultracode and auto-compact when PullCrew lists Claude Code's models", () => {
 		agentPicker.current = undefined;
 		const ultracode = { on: true, onChange: vi.fn() };
 		render(<TurnSettingsBar harness="claude-code" settings={{ model: "opus" }} onChange={vi.fn()}

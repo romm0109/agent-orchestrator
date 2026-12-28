@@ -16,10 +16,10 @@ import { selectInstallers, feedFilename, buildYml, hashFile, generateFeeds, MAC_
 import { writeBlockmap } from "./blockmap.mjs";
 const V = "0.10.4";
 const NAMES = [
-	"Agent.Orchestrator.Setup.0.10.4.exe", // win versioned
-	"Agent.Orchestrator-0.10.4.AppImage", // linux versioned
-	"Agent.Orchestrator-darwin-arm64-0.10.4.zip", // mac arm64 versioned
-	"Agent.Orchestrator-darwin-x64-0.10.4.zip", // mac x64 versioned
+	"PullCrew.Setup.0.10.4.exe", // win versioned
+	"PullCrew-0.10.4.AppImage", // linux versioned
+	"PullCrew-darwin-arm64-0.10.4.zip", // mac arm64 versioned
+	"PullCrew-darwin-x64-0.10.4.zip", // mac x64 versioned
 	"agent-orchestrator-darwin-arm64.zip", // ao-start alias (no version) -> excluded
 	"agent-orchestrator-win32-x64.exe", // alias (no version) -> excluded
 	"agent-orchestrator_0.10.4_amd64.deb", // deb -> excluded by extension
@@ -29,23 +29,23 @@ const NAMES = [
 describe("selectInstallers", () => {
 	it("keeps only versioned exe/AppImage/darwin-zip, split by arch", () => {
 		const s = selectInstallers(NAMES, V);
-		expect(s.win).toEqual(["Agent.Orchestrator.Setup.0.10.4.exe"]);
-		expect(s.linux).toEqual(["Agent.Orchestrator-0.10.4.AppImage"]);
-		expect(s.macArm64).toEqual(["Agent.Orchestrator-darwin-arm64-0.10.4.zip"]);
-		expect(s.macX64).toEqual(["Agent.Orchestrator-darwin-x64-0.10.4.zip"]);
+		expect(s.win).toEqual(["PullCrew.Setup.0.10.4.exe"]);
+		expect(s.linux).toEqual(["PullCrew-0.10.4.AppImage"]);
+		expect(s.macArm64).toEqual(["PullCrew-darwin-arm64-0.10.4.zip"]);
+		expect(s.macX64).toEqual(["PullCrew-darwin-x64-0.10.4.zip"]);
 	});
 
 	it("orders Windows installers x64 first and keeps arm64 selectable", () => {
 		const s = selectInstallers(
 			[
-				"Agent.Orchestrator.Setup.0.10.4-arm64.exe",
-				"Agent.Orchestrator.Setup.0.10.4.exe",
+				"PullCrew.Setup.0.10.4-arm64.exe",
+				"PullCrew.Setup.0.10.4.exe",
 			],
 			V,
 		);
 		expect(s.win).toEqual([
-			"Agent.Orchestrator.Setup.0.10.4.exe",
-			"Agent.Orchestrator.Setup.0.10.4-arm64.exe",
+			"PullCrew.Setup.0.10.4.exe",
+			"PullCrew.Setup.0.10.4-arm64.exe",
 		]);
 	});
 });
@@ -97,16 +97,16 @@ describe("buildYml", () => {
 	it("serializes one file with deprecated top-level fields and no blockMapSize", () => {
 		const yml = buildYml(
 			"0.10.4",
-			[{ url: "Agent.Orchestrator.Setup.0.10.4.exe", sha512: "AA/BB+cc==", size: 123 }],
+			[{ url: "PullCrew.Setup.0.10.4.exe", sha512: "AA/BB+cc==", size: 123 }],
 			"2026-06-27T12:00:00.000Z",
 		);
 		expect(yml).toBe(
 			"version: 0.10.4\n" +
 				"files:\n" +
-				"  - url: Agent.Orchestrator.Setup.0.10.4.exe\n" +
+				"  - url: PullCrew.Setup.0.10.4.exe\n" +
 				"    sha512: AA/BB+cc==\n" +
 				"    size: 123\n" +
-				"path: Agent.Orchestrator.Setup.0.10.4.exe\n" +
+				"path: PullCrew.Setup.0.10.4.exe\n" +
 				"sha512: AA/BB+cc==\n" +
 				"releaseDate: '2026-06-27T12:00:00.000Z'\n",
 		);
@@ -117,37 +117,37 @@ describe("buildYml", () => {
 		const yml = buildYml(
 			"0.10.4",
 			[
-				{ url: "Agent.Orchestrator-darwin-arm64-0.10.4.zip", sha512: "ARM==", size: 10 },
-				{ url: "Agent.Orchestrator-darwin-x64-0.10.4.zip", sha512: "X64==", size: 20 },
+				{ url: "PullCrew-darwin-arm64-0.10.4.zip", sha512: "ARM==", size: 10 },
+				{ url: "PullCrew-darwin-x64-0.10.4.zip", sha512: "X64==", size: 20 },
 			],
 			"2026-06-27T12:00:00.000Z",
 		);
 		const lines = yml.split("\n");
-		expect(lines[2]).toBe("  - url: Agent.Orchestrator-darwin-arm64-0.10.4.zip");
-		expect(lines[5]).toBe("  - url: Agent.Orchestrator-darwin-x64-0.10.4.zip");
-		expect(yml).toContain("path: Agent.Orchestrator-darwin-arm64-0.10.4.zip");
+		expect(lines[2]).toBe("  - url: PullCrew-darwin-arm64-0.10.4.zip");
+		expect(lines[5]).toBe("  - url: PullCrew-darwin-x64-0.10.4.zip");
+		expect(yml).toContain("path: PullCrew-darwin-arm64-0.10.4.zip");
 	});
 
 	it("lists both Windows arches with x64 first and points top-level at x64", () => {
 		const yml = buildYml(
 			"0.10.4",
 			[
-				{ url: "Agent.Orchestrator.Setup.0.10.4.exe", sha512: "X64==", size: 10 },
-				{ url: "Agent.Orchestrator.Setup.0.10.4-arm64.exe", sha512: "ARM==", size: 20 },
+				{ url: "PullCrew.Setup.0.10.4.exe", sha512: "X64==", size: 10 },
+				{ url: "PullCrew.Setup.0.10.4-arm64.exe", sha512: "ARM==", size: 20 },
 			],
 			"2026-06-27T12:00:00.000Z",
 		);
-		expect(yml.indexOf("url: Agent.Orchestrator.Setup.0.10.4.exe")).toBeLessThan(
-			yml.indexOf("url: Agent.Orchestrator.Setup.0.10.4-arm64.exe"),
+		expect(yml.indexOf("url: PullCrew.Setup.0.10.4.exe")).toBeLessThan(
+			yml.indexOf("url: PullCrew.Setup.0.10.4-arm64.exe"),
 		);
 		// Legacy clients read only the top-level path, so it must stay x64.
-		expect(yml).toContain("path: Agent.Orchestrator.Setup.0.10.4.exe");
+		expect(yml).toContain("path: PullCrew.Setup.0.10.4.exe");
 	});
 
 	it("omits important key when flag is false (byte-identical to old output)", () => {
 		const yml = buildYml(
 			"0.10.4",
-			[{ url: "Agent.Orchestrator.Setup.0.10.4.exe", sha512: "AA/BB+cc==", size: 123 }],
+			[{ url: "PullCrew.Setup.0.10.4.exe", sha512: "AA/BB+cc==", size: 123 }],
 			"2026-06-27T12:00:00.000Z",
 			false,
 		);
@@ -157,7 +157,7 @@ describe("buildYml", () => {
 	it("emits important: true as top-level key when flag is true", () => {
 		const yml = buildYml(
 			"0.10.4",
-			[{ url: "Agent.Orchestrator.Setup.0.10.4.exe", sha512: "AA/BB+cc==", size: 123 }],
+			[{ url: "PullCrew.Setup.0.10.4.exe", sha512: "AA/BB+cc==", size: 123 }],
 			"2026-06-27T12:00:00.000Z",
 			true,
 		);
@@ -205,8 +205,8 @@ describe("generateFeeds macOS sidecar suppression", () => {
 	it("suppresses Nightly mac sidecars for both architectures", async () => {
 		const dir = mkdtempSync(join(tmpdir(), "feed-test-"));
 		const macZips = [
-			"Agent.Orchestrator-darwin-arm64-0.10.4.zip",
-			"Agent.Orchestrator-darwin-x64-0.10.4.zip",
+			"PullCrew-darwin-arm64-0.10.4.zip",
+			"PullCrew-darwin-x64-0.10.4.zip",
 		];
 		for (const macZip of macZips) writeFileSync(join(dir, macZip), "fake mac zip");
 
@@ -234,7 +234,7 @@ describe("generateFeeds macOS sidecar suppression", () => {
 
 	it.each(["latest", "nightly", "pr3288", "unknown"].flatMap(channel => ["arm64", "x64"].map(arch => [channel, arch])))("keeps %s mac %s feeds full-download-only", async (channel, arch) => {
 		const dir = mkdtempSync(join(tmpdir(), "feed-test-"));
-		const macZip = `Agent.Orchestrator-darwin-${arch}-0.10.4.zip`;
+		const macZip = `PullCrew-darwin-${arch}-0.10.4.zip`;
 		writeFileSync(join(dir, macZip), "fake mac zip");
 
 		await generateFeeds(dir, "0.10.4", channel, "2026-06-27T12:00:00.000Z");
@@ -246,8 +246,8 @@ describe("generateFeeds macOS sidecar suppression", () => {
 
 	it("still calls writeBlockmap for win and linux installers", async () => {
 		const dir = mkdtempSync(join(tmpdir(), "feed-test-"));
-		const winExe = "Agent.Orchestrator.Setup.0.10.4.exe";
-		const linuxAppImage = "Agent.Orchestrator-0.10.4.AppImage";
+		const winExe = "PullCrew.Setup.0.10.4.exe";
+		const linuxAppImage = "PullCrew-0.10.4.AppImage";
 		writeFileSync(join(dir, winExe), "fake win installer");
 		writeFileSync(join(dir, linuxAppImage), "fake linux installer");
 

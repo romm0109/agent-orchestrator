@@ -849,8 +849,8 @@ describe("AGY model variants", () => {
 			...variants("claude-opus-5-5", "Claude Opus 5.5", ["low", "high", "medium"]),
 			...variants("gemini-4-carbon", "Gemini 4 Carbon", ["high", "low", "medium"]),
 			...variants("gemini-4-neon", "Gemini 4 Neon", ["high", "low", "medium", "xhigh"]),
-			{ value: "gemini-pro-orchestrator-argon", name: "Orchestrator (Argon)" },
-			{ value: "gemini-pro-orchestrator", name: "Orchestrator (Carbon)" },
+			{ value: "gemini-pro-orchestrator-argon", name: "PullCrew (Argon)" },
+			{ value: "gemini-pro-orchestrator", name: "PullCrew (Carbon)" },
 		],
 	});
 	const agy = snapshot({ harness: "agy", settings: { model: "claude-opus-5-5-medium" } });
@@ -862,8 +862,8 @@ describe("AGY model variants", () => {
 			["Claude Opus 5.5", "claude-opus-5-5-medium", true],
 			["Gemini 4 Carbon", "gemini-4-carbon-medium", false],
 			["Gemini 4 Neon", "gemini-4-neon-medium", false],
-			["Orchestrator (Argon)", "gemini-pro-orchestrator-argon", false],
-			["Orchestrator (Carbon)", "gemini-pro-orchestrator", false],
+			["PullCrew (Argon)", "gemini-pro-orchestrator-argon", false],
+			["PullCrew (Carbon)", "gemini-pro-orchestrator", false],
 		]);
 		// Gemini 4 Carbon and Neon are two models, not two versions of one.
 		expect(splitModelChoices([...model.choices, ...model.choices.map((choice) => ({ ...choice, value: `${choice.value}-copy` }))], "agy").older).toEqual([]);
@@ -875,8 +875,8 @@ describe("AGY model variants", () => {
 			["Claude Opus 5.5", false],
 			["Gemini 4 Carbon", false],
 			["Gemini 4 Neon", false],
-			["Orchestrator (Argon)", false],
-			["Orchestrator (Carbon)", true],
+			["PullCrew (Argon)", false],
+			["PullCrew (Carbon)", true],
 		]);
 		expect(rows.some((row) => turnSettingTopic(row) === "effort")).toBe(false);
 	});
@@ -905,8 +905,8 @@ describe("AGY model variants", () => {
 			["Claude Opus 5.5", "claude-opus-5-5-high", false],
 			["Gemini 4 Carbon", "gemini-4-carbon-high", true],
 			["Gemini 4 Neon", "gemini-4-neon-high", false],
-			["Orchestrator (Argon)", "gemini-pro-orchestrator-argon", false],
-			["Orchestrator (Carbon)", "gemini-pro-orchestrator", false],
+			["PullCrew (Argon)", "gemini-pro-orchestrator-argon", false],
+			["PullCrew (Carbon)", "gemini-pro-orchestrator", false],
 		]);
 		const effort = rows.find((row) => turnSettingTopic(row) === "effort")!;
 		expect(rows.indexOf(effort)).toBe(rows.indexOf(model) + 1);

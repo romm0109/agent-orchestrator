@@ -375,14 +375,14 @@ func TestReviewerSurfaceAndConfigCDC(t *testing.T) {
 	if len(got) != 1 || got[0]["reviewSurface"] != true || got[0]["reviewId"] != review.ID || got[0]["reviewerHandleId"] != "codex-pane" {
 		t.Fatalf("review insert events = %#v, want 1 reviewSurface event", got)
 	}
-	if err := s.ClearReviewerHandleByHarness(ctx, rec.ID, domain.ReviewerCodex); err != nil {
+	if err := s.ClearReviewerHandleByReviewer(ctx, rec.ID, domain.ReviewerKey{Harness: domain.ReviewerCodex}); err != nil {
 		t.Fatal(err)
 	}
 	got = nextPayloads()
 	if len(got) != 1 || got[0]["reviewSurface"] != true || got[0]["reviewerHandleId"] != "" {
 		t.Fatalf("clear handle events = %#v, want 1 reviewSurface event with empty handle", got)
 	}
-	if err := s.ClearReviewerHandleByHarness(ctx, rec.ID, domain.ReviewerCodex); err != nil {
+	if err := s.ClearReviewerHandleByReviewer(ctx, rec.ID, domain.ReviewerKey{Harness: domain.ReviewerCodex}); err != nil {
 		t.Fatal(err)
 	}
 	if got := nextPayloads(); len(got) != 0 {
