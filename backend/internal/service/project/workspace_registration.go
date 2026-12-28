@@ -391,7 +391,7 @@ func initWorkspaceParentWithGit(ctx context.Context, parent string, ignores []st
 	if err := guardNoGitlinks(ctx, parent); err != nil {
 		return err
 	}
-	if _, err := runGit(ctx, parent, "-c", "user.name=Agent Orchestrator", "-c", "user.email=ao@example.com", "commit", "-m", "chore: initialize AO workspace root"); err != nil {
+	if _, err := runGit(ctx, parent, "-c", "user.name=PullCrew", "-c", "user.email=ao@example.com", "commit", "-m", "chore: initialize AO workspace root"); err != nil {
 		return workspaceGitError("WORKSPACE_PARENT_COMMIT_FAILED", "Failed to create workspace parent initial commit", err)
 	}
 	return nil
