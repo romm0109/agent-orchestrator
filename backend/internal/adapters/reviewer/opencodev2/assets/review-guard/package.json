@@ -1,0 +1,6 @@
+{
+  "name": "agent-orchestrator-review-guard",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./index.js", "./server": "./index.js" }
+}
