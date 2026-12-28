@@ -470,7 +470,7 @@ func (g folderGit) initFolder(ctx context.Context, in InitFolderInput, inBotData
 	}
 	if madeGit {
 		step("git_init")
-		if _, err := gitOutput(ctx, path, "init", "--quiet", "-b", domain.DefaultBranchName); err != nil {
+		if err := gitdefault.InitRepository(ctx, gitOutput, path, domain.DefaultBranchName); err != nil {
 			return facts, errors.Errorf("%w: init: %w", errFolderInitGitFailure, err)
 		}
 	}

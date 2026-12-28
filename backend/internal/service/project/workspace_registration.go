@@ -303,7 +303,7 @@ func validateWorkspaceChild(ctx context.Context, child string) error {
 func adoptWorkspaceParent(ctx context.Context, parent string, ignores []string) error {
 	changed, err := ensureWorkspaceGitignore(parent, ignores)
 	if err != nil {
-		return apierr.Invalid("WORKSPACE_PARENT_GITIGNORE_FAILED", "Failed to update workspace parent .gitignore", map[string]any{"error": err.Error()})
+		return workspaceGitError("WORKSPACE_PARENT_GITIGNORE_FAILED", "Failed to update workspace parent .gitignore", err)
 	}
 	needsCommit := changed
 	if !needsCommit {
@@ -312,17 +312,17 @@ func adoptWorkspaceParent(ctx context.Context, parent string, ignores []string) 
 	}
 	if needsCommit {
 		if _, err := gitOutput(ctx, parent, "add", ".gitignore"); err != nil {
-			return apierr.Invalid("WORKSPACE_PARENT_GITIGNORE_FAILED", "Failed to stage workspace parent .gitignore", map[string]any{"error": err.Error()})
+			return workspaceGitError("WORKSPACE_PARENT_GITIGNORE_FAILED", "Failed to stage workspace parent .gitignore", err)
 		}
 		if err := guardNoGitlinks(ctx, parent); err != nil {
 			return err
 		}
 		if _, err := gitOutput(ctx, parent, "commit", "-m", "chore: configure PullCrew workspace ignores", "--", ".gitignore"); err != nil {
-			return apierr.Invalid("WORKSPACE_PARENT_COMMIT_FAILED", "Failed to commit workspace parent .gitignore", map[string]any{"error": err.Error()})
+			return workspaceGitError("WORKSPACE_PARENT_COMMIT_FAILED", "Failed to commit workspace parent .gitignore", err)
 		}
 	}
 	if err := recordWorkspaceDefault(ctx, parent); err != nil {
-		return apierr.Invalid("WORKSPACE_PARENT_DEFAULT_FAILED", "Failed to record the workspace parent default branch", map[string]any{"error": err.Error()})
+		return workspaceGitError("WORKSPACE_PARENT_DEFAULT_FAILED", "Failed to record the workspace parent default branch", err)
 	}
 	return nil
 }
@@ -343,26 +343,26 @@ func initWorkspaceParent(ctx context.Context, parent string, ignores []string) e
 	return initWorkspaceParentWithGit(ctx, parent, ignores, gitOutput)
 }
 
-type workspaceGitRunner func(context.Context, string, ...string) (string, error)
-
-func initWorkspaceParentWithGit(ctx context.Context, parent string, ignores []string, runGit workspaceGitRunner) (retErr error) {
+func initWorkspaceParentWithGit(ctx context.Context, parent string, ignores []string, runGit gitdefault.GitRunner) (retErr error) {
 	// Snapshot the original .gitignore so we can restore it on failure.
 	// If the file doesn't exist, originalGitignore is nil.
 	gitignorePath := filepath.Join(parent, ".gitignore")
 	originalGitignore, readErr := os.ReadFile(gitignorePath)
 	gitignoreExisted := readErr == nil
 
-	if _, err := runGit(ctx, parent, "init", "-b", domain.DefaultBranchName); err != nil {
-		return apierr.Invalid("WORKSPACE_PARENT_INIT_FAILED", "Failed to initialize workspace parent git repository", map[string]any{"error": err.Error()})
-	}
+	gitPath := filepath.Join(parent, ".git")
+	_, statErr := os.Lstat(gitPath)
+	createsGit := errors.Is(statErr, os.ErrNotExist)
 
-	// Rollback helper: remove the .git dir we just created and restore the
-	// original .gitignore state. Only runs when we return an error after init.
+	// Rollback helper: remove the .git dir we created, never one that was
+	// already there, and restore the original .gitignore state.
 	defer func() {
 		if retErr == nil {
 			return
 		}
-		_ = os.RemoveAll(filepath.Join(parent, ".git"))
+		if createsGit {
+			_ = os.RemoveAll(gitPath)
+		}
 		if gitignoreExisted {
 			_ = os.WriteFile(gitignorePath, originalGitignore, 0o600)
 		} else {
@@ -370,21 +370,29 @@ func initWorkspaceParentWithGit(ctx context.Context, parent string, ignores []st
 		}
 	}()
 
+	if err := gitdefault.InitRepository(ctx, runGit, parent, domain.DefaultBranchName); err != nil {
+		return workspaceGitError("WORKSPACE_PARENT_INIT_FAILED", "Failed to initialize workspace parent git repository", err)
+	}
+	if !createsGit {
+		if _, err := runGit(ctx, parent, "rev-parse", "--git-dir"); err != nil {
+			return workspaceGitError("WORKSPACE_PARENT_INIT_FAILED", "Git could not open the workspace folder's existing repository", err)
+		}
+	}
 	if _, err := runGit(ctx, parent, "config", "--local", gitdefault.ManagedDefaultConfigKey, domain.DefaultBranchName); err != nil {
-		return apierr.Invalid("WORKSPACE_PARENT_INIT_FAILED", "Failed to record the workspace root default branch", map[string]any{"error": err.Error()})
+		return workspaceGitError("WORKSPACE_PARENT_INIT_FAILED", "Failed to record the workspace root default branch", err)
 	}
 
 	if _, err := ensureWorkspaceGitignore(parent, ignores); err != nil {
-		return apierr.Invalid("WORKSPACE_PARENT_GITIGNORE_FAILED", "Failed to write workspace parent .gitignore", map[string]any{"error": err.Error()})
+		return workspaceGitError("WORKSPACE_PARENT_GITIGNORE_FAILED", "Failed to write workspace parent .gitignore", err)
 	}
 	if _, err := runGit(ctx, parent, "add", "-A"); err != nil {
-		return apierr.Invalid("WORKSPACE_PARENT_ADD_FAILED", "Failed to stage workspace parent files", map[string]any{"error": err.Error()})
+		return workspaceGitError("WORKSPACE_PARENT_ADD_FAILED", "Failed to stage workspace parent files", err)
 	}
 	if err := guardNoGitlinks(ctx, parent); err != nil {
 		return err
 	}
-	if _, err := runGit(ctx, parent, "commit", "-m", "chore: initialize AO workspace root"); err != nil {
-		return apierr.Invalid("WORKSPACE_PARENT_COMMIT_FAILED", "Failed to create workspace parent initial commit", map[string]any{"error": err.Error()})
+	if _, err := runGit(ctx, parent, "-c", "user.name=Agent Orchestrator", "-c", "user.email=ao@example.com", "commit", "-m", "chore: initialize AO workspace root"); err != nil {
+		return workspaceGitError("WORKSPACE_PARENT_COMMIT_FAILED", "Failed to create workspace parent initial commit", err)
 	}
 	return nil
 }
@@ -440,7 +448,7 @@ func resolveWorkspaceChildDefaultBranch(ctx context.Context, child string) strin
 func guardNoGitlinks(ctx context.Context, repo string) error {
 	out, err := gitOutput(ctx, repo, "ls-files", "-s")
 	if err != nil {
-		return apierr.Invalid("WORKSPACE_PARENT_INDEX_FAILED", "Failed to inspect workspace parent index", map[string]any{"error": err.Error()})
+		return workspaceGitError("WORKSPACE_PARENT_INDEX_FAILED", "Failed to inspect workspace parent index", err)
 	}
 	var paths []string
 	s := bufio.NewScanner(strings.NewReader(out))
@@ -452,7 +460,7 @@ func guardNoGitlinks(ctx context.Context, repo string) error {
 		}
 	}
 	if err := s.Err(); err != nil {
-		return apierr.Invalid("WORKSPACE_PARENT_INDEX_FAILED", "Failed to inspect workspace parent index", map[string]any{"error": err.Error()})
+		return workspaceGitError("WORKSPACE_PARENT_INDEX_FAILED", "Failed to inspect workspace parent index", err)
 	}
 	if len(paths) > 0 {
 		return apierr.Invalid("WORKSPACE_PARENT_GITLINK",
@@ -493,6 +501,22 @@ func workspaceReposFromRecords(parent string, records []domain.WorkspaceRepoReco
 		out = append(out, repo)
 	}
 	return out
+}
+
+// workspaceGitError puts the cause in the message, the only part the app shows.
+func workspaceGitError(code, message string, err error) error {
+	return apierr.Invalid(code, message+": "+gitErrorReason(err), map[string]any{"error": err.Error()})
+}
+
+func gitErrorReason(err error) string {
+	for _, line := range strings.Split(err.Error(), "\n") {
+		for _, marker := range []string{"fatal: ", "error: "} {
+			if _, reason, ok := strings.Cut(line, marker); ok {
+				return strings.TrimSpace(reason)
+			}
+		}
+	}
+	return err.Error()
 }
 
 func gitOutput(ctx context.Context, dir string, args ...string) (string, error) {

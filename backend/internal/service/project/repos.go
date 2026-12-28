@@ -786,11 +786,15 @@ func (m *Service) refreshProjectFiles(ctx context.Context, row domain.ProjectRec
 // would show the file Orchestrator writes there as untracked. Every worktree
 // of the root reads the one info/exclude, whatever its branch.
 func excludeReposFile(ctx context.Context, root string) {
-	common, err := gitOutput(ctx, root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	common, err := gitOutput(ctx, root, "rev-parse", "--git-common-dir")
 	if err != nil {
 		return
 	}
-	info := filepath.Join(strings.TrimSpace(common), "info")
+	common = strings.TrimSpace(common)
+	if !filepath.IsAbs(common) {
+		common = filepath.Join(root, common)
+	}
+	info := filepath.Join(common, "info")
 	path := filepath.Join(info, "exclude")
 	existing, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
