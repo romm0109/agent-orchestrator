@@ -17,8 +17,9 @@ nav{background:var(--soft);padding:14px 20px;border-radius:8px;margin:20px 0;col
 pre{background:var(--soft);border-radius:8px;padding:14px 16px;overflow-x:auto;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
 </style></head><body><main>
 <h1>Plugins</h1>
-<p class="mut">Approved spec. 27 December 2026.</p>
-<p>Write small TypeScript plugins that react to what happens in Orchestrator, run the same steps every time, and add to the desktop app anywhere on the screen. Users write the plugins, or ask an agent to. They run on this computer, in this fork of the app.</p>
+<p class="mut">Approved spec. 27 December 2026. Built and merged the same day.</p>
+<p>This page is the plan and its reasons. For exactly what plugins can do now, read the <code>ao</code> plugin guide (<code>backend/internal/skillassets/using-ao/commands/plugin.md</code>). Added since: list items you can drag into the chat, and <code>run</code> inside a Docker worker's container.</p>
+<p>Write small TypeScript plugins that react to what happens in PullCrew, run the same steps every time, and add to the desktop app anywhere on the screen. Users write the plugins, or ask an agent to. They run on this computer, in this fork of the app.</p>
 <nav><a href="#open">Open questions</a><a href="#today">What changes from today</a><a href="#plugin">What a plugin is</a><a href="#on">Turning a plugin on</a><a href="#agents">Agents that write plugins</a><a href="#run">How plugins run</a><a href="#events">Events and actions</a><a href="#flow">Workflows that always run</a><a href="#ui">Adding to the screen</a><a href="#safety">Safety</a><a href="#fail">Failure handling</a><a href="#screens">Screens and commands</a><a href="#build">Build order and checks</a></nav>
 
 <h2 id="open">Open questions</h2>
@@ -70,7 +71,7 @@ export default (ao: Ao) =&gt; {
       ao.message(c.workerId, "Run the tests again and fix any failures.")),
   })
 }</pre>
-<p>The names in these examples are the proposed design. None of it exists yet.</p>
+<p>These examples are from the plan. The guide has tested ones to start from.</p>
 <ul><li><b>id</b> is permanent and includes the author, so two people's plugins never clash. Settings and saved data belong to the id.</li>
 <li><b>version</b>, <b>minAppVersion</b> and <b>api</b> let the app refuse a plugin it can't run and say why. New app versions add to API 1 without breaking it. A breaking change becomes API 2.</li>
 <li><b>uses</b> lists the events, actions and places the plugin needs. The app refuses anything not on the list.</li>
@@ -89,7 +90,7 @@ export default (ao: Ao) =&gt; {
 <h2 id="agents">Agents that write plugins</h2>
 <p>You can ask any worker or orchestrator in the app, for example "make me a plugin that runs the tests when a worker finishes". You don't have to explain how plugins work.</p>
 <h3>How they know</h3>
-<ul><li><b>One line in every new session.</b> The app already gives each agent standing instructions that point to its <code>ao</code> guides. This adds: "To add to or automate Orchestrator itself, write a plugin. Read <code>commands/plugin.md</code> first."</li>
+<ul><li><b>One line in every new session.</b> The app already gives each agent standing instructions that point to its <code>ao</code> guides. This adds: "To add to or automate PullCrew itself, write a plugin. Read <code>commands/plugin.md</code> first."</li>
 <li><b>The full guide, only when needed.</b> It covers every event, action, place and screen part, with the TypeScript types and working examples. It sits with the existing <code>ao</code> guides, so it doesn't use up context in other work.</li>
 <li><b>Always the right version.</b> The app rewrites its guides each time it starts, so the guide matches the installed version.</li>
 <li><b>Orchestrators</b> have a shorter command list of their own. It gets the same line, and tells them to start a worker to write the plugin.</li></ul>
@@ -105,7 +106,7 @@ export default (ao: Ao) =&gt; {
 <tr><td>Gemini, Antigravity, Devin, OpenHands, Open Interpreter</td><td>In a terminal, the app adds its instructions through the agent's hooks.</td></tr>
 <tr><td>Perplexity</td><td>As a skill file in its folder, so it may not always read it.</td></tr>
 <tr><td>Aider</td><td>As a file it reads at the start. It may need you to add the guide and run the commands for it.</td></tr></table></div>
-<p>I found a route in the code for all 46 agents in the app's list, but haven't tried them. Task 1 tests each kind of route. If an agent can't use the guide, you can still name it in your message.</p>
+<p>I found a route in the code for all 46 agents in the app's list, and task 1 checked 13 of them, covering each kind of route, with stand-in programs. Two real Claude agents each wrote a working plugin from a plain request. The other agents haven't been tried for real. If an agent can't use the guide, you can still name it in your message.</p>
 
 <h2 id="run">How plugins run</h2>
 <ul><li>Each plugin that is on runs as its own process, started by the daemon, the app's background service. A plugin that crashes or hangs can't take the app or your workers down.</li>
@@ -123,7 +124,7 @@ export default (ao: Ao) =&gt; {
 <tr><td><code>ci.failed</code>, <code>ci.passed</code></td><td>The checks on the newest commit finish.</td></tr>
 <tr><td><code>review.finished</code></td><td>A review round ends.</td></tr></table></div>
 <div class="tw"><table><tr><th>Action</th><th>What it does</th></tr>
-<tr><td><code>run</code></td><td>Runs a command in the worker's own folder, where its dependencies are already installed. 30-minute limit unless you change it.</td></tr>
+<tr><td><code>run</code></td><td>Runs a command in the worker's own folder, or its container in Docker mode, where its dependencies are already installed. 30-minute limit unless you change it.</td></tr>
 <tr><td><code>review</code></td><td>Starts one of your custom reviewers on the worker's PR and waits for the result. Fails if there is no PR.</td></tr>
 <tr><td><code>ask</code></td><td>Asks you a question with buttons and waits for as long as it takes.</td></tr>
 <tr><td><code>sendBack</code></td><td>Gives the worker something to fix.</td></tr>
@@ -171,7 +172,7 @@ export default (ao: Ao) =&gt; {
 <tr><td>Adding only</td><td>A plugin can't hide, restyle or rewire existing parts, or read what else is on the screen. Allowing that would mean running plugin code inside the app window. A mistake there could freeze the whole app, and app updates would break it more often.</td></tr>
 <tr><td>Slightly less instant</td><td>A click goes to the plugin and back before the part changes. Typing and opening menus are handled by the app, so they aren't affected.</td></tr>
 <tr><td>Four spots are closed</td><td>Plugins can't draw over the built-in browser's page, inside the terminal's text, inside pages made by agents, or on the window's own buttons. They can sit beside them.</td></tr></table></div>
-<p>I tested the "next to anything" method in a small React page: the added buttons followed their rows when the list was reordered, changed, removed and shown again. It hasn't been tried in the full app yet, so task 4 starts with that.</p>
+<p>I tested the "next to anything" method in a small React page: the added buttons followed their rows when the list was reordered, changed, removed and shown again. Task 4 then tested it in the full desktop app, with 20 workers being added, renamed, moved and deleted, and every part stayed beside the right worker.</p>
 
 <h2 id="safety">Safety</h2>
 <p><b>A plugin runs as you.</b> The <code>uses</code> list controls what it can do through the app's plugin functions. It doesn't stop the code from reading your files, using the internet, or contacting the app's local service directly. Only turn on plugins you wrote or have read. <a href="https://docs.earendil.com/pi/latest/extensions">pi</a> and <a href="https://code.visualstudio.com/docs/configure/extensions/extension-runtime-security">VS Code</a> have the same limit.</p>
@@ -199,7 +200,7 @@ export default (ao: Ao) =&gt; {
 <li><b>Command line:</b> <code>ao plugin new</code>, <code>check</code>, <code>test</code>, <code>add</code>, <code>list</code>, <code>on</code>, <code>off</code>, <code>reload</code> and <code>logs</code>.</li></ul>
 
 <h2 id="build">Build order and checks</h2>
-<p>Five tasks, with one draft PR each. Tasks 2 and 3 run together once task 1 is ready. Only task 5 needs PR 5 to be merged.</p>
+<p>All five tasks are built and in <code>main</code>, through PRs 7 and 14. This was the plan. The first workflow still hasn't been run on a real PR with signed-in agents.</p>
 <div class="tw"><table><tr><th>Draft PR</th><th>Starts after</th><th>Done when</th></tr>
 <tr><td>1. Plugin runner</td><td>Approval of this spec</td><td>A starter plugin can be created, turned on and reloaded. Changed code doesn't run without approval, an unlisted action is refused, and a crashing plugin doesn't affect the app. An agent asked in plain words writes a plugin that passes <code>check</code>, tested on every kind of route above.</td></tr>
 <tr><td>2. Events and saved workflows</td><td>Task 1</td><td>A workflow with a command, a question and a send-back survives a complete quit at every step, without repeating finished steps or messages. Every failure row above behaves as listed.</td></tr>
@@ -209,13 +210,12 @@ export default (ao: Ao) =&gt; {
 <ul><li>PRs open as drafts on your fork only.</li>
 <li>The guide for agents and people arrives in task 1. Each later task adds its own part, so the guide never describes something that isn't there yet.</li>
 <li>The plugin code stays in its own folders, with small connection points in the existing app. This keeps updates from the official repository easier to merge.</li>
-<li><code>docs/stack.md</code> currently says to avoid a full plugin framework until there is a need for one. Task 1 updates it.</li>
 <li>Until task 5, plugin workflows don't join review rounds, so a worker with both could get two messages.</li></ul>
 <h3>Not included</h3>
 <ul><li>A plugin store, or installing from a link. The permanent id, version and <code>uses</code> list are there so one can be added later without changing existing plugins.</li>
 <li>The phone app.</li>
 <li>Hiding or changing existing parts of the app.</li>
 <li>Merging PRs from a plugin.</li>
-<li>Workers in Orchestrator Cloud or on another computer.</li>
+<li>Workers in the cloud or on another computer.</li>
 <li>Adding new coding agents through plugins.</li></ul>
 </main></body></html>
