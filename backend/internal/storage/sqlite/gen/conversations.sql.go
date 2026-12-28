@@ -5756,6 +5756,8 @@ SELECT conversation_turns.id,
        conversation_messages.origin,
        conversation_messages.authored_by_user,
        conversation_messages.delivery_content_json,
+       conversation_messages.sender_session_id,
+       conversation_messages.sender_project_id,
        conversation_messages.sender_display_name
 FROM conversation_turns
 JOIN conversation_messages
@@ -5780,6 +5782,8 @@ type SelectReservedConversationTurnForPromotionRow struct {
 	Origin              domain.MessageOrigin
 	AuthoredByUser      int64
 	DeliveryContentJson string
+	SenderSessionID     string
+	SenderProjectID     string
 	SenderDisplayName   string
 }
 
@@ -5795,6 +5799,8 @@ func (q *Queries) SelectReservedConversationTurnForPromotion(ctx context.Context
 		&i.Origin,
 		&i.AuthoredByUser,
 		&i.DeliveryContentJson,
+		&i.SenderSessionID,
+		&i.SenderProjectID,
 		&i.SenderDisplayName,
 	)
 	return i, err

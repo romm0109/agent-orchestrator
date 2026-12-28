@@ -7,6 +7,11 @@ running turn, the message is queued and delivered as its own turn after the
 current turn ends; it does not reach the running turn. To correct or redirect
 an agent mid-turn, use `--steer`.
 
+An orchestrator's message to a worker is the exception: it joins the worker's
+running Chat turn without `--steer`. If the agent cannot take it yet, it is
+queued and the daemon keeps trying until the turn ends, then sends it as the
+next turn. An agent that cannot be steered gets it as the next turn.
+
 ## Syntax
 
 ```
@@ -36,12 +41,13 @@ A plain send prints one line with what the daemon knew when it answered:
 |---|---|
 | `Orchestrator delivered the message to mer-3, and the agent was seen taking it up.` | A terminal agent that reports prompt submission (Claude Code and the agents that use its hooks) recorded the submission of this exact message, by its delivery id. Only a send from another PullCrew session carries that id, so a send from your own terminal reports at most accepted. The session going active is never enough, since another turn can explain it. |
 | `Orchestrator started a new turn in mer-3 with the message; the agent has not been seen taking it up yet.` | A Chat session started a turn with it. The provider can still refuse the turn; the turn then fails in the Chat. |
+| `Orchestrator added the message to the running turn in mer-3; the agent has not been seen acting on it yet.` | A worker's running Chat turn took an orchestrator's message as guidance. |
 | `Orchestrator queued the message for mer-3; delivery to the agent is not confirmed.` | It is held behind a running Chat turn, a sleeping session, an interface switch, or the project's worker limit, which makes messages from other sessions and automations to an idle worker wait for a free place. Delivery is tried later and can still fail or be cancelled. |
 | `Orchestrator accepted the message for mer-3; delivery to the agent is not confirmed.` | It was written to the agent, or recorded, with no signal that the agent took it up. An older daemon always gives this line. |
 
 None of these lines means the agent acted on the message. With `--json`, the
-same fact is `deliveryState`: `seen_active`, `dispatched`, `queued` or
-`accepted`, and it is absent from an older daemon. `--wait` (see below) returns when
+same fact is `deliveryState`: `seen_active`, `dispatched`, `steered`,
+`queued` or `accepted`, and it is absent from an older daemon. `--wait` (see below) returns when
 the session finishes a turn that began after the send was prepared; that turn
 can belong to another sender, so it does not prove this message was taken up.
 For a Chat session, check the transcript with
@@ -138,6 +144,6 @@ ao send --session mer-3 --steer --message "The issue is in session_manager.go li
 ```
 
 ```bash
-# Send a separate message (queued behind a running Chat turn)
+# Send a separate message (queued behind a running Chat turn, unless an orchestrator sends it to a worker)
 ao send --session mer-3 --message "When you finish, also update the changelog."
 ```

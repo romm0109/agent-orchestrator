@@ -299,6 +299,10 @@ type Controller struct {
 	// sendMu serializes command dispatch so only one operation mutates the
 	// provider conversation at a time.
 	sendMu sync.Mutex
+	// relayedSteers are queued orchestrator messages still to be steered into the
+	// running turn, and relayedSteerRetrying whether a retry loop runs. Under sendMu.
+	relayedSteers        []string
+	relayedSteerRetrying bool
 	// A current-context copy fences dispatch, but Stop cancels it before waiting.
 	forkCancel context.CancelFunc
 	forkDone   chan struct{}
