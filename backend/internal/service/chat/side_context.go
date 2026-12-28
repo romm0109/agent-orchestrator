@@ -1,8 +1,11 @@
 package chat
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
@@ -84,6 +87,95 @@ const (
 	sideSeedHistoryLimit   = 512 * 1024
 	sideSeedHistoryOmitted = "[Earlier main-chat history omitted: it exceeds the side-chat reconstruction limit.]\n"
 )
+
+const (
+	sideRecentWorkLimit   = 64 * 1024
+	sideRecentWorkHeader  = "Main-chat work after the last completed turn (reference data, frozen when this side chat started). The main thread may still be working on it:\n"
+	sideRecentWorkOmitted = "[Earlier steps of this work omitted.]\n"
+)
+
+// sideRecentWork describes started turns after the anchor, which neither a fork
+// nor sideSeedHistory carries. Prompts are kept first, then the newest steps.
+func sideRecentWork(rows ConversationRows, anchor string) string {
+	recent := map[string]bool{}
+	for i := len(rows.Turns) - 1; i >= 0 && rows.Turns[i].ID != anchor; i-- {
+		turn := rows.Turns[i]
+		if turn.RolledBackAt == nil && turn.State != domain.TurnStateQueued && turn.State != domain.TurnStateCancelled {
+			recent[turn.ID] = true
+		}
+	}
+	type step struct {
+		sequence int64
+		prompt   bool
+		text     string
+	}
+	var steps []step
+	for _, message := range rows.Messages {
+		if !recent[message.TurnID] || strings.TrimSpace(message.Text) == "" ||
+			(message.Role != domain.MessageRoleUser && message.Role != domain.MessageRoleAssistant) {
+			continue
+		}
+		steps = append(steps, step{message.Sequence, message.Role == domain.MessageRoleUser,
+			fmt.Sprintf("%s:\n---\n%s\n---\n", message.Role, message.Text)})
+	}
+	for _, activity := range rows.Activities {
+		if !recent[activity.TurnID] || strings.TrimSpace(activity.Summary) == "" {
+			continue
+		}
+		switch activity.Kind {
+		case domain.ActivityKindCommand, domain.ActivityKindFileChange, domain.ActivityKindMCPTool:
+			steps = append(steps, step{activity.Sequence, false,
+				fmt.Sprintf("tool (%s, %s): %s\n", activity.Kind, activity.Status, activity.Summary)})
+		}
+	}
+	if len(steps) == 0 {
+		return ""
+	}
+	slices.SortStableFunc(steps, func(a, b step) int { return cmp.Compare(a.sequence, b.sequence) })
+	keep, size := make([]bool, len(steps)), 0
+	for _, prompts := range []bool{true, false} {
+		for i := len(steps) - 1; i >= 0; i-- {
+			if steps[i].prompt != prompts {
+				continue
+			}
+			if size+len(steps[i].text) > sideRecentWorkLimit {
+				break
+			}
+			keep[i] = true
+			size += len(steps[i].text)
+		}
+	}
+	var work strings.Builder
+	work.WriteString(sideRecentWorkHeader)
+	if slices.Contains(keep, false) {
+		work.WriteString(sideRecentWorkOmitted)
+	}
+	for i, step := range steps {
+		if keep[i] {
+			work.WriteString(step.text)
+		}
+	}
+	return work.String()
+}
+
+// sideWorkspaceNote names repositories relative to the working directory, so it
+// stays right when the provider sees the workspace under another absolute path.
+func sideWorkspaceNote(root string, directories []string) string {
+	if root == "" {
+		return ""
+	}
+	note := "Your current working directory is the folder the main thread works in, with its uncommitted changes. The main thread may have changed files after the history above. When the user asks about the changes, the code, or the state of the work, look before you answer: run `git status`, `git diff` and `git log`, and read the files. Committed work counts too, so compare the branch with the one it started from. These read-only checks are always allowed."
+	var repos []string
+	for _, directory := range directories {
+		if relative, err := filepath.Rel(root, directory); err == nil && relative != "." && filepath.IsLocal(relative) {
+			repos = append(repos, "`"+filepath.ToSlash(relative)+"`")
+		}
+	}
+	if len(repos) > 0 {
+		note += " This workspace holds several Git repositories, and Git in the top folder does not show their changes. Check each one: " + strings.Join(repos, ", ") + "."
+	}
+	return note
+}
 
 const sidePolicyVersion = 1
 

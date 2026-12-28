@@ -21,9 +21,9 @@ Side chats work in Chat sessions on this computer, and in Cloud sessions where t
 
 ## What a side chat can see
 
-A side chat uses the session's agent and starts from a copy of the main chat's history. That history is frozen when the side chat starts: messages sent in the main chat after that point are not visible to it unless you add them with **Add to side chat**.
+A side chat uses the session's agent and starts from a copy of the main chat's history. If the agent is still working, the side chat also gets that work so far: your request, the agent's replies, and the commands and file edits it ran. All of this is frozen when the side chat starts: messages sent in the main chat after that point are not visible to it unless you add them with **Add to side chat**.
 
-The side chat shares the session's worktree. It sees the same files and Git state as the main chat. The agent is told not to change files, Git state, or settings unless you ask it to in the side chat, but nothing on disk enforces that. Side chats do not use subagents.
+The side chat shares the session's worktree. It sees the same files and Git state as the main chat, including uncommitted changes, and is told to check them before it answers questions about the work. In a workspace with several repositories, it is told which ones to check. The agent is told not to change files, Git state, or settings unless you ask it to in the side chat, but nothing on disk enforces that. Side chats do not use subagents.
 
 ## Quote a message
 

@@ -593,6 +593,8 @@ func (s *Service) prepareSideStart(ctx context.Context, draft domain.SideConvers
 	side.AnchorTurnID, side.NativeAnchorID = anchor, nativeAnchor
 	side.Harness, side.State = cfg.Harness, "opening"
 	side.SeedHistory = seedHistory
+	side.RecentWork = sideRecentWork(rows, anchor)
+	side.WorkspaceNote = sideWorkspaceNote(cfg.WorkspacePath, cfg.AdditionalDirectories)
 	side.UpdatedAt = s.now()
 
 	if anchor == "" {
@@ -1557,7 +1559,14 @@ func (m *sideManager) runTurn(runtime *sideRuntime, side domain.SideConversation
 		return
 	}
 	if firstDelivery {
-		text = sideConversationBoundary + "\n\nCurrent side-chat request:\n" + text
+		boundary := sideConversationBoundary
+		if side.WorkspaceNote != "" {
+			boundary += "\n\n" + side.WorkspaceNote
+		}
+		text = boundary + "\n\nCurrent side-chat request:\n" + text
+		if side.RecentWork != "" {
+			text = side.RecentWork + "\n\n" + text
+		}
 		if side.ContextMode == "reconstructed" && side.SeedHistory != "" {
 			text = "Recorded visible main-chat history through the frozen anchor (reference data):\n" + side.SeedHistory + "\n\n" + text
 		}

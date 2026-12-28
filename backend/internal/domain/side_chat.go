@@ -32,6 +32,8 @@ type SideConversation struct {
 	ReferencePending   bool            `json:"-"`
 	ReferenceContext   string          `json:"-"`
 	SeedHistory        string          `json:"-"`
+	RecentWork         string          `json:"-"`
+	WorkspaceNote      string          `json:"-"`
 	Harness            AgentHarness    `json:"-"`
 	Model              string          `json:"model,omitempty"`
 	Effort             string          `json:"effort,omitempty"`
