@@ -5289,6 +5289,16 @@ describe("useTaskLaunch on the new chat page", () => {
 		}));
 	});
 
+	it.each(["__standalone__", "proj-1"])("offers OpenCode 2 on a config-file model and keeps it picked over a signed-in agent in %s", async (projectId) => {
+		const openCode = agentReadiness("opencode-v2", "OpenCode 2", { authentication: "unknown" });
+		window.localStorage.setItem("ao.taskComposer.preferences.v1", JSON.stringify({ [projectId]: { lastAgent: "opencode-v2", agents: {} } }));
+		mockSettingsDefaults({}, {});
+		h.agentCatalog = { agents: [openCode, agentReadiness("qwen", "Qwen Code")] };
+		const ref = launcher(projectId);
+		await waitFor(() => expect(ref.task?.agent.value).toBe("opencode-v2"));
+		expect(ref.task?.agentChoices.find((choice) => choice.id === "opencode-v2")).toEqual({ id: "opencode-v2", label: "OpenCode" });
+	});
+
 	it("falls back to the agent's own default when the Settings default model is not listed", async () => {
 		mockSettingsDefaults({ standaloneDefault: { agent: "codex", model: "gpt-gone" } });
 		const ref = launcher("__standalone__");

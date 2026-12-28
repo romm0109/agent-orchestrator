@@ -164,7 +164,8 @@ describe("project agent defaults", () => {
 	});
 
 	it.each([
-		["authorized", "unknown", "codex"],
+		["authorized", "unauthorized", "codex"],
+		["authorized", "unknown", "opencode-v2"],
 		["unknown", "authorized", "opencode-v2"],
 	] as const)("rechecks saved OpenCode roles after a plugin changes from %s to %s", async (before, after, expected) => {
 		const codex = agentReadiness("codex");

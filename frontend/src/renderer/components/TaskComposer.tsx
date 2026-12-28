@@ -68,6 +68,7 @@ import {
 	DEFAULT_AGENT_PRIORITY_RANK,
 	isLaunchableAgent,
 	isReadyAgent,
+	startsLocally,
 	unknownAgentReadiness,
 } from "../lib/agent-select-options";
 import { cloudSessionsQueryKey, seedCreatedFreestyleSession, seedCreatedStandaloneAgent, useCachedProjectListed, useCloudProjectsQuery } from "../hooks/useWorkspaceQuery";
@@ -839,7 +840,7 @@ export function useTaskLaunch({ projectId, hostId }: {
 		candidate.id === settingsAgent && candidate.installation.state === "installed" && isLaunchableAgent(candidate),
 	)?.id : undefined;
 	const agentCanRun = (id: string) => id === launchableLocalDefault || Boolean(
-		availableAgents?.some((candidate) => candidate.id === id && (hostId ? isLaunchableAgent(candidate) : isReadyAgent(candidate))),
+		availableAgents?.some((candidate) => candidate.id === id && (hostId ? isLaunchableAgent(candidate) : startsLocally(candidate))),
 	);
 	const defaultWorkerAgent = pickStandaloneAgent({ settingsAgent, lastAgent: rememberedAgent, available: agentCanRun, fallback: configuredDefaultAgent });
 	const selectedAgent = agentTouched ? agent : defaultWorkerAgent;

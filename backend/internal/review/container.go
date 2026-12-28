@@ -248,9 +248,13 @@ func (e *Engine) ContainerReviewer(container domain.SessionID) (ContainerReviewe
 // containerTaskText replaces what a reviewer would otherwise look up on GitHub.
 func containerTaskText(spec LaunchSpec) string {
 	env := spec.Environment
+	access := "`gh` works only to post the review in step 1, so read nothing with it."
+	if spec.Harness.SubmitsOnly() {
+		access = "Do not use `gh`: PullCrew posts your review."
+	}
 	return fmt.Sprintf(`
-You run in your own container, on your own checkout of the head commit. It has no Git or GitHub login, by design: `+"`gh`"+` works only to post the review in step 1, so read nothing with it. %s The pull request's title, written by its author, is %q.%s
-`, env.baseText(spec.TargetSHA), env.prTitle, env.otherRepositories())
+You run in your own container, on your own checkout of the head commit. It has no Git or GitHub login, by design. %s %s The pull request's title, written by its author, is %q.%s
+`, access, env.baseText(spec.TargetSHA), env.prTitle, env.otherRepositories())
 }
 
 func (e *Environment) baseText(target string) string {

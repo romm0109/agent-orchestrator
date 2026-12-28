@@ -303,11 +303,14 @@ func (s *Service) roundSettled(ctx context.Context, round domain.ReviewRound, pr
 // provider had time to reach the round's batch.
 func (s *Service) postedReviewSeen(ctx context.Context, runID string, now time.Time) (bool, error) {
 	run, ok, err := s.store.GetReviewRun(ctx, runID)
-	if err != nil || !ok || run.GithubReviewID == "" {
+	if err != nil || !ok || (run.GithubReviewID == "" && !run.AwaitsPublication()) {
 		return true, err
 	}
 	if run.EndedAt == nil || !now.Before(run.EndedAt.Add(reviewObserveGrace)) {
 		return true, nil
+	}
+	if run.AwaitsPublication() {
+		return false, nil
 	}
 	if at, ok := s.rounds.observed[runID]; ok {
 		return !now.Before(at.Add(s.rounds.settleDelay)), nil
