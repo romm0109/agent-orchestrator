@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -75,7 +76,8 @@ func newSideWorkflowWithMCPServers(t *testing.T, mode string, servers []ports.Ch
 	var ids atomic.Int64
 	dataDir := t.TempDir()
 	svc := chatsvc.New(chatsvc.Options{Store: changed, Reader: fullSnapshotReader(st), Sessions: st, Drivers: fakeRegistry{driver: driver}, AppRunID: "workflow", DataDir: dataDir, SkillSharingEnabled: func(context.Context) bool { return true }, NewID: func() string { return fmt.Sprintf("workflow-%d", ids.Add(1)) }})
-	ctrl, err := svc.Start(ctx, chatsvc.StartConfig{SessionID: testSession, ProjectID: testProject, Harness: harnessType, WorkspacePath: t.TempDir(), Model: "initial", Effort: "low", Permissions: "default", SystemPrompt: "Frozen instructions", MCPServers: servers})
+	workspace := t.TempDir()
+	ctrl, err := svc.Start(ctx, chatsvc.StartConfig{SessionID: testSession, ProjectID: testProject, Harness: harnessType, WorkspacePath: workspace, AdditionalDirectories: []string{filepath.Join(workspace, "api"), filepath.Join(workspace, "web", "app")}, Model: "initial", Effort: "low", Permissions: "default", SystemPrompt: "Frozen instructions", MCPServers: servers})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -410,8 +412,16 @@ func TestSideFreshAndReconstructedContext(t *testing.T) {
 					if completed {
 						h.source(t)
 					}
-					_, err := h.svc.Send(context.Background(), testSession, ports.ChatUserMessage{Text: "running must be excluded", ClientMessageID: "running"})
+					running, err := h.svc.Send(context.Background(), testSession, ports.ChatUserMessage{Text: "add a login page", ClientMessageID: "running", Origin: domain.MessageOriginHuman})
 					if err != nil {
+						t.Fatal(err)
+					}
+					h.conv.emit(
+						ports.ChatEvent{Kind: ports.ChatEventMessageCompleted, ProviderTurnID: running.ProviderTurnID, ProviderItemID: "progress", Text: "Writing the form now."},
+						ports.ChatEvent{Kind: ports.ChatEventActivityCompleted, ProviderTurnID: running.ProviderTurnID, ProviderItemID: "edit", ActivityKind: domain.ActivityKindFileChange, ActivityStatus: domain.ActivityStatusCompleted, Summary: "Edited login.tsx"},
+					)
+					h.awaitSnapshot(t, func(s store.ConversationSnapshot) bool { return len(s.Activities) == 1 })
+					if _, err := h.svc.Send(context.Background(), testSession, ports.ChatUserMessage{Text: "queued must be excluded", ClientMessageID: "queued", Origin: domain.MessageOriginHuman}); err != nil {
 						t.Fatal(err)
 					}
 					side := h.side(t, "context", true)
@@ -439,8 +449,17 @@ func TestSideFreshAndReconstructedContext(t *testing.T) {
 						t.Fatalf("config not inherited: %+v", cfg)
 					}
 					delivered := h.provider(0).sentTexts()[0]
-					if strings.Contains(delivered, "running must be excluded") {
-						t.Fatal("running context leaked")
+					if strings.Contains(delivered, "queued must be excluded") {
+						t.Fatal("queued context leaked")
+					}
+					inherited, active, _ := strings.Cut(delivered, "Side conversation boundary.")
+					for _, want := range []string{"add a login page", "Writing the form now.", "Edited login.tsx"} {
+						if !strings.Contains(inherited, want) {
+							t.Fatalf("running work %q is not inherited context: %s", want, delivered)
+						}
+					}
+					if !strings.Contains(active, "`git status`") || !strings.Contains(active, "Check each one: `api`, `web/app`.") {
+						t.Fatalf("worktree guidance missing: %s", active)
 					}
 					if completed && (!strings.Contains(delivered, "Recorded visible main-chat history") || !strings.Contains(delivered, "Selected source text.")) {
 						t.Fatalf("reconstructed context missing: %s", delivered)
