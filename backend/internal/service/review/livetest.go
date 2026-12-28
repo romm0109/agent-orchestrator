@@ -46,7 +46,7 @@ func (s *Service) submitLiveTest(ctx context.Context, workerID domain.SessionID,
 	if report.EnvironmentFailure != "" {
 		return s.failLiveTest(ctx, run, report)
 	}
-	result := SubmittedReview{RunID: runID, Verdict: report.Verdict(), Body: report.Markdown(run.TargetSHA)}
+	result := SubmittedReview{RunID: runID, Verdict: report.Verdict(), Body: report.Markdown(run.TargetSHA), LiveTest: &report}
 	if run.Status == domain.ReviewRunLaunching || run.Status == domain.ReviewRunRunning {
 		if result.GithubReviewID, err = s.postLiveTest(ctx, run, report, result.Body); err != nil {
 			return domain.ReviewRun{}, err
