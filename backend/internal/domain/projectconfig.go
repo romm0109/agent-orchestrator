@@ -140,7 +140,7 @@ type ProjectConfig struct {
 
 	// DoneReports says whether a done report wakes a V2 orchestrator; empty means wake.
 	DoneReports DoneReportsMode `json:"doneReports,omitempty"`
-	// SilentWorkers says what a V2 worker's silent stop does; empty means wake.
+	// SilentWorkers says what a worker that goes quiet does; empty means wake. V1 always wakes, unless it is off.
 	SilentWorkers SilentWorkersMode `json:"silentWorkers,omitempty"`
 
 	// Paused holds every wake of a V2 orchestrator except the user's own messages.

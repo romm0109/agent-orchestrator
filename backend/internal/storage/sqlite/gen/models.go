@@ -860,19 +860,6 @@ type ProjectReviewer struct {
 	Mode      domain.ReviewerMode
 }
 
-type PullRequestReminder struct {
-	SessionID  string
-	RemindedAt sql.NullTime
-	NotifiedAt sql.NullTime
-	SkippedAt  sql.NullTime
-	Changes    string
-}
-
-type PullRequestReminderProject struct {
-	ProjectID string
-	Since     time.Time
-}
-
 type Report struct {
 	ID                     string
 	SessionID              string
@@ -1497,6 +1484,22 @@ type UsageSource struct {
 
 type UsageTierRepair struct {
 	UsageSourceID int64
+}
+
+type WorkerQuestion struct {
+	SessionID  string
+	AskedAt    sql.NullTime
+	Waits      int64
+	SettledAt  sql.NullTime
+	RemindedAt sql.NullTime
+	NotifiedAt sql.NullTime
+	SkippedAt  sql.NullTime
+	Changes    string
+}
+
+type WorkerQuestionScope struct {
+	Scope string
+	Since time.Time
 }
 
 type WorkerQueue struct {

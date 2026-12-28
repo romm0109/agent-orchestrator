@@ -2448,7 +2448,7 @@
 	"settings.orchestrator.nameTooLong": "Le nom doit comporter {{max}} caractères au maximum.",
 	"settings.orchestrator.workers": "Workers",
 	"settings.orchestrator.silentWorkers": "Réveiller quand un worker ne répond plus",
-	"settings.orchestrator.silentWorkersDescription": "Si un worker qu’il a lancé s’arrête 5 minutes sans faire de rapport, l’orchestrateur se réveille pour vérifier. Si cette option est désactivée, il l’apprend à son prochain réveil.",
+	"settings.orchestrator.silentWorkersDescription": "Si un worker qu’il a lancé s’arrête sans dire s’il a terminé, s’il est bloqué ou s’il attend, PullCrew le lui demande. S’il ne répond pas, l’orchestrateur se réveille pour vérifier. Si cette option est désactivée, il l’apprend à son prochain réveil.",
 	"settings.orchestrator.chat": "Chat",
 	"settings.orchestrator.summary": "Afficher les mises à jour en arrière-plan",
 	"settings.orchestrator.summaryDescription": "Les petites mises à jour, comme une vérification sans nouveauté, s’affichent aussi dans le chat. Les messages des workers, les questions et les résultats demandés s’affichent toujours.",

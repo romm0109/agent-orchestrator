@@ -2392,7 +2392,7 @@
 	"settings.orchestrator.nameTooLong": "이름은 {{max}}자 이하여야 합니다.",
 	"settings.orchestrator.workers": "워커",
 	"settings.orchestrator.silentWorkers": "워커가 조용해지면 깨우기",
-	"settings.orchestrator.silentWorkersDescription": "오케스트레이터가 시작한 워커가 보고 없이 5분 동안 멈춰 있으면 오케스트레이터가 깨어나 확인합니다. 끄면 다음에 깨어날 때 알게 됩니다.",
+	"settings.orchestrator.silentWorkersDescription": "오케스트레이터가 시작한 워커가 완료, 막힘, 대기 중 어느 상태인지 알리지 않고 멈추면 PullCrew가 물어봅니다. 답이 없으면 오케스트레이터가 깨어나 확인합니다. 끄면 다음에 깨어날 때 알게 됩니다.",
 	"settings.orchestrator.chat": "채팅",
 	"settings.orchestrator.summary": "백그라운드 업데이트 보기",
 	"settings.orchestrator.summaryDescription": "새로운 내용이 없는 확인처럼 사소한 업데이트도 채팅에 표시됩니다. 워커가 보낸 메시지, 질문, 요청한 결과는 항상 표시됩니다.",

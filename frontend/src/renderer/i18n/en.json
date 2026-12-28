@@ -2974,7 +2974,7 @@
 	"settings.orchestrator.nameTooLong": "Name must be {{max}} characters or fewer.",
 	"settings.orchestrator.workers": "Workers",
 	"settings.orchestrator.silentWorkers": "Wake when a worker goes quiet",
-	"settings.orchestrator.silentWorkersDescription": "If a worker it started stops for 5 minutes without reporting, the orchestrator wakes to check on it. When off, it finds out the next time it wakes.",
+	"settings.orchestrator.silentWorkersDescription": "When a worker it started stops without saying whether it is done, stuck or waiting, PullCrew asks it. If it doesn't answer, the orchestrator wakes to check on it. When off, it finds out the next time it wakes.",
 	"settings.orchestrator.chat": "Chat",
 	"settings.orchestrator.summary": "Show background updates",
 	"settings.orchestrator.summaryDescription": "Smaller updates, such as a check that found nothing new, show in the chat too. Messages from workers, questions and results you asked for always show.",

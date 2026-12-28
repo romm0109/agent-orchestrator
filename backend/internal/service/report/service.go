@@ -268,6 +268,20 @@ func (s *Service) FileForSubagent(ctx context.Context, subagent domain.SessionRe
 	return err
 }
 
+// FileStopped reports, in the worker's place, that it stopped and did not say why.
+func (s *Service) FileStopped(ctx context.Context, worker domain.SessionRecord, note string) error {
+	target, err := s.reportTarget(ctx, worker)
+	if err != nil {
+		return err
+	}
+	now := s.now().UTC()
+	_, err = s.createAndClassify(ctx, domain.ReportRecord{
+		ID: s.newID(), SessionID: worker.ID, ProjectID: worker.ProjectID, TargetSessionID: target,
+		State: domain.ReportSilent, Note: note, CreatedAt: now, DeliveryState: domain.ReportPending, AvailableAt: now, RepeatCount: 1,
+	}, nil)
+	return err
+}
+
 func (s *Service) createAndClassify(ctx context.Context, rec domain.ReportRecord, check func() error) (created domain.ReportRecord, err error) {
 	run := func() {
 		if check != nil {
@@ -323,8 +337,8 @@ func (s *Service) stateForMode(ctx context.Context, input CreateInput, worker do
 	v2 := target == "" && s.mode != nil && s.mode(ctx).WithDefault() == domain.OrchestratorModeV2 &&
 		worker.ProjectID != "" && (worker.StartedByUser || s.orchestrated != nil && s.orchestrated(ctx, worker.ProjectID))
 	if input.WaitingFor != 0 {
-		if !v2 || input.State != domain.ReportWaiting {
-			return input, apierr.Invalid("REPORT_WAITING_FOR_INVALID", "--for goes only with --waiting, in Orchestrator V2", nil)
+		if input.State != domain.ReportWaiting {
+			return input, apierr.Invalid("REPORT_WAITING_FOR_INVALID", "--for goes only with --waiting", nil)
 		}
 		if input.WaitingFor < MinWaitingFor || input.WaitingFor > MaxWaitingFor {
 			return input, apierr.Invalid("REPORT_WAITING_FOR_INVALID", "--for must be from 1m to 24h", nil)

@@ -68,7 +68,7 @@ type lifecycleStack struct {
 	nativeDone       <-chan struct{}
 	artifactsDone    <-chan struct{}
 	autoReviewDone   <-chan struct{}
-	prRemindersDone  <-chan struct{}
+	workerCheckDone  <-chan struct{}
 	reviewRoundsDone <-chan struct{}
 	reviewDoneDone   <-chan struct{}
 	scmDone          <-chan struct{}
@@ -252,8 +252,8 @@ func (l *lifecycleStack) Stop() {
 	if l.artifactsDone != nil {
 		<-l.artifactsDone
 	}
-	if l.prRemindersDone != nil {
-		<-l.prRemindersDone
+	if l.workerCheckDone != nil {
+		<-l.workerCheckDone
 	}
 	if l.autoReviewDone != nil {
 		<-l.autoReviewDone
@@ -1189,7 +1189,7 @@ func (s *lifecycleStack) SetOrchestratorTurnEnded(fn func(domain.SessionRecord))
 	s.orchestratorTurnEnded.Store(&fn)
 }
 
-// workerTurnRecorder keeps each worker's latest turn for the V2 silent-stop check, and passes each
+// workerTurnRecorder keeps each worker's latest turn for the worker check, and passes each
 // orchestrator turn that ends on to wake outcomes, which end the wake it ran.
 type workerTurnRecorder struct {
 	store                 *sqlite.Store

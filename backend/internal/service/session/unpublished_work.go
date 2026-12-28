@@ -160,7 +160,7 @@ func (s *Service) SkipPullRequest(ctx context.Context, id domain.SessionID) erro
 	}
 	store, ok := s.store.(pullRequestSkipper)
 	if !ok {
-		return errors.New("this store keeps no pull request reminders")
+		return errors.New("this store keeps no worker questions")
 	}
 	return store.SkipPullRequest(ctx, id, s.now())
 }

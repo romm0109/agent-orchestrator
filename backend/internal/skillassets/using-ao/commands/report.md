@@ -11,7 +11,7 @@ ao report --checkpoint --note <text> [--follow-up <id>] [output flags]
 ao report --needs-input --note <text> [output flags]
 ao report --stuck --note <text> [output flags]
 ao report --done --note <text> [--follow-up <id>] [output flags]
-ao report --waiting --note <text>
+ao report --waiting [--for <duration>] --note <text>
 ```
 
 Under Orchestrator V2 a worker of an orchestrator has three reports:
@@ -85,15 +85,18 @@ reports arriving together come in one wake. When the orchestrator's
 not wake it and rides along with its next wake instead. A done report is never
 dropped.
 
-If your turn ends mid-task without any report, the orchestrator gets one note
-that you stopped without reporting, once per idle stretch, until you report or
-are given new work. Whether that note wakes it depends on its `silentWorkers`
-setting: `wake` (the default) wakes it, `log` brings it along with the next
-wake, and `off` sends no note at all. If you are deliberately waiting, such as for CI, say so
-with `--waiting`; it covers the current turn only and does not wake the
-orchestrator. Add `--for` with how long you expect to wait (1m to 24h); if you
-are still quiet after that, the orchestrator gets one note saying so, under the
-same `silentWorkers` setting (none when it is `off`):
+If your turn ends without a report, PullCrew asks you at once whether you are
+done, stuck or waiting. Answer with one report, or continue the work. If you
+don't answer, the orchestrator is told that you went quiet. Whether that wakes
+it depends on its `silentWorkers` setting: `wake` (the default) wakes it, `log`
+brings it along with the next wake, and `off` means you are not asked and it is
+not told. An Orchestrator V1 orchestrator is always woken.
+
+If you are deliberately waiting, such as for CI, say so with `--waiting` and add
+`--for` with how long you expect to wait (1m to 24h; without it, 30 minutes).
+It does not wake the orchestrator. When that time is over PullCrew asks you
+again, up to five times; after that the orchestrator decides, and you are not
+stopped:
 
 ```bash
 ao report --waiting --for 20m --note "CI running on PR #42"

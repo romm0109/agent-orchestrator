@@ -126,9 +126,9 @@ orchestrator. The others come with its next wake or the user's next message.
 |---|---|---|
 | `--done-reports` | `wake` (default) | A done report wakes you |
 | | `log` | It waits for your next wake, unless a follow-up is waiting for it or no other worker is still running |
-| `--silent-workers` | `wake` (default) | A worker that stopped mid-task without reporting wakes you with one note |
+| `--silent-workers` | `wake` (default) | A worker that went quiet wakes you with one note |
 | | `log` | That note waits for your next wake |
-| | `off` | No note is written |
+| | `off` | Quiet workers are not asked, and no note is written |
 
 A routine worker's result wakes you whatever these are set to, unless you are
 paused. The finer timing:
@@ -139,9 +139,11 @@ paused. The finer timing:
   minutes of one you received, the repeat does not wake you at once. It comes
   with your next wake, or wakes you when the 15 minutes are over. A blocked
   report with different text wakes you as usual.
-- **Overdue waits:** when a waiting report named how long (`--for`) and the
-  worker is still quiet after that, you get one note. It follows
-  `--silent-workers`: it wakes you on `wake` and is not written on `off`.
+- **Quiet workers:** when a worker stops without a report, PullCrew asks it
+  whether it is done, stuck or waiting. You get a note only when it doesn't
+  answer, when its turn failed or was stopped, or when it is still waiting after
+  being asked again five times. It is not stopped: you decide. The note follows
+  `--silent-workers`.
 - **Old done reports:** a done report that has waited 60 minutes for a wake also goes to
   the user's digest when the digest is on. You still get it with your next wake.
 

@@ -60,7 +60,7 @@ func newReportCommand(ctx *commandContext) *cobra.Command {
 	f.BoolVar(&o.blocked, "blocked", false, "Report that you have a question or cannot proceed; wakes the orchestrator")
 	f.BoolVar(&o.done, "done", false, "Report that work is done; wakes the orchestrator")
 	f.BoolVar(&o.waiting, "waiting", false, "Report that you are waiting on something, such as CI, so your quiet spell is expected; does not wake the orchestrator")
-	f.StringVar(&o.waitingFor, "for", "", "With --waiting (Orchestrator V2): how long the wait should take, such as 30m; you are flagged if still quiet after it")
+	f.StringVar(&o.waitingFor, "for", "", "With --waiting: how long the wait should take, such as 30m; PullCrew asks you again when it is over")
 	f.StringVar(&o.followUp, "follow-up", "", "Close the follow-up the orchestrator set about you, by its id, or confirm its condition")
 	ctx.bindJSON(cmd, &o.json)
 	return cmd

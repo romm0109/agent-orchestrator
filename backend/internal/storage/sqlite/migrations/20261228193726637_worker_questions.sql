@@ -1,12 +1,16 @@
 -- +goose Up
 -- +goose StatementBegin
-CREATE TABLE pull_request_reminder_projects (
-    project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
-    since      TIMESTAMP NOT NULL
+-- scope is a project id, for its pull request setting, or empty for every worker.
+CREATE TABLE worker_question_scopes (
+    scope TEXT PRIMARY KEY,
+    since TIMESTAMP NOT NULL
 );
 
-CREATE TABLE pull_request_reminders (
+CREATE TABLE worker_questions (
     session_id  TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+    asked_at    TIMESTAMP,
+    waits       INTEGER NOT NULL DEFAULT 0,
+    settled_at  TIMESTAMP,
     reminded_at TIMESTAMP,
     notified_at TIMESTAMP,
     skipped_at  TIMESTAMP,
@@ -61,8 +65,8 @@ CREATE INDEX idx_notifications_pr_url ON notifications (pr_url);
 
 -- +goose Down
 -- +goose StatementBegin
-DROP TABLE pull_request_reminders;
-DROP TABLE pull_request_reminder_projects;
+DROP TABLE worker_questions;
+DROP TABLE worker_question_scopes;
 
 DELETE FROM notifications WHERE type = 'pull_request_missing';
 

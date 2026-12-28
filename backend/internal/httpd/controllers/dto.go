@@ -63,7 +63,7 @@ type CreateReportRequest struct {
 	Message    string                `json:"message,omitempty" maxLength:"1000"`
 	Outputs    []ReportOutputRequest `json:"outputs,omitempty"`
 	FollowUpID string                `json:"followUpId,omitempty" description:"Id of an open follow-up about this worker; the report closes it, or confirms a watch's condition."`
-	WaitingFor string                `json:"waitingFor,omitempty" description:"With state waiting in Orchestrator V2: how long the wait is expected to last, as a Go duration from 1m to 24h. Orchestrator flags the worker when it is still quiet after that."`
+	WaitingFor string                `json:"waitingFor,omitempty" description:"With state waiting: how long the wait is expected to last, as a Go duration from 1m to 24h. Orchestrator asks the worker again when that time is over."`
 }
 
 // ReportOutputRequest is one ordered structured output reference.

@@ -2392,7 +2392,7 @@
 	"settings.orchestrator.nameTooLong": "Der Name darf höchstens {{max}} Zeichen lang sein.",
 	"settings.orchestrator.workers": "Worker",
 	"settings.orchestrator.silentWorkers": "Wecken, wenn ein Worker verstummt",
-	"settings.orchestrator.silentWorkersDescription": "Wenn ein von ihm gestarteter Worker 5 Minuten ohne Bericht stillsteht, wacht der Orchestrator auf und sieht nach. Ist dies aus, erfährt er es erst beim nächsten Aufwachen.",
+	"settings.orchestrator.silentWorkersDescription": "Wenn ein von ihm gestarteter Worker anhält, ohne zu sagen, ob er fertig ist, feststeckt oder wartet, fragt PullCrew ihn. Antwortet er nicht, wacht der Orchestrator auf und sieht nach. Ist dies aus, erfährt er es erst beim nächsten Aufwachen.",
 	"settings.orchestrator.chat": "Chat",
 	"settings.orchestrator.summary": "Hintergrund-Updates zeigen",
 	"settings.orchestrator.summaryDescription": "Auch kleinere Updates, etwa eine Prüfung ohne neues Ergebnis, erscheinen im Chat. Nachrichten von Workern, Fragen und Ergebnisse, um die du gebeten hast, erscheinen immer.",

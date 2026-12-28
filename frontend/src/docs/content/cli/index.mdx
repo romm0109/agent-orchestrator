@@ -382,7 +382,7 @@ Lists orchestrator sessions. Add `--json` for structured output.
 
 Inside a worker, `ao report --done --note "<summary>" [--pr-created <url>]` reports to the project's existing orchestrator. Reporting requires `AO_SESSION_ID`; it does not create an orchestrator or claim a PR.
 
-Use `--done`, `--blocked` (a question, or you cannot proceed) or `--waiting` (an expected quiet spell, for example CI); these work in Orchestrator V1 and V2, and V2 also takes `--for <duration>` with `--waiting`. V1 also takes `--checkpoint`, `--needs-input`, `--stuck` and free-form text (`ao report "Progress summary"`). Orchestrator V2 refuses free-form text and `--checkpoint`, and records `--needs-input` and `--stuck` as `--blocked`.
+Use `--done`, `--blocked` (a question, or you cannot proceed) or `--waiting` (an expected quiet spell, for example CI); these work in Orchestrator V1 and V2. Add `--for <duration>` to `--waiting` with how long it should take: Orchestrator asks the worker again when that time is over. V1 also takes `--checkpoint`, `--needs-input`, `--stuck` and free-form text (`ao report "Progress summary"`). Orchestrator V2 refuses free-form text and `--checkpoint`, and records `--needs-input` and `--stuck` as `--blocked`.
 
 In V1, needs-input reports are sent immediately, and stuck reports may interrupt or combine with other reports. A done report is delivered about 15 seconds after no other worker of the project is still working, and at most five minutes after it was filed. Ordinary checkpoints can wait up to one hour. In V2, `--blocked` and `--done` wake the orchestrator after a gather window of up to 20 seconds.
 

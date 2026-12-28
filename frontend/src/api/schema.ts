@@ -11889,7 +11889,7 @@ export interface components {
             sessionId: string;
             /** @enum {string} */
             state?: "checkpoint" | "needs_input" | "stuck" | "done" | "waiting" | "blocked";
-            /** @description With state waiting in Orchestrator V2: how long the wait is expected to last, as a Go duration from 1m to 24h. Orchestrator flags the worker when it is still quiet after that. */
+            /** @description With state waiting: how long the wait is expected to last, as a Go duration from 1m to 24h. Orchestrator asks the worker again when that time is over. */
             waitingFor?: string;
         };
         CreateReportResponse: {

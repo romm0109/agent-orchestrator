@@ -621,6 +621,7 @@ Report meaningful progress to `+s.reportsTo+`:
 - After a meaningful milestone, run `+"`"+`ao report --checkpoint --note <text>`+"`"+`.
 - When a decision or missing input blocks progress, run `+"`"+`ao report --needs-input --note <text>`+"`"+`.
 - When work cannot proceed for another reason, run `+"`"+`ao report --stuck --note <text>`+"`"+`.
+- When you go quiet on purpose, waiting on CI or a background task, run `+"`"+`ao report --waiting --for <duration> --note <text>`+"`"+` with how long it should take, such as `+"`"+`30m`+"`"+`. PullCrew asks you again when that time is over.
 - When the assigned work is complete, run `+"`"+`ao report --done --note <text>`+"`"+` with validation summarized. This does not end the session.
 
 Add `+"`"+`--pr-created <url>`+"`"+` or `+"`"+`--pr-reviewed <url>`+"`"+` for a PR, and `+"`"+`--artifact <absolute-path>`+"`"+` for finished files the human asked for or needs to review to make a decision (run `+"`"+`ao artifact add <path>`+"`"+` first). The flag takes only files in the session artifact directory. For an actionable failure, attach an essential diagnostic without registering it only if `+"`"+`ao artifact ls <session> --json`+"`"+` confirms a file with `+"`"+`registered: true`+"`"+`. If absent or uncertain, keep diagnostics in temporary storage. Put issues and other links in the note. Do not report routine commands; this limits reports, not what you tell the user. Details: the `+"`"+`commands/report.md`+"`"+` guide.`)

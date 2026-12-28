@@ -994,14 +994,25 @@ between `active`, `idle`, `waiting_input` and `blocked` as the agent reports.
 `exited` means the agent process ended while its session (and possibly its
 terminal) stays; it can be resumed. Only `is_terminated` ends a session.
 
-### Pull request reminders
+### Quiet workers
 
-`prreminder.Checker` sweeps the projects with `openPrWhenDone` on. When a
-worker's turn has ended, it asks the session service whether a changed repo has
-no pull request, sends the worker one reminder, and creates a
-`pull_request_missing` notification if the next turn still brings none. It never
-opens or merges a pull request. What it sent is stored in
-`pull_request_reminders`, so a restart does not repeat it.
+`workercheck.Checker` looks at every live worker whose turn has ended. A worker
+that did not report is asked whether it is done, stuck or waiting, in V1 and V2.
+
+- **Done or stuck:** the report itself reaches the orchestrator. For a done
+  worker in a project with `openPrWhenDone` on, the checker asks the session
+  service whether a changed repo has no pull request, reminds the worker once,
+  and creates a `pull_request_missing` notification if there is still none.
+- **Waiting:** the checker keeps the time the worker gave, then asks again, up
+  to five times. After that it tells the orchestrator.
+- **No answer, or a turn that failed or was stopped:** it tells the orchestrator
+  with a `silent` report, which the V2 filter handles by `silentWorkers`.
+
+It never stops a worker, and never opens or merges a pull request. A worker the
+user started, or one with no orchestrator or parent session, is asked only about
+changes without a pull request. `worker_questions` holds what was asked, so a
+restart does not repeat it; `worker_question_scopes` holds since when, so older
+turns are left alone.
 
 ### Termination guardrails
 
