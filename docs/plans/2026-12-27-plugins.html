@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plugins: spec</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1d2126;--mut:#5d6670;--line:#d9dee3;--soft:#f4f6f8;--acc:#2458b8;--warn:#8a5200;--warnbg:#fff6e6}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e4e7ea;--mut:#a0a8b1;--line:#343a41;--soft:#1e2227;--acc:#8ab4ff;--warn:#f0bd6a;--warnbg:#2b2417}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px}h2{font-size:22px;margin:48px 0 12px;padding-top:16px;border-top:1px solid var(--line)}h3{font-size:17px;margin:28px 0 6px}
+p,ul,ol{margin:8px 0 12px}li{margin:5px 0}.mut{color:var(--mut)}a{color:var(--acc)}
+nav{background:var(--soft);padding:14px 20px;border-radius:8px;margin:20px 0;columns:2;column-gap:32px}nav a{display:block;padding:2px 0}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:600}
+.q{background:var(--warnbg);border-radius:8px;padding:14px 18px;margin:12px 0}.q h3{margin:0 0 4px;color:var(--warn)}.q p{margin:4px 0}
+.flow{list-style:none;padding:0;counter-reset:s}.flow>li{counter-increment:s;position:relative;padding:0 0 18px 46px;margin:0}.flow>li:before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--acc);color:var(--bg);text-align:center;line-height:28px;font-weight:600;font-size:14px}
+.flow>li:not(:last-child):after{content:"";position:absolute;left:13px;top:32px;bottom:4px;width:2px;background:var(--line)}
+@media(max-width:600px){nav{columns:1}}
+pre{background:var(--soft);border-radius:8px;padding:14px 16px;overflow-x:auto;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+</style></head><body><main>
+<h1>Plugins</h1>
+<p class="mut">Approved spec. 27 December 2026. Built and merged the same day.</p>
+<p>This page is the plan and its reasons. For exactly what plugins can do now, read the <code>ao</code> plugin guide (<code>backend/internal/skillassets/using-ao/commands/plugin.md</code>). Added since: list items you can drag into the chat, and <code>run</code> inside a Docker worker's container.</p>
+<p>Write small TypeScript plugins that react to what happens in PullCrew, run the same steps every time, and add to the desktop app anywhere on the screen. Users write the plugins, or ask an agent to. They run on this computer, in this fork of the app.</p>
+<nav><a href="#open">Open questions</a><a href="#today">What changes from today</a><a href="#plugin">What a plugin is</a><a href="#on">Turning a plugin on</a><a href="#agents">Agents that write plugins</a><a href="#run">How plugins run</a><a href="#events">Events and actions</a><a href="#flow">Workflows that always run</a><a href="#ui">Adding to the screen</a><a href="#safety">Safety</a><a href="#fail">Failure handling</a><a href="#screens">Screens and commands</a><a href="#build">Build order and checks</a></nav>
+
+<h2 id="open">Open questions</h2>
+<p>None. These choices are part of the approved spec, and can still be changed:</p>
+<ul><li>Plugins can <b>add</b> to the app anywhere, but not hide or change what is already there. See <a href="#ui">Adding to the screen</a>.</li>
+<li>Changed plugin code doesn't run until you approve it again, unless you turn on Reload on save for that plugin. See <a href="#on">Turning a plugin on</a>.</li>
+<li>A workflow can send the same worker back 5 times in a row. Then it stops and tells you.</li>
+<li>Plugins can't merge PRs in the first version.</li></ul>
+
+<h2 id="today">What changes from today</h2>
+<div class="tw"><table><tr><th>Area</th><th>Today</th><th>With this feature</th></tr>
+<tr><td>Adding a feature</td><td>Change the app's own code and rebuild it.</td><td>Put a folder in <code>~/.ao/plugins</code> and turn it on.</td></tr>
+<tr><td>When a worker finishes</td><td>Automatic review can start. Other steps depend on an agent remembering them.</td><td>Your plugin runs its steps every time, in the same order.</td></tr>
+<tr><td>Screens</td><td>Fixed.</td><td>Plugins add pages, panels, buttons and other parts anywhere in the desktop app.</td></tr></table></div>
+
+<h2 id="plugin">What a plugin is</h2>
+<p>A folder with two files: <code>plugin.json</code>, which describes it, and a TypeScript file, which is the plugin. There is nothing to compile. <code>ao plugin new</code> creates a working starter.</p>
+<pre>{
+  "id": "rom.finish-checks",
+  "name": "Finish checks",
+  "version": "1.0.0",
+  "minAppVersion": "0.16.2",
+  "api": 1,
+  "main": "index.ts",
+  "uses": {
+    "events": ["worker.finished"],
+    "actions": ["run", "review", "ask", "sendBack", "message"],
+    "ui": ["worker.header"]
+  }
+}</pre>
+<pre>import type { Ao } from "./ao-plugin.d.ts"
+
+export default (ao: Ao) =&gt; {
+  ao.on("worker.finished", async (e) =&gt; {
+    const tests = await e.run("tests", "npm test")
+    if (!tests.ok) return e.sendBack("tests-failed", tests.output)
+
+    const review = await e.review("security", "Security")
+    if (review.verdict !== "approved") return
+
+    await e.ask("ok", "Checks passed. Happy with this?", ["Yes", "Not yet"])
+  })
+
+  ao.ui.add({
+    id: "retest",
+    near: "worker.header",
+    position: "inside-end",
+    render: (c) =&gt; ao.ui.button("Test again", () =&gt;
+      ao.message(c.workerId, "Run the tests again and fix any failures.")),
+  })
+}</pre>
+<p>These examples are from the plan. The guide has tested ones to start from.</p>
+<ul><li><b>id</b> is permanent and includes the author, so two people's plugins never clash. Settings and saved data belong to the id.</li>
+<li><b>version</b>, <b>minAppVersion</b> and <b>api</b> let the app refuse a plugin it can't run and say why. New app versions add to API 1 without breaking it. A breaking change becomes API 2.</li>
+<li><b>uses</b> lists the events, actions and places the plugin needs. The app refuses anything not on the list.</li>
+<li>Plugins use only these official functions, never the app's database or internal code.</li>
+<li>A plugin can include other JavaScript files. If it needs npm packages, its author bundles them into the folder. The app never installs packages.</li>
+<li>TypeScript syntax that needs compiling, such as <code>enum</code> and <code>.tsx</code> files, isn't supported. <code>ao plugin check</code> points it out.</li></ul>
+
+<h2 id="on">Turning a plugin on</h2>
+<ul><li>A new folder appears in Settings, Plugins, turned off. Nothing in it has run yet.</li>
+<li>Turning it on shows what it uses and a reminder that it runs with your access to this computer. You then choose all projects or specific ones.</li>
+<li>The app remembers the exact code you approved. If any file changes, the plugin stops and shows <b>Changed</b> until you approve it again. Open workflows of that plugin are cancelled.</li>
+<li><b>Reload on save</b> skips that step while you are writing a plugin. It is set per plugin and is off by default. If the plugin starts using something new, you are still asked.</li>
+<li>An agent can write a plugin for you, but turning it on is your step. See <a href="#agents">Agents that write plugins</a>.</li>
+<li><b>Turn off all plugins</b> is in Settings and as <code>ao plugin off --all</code>, in case one gets in the way.</li></ul>
+
+<h2 id="agents">Agents that write plugins</h2>
+<p>You can ask any worker or orchestrator in the app, for example "make me a plugin that runs the tests when a worker finishes". You don't have to explain how plugins work.</p>
+<h3>How they know</h3>
+<ul><li><b>One line in every new session.</b> The app already gives each agent standing instructions that point to its <code>ao</code> guides. This adds: "To add to or automate PullCrew itself, write a plugin. Read <code>commands/plugin.md</code> first."</li>
+<li><b>The full guide, only when needed.</b> It covers every event, action, place and screen part, with the TypeScript types and working examples. It sits with the existing <code>ao</code> guides, so it doesn't use up context in other work.</li>
+<li><b>Always the right version.</b> The app rewrites its guides each time it starts, so the guide matches the installed version.</li>
+<li><b>Orchestrators</b> have a shorter command list of their own. It gets the same line, and tells them to start a worker to write the plugin.</li></ul>
+<h3>What the agent does</h3>
+<ol class="flow"><li><b>Create.</b> <code>ao plugin new</code> makes a starter in the session's own files, outside your repository.</li>
+<li><b>Write and check.</b> <code>ao plugin check</code> finds mistakes without running the plugin. <code>ao plugin test</code> runs it with a made-up event and a stand-in for the app, so no real worker, PR or screen is touched. The plugin's own code still runs, under the agent's normal permissions.</li>
+<li><b>Hand over.</b> <code>ao plugin add</code> gives it to the app, turned off. This also works for agents that can't write outside their own folder.</li>
+<li><b>You decide.</b> You get a notification with what the plugin does and uses. When an agent runs <code>ao plugin on</code>, it asks you instead of turning the plugin on.</li></ol>
+<p>To change a plugin later, ask again. The agent edits a copy and adds it, and you approve the new code.</p>
+<h3>Which agents</h3>
+<div class="tw"><table><tr><th>Agents</th><th>How the line reaches them</th></tr>
+<tr><td>Most of them, including Claude Code, Codex, Cursor, OpenCode, Copilot and Pi</td><td>In the instructions the app gives them at the start.</td></tr>
+<tr><td>Gemini, Antigravity, Devin, OpenHands, Open Interpreter</td><td>In a terminal, the app adds its instructions through the agent's hooks.</td></tr>
+<tr><td>Perplexity</td><td>As a skill file in its folder, so it may not always read it.</td></tr>
+<tr><td>Aider</td><td>As a file it reads at the start. It may need you to add the guide and run the commands for it.</td></tr></table></div>
+<p>I found a route in the code for all 46 agents in the app's list, and task 1 checked 13 of them, covering each kind of route, with stand-in programs. Two real Claude agents each wrote a working plugin from a plain request. The other agents haven't been tried for real. If an agent can't use the guide, you can still name it in your message.</p>
+
+<h2 id="run">How plugins run</h2>
+<ul><li>Each plugin that is on runs as its own process, started by the daemon, the app's background service. A plugin that crashes or hangs can't take the app or your workers down.</li>
+<li>It uses the Node version the app already ships for Claude chats (22.24.0), which can run TypeScript files directly. An empty Node process used about 50 MB of memory in my test on Linux, so expect at least that for each plugin.</li>
+<li>It keeps running with the app window closed, and stops when you quit completely.</li>
+<li>The plugin and the daemon talk over a private pipe. No new network port is opened.</li>
+<li>Each plugin gets its own small storage, up to 5 MB, and a log you can open from Settings. Turning a plugin off keeps its data; removing it deletes the data.</li></ul>
+
+<h2 id="events">Events and actions</h2>
+<div class="tw"><table><tr><th>Event</th><th>When</th></tr>
+<tr><td><code>worker.started</code></td><td>A worker is created.</td></tr>
+<tr><td><code>worker.finished</code></td><td>A worker did some work and has then been idle for a minute, the same wait automatic review uses. It doesn't need a PR. It fires once each time the worker stops.</td></tr>
+<tr><td><code>worker.needsInput</code></td><td>A worker is waiting for your answer.</td></tr>
+<tr><td><code>pr.opened</code>, <code>pr.updated</code>, <code>pr.merged</code></td><td>A worker's PR is opened, gets new commits, or is merged.</td></tr>
+<tr><td><code>ci.failed</code>, <code>ci.passed</code></td><td>The checks on the newest commit finish.</td></tr>
+<tr><td><code>review.finished</code></td><td>A review round ends.</td></tr></table></div>
+<div class="tw"><table><tr><th>Action</th><th>What it does</th></tr>
+<tr><td><code>run</code></td><td>Runs a command in the worker's own folder, or its container in Docker mode, where its dependencies are already installed. 30-minute limit unless you change it.</td></tr>
+<tr><td><code>review</code></td><td>Starts one of your custom reviewers on the worker's PR and waits for the result. Fails if there is no PR.</td></tr>
+<tr><td><code>ask</code></td><td>Asks you a question with buttons and waits for as long as it takes.</td></tr>
+<tr><td><code>sendBack</code></td><td>Gives the worker something to fix.</td></tr>
+<tr><td><code>message</code>, <code>startWorker</code></td><td>Messages a worker, or starts a new one.</td></tr>
+<tr><td><code>notify</code></td><td>Shows a notification.</td></tr></table></div>
+<p>Every plugin can also read the projects it is on for, with their workers, PRs and reviews. A plugin only receives events from those projects.</p>
+
+<h2 id="flow">Workflows that always run</h2>
+<p>This is what makes your "when a worker finishes" flow dependable: the daemon starts it, not an agent.</p>
+<ol class="flow"><li><b>Record.</b> The worker finishes. The daemon saves that the workflow is due before calling the plugin.</li>
+<li><b>Run a step.</b> Each step has a name, such as <code>tests</code>. Its result is saved as soon as it ends.</li>
+<li><b>Continue after a restart.</b> The plugin's function starts again from the top, but finished steps return their saved result instead of running again.</li>
+<li><b>End.</b> The workflow passes, sends the worker back, or fails. You can see each step and its output on the worker.</li></ol>
+<ul><li>A step cut off halfway runs again, so commands should be safe to repeat. A message to a worker is never sent twice.</li>
+<li>Other work, such as calling a website, goes inside <code>e.step("name", ...)</code> so it is saved too. Code outside a step can run more than once.</li>
+<li>If the worker starts again before the workflow ends, for example because you message it, the workflow is cancelled. A new one starts when it next finishes.</li>
+<li>After a <code>sendBack</code>, the worker fixes the problem, finishes again, and the workflow starts from the beginning.</li>
+<li>Several plugins can react to the same worker. They run side by side.</li></ul>
+<h3>With custom reviewers</h3>
+<ul><li>The reviewers in <a href="https://github.com/romm0109/agent-orchestrator/pull/5">PR 5</a> stay built in. A plugin can start them, but doesn't replace them.</li>
+<li>A plugin that uses <code>run</code>, <code>review</code> or <code>sendBack</code> joins the worker's review round. The round waits for it, so the worker gets one message with everything.</li>
+<li>Reviewers set to automatic start with the round, at the same time as the plugin. To run a reviewer only after the tests pass, set it to on demand and start it from the plugin.</li>
+<li>Once a workflow reaches <code>ask</code>, it stops holding the round, so feedback doesn't wait for you to come back.</li>
+<li><code>sendBack</code> makes the PR show changes requested. A failed workflow makes it show review incomplete, never approved.</li>
+<li>The project's worker and reviewer limits apply as usual.</li></ul>
+
+<h2 id="ui">Adding to the screen</h2>
+<p>A plugin can add to the desktop app in six ways:</p>
+<div class="tw"><table><tr><th>Where</th><th>How the plugin says it</th><th>After an app update</th></tr>
+<tr><td>Its own page</td><td>A page with its own entry in the sidebar.</td><td>Keeps working</td></tr>
+<tr><td>A panel beside a worker</td><td>A tab in the panel on the right.</td><td>Keeps working</td></tr>
+<tr><td>Its settings</td><td>A section in Settings, Plugins.</td><td>Keeps working</td></tr>
+<tr><td>A named place</td><td><code>near: "worker.header"</code>. Named places cover the sidebar and its rows, page headers, board columns and cards, the worker header, chat messages, the message box, the PR area, the right panel, and settings.</td><td>Keeps working. A check in our build fails if a named place disappears.</td></tr>
+<tr><td>Next to anything else</td><td><code>nearElement</code> with a CSS selector: any element on the screen, before, after or inside it.</td><td><b>May break.</b> See below.</td></tr>
+<tr><td>Floating</td><td>A small box over the app that you can drag anywhere.</td><td>Keeps working</td></tr></table></div>
+<p><b>Pick a place</b> is a tool for plugin writers: turn it on, click anything in the app, and it copies the line of code for that spot. It gives the named place if there is one, and a selector if not.</p>
+<h3>What a plugin can show</h3>
+<ul><li><b>The app's own parts:</b> text, buttons, badges, icons, lists, tables, cards, forms, menus, tabs, progress and dialogs. The plugin describes them and the app draws them, so they follow your theme.</li>
+<li><b>A web page:</b> for charts or anything custom. It appears in a rectangle and runs in the same kind of locked frame the app uses for pages made by agents. It can only talk to its own plugin.</li>
+<li>Each part knows where it is, for example which worker or PR it sits beside. If it is placed beside something that repeats, such as board cards, it appears on each one.</li>
+<li>Right-click any plugin part to see which plugin it came from and turn it off.</li></ul>
+<h3>What this costs</h3>
+<div class="tw"><table><tr><th>Cost</th><th>What it means for you</th></tr>
+<tr><td>Selectors can break</td><td>The app's internal layout changes between versions. If a selector no longer matches, that part disappears and Settings shows <b>Can't find its place</b>. The app and the rest of the plugin keep working. In the worst case the selector matches something else and the part shows up in the wrong spot.</td></tr>
+<tr><td>Adding only</td><td>A plugin can't hide, restyle or rewire existing parts, or read what else is on the screen. Allowing that would mean running plugin code inside the app window. A mistake there could freeze the whole app, and app updates would break it more often.</td></tr>
+<tr><td>Slightly less instant</td><td>A click goes to the plugin and back before the part changes. Typing and opening menus are handled by the app, so they aren't affected.</td></tr>
+<tr><td>Four spots are closed</td><td>Plugins can't draw over the built-in browser's page, inside the terminal's text, inside pages made by agents, or on the window's own buttons. They can sit beside them.</td></tr></table></div>
+<p>I tested the "next to anything" method in a small React page: the added buttons followed their rows when the list was reordered, changed, removed and shown again. Task 4 then tested it in the full desktop app, with 20 workers being added, renamed, moved and deleted, and every part stayed beside the right worker.</p>
+
+<h2 id="safety">Safety</h2>
+<p><b>A plugin runs as you.</b> The <code>uses</code> list controls what it can do through the app's plugin functions. It doesn't stop the code from reading your files, using the internet, or contacting the app's local service directly. Only turn on plugins you wrote or have read. <a href="https://docs.earendil.com/pi/latest/extensions">pi</a> and <a href="https://code.visualstudio.com/docs/configure/extensions/extension-runtime-security">VS Code</a> have the same limit.</p>
+<ul><li>What the separate process does protect: the app keeps running when a plugin fails, and plugin code never runs inside the app window.</li>
+<li>Approval of changed code protects you from forgotten or accidental edits. An agent that runs commands as you could still get around it.</li>
+<li>Plugin settings and controls work only on this computer. The phone and other connected devices can't reach them.</li>
+<li>Before plugins from other people are allowed, this needs another look: a review of each plugin, and possibly real isolation.</li></ul>
+
+<h2 id="fail">Failure handling</h2>
+<div class="tw"><table><tr><th>What happens</th><th>Result</th></tr>
+<tr><td>A command fails, such as a failing test</td><td>This is a normal result. The plugin decides what to do, usually <code>sendBack</code>.</td></tr>
+<tr><td>A step can't run or runs out of time</td><td>The workflow fails unless the plugin handles it.</td></tr>
+<tr><td>The plugin's code has an error</td><td>The workflow fails. Other plugins and workflows continue.</td></tr>
+<tr><td>The plugin crashes</td><td>It restarts and continues from the last saved step. After 3 crashes in 10 minutes it is paused, its open workflows fail, and you are told.</td></tr>
+<tr><td>The plugin hangs</td><td>After 10 minutes with no step running, it is restarted. This counts as a crash.</td></tr>
+<tr><td>A workflow fails</td><td>You get one notification with the step, the reason and a Retry action. It never counts as a pass, and the worker isn't sent anything.</td></tr>
+<tr><td>5 send-backs in a row</td><td>The workflow stops and tells you. The count resets when you message the worker.</td></tr>
+<tr><td>You quit completely</td><td>Open workflows continue when you open the app again. If the worker was closed or its PR merged meanwhile, they are cancelled.</td></tr>
+<tr><td>Drawing a plugin part fails</td><td>Only that part shows an error.</td></tr>
+<tr><td>A plugin needs a newer app</td><td>It stays off and says which version it needs.</td></tr></table></div>
+
+<h2 id="screens">Screens and commands</h2>
+<ul><li><b>Settings, Plugins:</b> every plugin with its state, version, what it uses, projects, log, and Turn on, Reload, Turn off and Remove.</li>
+<li><b>On a worker:</b> each workflow with its steps, output, and any question waiting for you. Questions also appear in your notifications.</li>
+<li><b>Command line:</b> <code>ao plugin new</code>, <code>check</code>, <code>test</code>, <code>add</code>, <code>list</code>, <code>on</code>, <code>off</code>, <code>reload</code> and <code>logs</code>.</li></ul>
+
+<h2 id="build">Build order and checks</h2>
+<p>All five tasks are built and in <code>main</code>, through PRs 7 and 14. This was the plan. The first workflow still hasn't been run on a real PR with signed-in agents.</p>
+<div class="tw"><table><tr><th>Draft PR</th><th>Starts after</th><th>Done when</th></tr>
+<tr><td>1. Plugin runner</td><td>Approval of this spec</td><td>A starter plugin can be created, turned on and reloaded. Changed code doesn't run without approval, an unlisted action is refused, and a crashing plugin doesn't affect the app. An agent asked in plain words writes a plugin that passes <code>check</code>, tested on every kind of route above.</td></tr>
+<tr><td>2. Events and saved workflows</td><td>Task 1</td><td>A workflow with a command, a question and a send-back survives a complete quit at every step, without repeating finished steps or messages. Every failure row above behaves as listed.</td></tr>
+<tr><td>3. Pages, panels and named places</td><td>Task 1</td><td>A plugin adds a page, a panel, a settings section and a button in every named place, in light and dark themes. Settings, Plugins works without the command line.</td></tr>
+<tr><td>4. Anywhere on the screen</td><td>Task 3</td><td>A plugin adds a part beside any element and a floating box. It stays in place while lists change and pages switch, and the app isn't noticeably slower with 50 added parts. Pick a place works.</td></tr>
+<tr><td>5. Review rounds and the first workflow</td><td>Tasks 2 and 3, and PR 5 merged</td><td>The example above runs on a real PR: tests, then the Security reviewer, then your OK, and the worker gets one message.</td></tr></table></div>
+<ul><li>PRs open as drafts on your fork only.</li>
+<li>The guide for agents and people arrives in task 1. Each later task adds its own part, so the guide never describes something that isn't there yet.</li>
+<li>The plugin code stays in its own folders, with small connection points in the existing app. This keeps updates from the official repository easier to merge.</li>
+<li>Until task 5, plugin workflows don't join review rounds, so a worker with both could get two messages.</li></ul>
+<h3>Not included</h3>
+<ul><li>A plugin store, or installing from a link. The permanent id, version and <code>uses</code> list are there so one can be added later without changing existing plugins.</li>
+<li>The phone app.</li>
+<li>Hiding or changing existing parts of the app.</li>
+<li>Merging PRs from a plugin.</li>
+<li>Workers in the cloud or on another computer.</li>
+<li>Adding new coding agents through plugins.</li></ul>
+</main></body></html>
