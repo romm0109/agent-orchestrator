@@ -4,7 +4,7 @@
  * (origin `human`, or `automation` the user authored) and the bot's replies.
  * Anything else a session receives (worker reports, daemon notes, messages
  * other sessions send) is skipped, so the preview never shows a line the
- * chat hides. The rule matches `isBotChatItemVisible`.
+ * chat hides, nor a worker message the chat shows but nobody wrote to the user.
  *
  * The text is the message as the chat displays it, reduced to one plain
  * line the way a messaging app previews a chat: no routing marker, no
@@ -41,7 +41,8 @@ export type BotMessagePreview = {
  * bot's answer reads as a reply, and with `hideWakes`
  * (an orchestrator in Orchestrator V2) a turn AO
  * opened keeps only those, and no turn keeps a reply marked for the digest, as
- * `shownWakeItems` does, so a reply the chat hides is neither the preview nor unread.
+ * `shownWakeItems` does: the chat may show more under a worker's message, but only
+ * what the orchestrator told the user is a preview or unread.
  */
 export function shownChatMessages(snapshot: Pick<ConversationSnapshot, "items" | "turns">, hideWakes: boolean): PreviewableMessage[] {
 	const daemonTurns = hideWakes ? daemonTurnIds(snapshot.items) : new Set<string>();

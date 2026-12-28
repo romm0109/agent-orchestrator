@@ -150,6 +150,9 @@ settings. While it is off, a reply that starts with `[digest]` is dropped,
 unless it asks the user a question with a question mark: that goes to the chat
 like any other reply, so it waits while the user is writing and follows the pause rules above.
 
+The desktop chat always shows a worker's message, and under it what you answered in
+that turn, without the `[digest]` marker. A reply of only `[digest]` shows nothing.
+
 ## Examples
 
 ```bash

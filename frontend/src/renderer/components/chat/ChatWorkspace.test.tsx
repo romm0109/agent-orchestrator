@@ -2311,7 +2311,7 @@ describe("ChatWorkspace timeline", () => {
 			</ChatBotIdentity.Provider>
 		);
 		const { unmount } = render(chat);
-		expect(screen.getByTestId("worker-reports")).toHaveTextContent("1 needs you");
+		expect(screen.getByTestId("worker-message")).toHaveTextContent("Release");
 		expect(screen.getByText("😂").closest("[data-bubble-row]")).toHaveTextContent("Ready");
 		expect(document.querySelectorAll("[data-bubble-user]")).toHaveLength(1);
 		expect(screen.getByText("👍").closest("[data-bubble-user]")).toBeInTheDocument();

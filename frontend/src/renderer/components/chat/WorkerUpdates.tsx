@@ -1,15 +1,13 @@
 /**
  * The orchestrator chat's view of its workers.
  *
- * A worker's message or report is drawn as one quiet row — who, state, a headline,
- * time — that opens to the full text, instead of a full-width card. When the
- * orchestrator's answer asks the user nothing, it hangs under the rows as one line
- * that opens to the work behind it, so the chat reads as the user's conversation
- * rather than a log of worker traffic. The workers a turn spawned hang off its reply
+ * A worker's message or report is drawn as a chat message on one line (who, state,
+ * first words, time) that opens to the full text, and the orchestrator's answer
+ * follows as an ordinary reply. The workers a turn spawned hang off its reply
  * as a spawn tree, a row each saying where it is now, until each one answers.
  */
 
-import { Bot, CalendarClock, ChevronDown, ChevronRight, CircleAlert, CornerDownRight, GitPullRequest, Layers, Tag, Terminal } from "@/components/app-icons";
+import { Bot, CalendarClock, ChevronDown, ChevronRight, CircleAlert, CornerDownRight, GitPullRequest, Tag, Terminal } from "@/components/app-icons";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { TFunction } from "i18next";
 import { Trans, useTranslation } from "react-i18next";
@@ -102,6 +100,31 @@ function parseReports(text: string, createdAt: string, keyPrefix: string): Worke
 	});
 }
 
+// One worker's reports in an Orchestrator V2 wake, as report.PreparedBatch.RenderByWorker writes them:
+// its link, then a `- [state] note` per report whose further lines are indented by two spaces.
+const WAKE_TEXT = /^(?:Why you woke: |What's new:)/;
+const WAKE_WORKER = /(?:^|\n\n)\[((?:\\.|[^\]\\])*)\]\(ao:\/\/sessions\/([^/)\s]+)\/([^)\s]+)\):((?:\n- \[[a-z_]+\][^\n]*(?:\n {2}[^\n]*)*)+)/g;
+const WAKE_REPORT = /\n- \[([a-z_]+)\](?: \(repeated \d+ times\))?([^\n]*(?:\n {2}[^\n]*)*)/g;
+// What the daemon adds under a report for the orchestrator alone.
+const WAKE_FOLLOW_UP = /\n(?:You asked to be woken when|Your follow-up for this): [\s\S]*$/;
+
+function parseWake(text: string, createdAt: string, keyPrefix: string): WorkerUpdate[] {
+	if (!WAKE_TEXT.test(text)) return [];
+	return [...text.matchAll(WAKE_WORKER)]
+		.flatMap(([, name, projectId, sessionId, reports]) => [...reports!.matchAll(WAKE_REPORT)].map(([, state, note]) => ({
+			state,
+			name: name!.replace(/\\(.)/g, "$1"),
+			projectId: decode(projectId!),
+			sessionId: decode(sessionId!),
+			body: note!.replace(/\n {2}/g, "\n").replace(WAKE_FOLLOW_UP, "").trim(),
+			createdAt,
+		})))
+		.map((update, index) => ({ key: `${keyPrefix}:${index}`, ...update }));
+}
+
+const parseBatch = (text: string, createdAt: string, keyPrefix: string) =>
+	text.startsWith(REPORTS_HEADER) ? parseReports(text, createdAt, keyPrefix) : parseWake(text, createdAt, keyPrefix);
+
 /** Items never change in place, so each is parsed once however often the timeline renders. */
 export function cachedBy<T>(read: (item: ConversationItem) => T): (item: ConversationItem) => T {
 	const cache = new WeakMap<ConversationItem, T>();
@@ -141,7 +164,7 @@ export const workerUpdatesOf = cachedBy((item): WorkerUpdate[] => {
 			createdAt: item.createdAt,
 		}];
 	}
-	return parseReports(item.text, item.createdAt, item.id);
+	return parseBatch(item.text, item.createdAt, item.id);
 });
 
 /** The outside tool a message or steer came through and what it said, when no AO session sent it. */
@@ -204,7 +227,7 @@ export const piggybackedUpdates = cachedBy((item): WorkerUpdate[] => {
 		.replace(/^<ao-worker-reports>/, "")
 		.replace(/<\/ao-worker-reports>$/, "")
 		.trim();
-	return parseReports(envelope, item.createdAt, `${item.id}:reports`);
+	return parseBatch(envelope, item.createdAt, `${item.id}:reports`);
 });
 
 /** Reports AO batched into another message's provider input, by the message or steer they travelled with. */
@@ -397,8 +420,8 @@ export function AgentProse({ text, muted, className }: { text: string; muted?: b
 	return <ChatMarkdown text={text} muted={muted} safeOrigin remarkPlugins={references} className={className} />;
 }
 
-function WorkerUpdateRow({ update, initiallyOpen = false, threaded = false, timeOnly = false }: { update: WorkerUpdate; initiallyOpen?: boolean; threaded?: boolean; timeOnly?: boolean }) {
-	const [open, setOpen] = useState(initiallyOpen);
+function WorkerUpdateRow({ update }: { update: WorkerUpdate }) {
+	const [open, setOpen] = useState(false);
 	const session = useWorkerSession(update.sessionId, update.projectId);
 	const index = useContext(WorkerUpdateIndexContext);
 	const { text, artifacts } = splitArtifacts(update.body);
@@ -410,15 +433,7 @@ function WorkerUpdateRow({ update, initiallyOpen = false, threaded = false, time
 	const name = <span className="block truncate">{update.name === update.sessionId ? session?.title || update.name : update.name}</span>;
 	const details = (
 		<>
-			{artifacts.map((path) => (
-				<p key={path} className="ml-6 flex h-6 min-w-0 items-center gap-1.5 text-muted-foreground">
-					<ChatFileIcon path={path} className="shrink-0" />
-					{/* A listed artifact links to its preview; one the session no longer lists stays a name. */}
-					<span className="min-w-0 truncate" title={path}>
-						<ArtifactPathCode text={artifactReference(path, update.sessionId)}>{path.split("/").at(-1)}</ArtifactPathCode>
-					</span>
-				</p>
-			))}
+			<ReportArtifacts paths={artifacts} sessionId={update.sessionId} className="ml-6" />
 			{open ? (
 				<div className="mb-2 ml-6 mt-1 min-w-0">
 					<AgentProse text={detail} muted className="whitespace-pre-wrap text-xs leading-relaxed" />
@@ -428,81 +443,45 @@ function WorkerUpdateRow({ update, initiallyOpen = false, threaded = false, time
 	);
 	// Under a reports line, a row reads like a subagent's: the sender's mark where the
 	// thread's arm lands, its name and state on one line, the headline under them.
-	if (threaded) {
-		const time = formatMessageTimestamp(update.createdAt);
-		return (
-			<div className="min-w-0 text-xs" data-testid="worker-update">
-				<div data-thread-anchor="" className="group relative flex min-w-0 items-center gap-2 py-1.5 text-muted-foreground">
-					<span aria-hidden="true" className="flex shrink-0">
-						{session?.provider
-							? <AgentAvatar provider={session.provider} decorative className="size-icon-md" />
-							: <Bot className="size-icon-sm" />}
-					</span>
-					<span className="flex min-w-0 flex-1 flex-col">
-						<span className="flex min-w-0 items-baseline gap-2">
-							{/* Over the row's toggle, so the sender still opens its session. */}
-							{href ? (
-								<SessionLabelLink
-									href={href}
-									className="relative z-10 min-w-0 font-medium text-foreground decoration-foreground/40 underline-offset-2 hover:underline"
-								>
-									{name}
-								</SessionLabelLink>
-							) : (
-								<span className="min-w-0 font-medium text-foreground">{name}</span>
-							)}
-							{state ? (
-								<span className={cn("shrink-0 text-caption", attention ? "font-medium text-status-needs-you" : "text-passive")}>{state.label}</span>
-							) : null}
-						</span>
-						<span className="block min-w-0 truncate text-caption transition-colors group-hover:text-foreground">{headline}</span>
-					</span>
-					{/* The toggle is the time and chevron, stretched over the whole row. */}
-					<Pressable
-						aria-expanded={open}
-						aria-label={[state?.label, headline, time].filter(Boolean).join(" ")}
-						onClick={() => setOpen((current) => !current)}
-						className="flex shrink-0 items-center gap-2 after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-md focus-visible:after:bg-interactive-hover"
-					>
-						<span className="text-caption tabular-nums text-passive">{time}</span>
-						<ChevronRight
-							aria-hidden="true"
-							className={cn("size-icon-xs shrink-0 text-passive transition-transform group-hover:text-muted-foreground motion-reduce:transition-none", open && "rotate-90")}
-						/>
-					</Pressable>
-				</div>
-				{details}
-			</div>
-		);
-	}
+	const time = formatMessageTimestamp(update.createdAt);
 	return (
 		<div className="min-w-0 text-xs" data-testid="worker-update">
-			<div className="group -mx-1.5 flex h-7 w-[calc(100%+0.75rem)] min-w-0 items-center gap-2 rounded-md px-1.5 text-muted-foreground transition-colors hover:bg-interactive-hover">
-				<Bot aria-hidden="true" className="size-icon-sm shrink-0" />
-				{/* The sender opens its session, as the "[from …]" label on a worker message does; the rest of the row expands. */}
-				{href ? (
-					<SessionLabelLink
-						href={href}
-						className="max-w-[40%] shrink-0 font-medium text-foreground decoration-foreground/40 underline-offset-2 hover:underline"
-					>
-						{name}
-					</SessionLabelLink>
-				) : (
-					<span className="max-w-[40%] shrink-0 font-medium text-foreground">{name}</span>
-				)}
+			<div data-thread-anchor="" className="group relative flex min-w-0 items-center gap-2 py-1.5 text-muted-foreground">
+				<span aria-hidden="true" className="flex shrink-0">
+					{session?.provider
+						? <AgentAvatar provider={session.provider} decorative className="size-icon-md" />
+						: <Bot className="size-icon-sm" />}
+				</span>
+				<span className="flex min-w-0 flex-1 flex-col">
+					<span className="flex min-w-0 items-baseline gap-2">
+						{/* Over the row's toggle, so the sender still opens its session. */}
+						{href ? (
+							<SessionLabelLink
+								href={href}
+								className="relative z-10 min-w-0 font-medium text-foreground decoration-foreground/40 underline-offset-2 hover:underline"
+							>
+								{name}
+							</SessionLabelLink>
+						) : (
+							<span className="min-w-0 font-medium text-foreground">{name}</span>
+						)}
+						{state ? (
+							<span className={cn("shrink-0 text-caption", attention ? "font-medium text-status-needs-you" : "text-passive")}>{state.label}</span>
+						) : null}
+					</span>
+					<span className="block min-w-0 truncate text-caption transition-colors group-hover:text-foreground">{headline}</span>
+				</span>
+				{/* The toggle is the time and chevron, stretched over the whole row. */}
 				<Pressable
 					aria-expanded={open}
+					aria-label={[state?.label, headline, time].filter(Boolean).join(" ")}
 					onClick={() => setOpen((current) => !current)}
-					className="flex h-full min-w-0 flex-1 items-center gap-2 rounded"
+					className="flex shrink-0 items-center gap-2 after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-md focus-visible:after:bg-interactive-hover"
 				>
-					{state ? (
-						<span className={cn("shrink-0", attention && "font-medium text-status-needs-you")}>{state.label}</span>
-					) : null}
-					<span className="min-w-0 flex-1 truncate transition-colors group-hover:text-foreground">{headline}</span>
-					<span className="shrink-0 tabular-nums">{(timeOnly ? formatTime : formatMessageTimestamp)(update.createdAt)}</span>
+					<span className="text-caption tabular-nums text-passive">{time}</span>
 					<ChevronRight
 						aria-hidden="true"
-						className={cn("size-icon-xs shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-90")}
+						className={cn("size-icon-xs shrink-0 text-passive transition-transform group-hover:text-muted-foreground motion-reduce:transition-none", open && "rotate-90")}
 					/>
 				</Pressable>
 			</div>
@@ -511,28 +490,71 @@ function WorkerUpdateRow({ update, initiallyOpen = false, threaded = false, time
 	);
 }
 
+function ReportArtifacts({ paths, sessionId, className }: { paths: readonly string[]; sessionId?: string; className?: string }) {
+	return paths.map((path) => (
+		<p key={path} className={cn("flex h-6 min-w-0 items-center gap-1.5 text-xs text-muted-foreground", className)}>
+			<ChatFileIcon path={path} className="shrink-0" />
+			{/* A listed artifact links to its preview; one the session no longer lists stays a name. */}
+			<span className="min-w-0 truncate" title={path}>
+				<ArtifactPathCode text={artifactReference(path, sessionId)}>{path.split("/").at(-1)}</ArtifactPathCode>
+			</span>
+		</p>
+	));
+}
+
 /** A report may name an artifact relative to its session's artifact folder; scope that to the session. */
 function artifactReference(path: string, sessionId: string | undefined): string {
 	const absolute = path.startsWith("/") || /^[A-Za-z]:[\\/]/.test(path);
 	return absolute || !sessionId ? path : `${sessionId}/${path}`;
 }
 
-/** `timeOnly` is for rows under a header that already shows their date (BackgroundUpdates). */
-export function WorkerUpdateRows({ updates, initiallyOpen, timeOnly }: { updates: readonly WorkerUpdate[]; initiallyOpen?: boolean; timeOnly?: boolean }) {
+function WorkerMessage({ update }: { update: WorkerUpdate }) {
+	const [open, setOpen] = useState(false);
+	const session = useWorkerSession(update.sessionId, update.projectId);
+	const index = useContext(WorkerUpdateIndexContext);
+	const { text, artifacts } = splitArtifacts(update.body);
+	const state = update.state ? STATES[update.state] : undefined;
+	const name = update.name === update.sessionId ? session?.title || update.name : update.name;
+	const href = sessionHref({ sessionId: update.sessionId, projectId: update.projectId ?? session?.workspaceId });
 	return (
-		<div className="flex min-w-0 flex-col">
-			{updates.map((update) => (
-				<WorkerUpdateRow key={update.key} update={update} initiallyOpen={initiallyOpen} timeOnly={timeOnly} />
-			))}
+		<div className={cn(REPLY_BUBBLE_CLASS, "min-w-0")} data-testid="worker-message">
+			<div className="flex min-w-0 items-center gap-2">
+				<SenderAvatar provider={session?.provider} />
+				{href ? (
+					<SessionLabelLink href={href} className="max-w-[45%] shrink-0 truncate font-medium text-foreground decoration-foreground/40 underline-offset-2 hover:underline">
+						{name}
+					</SessionLabelLink>
+				) : <span className="max-w-[45%] shrink-0 truncate font-medium text-foreground">{name}</span>}
+				<Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="group flex min-w-0 flex-1 items-center gap-2 rounded text-xs text-muted-foreground">
+					{state ? <span className={cn("shrink-0", needsYouNow(index, update) && "font-medium text-status-needs-you")}>{state.label}</span> : null}
+					<span className="min-w-0 flex-1 truncate text-left transition-colors group-hover:text-foreground">{open ? null : splitHeadline(text).headline}</span>
+					<span className="shrink-0 tabular-nums">{formatMessageTimestamp(update.createdAt)}</span>
+					<ChevronRight aria-hidden="true" className={cn("size-icon-xs shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
+				</Pressable>
+			</div>
+			{open ? (
+				<div className="mt-1.5 min-w-0">
+					<AgentProse text={text} />
+					<ReportArtifacts paths={artifacts} sessionId={update.sessionId} />
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+/** What workers sent the orchestrator, each a chat message on one line that opens to the full text. */
+export function WorkerMessages({ updates, queued }: { updates: readonly WorkerUpdate[]; queued?: boolean }) {
+	return (
+		<div className="flex min-w-0 flex-col gap-2">
+			{updates.map((update) => <WorkerMessage key={update.key} update={update} />)}
+			{queued ? <QueuedNote /> : null}
 		</div>
 	);
 }
 
 /**
- * Reports AO delivered together, as one line that opens to their rows: a batch
- * that reached the orchestrator on its own, one a worker's steer carried, or
- * those a human message carried that still need the user. It is drawn like a
- * subagent team: the first senders' marks overlapping, the count, then the rows
+ * Outside the orchestrator's chat, a batch of subagent reports as one line that
+ * opens to their rows. It is drawn like a subagent team: the first senders' marks overlapping, the count, then the rows
  * threaded from those marks. A
  * report whose worker still waits on the user (stuck counts too) keeps its count
  * on the closed line; a newer update from that worker clears it.
@@ -575,7 +597,7 @@ export function ReportsLine({ updates, open, onOpenChange }: {
 				<ul className="subagent-thread mt-1 flex min-w-0 flex-col [--thread-lead:0.25rem]">
 					{updates.map((update) => (
 						<li key={update.key} className="min-w-0">
-							<WorkerUpdateRow update={update} threaded />
+							<WorkerUpdateRow update={update} />
 						</li>
 					))}
 				</ul>
@@ -584,12 +606,7 @@ export function ReportsLine({ updates, open, onOpenChange }: {
 	);
 }
 
-export const senderOf = (update: WorkerUpdate) => update.sessionId ?? update.name;
-
-export type BackgroundTally = Partial<Record<"notHandled" | "neededYou" | "stuck" | "done" | "started" | "stopped" | "reset", number>>;
-
-const TALLY_ORDER = ["notHandled", "neededYou", "stuck", "done", "started", "stopped", "reset"] as const;
-const STATE_TALLIES = TALLY_ORDER.slice(0, 4);
+const senderOf = (update: WorkerUpdate) => update.sessionId ?? update.name;
 
 function pastState(t: TFunction, state: string | undefined): string | undefined {
 	if (state === "needs_input") return t("chat.background.neededYou");
@@ -597,18 +614,15 @@ function pastState(t: TFunction, state: string | undefined): string | undefined 
 	return state && (STATES[state]?.label ?? state.replaceAll("_", " "));
 }
 
-export function BackgroundUpdates({ turns, tally, failed = false, waiting = false, open, onOpenChange, children }: {
+/** Turns AO opened that failed the same way, as one line above the latest that opens to them. */
+export function FailedUpdates({ turns, open, onOpenChange, children }: {
 	turns: readonly { at: string; updates: readonly WorkerUpdate[] }[];
-	tally?: BackgroundTally;
-	failed?: boolean;
-	waiting?: boolean;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	children: ReactNode;
 }) {
 	const { t } = useTranslation();
 	const workers = new Set(turns.flatMap((turn) => turn.updates.map(senderOf))).size;
-	const tallies = TALLY_ORDER.filter((name) => tally?.[name]).map((name) => t(`chat.background.tally.${name}`, { count: tally![name] }));
 	const times = turns.map((turn) => turn.at).sort((a, b) => Date.parse(a) - Date.parse(b));
 	const first = times[0] ?? "";
 	const last = times.at(-1) ?? first;
@@ -623,55 +637,14 @@ export function BackgroundUpdates({ turns, tally, failed = false, waiting = fals
 				onClick={() => onOpenChange(!open)}
 				className="-mx-1.5 inline-flex h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground"
 			>
-				{failed
-					? <CircleAlert aria-hidden="true" className="size-icon-sm shrink-0 text-destructive" />
-					: <Layers aria-hidden="true" className="size-icon-sm shrink-0" />}
+				<CircleAlert aria-hidden="true" className="size-icon-sm shrink-0 text-destructive" />
 				<span className="min-w-0 truncate">
-					<span className="font-medium text-foreground">
-						{failed
-							? t("chat.background.failedEarlier", { count: turns.length })
-							: t(waiting ? "chat.background.waiting" : "chat.background.count", { count: turns.reduce((sum, turn) => sum + Math.max(1, turn.updates.length), 0) })}
-					</span>
-					{workers > 0 && !STATE_TALLIES.some((name) => tally?.[name]) ? ` · ${t("chat.background.workers", { count: workers })}` : null}
-					{tallies.map((label) => ` · ${label}`).join("")} · {span}
+					<span className="font-medium text-foreground">{t("chat.background.failedEarlier", { count: turns.length })}</span>
+					{workers > 0 ? ` · ${t("chat.background.workers", { count: workers })}` : null} · {span}
 				</span>
 				<ChevronRight aria-hidden="true" className={cn("size-icon-sm shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
 			</Pressable>
 			{open ? <div className="chat-tree chat-tree-updates ml-1.5 mt-1 flex min-w-0 flex-col border-l border-border pl-3">{children}</div> : null}
-		</div>
-	);
-}
-
-export function BackgroundWorkerRow({ update, count, at, open, onOpenChange, children }: {
-	update: WorkerUpdate;
-	count: number;
-	at: string;
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
-	children: ReactNode;
-}) {
-	const { t } = useTranslation();
-	const session = useWorkerSession(update.sessionId, update.projectId);
-	const name = update.name === update.sessionId ? session?.title || update.name : update.name;
-	const stateLabel = pastState(t, update.state);
-	return (
-		<div className="min-w-0 text-xs" data-testid="background-worker">
-			<Pressable
-				aria-expanded={open}
-				onClick={() => onOpenChange(!open)}
-				className="group -mx-1.5 flex h-7 w-[calc(100%+0.75rem)] min-w-0 items-center gap-2 rounded-md px-1.5 text-left text-muted-foreground transition-colors hover:bg-interactive-hover"
-			>
-				<Bot aria-hidden="true" className="size-icon-sm shrink-0" />
-				<span className="max-w-[40%] shrink-0 truncate font-medium text-foreground">{name}</span>
-				<span className="shrink-0">
-					{stateLabel ? `${stateLabel} · ` : null}
-					{t("chat.background.updates", { count })}
-				</span>
-				<span className="min-w-0 flex-1 truncate group-hover:text-foreground">{splitHeadline(splitArtifacts(update.body).text).headline}</span>
-				<span className="shrink-0 tabular-nums">{formatTime(at)}</span>
-				<ChevronRight aria-hidden="true" className={cn("size-icon-xs shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
-			</Pressable>
-			{open ? <div className="mb-1 ml-[22px] flex min-w-0 flex-col">{children}</div> : null}
 		</div>
 	);
 }
@@ -727,7 +700,7 @@ export function BackgroundTurnRow({ items, open, onOpenChange, children }: {
 			</Pressable>
 			{open ? (
 				<div className="mb-2 ml-[22px] mt-1 flex min-w-0 flex-col gap-2.5">
-					{updates.length > 0 ? <WorkerUpdateRows updates={updates} initiallyOpen timeOnly /> : null}
+					{updates.length > 0 ? <WorkerMessages updates={updates} /> : null}
 					{children}
 				</div>
 			) : null}

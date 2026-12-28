@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { ConversationActivity, ConversationMessage } from "../types/conversation";
 import { botChatItems, botEras, isBotChatItemVisible, orchestratorChatItems } from "./bot-chat";
@@ -23,11 +22,10 @@ describe("bot chat filter", () => {
 		expect(isBotChatItemVisible(message({ origin: "automation", authoredByUser: true }))).toBe(true);
 	});
 
-	it("hides reports and other messages the user did not write, by origin rather than text", () => {
-		// A worker report looks like any text: only its origin marks it.
+	it("shows what other sessions sent and hides anything else the user did not write", () => {
 		expect(isBotChatItemVisible(message({ origin: "automation", text: "Reports since your previous turn (from your workers, not the user):" }))).toBe(false);
 		expect(isBotChatItemVisible(message({ origin: "automation", text: "plan the release" }))).toBe(false);
-		expect(isBotChatItemVisible(message({ origin: "automation", senderSessionId: "w-1" }))).toBe(false);
+		expect(isBotChatItemVisible(message({ origin: "automation", senderSessionId: "w-1" }))).toBe(true);
 		expect(isBotChatItemVisible(message({ origin: "daemon" }))).toBe(false);
 	});
 

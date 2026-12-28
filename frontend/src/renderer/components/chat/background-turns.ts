@@ -22,9 +22,9 @@ const isYours = (item: ConversationItem) =>
 	(item.kind === "activity" && ((isSteer(item) && !item.detail?.senderSessionId) || item.activityKind === "approval" || item.activityKind === "user_input"));
 
 /**
- * Whether a turn the orchestrator settled stays in view or folds into the
- * background line. `plan` is the checklist the turn shows: the turn that
- * completes it stays in view, and one that only moves it along folds.
+ * Whether a turn the orchestrator settled is news to the user or background it
+ * handled on its own. `plan` is the checklist the turn shows: the turn that
+ * completes it is news, and one that only moves it along is background.
  */
 export function turnStanding(items: readonly ConversationItem[], outcome: Outcome, index: WorkerUpdateIndex | null, carried: ReadonlyMap<string, readonly WorkerUpdate[]>, plan?: Pick<ConversationPlan, "steps">): TurnStanding {
 	const { state } = outcome;
@@ -80,6 +80,20 @@ export function replacedBotNotices(items: readonly ConversationItem[]): Readonly
 
 const oneSpaced = (text: string) => text.replace(/\s+/g, " ").trim();
 
+const DIGEST_LEAD = /^[\s*_>#~`-]*\[digest\][*_~`]*\s*/i;
+const unmarkedReplies = new WeakMap<ConversationItem, ConversationItem | null>();
+
+/** A digest reply as the chat shows it under a worker's message: without its marker, or null while it says nothing else. */
+function withoutDigestMarker(item: ConversationItem): ConversationItem | null {
+	if (item.kind !== "message" || !isDigestReply(item)) return item;
+	let shown = unmarkedReplies.get(item);
+	if (shown === undefined) {
+		const text = DIGEST_LEAD.test(item.text) ? item.text.replace(DIGEST_LEAD, "") : "";
+		unmarkedReplies.set(item, shown = text ? { ...item, text } : null);
+	}
+	return shown;
+}
+
 const trimmedTells = new WeakMap<ConversationActivity, ConversationActivity>();
 
 /**
@@ -103,6 +117,22 @@ function tellBeyondReplies(item: ConversationItem, replies: readonly string[]): 
 	if (cached?.detail?.orchestratorMessage?.text === text) return cached;
 	const trimmed = { ...item, detail: { ...item.detail, orchestratorMessage: { ...headline, text } } };
 	trimmedTells.set(item, trimmed);
+	return trimmed;
+}
+
+const trimmedDigests = new WeakMap<ConversationActivity, ConversationActivity>();
+
+/** A digest without the lines the chat already showed as replies, or null when it showed them all. */
+function digestBeyondReplies(item: ConversationItem | null, replies: readonly string[]): ConversationItem | null {
+	const message = item?.kind === "activity" ? item.detail?.orchestratorMessage : undefined;
+	if (item?.kind !== "activity" || message?.kind !== "digest" || !message.items) return item;
+	const items = message.items.filter((line) => !replies.includes(oneSpaced(line)));
+	if (items.length === message.items.length) return item;
+	if (items.length === 0) return null;
+	const cached = trimmedDigests.get(item);
+	if (cached?.detail?.orchestratorMessage?.items?.length === items.length) return cached;
+	const trimmed = { ...item, detail: { ...item.detail, orchestratorMessage: { ...message, items } } };
+	trimmedDigests.set(item, trimmed);
 	return trimmed;
 }
 
@@ -134,7 +164,7 @@ export function daemonTurnIds(items: readonly ConversationItem[]): ReadonlySet<s
 }
 
 /**
- * What Orchestrator V2 shows of a turn: all of the user's own turns, and of a
+ * What Orchestrator V2 tells the user of a turn: all of the user's own turns, and of a
  * turn AO opened only the tell or digest its outcome sent the user. The
  * orchestrator's own reply text in a wake never shows: what reaches the user
  * passes through its outcome. An approval, a question or a turn that failed on
@@ -148,6 +178,36 @@ export function shownWakeItems(items: readonly ConversationItem[], outcome: Outc
 	if (!said.some(isYours) && !(outcome && accountFailure(outcome))) return items.filter(isOrchestratorMessage);
 	const replies = said.flatMap((item) => (item.kind === "message" && item.role === "assistant" ? [oneSpaced(item.text)] : []));
 	const shown = said.flatMap((item) => tellBeyondReplies(item, replies) ?? []);
+	return shown.length === items.length && shown.every((item, index) => item === items[index]) ? items : shown;
+}
+
+export interface WorkerWakes {
+	/** The turns AO opened that carry something a worker sent. */
+	turnIds: ReadonlySet<string>;
+	/** What the orchestrator answered in them, so a tell or digest does not say it again. */
+	replies: readonly string[];
+}
+
+export function workerWakes(items: readonly ConversationItem[], daemonTurns: ReadonlySet<string>): WorkerWakes {
+	const turnIds = new Set<string>();
+	for (const item of items) if (item.turnId && daemonTurns.has(item.turnId) && workerUpdatesOf(item).length > 0) turnIds.add(item.turnId);
+	const replies = items.flatMap((item) => {
+		if (item.kind !== "message" || item.role !== "assistant" || !item.turnId || !turnIds.has(item.turnId)) return [];
+		const shown = withoutDigestMarker(item);
+		return shown?.kind === "message" ? [oneSpaced(shown.text)] : [];
+	});
+	return { turnIds, replies };
+}
+
+/**
+ * What the chat shows of a turn in Orchestrator V2: a turn that carries a worker's
+ * message shows whole, with the orchestrator's answer whichever way it was marked,
+ * and any other as `shownWakeItems` has it.
+ */
+export function shownChatItems(items: readonly ConversationItem[], outcome: Outcome | undefined, daemonTurns: ReadonlySet<string>, wakes: WorkerWakes): readonly ConversationItem[] {
+	const turnId = items.find((item) => item.turnId)?.turnId;
+	const base = turnId && wakes.turnIds.has(turnId) ? items.flatMap((item) => withoutDigestMarker(item) ?? []) : shownWakeItems(items, outcome, daemonTurns);
+	const shown = base.flatMap((item) => digestBeyondReplies(tellBeyondReplies(item, wakes.replies), wakes.replies) ?? []);
 	return shown.length === items.length && shown.every((item, index) => item === items[index]) ? items : shown;
 }
 

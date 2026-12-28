@@ -214,13 +214,9 @@ import { drawnAsMessage, TimelineStartTime, timeStampedMessageIds } from "./chat
 import { isOrchestratorGreetingNote } from "./orchestratorGreeting";
 import { chatFailureReason } from "../../lib/chat-failure-reason";
 import {
-	type BackgroundTally,
 	BackgroundTurnRow,
-	BackgroundUpdates,
-	BackgroundWorkerRow,
-	needsYouNow,
 	piggybackedUpdates,
-	senderOf,
+	FailedUpdates,
 	FromAgent,
 	indexWorkerUpdates,
 	isTaskTitleUpdate,
@@ -247,7 +243,7 @@ import {
 	ReportsLine,
 	type WorkerUpdate,
 	type WorkerUpdateIndex,
-	WorkerUpdateRows,
+	WorkerMessages,
 	workerUpdatesOf,
 	isOpeningBrief,
 	OpeningBrief,
@@ -258,7 +254,7 @@ import {
 import { cssEase, EASE_DRAWER, EASE_OUT, MOTION_MS, MOTION_S } from "@/lib/motion";
 import { AutomationMessage, ChatReviewerProvider, pullRequestBursts, pullRequestFeedbackOf, ReplacedNotice, SteeredBrowserFeedback, steeredBrowserFeedback, SteeredPullRequestEvent, type PullRequestRef } from "./AutomationMessage";
 import { samePullRequest } from "../../../../../packages/shared/chat/pull-request-automation";
-import { accountFailure, daemonTurnIds, replacedBotNotices, shownWakeItems, turnOwnPlan, turnStanding, turnUpdates } from "./background-turns";
+import { accountFailure, daemonTurnIds, replacedBotNotices, shownChatItems, turnOwnPlan, turnStanding, turnUpdates, workerWakes } from "./background-turns";
 import { HumanMessageEditor } from "./HumanMessageEditor";
 import { markdownFilePreviewSource } from "../../lib/markdown-file-preview";
 import { ChatLinkProvider, ChatSubagentLinks } from "./ChatMarkdown";
@@ -281,8 +277,8 @@ import { isDefaultBranchUnresolvedError, SessionStartup, StartupErrorDetail, sta
 import { ActivityRun } from "./ActivityRun";
 import { SubagentPanel, type SubagentPanelHost } from "./SubagentPanel";
 import { OpenSubagentContext, SubagentsBubble, SubagentTeam } from "./SubagentTeam";
-import { isSubagentLaunch, isSubagentSpawn, isUnfinished, launchedSession, partitionSubagentSteps, readSubagent, unloadedSubagents, withLaunchHarness, withSpawnedSessions, type SessionReport, type SubagentRef, type SubagentSession } from "./subagent-team";
-import { aoActionName, dropRepeatedTerminations, isFailedSpawn, isOrdinaryActivity, isStandaloneSessionRename, mergeFailedSpawns } from "./activity-action";
+import { isSubagentLaunch, isSubagentSpawn, launchedSession, partitionSubagentSteps, unloadedSubagents, withLaunchHarness, withSpawnedSessions, type SessionReport, type SubagentRef, type SubagentSession } from "./subagent-team";
+import { dropRepeatedTerminations, isFailedSpawn, isOrdinaryActivity, isStandaloneSessionRename, mergeFailedSpawns } from "./activity-action";
 import { isFailedCall } from "./activity-command";
 import { TurnPlan } from "./TurnPlan";
 import { ComposerModeItems, TurnSettingsBar, type ApprovalModeLimits } from "./TurnSettingsBar";
@@ -4891,12 +4887,7 @@ export function Timeline({
 				if (!itemPrefixes) {
 					itemPrefixes = new Set(turn.items.map(itemKey));
 				}
-				const base = key.endsWith(":reports")
-					? key.slice(0, -":reports".length)
-					: key.endsWith(":waiting")
-						? key.slice(0, -":waiting".length)
-						: key;
-				belongs = itemPrefixes.has(base);
+				belongs = itemPrefixes.has(key);
 			}
 			if (belongs) {
 				matched ??= {};
@@ -5936,9 +5927,10 @@ export function Timeline({
 			.map((group) => group.items.some(startsRoutine) ? { ...group, items: group.items.filter((item) => !startsRoutine(item)) } : group)
 			.filter((group) => group.live || group.items.length > 0);
 		const daemonTurns = hideWakeTurns ? wakeTurnIds ?? daemonTurnIds(snapshot.items) : undefined;
+		const wakes = daemonTurns && workerWakes(snapshot.items, daemonTurns);
 		const shown = daemonTurns
 			? drawn.flatMap((group) => {
-				const items = shownWakeItems(group.items, group.outcome, daemonTurns);
+				const items = shownChatItems(group.items, group.outcome, daemonTurns, wakes!);
 				if (items === group.items) return [group];
 				return items.length > 0 ? [{ ...group, items: [...items] }] : [];
 			})
@@ -5970,10 +5962,10 @@ export function Timeline({
 			}
 		}
 		if (!workerUpdates) return cleaned;
-		const folded = foldBackground(cleaned, workerUpdateIndex, endedSpawns, new Set(snapshot.turns.map((turn) => turn.id)), runKeys.current, batchedReports.under, find.gapBeforeSequence, queued);
+		const folded = foldRepeats(cleaned, workerUpdateIndex, runKeys.current, batchedReports.under, find.gapBeforeSequence);
 		runKeys.current = new Map(folded.flatMap((group) => group.folded ? group.folded.members.map((member) => [member.key, group.key] as const) : []));
 		return folded;
-	}, [batchedReports, collapseEmptyTurns, controllerStopped, endedSpawns, find.gapBeforeSequence, hideWakeTurns, openingPending, openingStartedAt, openingStartupLabel, openingTurnId, pendingTurnLabel, queued, snapshot, wakeTurnIds, subagentSessions, timelineItems, workerUpdateIndex, workerUpdates]);
+	}, [batchedReports, collapseEmptyTurns, controllerStopped, endedSpawns, find.gapBeforeSequence, hideWakeTurns, openingPending, openingStartedAt, openingStartupLabel, openingTurnId, pendingTurnLabel, snapshot, wakeTurnIds, subagentSessions, timelineItems, workerUpdateIndex, workerUpdates]);
 	const { visibleGroups, tailBot } = useMemo(() => collapseEmptyModeSwitches(grouped), [grouped]);
 	const groups = useStableList(visibleGroups, groupKey, sameGroup);
 	// Read from every group, not the mounted ones: the timeline is virtualized, and the
@@ -6309,7 +6301,7 @@ export function Timeline({
 	const stampedSince = timelineStart && (!hasOlder || timelineStartWithOlder) ? timelineStartTime : undefined;
 	// Read from what the chat draws (a wake's prompt and reply are left out of its groups), and kept as one Set
 	// while its members hold, so the row gaps and the stamped messages update only when a stamp comes or goes.
-	const timeStamped = useStableSet(useMemo(() => (bubbleReplies ? timeStampedMessageIds(groups.flatMap((group) => group.items.filter(stampable)), stampedSince) : NO_TIME_STAMPS), [bubbleReplies, groups, stampedSince]));
+	const timeStamped = useStableSet(useMemo(() => (bubbleReplies ? timeStampedMessageIds(groups.flatMap((group) => group.items.filter((item) => stampable(item) || fromWorker(item))), stampedSince, fromWorker) : NO_TIME_STAMPS), [bubbleReplies, groups, stampedSince]));
 	const timeStamps = useTimeStamps(timeStamped);
 	// On the orchestrator's own chat (V2 off) the bot's stretch keeps the bot's look.
 	const botEraLook = useContext(BotEraLook);
@@ -7736,7 +7728,6 @@ export function Timeline({
 										? loginLines?.get(turn.turnId)
 										: undefined}
 									workerUpdates={workerUpdates}
-									hideWakeTurns={hideWakeTurns}
 									startup={turn.key === startupGroupKey ? rowStartup : undefined}
 									setupHoldsLiveRow={Boolean(startupGroupKey) && turn.turnCompactions?.liveRowGroup === startupGroupKey}
 									onSelectAnnotation={selectAnnotation}
@@ -8187,7 +8178,6 @@ const TurnGroup = memo(function TurnGroup({
 	setupHoldsLiveRow = false,
 	onSelectAnnotation,
 	workerUpdates = false,
-	hideWakeTurns = false,
 }: {
 	group: TimelineGroup;
 	reserveWorkingRow: boolean;
@@ -8239,8 +8229,6 @@ const TurnGroup = memo(function TurnGroup({
 	setupHoldsLiveRow?: boolean;
 	onSelectAnnotation?: (annotation: { text: string; snapshot?: ChatExcerptSnapshot; messageId?: string; revision?: number }) => void;
 	workerUpdates?: boolean;
-	/** Orchestrator V2: leave out turns AO opened (reports, wakes) and worker rows; the chat shows only the user's turns. */
-	hideWakeTurns?: boolean;
 }) {
 	const hostId = useContext(ChatHostId);
 	const batched = useContext(BatchedReportsContext);
@@ -8495,76 +8483,42 @@ const TurnGroup = memo(function TurnGroup({
 	// when the turn settles: the final answer leaving the worked runs, or a notice
 	// moving out from among them, does not remount it or drop the reader's selection.
 	// Orchestrator chat: whatever a worker sent (a message, a mid-turn steer, a
-	// report batch, or reports folded into the user's message) draws as rows, and
+	// report batch, or reports folded into the user's message) draws as messages, and
 	// AO's task-naming prompt as the name it produced.
-	const reportsLine = (key: string, updates: readonly WorkerUpdate[]) => (
-		<ReportsLine
-			key={key}
-			updates={updates}
-			open={Boolean(activityDisclosureOverrides[key])}
-			onOpenChange={(open) => onActivityDisclosureChange(key, open)}
-		/>
-	);
 	const renderWorkerRun = (run: TimelineRun): ReactNode | ReactNode[] => {
 		const item = run.kind === "single" ? run.items[0] : undefined;
 		const updates = item ? workerUpdatesOf(item) : [];
 		// Any chat draws its subagents' results as that line.
 		if (!item || (!workerUpdates && !updates[0]?.state)) return renderRun(run);
-		// Orchestrator V2 shows worker traffic only where a worker needs the user.
-		if (hideWakeTurns && updates.length > 0) {
-			const needed = updates.filter((update) => needsYouNow(updateIndex, update));
-			return needed.length > 0 ? reportsLine(run.key, needed) : [];
-		}
-		// A direct send or steer is one row; a batch of reports is one line that opens to them.
-		if (updates.length > 0 && updates[0]?.state === undefined) {
-			const rows = <WorkerUpdateRows key={run.key} updates={updates} />;
-			// Reports a worker's steer carried in travel with it, as their own line.
+		if (updates.length > 0) {
+			if (!workerUpdates) {
+				return (
+					<ReportsLine
+						key={run.key}
+						updates={updates}
+						open={Boolean(activityDisclosureOverrides[run.key])}
+						onOpenChange={(open) => onActivityDisclosureChange(run.key, open)}
+					/>
+				);
+			}
+			// Reports a worker's steer carried in travel with it.
 			const carried = batched?.under.get(item.id) ?? [];
-			if (carried.length === 0) return rows;
-			return [rows, reportsLine(`${run.key}:reports`, carried)];
+			return [
+				<div key={run.key} className="min-w-0" data-chat-focus-id={item.id}>
+					<WorkerMessages updates={updates} queued={queued} />
+				</div>,
+				...(carried.length > 0 ? [<WorkerMessages key={`${run.key}:reports`} updates={carried} />] : []),
+			];
 		}
-		if (updates.length > 0) return reportsLine(run.key, updates);
 		const namedTitle = isTaskTitleUpdate(item) ? renamedTitle(group.items) : undefined;
 		if (namedTitle) return <TaskNamedLine key={run.key} title={namedTitle} />;
-		// Reports delivered with a human message or steer draw only where a worker still needs the user.
-		const waiting = (item.kind === "message" ? item.role === "user" : isSteer(item))
-			? [...piggybackedUpdates(item), ...(batched?.under.get(item.id) ?? [])].filter((update) => needsYouNow(updateIndex, update))
+		const carried = (item.kind === "message" ? item.role === "user" : isSteer(item))
+			? [...piggybackedUpdates(item), ...(batched?.under.get(item.id) ?? [])]
 			: [];
-		if (botReactionOf(item)) return waiting.length ? reportsLine(`${run.key}:waiting`, waiting) : [];
-		if (waiting.length === 0) return renderRun(run);
-		return [renderRun(run), reportsLine(`${run.key}:waiting`, waiting)];
+		const messages = carried.length > 0 ? [<WorkerMessages key={`${run.key}:reports`} updates={carried} />] : [];
+		return botReactionOf(item) ? messages : [renderRun(run), ...messages];
 	};
-	const sentUpdates = (run: TimelineRun) => {
-		const item = run.kind === "single" ? run.items[0] : undefined;
-		const updates = workerUpdates && !hideWakeTurns && item && !isUserQueuePrompt(item) ? workerUpdatesOf(item) : [];
-		return updates.length > 0 && updates[0]?.state === undefined && !batched?.under.get(item!.id)?.length ? updates : undefined;
-	};
-	const renderWorkerRuns = (list: readonly TimelineRun[]): ReactNode[] => {
-		const out: ReactNode[] = [];
-		for (let start = 0; start < list.length;) {
-			let end = start;
-			while (end < list.length && sentUpdates(list[end]!)) end += 1;
-			if (end - start < 2) {
-				out.push(...[renderWorkerRun(list[start]!)].flat());
-				start += 1;
-				continue;
-			}
-			const sent = list.slice(start, end);
-			const keys = sent.map((run) => `${group.key}:sent:${run.key}`);
-			out.push(
-				<BackgroundUpdates
-					key={keys[0]}
-					turns={sent.map((run) => ({ at: run.items[0]!.createdAt, updates: sentUpdates(run)! }))}
-					open={keys.some((key) => activityDisclosureOverrides[key])}
-					onOpenChange={(open) => keys.forEach((key) => onActivityDisclosureChange(key, open))}
-				>
-					<WorkerUpdateRows updates={sent.flatMap((run) => sentUpdates(run)!)} timeOnly />
-				</BackgroundUpdates>,
-			);
-			start = end;
-		}
-		return out;
-	};
+	const renderWorkerRuns = (list: readonly TimelineRun[]): ReactNode[] => list.flatMap(renderWorkerRun);
 	const body: ReactNode[] = renderWorkerRuns(group.responseSwitch ? humanRuns.slice(1) : humanRuns);
 	if (group.responseSwitch) {
 		body.unshift(<ProviderSwitchMarker key="response-switch" activity={group.responseSwitch}
@@ -9308,48 +9262,32 @@ function revealKeys(group: TimelineGroup, holds: (item: ConversationItem) => boo
 	const inside = [`${turn.key}:worked`, ...(target ? [`${turn.key}:sent:${itemKey(target)}`] : [])];
 	if (!member) return inside;
 	const { kind } = group.folded!;
-	if (member === bannerOf(group) && (kind === "failed" || !holds(member.items[0]!))) return inside;
 	if (kind === "replaced") return [`${group.key}:open`, ...inside];
-	return [`${member.key}:line`, `${member.key}:worker`, `${member.key}:open`, ...inside];
+	if (member === group.folded!.members.at(-1)) return inside;
+	return [`${member.key}:line`, `${member.key}:open`, ...inside];
 }
 
-const isAccountFailure = (group: TimelineGroup) => Boolean(group.outcome && accountFailure(group.outcome));
-
-const LOOSE_ACTIONS: Readonly<Record<string, "started" | "stopped">> = { "session.spawned": "started", "session.terminated": "stopped" };
-
-function looseNotice(item: ConversationItem): "started" | "stopped" | "reset" | undefined {
-	if (item.kind !== "activity" || outlived.has(item)) return undefined;
-	if (item.activityKind === "system" && item.detail?.event === "context.reset") return "reset";
-	return item.activityKind === "ao_action" && item.status === "completed" ? LOOSE_ACTIONS[aoActionName(item)] : undefined;
-}
-
-const isLooseNotices = (group: TimelineGroup) => !group.turnId && group.items.length > 0 && group.items.every((item) => looseNotice(item) !== undefined);
-
-function bannerOf(group: TimelineGroup): TimelineGroup | undefined {
-	const { kind, members } = group.folded!;
-	if (kind === "failed") return members.at(-1);
-	if (kind !== "background") return undefined;
-	const last = members.findLast((member) => !isLooseNotices(member));
-	return last && isAccountFailure(last) ? last : undefined;
-}
-
-function foldBackground(groups: readonly TimelineGroup[], index: WorkerUpdateIndex | null, endedSpawns: ReadonlySet<string>, known: ReadonlySet<string>, prior: ReadonlyMap<string, string>, carried: ReadonlyMap<string, readonly WorkerUpdate[]>, gap?: number, queued?: ReadonlySet<string>): TimelineGroup[] {
+/**
+ * Worker turns that failed the same way in a row become one group, so an outage
+ * shows its error once, and an orchestrator's replacement becomes its notice.
+ * Every other turn stays as it is.
+ */
+function foldRepeats(groups: readonly TimelineGroup[], index: WorkerUpdateIndex | null, prior: ReadonlyMap<string, string>, carried: ReadonlyMap<string, readonly WorkerUpdate[]>, gap?: number): TimelineGroup[] {
 	const out: TimelineGroup[] = [];
 	const used = new Set<string>();
-	const held: TimelineGroup[] = [];
-	let run: { kind: "background" | "waiting" | "failed"; key: string; members: TimelineGroup[] } | undefined;
+	let run: { error: string; members: TimelineGroup[] } | undefined;
 	const close = () => {
 		if (!run) return;
-		const { kind, members } = run;
+		const { members } = run;
 		const first = members[0]!;
-		const fallback = `${kind}:${members.at(-1)!.key}`;
-		const key = members.map((member) => prior.get(member.key)).find((carried) => carried?.startsWith(`${kind}:`) && !used.has(carried))
-			?? (used.has(fallback) ? `${fallback}:${first.key}` : fallback);
-		if (kind !== "failed" || members.length > 1) used.add(key);
-		out.push(kind === "failed" && members.length === 1
-			? first
-			: { key, anchor: first.anchor, items: members.flatMap((member) => member.items), folded: { kind, members } });
-		out.push(...held.splice(0));
+		if (members.length === 1) out.push(first);
+		else {
+			const fallback = `failed:${members.at(-1)!.key}`;
+			const key = members.map((member) => prior.get(member.key)).find((key) => key?.startsWith("failed:") && !used.has(key))
+				?? (used.has(fallback) ? `${fallback}:${first.key}` : fallback);
+			used.add(key);
+			out.push({ key, anchor: first.anchor, items: members.flatMap((member) => member.items), folded: { kind: "failed", members } });
+		}
 		run = undefined;
 	};
 	const segments = new Map<string, number>();
@@ -9357,35 +9295,21 @@ function foldBackground(groups: readonly TimelineGroup[], index: WorkerUpdateInd
 	const afterGap = gap === undefined ? undefined : groups.find((group) => group.items.some((item) => item.sequence >= gap));
 	for (const group of groups) {
 		if (group === afterGap) close();
-		if (run?.kind === "background" && isLooseNotices(group)) {
-			held.push(group);
-			continue;
-		}
-		const outcome = group.turnId && !group.live && segments.get(group.turnId) === 1
-			? group.outcome ?? (queued?.has(group.turnId) || !known.has(group.turnId) ? { state: "completed" as const } : undefined)
-			: undefined;
-		const { steps, live, stopped } = groupSubagents(group);
-		const teamWorking = group.items.some((item) => isSubagentLaunch(item) && isUnfinished(readSubagent(item, steps.get(item.id) ?? [], live.has(item.id), stopped)));
-		// A turn stays in view while a worker it spawned has not answered, as one does while
-		// a subagent it launched works: the worker's line is under the reply until then. One
-		// that ended before it answered keeps it until the next turn, since that line is where
-		// the chat says so, and then lets the turn go.
-		const spawnWaiting = waitingSpawns(group.items.flatMap((item) => spawnedWorker(item) ?? []), spawnedSessionIds(group.items), index, endedSpawns).length > 0;
-		const judged = outcome && !teamWorking && !spawnWaiting ? turnStanding(group.items, outcome, index, carried, group.plan) : "yours";
-		const standing = !group.turnId || !queued?.has(group.turnId) ? judged : judged === "background" ? "waiting" : "yours";
-		if (standing !== "background" && standing !== "waiting" && standing !== "failed") {
+		const outcome = group.turnId && !group.live && segments.get(group.turnId) === 1 ? group.outcome : undefined;
+		const standing = outcome ? turnStanding(group.items, outcome, index, carried, group.plan) : "yours";
+		if (!outcome || (standing !== "failed" && !(standing === "background" && accountFailure(outcome)))) {
 			close();
 			out.push(standing === "replaced"
 				? { key: `replaced:${group.key}`, anchor: group.anchor, items: group.items, folded: { kind: "replaced", members: [group] } }
 				: group);
 			continue;
 		}
-		const key = standing === "failed" ? `failed:${outcome!.state}:${outcome!.failureCode ?? ""}:${(outcome!.error ?? "").replace(/\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?|(?<![\w:.])\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:\s?[AP]M)?(?![\w:])/gi, "")}` : standing;
-		if (run?.key !== key) {
+		const error = `${outcome.state}:${outcome.failureCode ?? ""}:${(outcome.error ?? "").replace(/\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?|(?<![\w:.])\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:\s?[AP]M)?(?![\w:])/gi, "")}`;
+		if (run?.error !== error) {
 			close();
-			run = { kind: standing, key, members: [] };
+			run = { error, members: [] };
 		}
-		run.members.push(...held.splice(0), group);
+		run.members.push(group);
 	}
 	close();
 	return out;
@@ -9396,42 +9320,6 @@ function withoutLead(member: TimelineGroup): TimelineGroup {
 	let body = leadless.get(member);
 	if (!body) leadless.set(member, body = { ...member, items: member.items.slice(1), leadless: true });
 	return body;
-}
-
-function backgroundRows(members: readonly TimelineGroup[], updatesOf: ReadonlyMap<TimelineGroup, readonly WorkerUpdate[]>) {
-	const rows: { key: string; members: TimelineGroup[]; sender?: string; latest?: WorkerUpdate; at?: string; handled?: boolean; count: number }[] = [];
-	const latest = new Map<string, WorkerUpdate>();
-	for (const member of members) {
-		const updates = updatesOf.get(member) ?? [];
-		if (!isAccountFailure(member)) for (const update of updates) latest.set(senderOf(update), update);
-		const senders = new Set(updates.map(senderOf));
-		const sender = senders.size === 1 ? [...senders][0] : undefined;
-		const at = sender === undefined ? -1 : rows.findIndex((row) => row.sender === sender);
-		const row = at >= 0 ? rows.splice(at, 1)[0]! : { key: member.key, members: [], sender, count: 0 };
-		row.members.push(member);
-		if (sender !== undefined) {
-			const handled = !isAccountFailure(member);
-			if (handled || !row.handled) {
-				row.latest = updates.at(-1);
-				row.at = member.items[0]!.createdAt;
-				row.handled = handled;
-			}
-			row.count += updates.length;
-		}
-		rows.push(row);
-	}
-	const tally: BackgroundTally = {};
-	const add = (name: keyof BackgroundTally, count = 1) => { tally[name] = (tally[name] ?? 0) + count; };
-	for (const { state } of latest.values()) {
-		if (state === "done") add("done");
-		else if (state === "needs_input") add("neededYou");
-		else if (state === "stuck") add("stuck");
-	}
-	for (const member of members) {
-		if (isAccountFailure(member)) add("notHandled", Math.max(1, updatesOf.get(member)?.length ?? 0));
-		if (isLooseNotices(member)) for (const item of member.items) add(looseNotice(item)!);
-	}
-	return { rows, tally };
 }
 
 function FoldedTurns({ group, overrides, onOpenChange, renderTurn }: {
@@ -9451,56 +9339,28 @@ function FoldedTurns({ group, overrides, onOpenChange, renderTurn }: {
 			</ReplacedNotice>
 		);
 	}
-	const banner = bannerOf(group);
-	const listed = kind === "failed" ? members.slice(0, -1) : members;
-	const updates = new Map(listed.map((member) => [member, turnUpdates(member.items, carried)] as const));
-	const toggleAll = (suffix: string, among: readonly TimelineGroup[]) => ({
-		open: among.some((member) => overrides[`${member.key}:${suffix}`]),
-		onOpenChange: (open: boolean) => { for (const member of among) onOpenChange(`${member.key}:${suffix}`, open); },
-	});
-	const turnRow = (member: TimelineGroup) => (
-		<BackgroundTurnRow
-			key={member.key}
-			items={member.items}
-			open={Boolean(overrides[`${member.key}:open`])}
-			onOpenChange={(open) => onOpenChange(`${member.key}:open`, open)}
-		>
-			{member === banner ? null : body(member)}
-		</BackgroundTurnRow>
-	);
-	const { rows, tally } = kind !== "failed" ? backgroundRows(listed, updates) : { rows: undefined, tally: undefined };
-	const line = (
-		<BackgroundUpdates
-			turns={listed.filter((member) => !isLooseNotices(member)).map((member) => ({ at: member.items[0]!.createdAt, updates: updates.get(member)! }))}
-			tally={tally}
-			failed={kind === "failed"}
-			waiting={kind === "waiting"}
-			{...toggleAll("line", listed)}
-		>
-			{rows ? rows.map((row) => {
-				const [only] = row.members;
-				if (row.members.length === 1) return isLooseNotices(only!) ? <Fragment key={row.key}>{renderTurn(only!)}</Fragment> : turnRow(only!);
-				const worker = toggleAll("worker", row.members);
-				return (
-					<BackgroundWorkerRow
-						key={row.key}
-						update={row.latest!}
-						count={row.count}
-						at={row.at!}
-						open={worker.open || row.members.some((member) => overrides[`${member.key}:open`])}
-						onOpenChange={(open) => {
-							worker.onOpenChange(open);
-							if (!open) for (const member of row.members) onOpenChange(`${member.key}:open`, false);
-						}}
+	const earlier = members.slice(0, -1);
+	return (
+		<div className="flex min-w-0 flex-col gap-2.5">
+			<FailedUpdates
+				turns={earlier.map((member) => ({ at: member.items[0]!.createdAt, updates: turnUpdates(member.items, carried) }))}
+				open={earlier.some((member) => overrides[`${member.key}:line`])}
+				onOpenChange={(open) => { for (const member of earlier) onOpenChange(`${member.key}:line`, open); }}
+			>
+				{earlier.map((member) => (
+					<BackgroundTurnRow
+						key={member.key}
+						items={member.items}
+						open={Boolean(overrides[`${member.key}:open`])}
+						onOpenChange={(open) => onOpenChange(`${member.key}:open`, open)}
 					>
-						{row.members.map(turnRow)}
-					</BackgroundWorkerRow>
-				);
-			}) : listed.map(turnRow)}
-		</BackgroundUpdates>
+						{body(member)}
+					</BackgroundTurnRow>
+				))}
+			</FailedUpdates>
+			{renderTurn(members.at(-1)!)}
+		</div>
 	);
-	if (!banner) return line;
-	return <div className="flex min-w-0 flex-col gap-2.5">{line}{renderTurn(kind === "failed" ? banner : withoutLead(banner))}</div>;
 }
 
 /**
@@ -9640,7 +9500,7 @@ type TimelineGroup = {
 	subagents?: GroupSubagents;
 	/** Every compaction of this group's AO turn, across its groups. See `withTurnCompactions`. */
 	turnCompactions?: TurnCompactions;
-	folded?: { kind: "background" | "waiting" | "failed" | "replaced"; members: TimelineGroup[] };
+	folded?: { kind: "failed" | "replaced"; members: TimelineGroup[] };
 	leadless?: boolean;
 	splitBySteer?: boolean;
 };
@@ -9746,6 +9606,8 @@ function endsOnOutcome(group: TimelineGroup) {
 }
 
 /** A message the time stamps count: one the bubbles chat draws, less one an outside tool relayed (it draws as a relay row). */
+const fromWorker = (item: ConversationItem) => workerUpdatesOf(item).length > 0;
+
 function stampable(item: ConversationItem): boolean {
 	return drawnAsMessage(item) && (item.kind !== "message" || !relayedVia(item));
 }
