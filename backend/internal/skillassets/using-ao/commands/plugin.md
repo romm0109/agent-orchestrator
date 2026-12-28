@@ -1,6 +1,6 @@
 # ao plugin
 
-A plugin is a small TypeScript program that Orchestrator runs. It adds to the
+A plugin is a small TypeScript program that PullCrew runs. It adds to the
 app itself: it reacts to what happens there, and shows its own pages, panels and
 buttons. Write one when the user asks for something like "run the tests when a
 worker finishes, and send it back if they fail" or "put a button on every
@@ -113,7 +113,7 @@ internet. Do that only when the task needs it, and tell the user.
    Repeat `--data` to send the event several times in a row to the same running
    plugin. Files your code writes and requests it makes are real, so clean up after.
 
-5. Hand it over. This copies it into Orchestrator, turned off, and tells the user:
+5. Hand it over. This copies it into PullCrew, turned off, and tells the user:
 
    ```bash
    ao plugin add <folder>
@@ -166,7 +166,7 @@ export default (ao: Ao) => {
 
 ## Workflows
 
-Each call of an event function is a workflow. Orchestrator saves it, shows its
+Each call of an event function is a workflow. PullCrew saves it, shows its
 steps on the worker, and continues it after the app was closed, even while it
 waited for an answer. This one needs `worker.finished`, `run`, `ask` and `sendBack`:
 
@@ -183,7 +183,7 @@ export default (ao: Ao) => {
 }
 ```
 
-- To continue, Orchestrator calls your function again from the top. A step that
+- To continue, PullCrew calls your function again from the top. A step that
   finished returns its saved result at once. **Code outside a step runs again**,
   so put requests, file changes, `ao.storage` changes, `Date.now()` and random
   values that matter in `event.step("Name", async () => …)`. It saves what the
@@ -280,7 +280,7 @@ export default (ao: Ao) => {
 already there. The app draws every part itself, so it follows the user's theme:
 describe what to show, never colors or sizes. A plugin shows in standalone chats
 only when it is on for all projects. It shows on the computer that runs
-Orchestrator, not on the phone, and not for Cloud workers or other computers.
+PullCrew, not on the phone, and not for Cloud workers or other computers.
 
 | In `uses.ui` | Made with | Where it is | Worker or orchestrator |
 |---|---|---|---|
@@ -518,7 +518,7 @@ console.log(saved.get("starred"), (await parts.star.render({ workerId: "w-1" }))
 
 ## Rules of the code
 
-- The default export is a function, and may be `async`. Orchestrator calls it once, when the plugin starts.
+- The default export is a function, and may be `async`. PullCrew calls it once, when the plugin starts.
   It must finish in 30 seconds, so don't wait for slow requests in it.
 - The plugin runs from a private copy that is replaced at every start. A file it
   writes in its own folder is lost: use `ao.storage`, or a full path elsewhere.
@@ -531,15 +531,15 @@ console.log(saved.get("starred"), (await parts.star.render({ workerId: "w-1" }))
   `fetch`), or bundle a package into a `.js` file in the folder.
 - `ao.storage` keys can have up to 200 bytes. A missing key gives `undefined`, and
   `set` throws when the 5 MB are full.
-- The clock is the one of the computer Orchestrator runs on. When the user's
+- The clock is the one of the computer PullCrew runs on. When the user's
   request depends on the time or the day, name their time zone as above. Your
   standing instructions may state it; otherwise ask.
 - The user can't look into `ao.storage`. Print what they want to read later with
   `ao.log` (the log keeps the newest lines) or write it to a file they choose.
 - Events that happen while the plugin is off are not sent later. Events that
-  happen while Orchestrator is closed are sent when it opens.
+  happen while PullCrew is closed are sent when it opens.
 - After a crash the plugin starts again and its workflows continue. After 3
-  crashes in 10 minutes Orchestrator pauses it, and its open workflows fail.
+  crashes in 10 minutes PullCrew pauses it, and its open workflows fail.
 
 ## When a plugin misbehaves
 
@@ -550,7 +550,7 @@ ao plugin reload <id>   # restart it, also after a pause; never approves new cod
 ```
 
 States: `off`, `starting`, `on`, `changed` (stopped until the user approves the new code),
-`paused` (it crashed too often), `needs_update` (needs a newer Orchestrator)
+`paused` (it crashed too often), `needs_update` (needs a newer PullCrew)
 and `broken` (its folder holds no usable plugin).
 
 ## For the user

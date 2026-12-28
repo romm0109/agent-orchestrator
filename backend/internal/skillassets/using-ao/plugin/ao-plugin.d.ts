@@ -1,5 +1,5 @@
 /**
- * Everything a plugin can do in this version of Orchestrator (plugin API 1).
+ * Everything a plugin can do in this version of PullCrew (plugin API 1).
  * Import it with: import type { Ao } from "./ao-plugin.d.ts"
  */
 
@@ -85,7 +85,7 @@ export interface NewWorker {
  * again after a restart; it returns its saved result.
  */
 export interface Steps {
-	/** Runs your own code and saves what it returns. Up to 1 MB. May run again if Orchestrator closes during it. Limit: 30 minutes. */
+	/** Runs your own code and saves what it returns. Up to 1 MB. May run again if PullCrew closes during it. Limit: 30 minutes. */
 	step<T extends Json | void>(name: string, work: () => T | Promise<T>, options?: { timeoutMinutes?: number }): Promise<T>;
 
 	/**
