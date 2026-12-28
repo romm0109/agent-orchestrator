@@ -155,7 +155,7 @@ Run PullCrew on your own Linux VM and use it from the desktop and mobile apps. I
 
 Download from [GitHub Releases](https://github.com/romm0109/agent-orchestrator/releases), or build it yourself with the [development guide](docs/development.md). Releases up to `v0.16.3-fork.1` still carry the original name and look.
 
-PullCrew keeps its data in `~/.ao`, the same place as Agent Orchestrator, so your projects and sessions carry over. On a Mac it installs next to the original app; on Windows and Linux it takes its place. Do not run both at once: only one of them can use that folder at a time.
+PullCrew keeps its data in `~/.ao`, the same place as Agent Orchestrator, so your projects and sessions carry over. On a Mac and on Windows it installs next to the original app, so remove that one first. On Linux the `.deb` and `.rpm` keep the original package name and should replace it. Do not run both at once: only one of them can use that folder at a time.
 
 Open PullCrew and point it at the repository you want it to manage. The desktop app runs the daemon for you, so no CLI is required. It bundles the `ao` CLI and links it onto your `PATH` on first launch when it can; otherwise, on macOS it is at `/Applications/PullCrew.app/Contents/Resources/daemon/ao`. Signing in to a coding agent and to GitHub (`gh auth login`) still needs a person.
 
