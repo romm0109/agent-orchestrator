@@ -256,8 +256,9 @@ func (f *flow) silentReports(worker domain.SessionID) []domain.ReportRecord {
 	return silent
 }
 
-func TestSilentStopRidesAlongOncePerTurn(t *testing.T) {
+func TestLoggedSilentStopRidesAlongOncePerTurn(t *testing.T) {
 	f := newFlow(t)
+	f.editConfig(func(c *domain.ProjectConfig) { c.SilentWorkers = domain.SilentWorkersLog })
 	worker := f.session(domain.KindWorker)
 	asker := f.session(domain.KindWorker)
 	f.turn(worker, f.now, f.now.Add(5*time.Minute))
@@ -277,7 +278,7 @@ func TestSilentStopRidesAlongOncePerTurn(t *testing.T) {
 	}
 	f.runDue()
 	if len(f.delivery.sent) != 0 {
-		t.Fatalf("a silent stop woke the orchestrator by default: %+v", f.delivery.sent)
+		t.Fatalf("a logged silent stop woke the orchestrator: %+v", f.delivery.sent)
 	}
 	f.report(asker, domain.ReportNeedsInput, "which region?")
 	f.afterGather()
@@ -340,13 +341,8 @@ func TestWaitingCoversOnlyTheTurnItWasSentIn(t *testing.T) {
 	}
 }
 
-func TestSilentStopsWakeOnceTogetherWithWakeSetting(t *testing.T) {
+func TestSilentStopsWakeOnceTogetherByDefault(t *testing.T) {
 	f := newFlow(t)
-	project, _, _ := f.store.GetProject(f.ctx, "proj")
-	project.Config.SilentWorkers = domain.SilentWorkersWake
-	if err := f.store.UpsertProject(f.ctx, project); err != nil {
-		t.Fatal(err)
-	}
 	first := f.session(domain.KindWorker)
 	second := f.session(domain.KindWorker)
 	f.turn(first, f.now, f.now.Add(time.Minute))
@@ -370,6 +366,7 @@ func TestSilentStopsWakeOnceTogetherWithWakeSetting(t *testing.T) {
 
 func TestSilentWatchWakesEvenWhenLogged(t *testing.T) {
 	f := newFlow(t)
+	f.editConfig(func(c *domain.ProjectConfig) { c.SilentWorkers = domain.SilentWorkersLog })
 	worker := f.session(domain.KindWorker)
 	if _, err := f.followUps().Create(f.ctx, CreateFollowUpInput{SessionID: f.orchestratorID(), WorkerID: worker, State: "silent", Instruction: "restart it"}); err != nil {
 		t.Fatal(err)

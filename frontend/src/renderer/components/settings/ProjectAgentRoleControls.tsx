@@ -327,6 +327,11 @@ export function OrchestratorSummaryToggle({ checked, onCheckedChange }: { checke
 	return <ProjectToggleRow id="orchestrator-summary" label={t("settings.orchestrator.summary")} description={t("settings.orchestrator.summaryDescription")} checked={checked} onCheckedChange={onCheckedChange} />;
 }
 
+export function OrchestratorSilentWorkersToggle({ checked, onCheckedChange }: { checked: boolean; onCheckedChange: (checked: boolean) => void }) {
+	const { t } = useTranslation();
+	return <ProjectToggleRow id="orchestrator-silent-workers" label={t("settings.orchestrator.silentWorkers")} description={t("settings.orchestrator.silentWorkersDescription")} checked={checked} onCheckedChange={onCheckedChange} />;
+}
+
 /** Where this project's sessions start: the default browser profile or a temporary browser. */
 export function ProjectBrowserStartSelect({ temporary, onChange }: { temporary: boolean; onChange: (temporary: boolean) => void }) {
 	const { t } = useTranslation();
