@@ -2854,15 +2854,20 @@ func (m *Manager) resolveAgentConfigOnce(ctx context.Context, cfg ports.SpawnCon
 		}
 		return resolved, nil
 	}
-	if !containsString(selected.Efforts, resolved.Effort) {
+	// OpenCode lists levels only for its current model; nil means it did not say.
+	effortsUnreported := selected.Efforts == nil && resolved.Model != "" &&
+		(cfg.Harness == domain.HarnessOpenCode || cfg.Harness == domain.HarnessOpenCodeV2)
+	if !effortsUnreported && !containsString(selected.Efforts, resolved.Effort) {
 		if inheritedCatalogEffort {
 			resolved.Effort = ""
 			return resolved, nil
 		}
 		return ports.AgentConfig{}, errors.Errorf("%w %q for model %q", ports.ErrUnsupportedEffort, resolved.Effort, modelID)
 	}
-	if cfg.Harness == domain.HarnessFreebuff && resolved.Model == "" {
-		// Freebuff selects effort through the chosen native model's picker.
+	if (cfg.Harness == domain.HarnessFreebuff ||
+		(cfg.Harness == domain.HarnessOpenCodeV2 && cfg.RequestedMode == domain.SessionModeTUI)) && resolved.Model == "" {
+		// Freebuff selects effort through the chosen native model's picker, and
+		// OpenCode 2's terminal takes it only as part of the model.
 		resolved.Model = modelID
 	}
 	return resolved, nil

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
@@ -56,5 +57,28 @@ describe("AgentModelField", () => {
 
 		await waitFor(() => expect(modelRequests().length).toBeGreaterThan(0));
 		expect(modelRequests()[0]?.[1]?.params?.path).toEqual({ agent: "codex" });
+	});
+
+	it("lets a worker on an OpenCode 2 model other than the current one choose its effort", async () => {
+		api.get.mockImplementation(async (url: string) => ({
+			error: undefined,
+			data: url === MODELS_ROUTE
+				? { agentId: "opencode-v2", selectionMode: "catalog", allowCustom: false, customModelEntry: "none", models: [
+					{ id: "local/glm", label: "GLM", isDefault: true, efforts: ["low"] },
+					{ id: "local/qwen", label: "Qwen" },
+				] }
+				: url === `${MODELS_ROUTE}/efforts` ? { efforts: ["low", "high"] } : undefined,
+		}));
+		const onEffortChange = vi.fn();
+		const noop = () => {};
+		render(
+			<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+				<AgentModelField pinCatalogDefaults role="worker" agentId="opencode-v2" projectId="proj" model="local/qwen" mode="" effort=""
+					onModelChange={noop} onModeChange={noop} onEffortChange={onEffortChange} onValidityChange={noop} />
+			</QueryClientProvider>,
+		);
+		await userEvent.click(await screen.findByRole("button", { name: /effort/i }));
+		await userEvent.click(await screen.findByRole("menuitemradio", { name: "High" }));
+		expect(onEffortChange).toHaveBeenCalledWith("high");
 	});
 });

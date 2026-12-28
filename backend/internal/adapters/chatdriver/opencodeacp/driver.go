@@ -117,7 +117,7 @@ func sessionOptions(settings ports.ChatTurnSettings) []acpdriver.SessionOption {
 	// to "default" else the first variant when no explicit variant is given,
 	// so the model must be applied first and the effort second.
 	if settings.Effort != "" {
-		options = append(options, acpdriver.SessionOption{ID: "effort", Value: settings.Effort})
+		options = append(options, acpdriver.SessionOption{ID: "effort", Value: settings.Effort, Optional: true})
 	}
 	if len(options) == 0 {
 		return nil

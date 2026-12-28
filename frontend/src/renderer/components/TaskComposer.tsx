@@ -73,13 +73,13 @@ import {
 } from "../lib/agent-select-options";
 import { cloudSessionsQueryKey, seedCreatedFreestyleSession, seedCreatedStandaloneAgent, useCachedProjectListed, useCloudProjectsQuery } from "../hooks/useWorkspaceQuery";
 import {
-	agentModelEffortsQueryOptions,
 	agentModelsQueryKey,
 	agentModelsQueryOptions,
 	modelCatalogAuthIssue,
 	refreshAgentModels,
 	revalidateAgentModels,
 } from "../hooks/useAgentModelsQuery";
+import { useProbedModelEfforts } from "../hooks/useProbedModelEfforts";
 import { useModelCatalogAuthRecovery } from "../hooks/useModelCatalogAuthRecovery";
 import { sessionNameFromBrief } from "../lib/report-problem";
 import { useUiStore } from "../stores/ui-store";
@@ -1294,28 +1294,13 @@ export function useTaskLaunch({ projectId, hostId }: {
 		!(chatHarnesses ?? []).includes(selectedAgent);
 	const usesChatPermissions = !isCloudProject && !requiresTuiFallback && settings?.defaultSessionMode === "chat";
 	const effortNeedsChatLaunch = !isCloudProject &&
-		(selectedAgent === "opencode" || selectedAgent === "opencode-v2" || selectedAgent === "grok");
+		(selectedAgent === "opencode" || selectedAgent === "grok");
 	const launchWillBeChat = isChatOnlyAgent(selectedAgent) ||
 		(!requiresTuiFallback && settings?.defaultSessionMode === "chat");
 	const effortBlockedForLaunch = effortNeedsChatLaunch && !launchWillBeChat;
-	const selectedCatalogModel = catalogModels.find((item) => item.id === selectedModel);
-	const effortProbeModel = !isCloudProject && !effortBlockedForLaunch && modelScope === "" &&
-		(selectedAgent === "opencode" || selectedAgent === "opencode-v2") &&
-		selectedCatalogModel !== undefined && !selectedCatalogModel.isDefault &&
-		selectedCatalogModel.efforts === undefined
-		? selectedModel
-		: "";
-	const modelEffortsQuery = useQuery({
-		...agentModelEffortsQueryOptions(selectedAgent, modelScope, effortProbeModel, hostId),
-		enabled: effortProbeModel !== "",
+	const effortCatalogModels = useProbedModelEfforts(catalogModels, {
+		agentId: selectedAgent, scope: modelScope, model: selectedModel, hostId, enabled: !isCloudProject && !effortBlockedForLaunch,
 	});
-	const effortCatalogModels = useMemo(() => {
-		const efforts = modelEffortsQuery.data;
-		if (!efforts || effortProbeModel === "" || selectedModel !== effortProbeModel) return catalogModels;
-		return catalogModels.map((item) => item.id === effortProbeModel && item.efforts === undefined
-			? { ...item, efforts: efforts.efforts, defaultEffort: efforts.defaultEffort }
-			: item);
-	}, [catalogModels, effortProbeModel, modelEffortsQuery.data, selectedModel]);
 	const resetEffortForModel = useCallback(
 		(value: string) => setEffort(effortTouched ? value : undefined),
 		[effortTouched],

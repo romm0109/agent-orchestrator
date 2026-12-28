@@ -42,7 +42,7 @@ func TestHarnessTakesEffortInMode(t *testing.T) {
 		{harness: domain.HarnessOpenCode, mode: domain.SessionModeChat, want: true},
 		{harness: domain.HarnessOpenCodeV2, mode: domain.SessionModeChat, want: true},
 		{harness: domain.HarnessOpenCode, mode: domain.SessionModeTUI},
-		{harness: domain.HarnessOpenCodeV2, mode: domain.SessionModeTUI},
+		{harness: domain.HarnessOpenCodeV2, mode: domain.SessionModeTUI, want: true},
 		{harness: domain.HarnessCodex, mode: domain.SessionModeTUI, want: true},
 		{harness: domain.HarnessDockerAgent, mode: domain.SessionModeChat},
 	} {

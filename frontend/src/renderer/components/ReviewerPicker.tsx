@@ -6,6 +6,7 @@ import { agentModelsQueryOptions, type AgentModelCatalog } from "../hooks/useAge
 import { useCloudAgentCatalogOptions } from "../hooks/useCloudModelCatalog";
 import { useAgentManagementMenu } from "../hooks/useAgentManagementMenu";
 import { useOfferedModels } from "../hooks/useOfferedModels";
+import { useProbedModelEfforts } from "../hooks/useProbedModelEfforts";
 import { agentModelDisplayLabel, isConcreteModelID, modelChoiceLabel } from "../lib/agent-model-choices";
 import { agentLabel } from "../lib/agent-options";
 import { buildRankedAgentOptions, isLaunchableAgent, isReadyAgent, listedAgentId, unknownAgentReadiness, type AgentInfo } from "../lib/agent-select-options";
@@ -26,6 +27,8 @@ import {
 	OptionMenuSubTrigger,
 	OptionMenuTrigger,
 } from "./ui/option-menu";
+
+const NO_MODELS: components["schemas"]["AgentModelInfo"][] = [];
 
 export type ReviewerModelConfig = { model?: string; mode?: string; effort?: string };
 
@@ -147,7 +150,10 @@ export function ReviewerPicker({
 	const shownEffort = listedFamilies ? selected?.variant.effort ?? "" : effort || inheritedEffort;
 
 	// Effort belongs to the model the reviewer runs with.
-	const effortModel = catalogModel(catalog, runsWith);
+	const listedModel = catalogModel(catalog, runsWith);
+	const [effortModel] = useProbedModelEfforts(listedModel ? [listedModel] : NO_MODELS, {
+		agentId: harness, scope: projectId, model: listedModel?.id ?? "", hostId, enabled: harness === "opencode-v2" && !cloudOrgId && !agentOnly,
+	});
 	const levels = family ? family.efforts.filter((level) => family.variants.some((variant) => variant.effort === level))
 		: listedFamilies ? [] : effortModel?.efforts ?? [];
 	const choices = levels.filter((level) => level && level.toLowerCase() !== "default").map((level) => ({ value: level }));
@@ -195,7 +201,8 @@ export function ReviewerPicker({
 			}
 			return;
 		}
-		save({ model, mode, effort: level });
+		// OpenCode 2's terminal takes the effort as part of a named model.
+		save({ model: model || (harness === "opencode-v2" && level && !inherited.model ? runsWith : ""), mode, effort: level });
 	};
 	// Picking the reviewer already saved changes nothing: saving it again would
 	// drop its model, effort, and hidden settings.
