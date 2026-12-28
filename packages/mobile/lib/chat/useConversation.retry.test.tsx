@@ -617,7 +617,7 @@ it("does not send late when the wait for a route ends past the window", async ()
 });
 
 it("still fails at once when the reconnect finds an incompatible machine", async () => {
-	const wait = vi.fn(async (): Promise<ServerConfig> => { throw Object.assign(new Error("Update Orchestrator on this machine."), { code: "HOST_INCOMPATIBLE" }); });
+	const wait = vi.fn(async (): Promise<ServerConfig> => { throw Object.assign(new Error("Update PullCrew on this machine."), { code: "HOST_INCOMPATIBLE" }); });
 	await act(async () => { renderer = create(<RouteHarness cfg={config} wait={wait} />); });
 	request.mockImplementation(async (_cfg, path: string, init?: RequestInit) => {
 		if (init?.method === "POST" && path.endsWith("/messages")) throw new UnreachableError("offline");

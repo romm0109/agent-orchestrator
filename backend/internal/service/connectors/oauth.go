@@ -22,7 +22,7 @@ import (
 
 const (
 	callbackPath     = "/oauth/mcp/callback"
-	clientName       = "Orchestrator"
+	clientName       = "PullCrew"
 	signInLifetime   = 10 * time.Minute
 	signInFinishWait = 55 * time.Second
 	maxAddressBytes  = 16 << 10

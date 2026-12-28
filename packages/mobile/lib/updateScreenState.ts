@@ -4,10 +4,9 @@
 // sequencing.
 //
 // Two phases: `ready` offers a downloaded update and waits for the user to tap
-// Restart (or Not now); `restarting` holds the mascot on screen while the app
+// Restart (or Not now); `restarting` holds the logo on screen while the app
 // reloads into the update. Nothing here restarts the app without a tap.
 
-import { FINALE_MS } from "./updateMascotPose";
 
 export type UpdateScreenPhase = "ready" | "restarting";
 
@@ -33,10 +32,10 @@ export function getUpdateScreen(): UpdateScreenState {
 }
 
 /**
- * How long the restarting screen stays up before the reload: exactly Ruto's
- * finale (a sheen, a nod, a fade), so the reload follows the nod.
+ * How long the restarting screen stays up before the reload: long enough
+ * for the logo to settle before the reload.
  */
-export const RESTART_HOLD_MS = FINALE_MS;
+export const RESTART_HOLD_MS = 1200;
 
 /** Offer a downloaded update. Never replaces a restart already under way. */
 export function showUpdateReady(): void {

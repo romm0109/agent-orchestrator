@@ -126,7 +126,7 @@ func (c *Controller) queuedBatchInput(ctx context.Context, batch []domain.Queued
 	if err != nil {
 		return ports.ChatUserMessage{}, errors.Errorf("encode pending messages: %w", err)
 	}
-	combined.Text = "Orchestrator pending messages: the user's own messages first, then the rest in enqueue order. Each JSON item is one complete message; kind steer identifies active-turn guidance. Content blocks follow the same item order, using contentStart and contentCount indices.\n" + string(encoded)
+	combined.Text = "PullCrew pending messages: the user's own messages first, then the rest in enqueue order. Each JSON item is one complete message; kind steer identifies active-turn guidance. Content blocks follow the same item order, using contentStart and contentCount indices.\n" + string(encoded)
 	return combined, nil
 }
 
@@ -214,7 +214,7 @@ func (c *Controller) fitAgentText(ctx context.Context, items []batchInputItem) [
 		pointer, err = store.FitAgentText(ctx, c.sessionID, c.workspaceDir, joined, texts, attachmentstore.AgentTextLimit)
 	}
 	if err != nil {
-		c.log.Warn("chat: Orchestrator text stays inline; overflow file write failed", "session", c.sessionID, "err", err)
+		c.log.Warn("chat: PullCrew text stays inline; overflow file write failed", "session", c.sessionID, "err", err)
 		return items
 	}
 	fitted := make([]batchInputItem, 0, len(items)-len(texts)+1)

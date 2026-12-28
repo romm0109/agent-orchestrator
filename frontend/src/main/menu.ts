@@ -207,7 +207,7 @@ export function buildLinuxAppMenuTemplate(onToggleDevTools?: () => void, options
 			label: "File",
 			submenu: [
 				{
-					label: "Quit Orchestrator Completely",
+					label: "Quit PullCrew Completely",
 					accelerator: "Ctrl+Q",
 					click: (_item, _window, event) => options.onQuit?.(event.triggeredByAccelerator === true),
 				},

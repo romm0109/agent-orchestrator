@@ -70,9 +70,9 @@ export function commentReplyOffered(comment: ReviewComment, block: Pick<MobileRe
 	return comment.kind === "inline" ? Boolean(comment.threadId) : comment.source === "provider";
 }
 
-/** "Reply to maya-chen · login.ts:4". The Orchestrator's comments carry its agent as their author; the row calls it Orchestrator, and so does this. */
+/** "Reply to maya-chen · login.ts:4". PullCrew's comments carry its agent as their author; the row calls it PullCrew, and so does this. */
 export function commentReplyLabel(comment: Pick<ReviewComment, "author" | "source" | "file" | "line">): string {
-	const who = comment.source === "orchestrator" ? "Orchestrator" : comment.author;
+	const who = comment.source === "orchestrator" ? "PullCrew" : comment.author;
 	const where = commentLocation(comment, true);
 	return `Reply to ${who}${where ? ` · ${where}` : ""}`;
 }

@@ -10,7 +10,7 @@ const fixtures = vi.hoisted(() => ({
 		connection: "open",
 		unreachable: false,
 		linkHealth: "ok",
-		projects: [{ id: "project-1", name: "Agent Orchestrator" }],
+		projects: [{ id: "project-1", name: "PullCrew" }],
 		sessions: [],
 		restore: vi.fn(async (_id: string, _hostId?: string) => {}),
 		refreshHost: vi.fn(async (_hostId: string) => {}),

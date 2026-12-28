@@ -400,7 +400,7 @@ export function FileContentPane({
 
 	if (!path) {
 		// With no file in the tree either, the tree's empty-folder drawing is the only one.
-		return nothingToSelect ? null : <EmptyMessage scene="selectFile" title={t("files.explorer.selectFile")} />;
+		return nothingToSelect ? null : <EmptyMessage drawing title={t("files.explorer.selectFile")} />;
 	}
 	if (outsideWorkspace) {
 		return <PanelMessage>{t("files.error.outsideWorkspace")}</PanelMessage>;

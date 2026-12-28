@@ -443,14 +443,14 @@ const connectorCallbackPath = "/oauth/mcp/callback"
 
 var connectorCallbackPage = template.Must(template.New("callback").Parse(`<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Orchestrator</title>
+<title>PullCrew</title>
 <body style="font: 16px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 34rem; margin: 18vh auto; padding: 0 1.25rem; color: #1d1d1f">
 <h1 style="font-size: 1.25rem">{{.Title}}</h1>
 <p style="color: #55555a">{{.Detail}}</p>
 </body></html>`))
 
 func (c *ConnectorsController) callback(w http.ResponseWriter, r *http.Request) {
-	page := struct{ Title, Detail string }{"The sign-in did not complete", "Open Orchestrator and try again."}
+	page := struct{ Title, Detail string }{"The sign-in did not complete", "Open PullCrew and try again."}
 	status := http.StatusBadRequest
 	if c.Svc != nil {
 		query := r.URL.Query()
@@ -461,11 +461,11 @@ func (c *ConnectorsController) callback(w http.ResponseWriter, r *http.Request) 
 		switch {
 		case err == nil:
 			status = http.StatusOK
-			page.Title, page.Detail = "Signed in to "+done.Name, "You can close this tab and go back to Orchestrator."
+			page.Title, page.Detail = "Signed in to "+done.Name, "You can close this tab and go back to PullCrew."
 		case connectorErrorCode(err) == "CONNECTOR_SIGNIN_NOT_FOUND":
 			status = http.StatusNotFound
 			page.Title = "This sign-in is not open on this computer"
-			page.Detail = "If you started it for another machine, copy the address of this page and paste it in Orchestrator."
+			page.Detail = "If you started it for another machine, copy the address of this page and paste it in PullCrew."
 		default:
 			page.Detail = err.Error()
 		}

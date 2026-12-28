@@ -222,7 +222,7 @@ func (s *Service) recordMoveStarted(ctx context.Context, id domain.SessionID, mo
 }
 
 func errMoveNeedsRepositories() error {
-	return apierr.Conflict("MOVE_UNSUPPORTED_PROJECT", "This session has more than one repository. Update Orchestrator to move it.", nil)
+	return apierr.Conflict("MOVE_UNSUPPORTED_PROJECT", "This session has more than one repository. Update PullCrew to move it.", nil)
 }
 
 // MovePreview is what a move to AO Cloud would push now.
@@ -713,7 +713,7 @@ func (s *Service) moveAPIError(ctx context.Context, err error) error {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
-	return apierr.InternalCause("MOVE_GIT_FAILED", "Git failed while moving the session. The Orchestrator log has the details.", err)
+	return apierr.InternalCause("MOVE_GIT_FAILED", "Git failed while moving the session. The PullCrew log has the details.", err)
 }
 
 // quietMoveErrors are refusals whose message says what to fix, so git's raw
@@ -982,7 +982,7 @@ func (s *Service) moveTargetRefusal(ctx context.Context, project domain.ProjectR
 		return refusal
 	}
 	s.moveLog().WarnContext(ctx, "move: check a branch for a move here", "project", project.ID, "branch", branch, "err", err)
-	return apierr.Conflict("MOVE_CHECK_FAILED", "Could not check the branch here. The Orchestrator log has the details.", nil)
+	return apierr.Conflict("MOVE_CHECK_FAILED", "Could not check the branch here. The PullCrew log has the details.", nil)
 }
 
 // publicMessage is an API error's own message, which is written for the user,
@@ -1101,7 +1101,7 @@ func moveWIPNotice(m MoveManifest) string {
 	if source == "" {
 		source = "Orchestrator Cloud"
 	}
-	return fmt.Sprintf("This session moved here from %s. The move committed the work that was not committed there as commit %s on branch %s. Orchestrator made that commit, not you or the user. Keep it, amend it, or squash it.",
+	return fmt.Sprintf("This session moved here from %s. The move committed the work that was not committed there as commit %s on branch %s. PullCrew made that commit, not you or the user. Keep it, amend it, or squash it.",
 		source, m.Tip, m.Branch)
 }
 

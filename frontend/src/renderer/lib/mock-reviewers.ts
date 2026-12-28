@@ -55,5 +55,5 @@ const no = (reason: string) => ({ supported: false, reason });
 
 export const previewReviewerCapabilities: CapabilitySupport[] = [
 	{ harness: "claude-code", commands: yes, liveTesting: yes, web: yes, mcp: yes },
-	{ harness: "codex", commands: no("Codex's sandbox limits what a command can change, not which commands run, so it can't be held to a list."), liveTesting: yes, web: yes, mcp: no("Orchestrator hasn't confirmed that Codex can use connected tools without a person to approve each call.") },
+	{ harness: "codex", commands: no("Codex's sandbox limits what a command can change, not which commands run, so it can't be held to a list."), liveTesting: yes, web: yes, mcp: no("PullCrew hasn't confirmed that Codex can use connected tools without a person to approve each call.") },
 ];

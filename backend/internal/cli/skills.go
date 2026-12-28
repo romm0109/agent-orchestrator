@@ -22,7 +22,7 @@ func newSkillsCommand() *cobra.Command {
 		Short: "Install the using-ao skill into your agents' skills folders",
 		Long: `Install the using-ao skill into your agents' skills folders.
 
-Sessions that Orchestrator starts already have this skill. This command gives
+Sessions that PullCrew starts already have this skill. This command gives
 it to an agent you start yourself. It writes ~/.agents/skills/using-ao, which
 Codex and other agents read, and ~/.claude/skills/using-ao when ~/.claude
 exists. Run it again after an update to refresh the copy. A using-ao folder

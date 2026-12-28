@@ -1,6 +1,6 @@
 # Set up a project from Conductor
 
-Use this when the user asks to bring a repository's Conductor settings into Orchestrator: its setup and archive scripts, environment variables, general prompt, or the files Conductor copies into each workspace. Orchestrator imports Conductor chats by itself, but not these settings. You convert them with `ao project set-config`.
+Use this when the user asks to bring a repository's Conductor settings into PullCrew: its setup and archive scripts, environment variables, general prompt, or the files Conductor copies into each workspace. PullCrew imports Conductor chats by itself, but not these settings. You convert them with `ao project set-config`.
 
 Conductor's files and database belong to the user. Only read them. Never write, move, or delete anything under `~/Library/Application Support/com.conductor.app` or in the repository's `.conductor/` folder.
 
@@ -34,13 +34,13 @@ In `<root>`, write each `'` as `''`. The useful columns are `setup_script`, `arc
 
 ## 3. Map each setting
 
-| Conductor | Orchestrator |
+| Conductor | PullCrew |
 |---|---|
 | `scripts.setup`, `setup_script` | a Setup step: `--post-create` |
 | `scripts.archive`, `archive_script` | a Cleanup step: `--pre-remove` |
 | `environment_variables.<KEY>` and `environment_variables.local.<KEY>` | project environment: `--env KEY=VALUE` |
 | `prompts.general`, `custom_prompt_general` | agent rules: `--agent-rules` |
-| `.worktreeinclude` | nothing; Orchestrator copies the files it names into each new worktree itself |
+| `.worktreeinclude` | nothing; PullCrew copies the files it names into each new worktree itself |
 | `file_include_globs`, else `.env*`, when the repository has no `.worktreeinclude` | a Setup step that copies those ignored files; see below |
 | `scripts.run`, `run_script`, `environment_variables.cloud`, `git.*`, `run_mode`, `run_script_mode`, other `prompts.*` and `custom_prompt_*` | nothing; list them as skipped |
 
@@ -52,7 +52,7 @@ git -C "$AO_SOURCE_TREE_PATH" ls-files -z --others --ignored --exclude-standard 
 
 ## 4. Replace Conductor variables
 
-Orchestrator does not set `CONDUCTOR_*` variables. Rewrite every command that uses one. Setup and Cleanup steps run with `sh` in the new worktree.
+PullCrew does not set `CONDUCTOR_*` variables. Rewrite every command that uses one. Setup and Cleanup steps run with `sh` in the new worktree.
 
 | Conductor | In Setup and Cleanup |
 |---|---|
@@ -63,7 +63,7 @@ Orchestrator does not set `CONDUCTOR_*` variables. Rewrite every command that us
 | `CONDUCTOR_IS_LOCAL` | `1` |
 | `CONDUCTOR_PORT` | the port expression below |
 
-Orchestrator gives a worktree no port of its own. This expression derives a stable port from the worktree's path, the first of a block of ten as in Conductor. If two worktrees get the same port, the user can set the port in that command.
+PullCrew gives a worktree no port of its own. This expression derives a stable port from the worktree's path, the first of a block of ten as in Conductor. If two worktrees get the same port, the user can set the port in that command.
 
 ```sh
 $((10000 + $(printf %s "$AO_WORKTREE_PATH" | cksum | cut -d' ' -f1) % 2270 * 10))

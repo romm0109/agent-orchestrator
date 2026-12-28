@@ -355,7 +355,7 @@ function ReviewCommentRow({
 	const styles = useThemedStyles(makeStyles);
 	const rowFeedback = usePressFeedback("row");
 	const orchestrator = comment.source === "orchestrator";
-	const name = orchestrator ? "Orchestrator" : comment.author;
+	const name = orchestrator ? "PullCrew" : comment.author;
 	const gitLab = blockOnGitLab(block);
 	const verdict = comment.kind === "summary" && comment.verdict ? comment.verdict : undefined;
 	const tone = verdict ? verdictTone(verdict) : "muted";

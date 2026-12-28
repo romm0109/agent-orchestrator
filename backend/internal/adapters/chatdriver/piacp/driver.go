@@ -101,7 +101,7 @@ func buildConfig(plugin piPlugin, resolve binaryResolver, log *slog.Logger) acpd
 				return acpdriver.Launch{}, errors.Errorf("%w: pi-acp is not installed: %w", ports.ErrChatDriverUnavailable, err)
 			}
 			if !filepath.IsAbs(cfg.DataDir) {
-				return acpdriver.Launch{}, errors.Errorf("pi-acp requires an absolute Orchestrator data directory, got %q", cfg.DataDir)
+				return acpdriver.Launch{}, errors.Errorf("pi-acp requires an absolute PullCrew data directory, got %q", cfg.DataDir)
 			}
 			env := cloneEnv(cfg.Env)
 			agentDirs.add(env)

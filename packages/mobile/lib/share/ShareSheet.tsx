@@ -627,7 +627,7 @@ function OrchestratorHeader({ row, machine, styles, t }: { row: HostedProjectRow
 			</View>
 			<View style={{ flex: 1, minWidth: 0 }}>
 				<Text style={styles.orchName} numberOfLines={1}>{row.project.name}</Text>
-				<Text style={styles.orchMeta} numberOfLines={1}>{machine ? `Orchestrator · ${machine}` : "Orchestrator"}</Text>
+				<Text style={styles.orchMeta} numberOfLines={1}>{machine ? `PullCrew · ${machine}` : "Orchestrator"}</Text>
 			</View>
 			<AppSymbol name="workers" size={iconSize.sm} color={t.textFaint} />
 		</View>

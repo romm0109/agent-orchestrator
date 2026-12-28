@@ -309,7 +309,7 @@ func newDockerCleanCommand(ctx *commandContext) *cobra.Command {
 		Use:   "clean",
 		Short: "Remove containers, data, images and copies that no worker uses",
 		Long: `Remove the containers and data of workers that are gone, images that no worker
-used for a while, and old copies of Orchestrator for containers. Workers, their
+used for a while, and old copies of PullCrew for containers. Workers, their
 clones and their data stay.`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -363,7 +363,7 @@ func dockerSize(bytes int64) string { return fmt.Sprintf("%.1f GB", float64(byte
 func writeDockerRemovable(out io.Writer, prefix string, removable []dockerRemovableDTO) error {
 	names := map[string]string{
 		"leftovers": "containers and data of workers that are gone", "images": "unused images",
-		"runtimes": "old copies of Orchestrator", "logins": "copied logins that no running container uses",
+		"runtimes": "old copies of PullCrew", "logins": "copied logins that no running container uses",
 	}
 	for _, item := range removable {
 		text := fmt.Sprintf("%s%d %s", prefix, item.Count, names[item.Kind])

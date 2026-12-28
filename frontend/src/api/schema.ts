@@ -27629,7 +27629,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Orchestrator session identifier, e.g. project-orchestrator. */
+                /** @description PullCrew session identifier, e.g. project-orchestrator. */
                 id: string;
             };
             cookie?: never;

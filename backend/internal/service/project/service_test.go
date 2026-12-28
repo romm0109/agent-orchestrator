@@ -184,11 +184,11 @@ func TestManager_AddListGetRemove(t *testing.T) {
 		t.Fatalf("List() = %v, %v; want empty", got, err)
 	}
 
-	proj, err := m.Add(ctx, project.AddInput{Path: repo, ProjectID: ptr("ao"), Name: ptr("Agent Orchestrator")})
+	proj, err := m.Add(ctx, project.AddInput{Path: repo, ProjectID: ptr("ao"), Name: ptr("PullCrew")})
 	if err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	if proj.ID != "ao" || proj.Name != "Agent Orchestrator" || proj.Path != repo || proj.DefaultBranch != domain.DefaultBranchAuto {
+	if proj.ID != "ao" || proj.Name != "PullCrew" || proj.Path != repo || proj.DefaultBranch != domain.DefaultBranchAuto {
 		t.Fatalf("Add returned %#v", proj)
 	}
 
@@ -2971,14 +2971,14 @@ func TestManager_InitializeRepositoryCreatesNewProjectFolder(t *testing.T) {
 		}
 	})
 
-	t.Run("refuses a path in Orchestrator's state and makes no folders", func(t *testing.T) {
+	t.Run("refuses a path in PullCrew's state and makes no folders", func(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
 		t.Setenv("GIT_CEILING_DIRECTORIES", home)
 		_, err := m.InitializeRepository(ctx, project.InitializeRepositoryInput{Path: filepath.Join(home, ".ao", "x", "y"), Create: true})
 		wantCode(t, err, "PROJECT_SETUP_PATH_UNSAFE")
 		if _, statErr := os.Stat(filepath.Join(home, ".ao", "x")); !os.IsNotExist(statErr) {
-			t.Fatalf("parent folder made inside Orchestrator's state: %v", statErr)
+			t.Fatalf("parent folder made inside PullCrew's state: %v", statErr)
 		}
 	})
 

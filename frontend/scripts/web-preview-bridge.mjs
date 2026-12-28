@@ -116,7 +116,7 @@ export async function fetchReadOnlyDaemonSnapshot(rawDaemonUrl) {
 	const daemonUrl = parseDaemonUrl(rawDaemonUrl);
 	const health = await fetchJsonGet(`${daemonUrl}/healthz`).catch(() => null);
 	if (!health || health.service !== "agent-orchestrator") {
-		throw new Error(`No Orchestrator daemon answered /healthz at ${daemonUrl}.`);
+		throw new Error(`No PullCrew daemon answered /healthz at ${daemonUrl}.`);
 	}
 
 	const [projectsData, sessionsData, settingsData, notificationsData, readinessData, automationsData, usageReportData] =

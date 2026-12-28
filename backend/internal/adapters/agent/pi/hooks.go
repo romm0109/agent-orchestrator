@@ -42,7 +42,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 	path := piExtensionPath(cfg.WorkspacePath)
 	if data, err := os.ReadFile(path); err == nil { //nolint:gosec // caller-owned workspace path
 		if !strings.Contains(string(data), piExtensionSentinel) {
-			return errors.Errorf("pi.GetAgentHooks: refusing to overwrite non-Orchestrator file at %s", path)
+			return errors.Errorf("pi.GetAgentHooks: refusing to overwrite non-PullCrew file at %s", path)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return errors.Errorf("pi.GetAgentHooks: read managed extension: %w", err)

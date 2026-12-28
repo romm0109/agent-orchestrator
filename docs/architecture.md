@@ -1,6 +1,6 @@
-# Agent Orchestrator architecture
+# PullCrew architecture
 
-Agent Orchestrator is a long-running Go daemon that supervises multiple
+PullCrew is a long-running Go daemon that supervises multiple
 parallel AI coding-agent sessions. Project sessions own isolated Git
 worktrees. Projectless standalone workers own AO-managed plain-directory
 workspaces. Every session uses one interface mode at a time.

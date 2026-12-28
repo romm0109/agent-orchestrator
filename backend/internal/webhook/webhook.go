@@ -434,7 +434,7 @@ func (d *Dispatcher) Test(ctx context.Context) (int, error) {
 	if !set {
 		return 0, ErrNotSet
 	}
-	body, err := json.Marshal(Payload{ID: fmt.Sprintf("test-%d", time.Now().UnixNano()), Type: "test", Title: "Test event from Orchestrator", HostID: d.hostID, CreatedAt: time.Now().UTC()})
+	body, err := json.Marshal(Payload{ID: fmt.Sprintf("test-%d", time.Now().UnixNano()), Type: "test", Title: "Test event from PullCrew", HostID: d.hostID, CreatedAt: time.Now().UTC()})
 	if err != nil {
 		return 0, err
 	}

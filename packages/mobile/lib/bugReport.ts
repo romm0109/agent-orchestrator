@@ -45,7 +45,7 @@ export function bugReportEnvironment(env: BugReportEnvironment): string {
 	const update = formatUpdate(env.build);
 	const runtime = env.build.runtimeVersion ? ` (runtime ${env.build.runtimeVersion.slice(0, 8)})` : "";
 	return [
-		`Orchestrator mobile: ${formatVersion(env.build)}`,
+		`PullCrew mobile: ${formatVersion(env.build)}`,
 		...(update ? [`Update: ${update}${runtime}`] : []),
 		`Platform: ${env.platform} ${env.osVersion}`,
 		...(env.deviceModel?.trim() ? [`Device: ${env.deviceModel.trim()}`] : []),

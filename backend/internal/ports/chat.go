@@ -142,7 +142,7 @@ func (e OpenCodeHistoryError) Error() string { return string(e) }
 
 const (
 	// ErrOpenCodeHistoryNotMoved can be retried.
-	ErrOpenCodeHistoryNotMoved OpenCodeHistoryError = "Orchestrator could not bring this OpenCode 1 chat over to OpenCode 2. The chat was not changed. Try again, or install OpenCode 1 to open it there"
+	ErrOpenCodeHistoryNotMoved OpenCodeHistoryError = "PullCrew could not bring this OpenCode 1 chat over to OpenCode 2. The chat was not changed. Try again, or install OpenCode 1 to open it there"
 	// ErrOpenCodeHistoryGone means the OpenCode 1 store no longer holds the session.
 	ErrOpenCodeHistoryGone OpenCodeHistoryError = "This chat's OpenCode 1 history is no longer on this computer, so OpenCode 2 cannot open it. The chat was not changed"
 )

@@ -181,11 +181,11 @@ export function renderAuthCallbackPage({ provider, ok, login, returnUrl }: AuthC
 	// on a failure, and, with no return link, what to do with the tab.
 	const lines: string[] = [];
 	if (ok && login) lines.push(`Authenticated as <strong>${escapeHtml(login)}</strong>.`);
-	if (!ok) lines.push("Try signing in again from Orchestrator.");
+	if (!ok) lines.push("Try signing in again from PullCrew.");
 	if (!returnUrl) lines.push("You can close this tab.");
 	const supporting = lines.length ? `<p>${lines.join(" ")}</p>` : "";
 	const action = returnUrl
-		? `<a class="return" href="${escapeHtml(returnUrl)}">Return to Orchestrator</a>`
+		? `<a class="return" href="${escapeHtml(returnUrl)}">Return to PullCrew</a>`
 		: "";
 	// Success returns on its own; a failure waits, so the person reads it.
 	// Opened from script rather than a meta refresh, which some browsers won't

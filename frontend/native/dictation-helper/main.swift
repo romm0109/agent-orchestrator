@@ -194,11 +194,11 @@ let dictation = Dictation()
 func requestAccess(_ completion: @escaping (String?) -> Void) {
 	SFSpeechRecognizer.requestAuthorization { status in
 		guard status == .authorized else {
-			completion("Allow Speech Recognition for Orchestrator in System Settings > Privacy & Security.")
+			completion("Allow Speech Recognition for PullCrew in System Settings > Privacy & Security.")
 			return
 		}
 		AVCaptureDevice.requestAccess(for: .audio) { granted in
-			completion(granted ? nil : "Allow Microphone access for Orchestrator in System Settings > Privacy & Security.")
+			completion(granted ? nil : "Allow Microphone access for PullCrew in System Settings > Privacy & Security.")
 		}
 	}
 }

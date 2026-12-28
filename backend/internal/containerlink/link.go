@@ -158,7 +158,7 @@ func Bridge(ctx context.Context, in io.Reader, out io.Writer, port int) error {
 		DialContext: func(context.Context, string, string) (net.Conn, error) { return pipe, nil },
 	}).NewClientConn(ctx, "http", "daemon:80")
 	if err != nil {
-		return errors.Errorf("connect to Orchestrator: %w", err)
+		return errors.Errorf("connect to PullCrew: %w", err)
 	}
 	ready, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://daemon"+readyPath, http.NoBody)
 	if err != nil {
@@ -166,7 +166,7 @@ func Bridge(ctx context.Context, in io.Reader, out io.Writer, port int) error {
 	}
 	response, err := client.RoundTrip(ready)
 	if err != nil {
-		return errors.Errorf("connect to Orchestrator: %w", err)
+		return errors.Errorf("connect to PullCrew: %w", err)
 	}
 	_ = response.Body.Close()
 	go func() {

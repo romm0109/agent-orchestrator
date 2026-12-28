@@ -290,9 +290,9 @@ const AGY = ([
 	["gemini-4-neon-low", "Gemini 4 Neon (Low)"],
 	["gemini-4-neon-medium", "Gemini 4 Neon (Medium)"],
 	["gemini-4-neon-xhigh", "Gemini 4 Neon (XHigh)"],
-	["gemini-pro-orchestrator-argon", "Orchestrator (Argon)"],
-	["gemini-pro-orchestrator", "Orchestrator (Carbon)"],
-	["gemini-pro-orchestrator-neon", "Orchestrator (Neon)"],
+	["gemini-pro-orchestrator-argon", "PullCrew (Argon)"],
+	["gemini-pro-orchestrator", "PullCrew (Carbon)"],
+	["gemini-pro-orchestrator-neon", "PullCrew (Neon)"],
 ] as const).map(([id, label]) => ({ id, label }));
 
 describe("menus of agents that list a model per effort", () => {
@@ -300,7 +300,7 @@ describe("menus of agents that list a model per effort", () => {
 		const menu = menuModels(AGY, "__auto__", MENU_MODEL_LIMIT, "agy");
 		expect(menu.models.map((model) => model.label)).toEqual([
 			"Opus 5.5", "Sonnet 5.5", "Gemini 4 Carbon", "Gemini 4 Hydrogen", "Gemini 4 Neon",
-			"Orchestrator (Argon)", "Orchestrator (Carbon)", "Orchestrator (Neon)",
+			"PullCrew (Argon)", "PullCrew (Carbon)", "PullCrew (Neon)",
 		]);
 		expect(menu.models[0].id).toBe("claude-opus-5-5-high");
 		expect(menu.older).toEqual([]);

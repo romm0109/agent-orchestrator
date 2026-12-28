@@ -394,7 +394,7 @@ func (p *Provider) DeleteMade(ctx context.Context, made ports.MadeDevice) error 
 		return err
 	}
 	if !state.Present || !state.Ours || state.Booted {
-		return errors.Errorf("%s is not a switched-off device Orchestrator made", made.ID)
+		return errors.Errorf("%s is not a switched-off device PullCrew made", made.ID)
 	}
 	ctx, cancel := context.WithTimeout(ctx, commandTimeout)
 	defer cancel()

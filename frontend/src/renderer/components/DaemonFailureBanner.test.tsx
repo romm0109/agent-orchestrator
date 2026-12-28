@@ -20,14 +20,14 @@ describe("DaemonFailureBanner", () => {
 				status={{
 					state: "stopped",
 					code: "exited",
-					message: "Orchestrator daemon exited with code 1",
+					message: "PullCrew daemon exited with code 1",
 					details: "go: go.mod requires go >= 1.25.7",
 				}}
 			/>,
 		);
 
-		expect(screen.getByRole("alert")).toHaveTextContent("Orchestrator daemon failed to start");
-		expect(screen.getByRole("alert")).toHaveTextContent("Orchestrator daemon exited with code 1");
+		expect(screen.getByRole("alert")).toHaveTextContent("PullCrew daemon failed to start");
+		expect(screen.getByRole("alert")).toHaveTextContent("PullCrew daemon exited with code 1");
 		expect(screen.getByText("exited")).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Restart daemon" })).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Show details" }));
@@ -48,8 +48,8 @@ describe("DaemonFailureBanner", () => {
 			/>,
 		);
 
-		expect(screen.getByRole("alert")).toHaveTextContent("Orchestrator is out of date");
-		expect(screen.getByRole("alert")).toHaveTextContent("A newer version of Orchestrator already updated your data. Install the latest version to open it.");
+		expect(screen.getByRole("alert")).toHaveTextContent("PullCrew is out of date");
+		expect(screen.getByRole("alert")).toHaveTextContent("A newer version of PullCrew already updated your data. Install the latest version to open it.");
 		expect(screen.queryByRole("button", { name: "Restart daemon" })).not.toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Show details" }));
 		expect(screen.getByText("open store: database schema is newer than this AO build")).toBeInTheDocument();
@@ -95,14 +95,14 @@ describe("DaemonFailureBanner", () => {
 			<DaemonFailureBanner
 				status={{
 					state: "starting",
-					message: "Orchestrator daemon is still starting. Session recovery can take a while.",
+					message: "PullCrew daemon is still starting. Session recovery can take a while.",
 					details: "restoring session mer-3",
 				}}
 			/>,
 		);
 
-		expect(screen.getByRole("status")).toHaveTextContent("Orchestrator daemon is not ready yet");
-		expect(screen.getByRole("status")).toHaveTextContent("Orchestrator daemon is still starting");
+		expect(screen.getByRole("status")).toHaveTextContent("PullCrew daemon is not ready yet");
+		expect(screen.getByRole("status")).toHaveTextContent("PullCrew daemon is still starting");
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Restart daemon" })).not.toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Show details" }));
@@ -116,7 +116,7 @@ describe("DaemonFailureBanner", () => {
 		await act(() => appI18n.changeLanguage("zh-CN"));
 
 		expect(screen.getByRole("button", { name: "重启守护进程" })).toBeInTheDocument();
-		expect(screen.getByRole("alert")).toHaveTextContent("Orchestrator 守护进程尚未就绪");
+		expect(screen.getByRole("alert")).toHaveTextContent("PullCrew 守护进程尚未就绪");
 	});
 
 	it("restarts a daemon that timed out during startup", async () => {
@@ -126,7 +126,7 @@ describe("DaemonFailureBanner", () => {
 				status={{
 					state: "error",
 					code: "not_ready",
-					message: "Orchestrator daemon did not finish starting within 30 seconds.",
+					message: "PullCrew daemon did not finish starting within 30 seconds.",
 				}}
 			/>,
 		);

@@ -28,7 +28,7 @@ export function ReviewActionsSheet({ subtitle, alerts, policies, locked, onPolic
 					{policies.map((policy) => <PolicyItem key={policy.key} policy={policy} locked={locked} onChange={onPolicyChange} />)}
 				</MaterialList>
 			</Section>
-			<Section title="Orchestrator reviewer" footer={reviewerSectionFooter(reviewer)}>
+			<Section title="PullCrew reviewer" footer={reviewerSectionFooter(reviewer)}>
 				{reviewer
 					? <MaterialList><ReviewerPicker {...reviewer} /></MaterialList>
 					: reviewersLoading

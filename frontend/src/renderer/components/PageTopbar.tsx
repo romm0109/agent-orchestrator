@@ -137,7 +137,7 @@ function PageTopbarFrame({ className, ...props }: ComponentProps<"header">) {
 	return <header className={cn("flex h-toolbar w-full shrink-0 items-center", className)} data-telemetry-surface="topbar" style={dragStyle} {...props} />;
 }
 
-export const topbarTitleClass = "text-brand font-semibold tracking-tight leading-5 text-foreground whitespace-nowrap";
+export const topbarTitleClass = "text-heading font-bold tracking-tight-lg leading-7 text-foreground whitespace-nowrap";
 
 export function PageTopbar({
 	lead,
@@ -160,7 +160,7 @@ export function PageTopbar({
 	return (
 		<PageTopbarFrame
 			ref={clearanceRef}
-			className={cn("workspace-topbar-container center-panel-titlebar relative z-chrome gap-3 border-b border-border-strong pr-(--gap-topbar-control)", className)}
+			className={cn("workspace-topbar-container center-panel-titlebar relative z-chrome gap-3 pr-(--gap-topbar-control)", className)}
 			style={{ ...dragStyle, paddingLeft: isMacPlatform() ? undefined : paddingLeft }}
 			{...props}
 		>

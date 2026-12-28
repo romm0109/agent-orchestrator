@@ -388,7 +388,7 @@ func (s *Service) applyRun(entry *domain.RoundReviewer, run domain.ReviewRun, no
 			endReviewer(entry, domain.RoundReviewerSkipped, now)
 			return
 		}
-		entry.Detail = "Orchestrator was closed while it was reviewing"
+		entry.Detail = "PullCrew was closed while it was reviewing"
 		endReviewer(entry, domain.RoundReviewerCancelled, now)
 	case domain.ReviewRunSuperseded:
 		endReviewer(entry, domain.RoundReviewerCancelled, now)
@@ -931,7 +931,7 @@ func (s *Service) queueReviews(ctx context.Context, workerID domain.SessionID, o
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.frozen {
-		return nil, nil, errors.Errorf("%w: Orchestrator is closing", ErrConflict)
+		return nil, nil, errors.Errorf("%w: PullCrew is closing", ErrConflict)
 	}
 	all, err := r.store.ListReviewRoundsBySession(ctx, workerID)
 	if err != nil {

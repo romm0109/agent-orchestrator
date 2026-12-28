@@ -265,13 +265,13 @@ func (s requestPlanner) agentMethodPlans(target Target, operation AgentOperation
 	case TargetCodewhale:
 		plans = []Plan{manualPlan(
 			target,
-			"Orchestrator does not automatically install Codewhale. Follow the upstream installation instructions, then refresh harness status.",
+			"PullCrew does not automatically install Codewhale. Follow the upstream installation instructions, then refresh harness status.",
 			agentDocumentationURLs[target],
 		)}
 	case TargetUnreal:
-		reason := "Unreal Agent is built into Orchestrator; update Orchestrator to update the harness."
+		reason := "Unreal Agent is built into PullCrew; update PullCrew to update the harness."
 		if !domain.HarnessUnreal.BuiltInOn(s.goos) {
-			reason = "Unreal Agent is available only in Orchestrator for macOS and Linux."
+			reason = "Unreal Agent is available only in PullCrew for macOS and Linux."
 		}
 		plans = []Plan{{Target: target, Unsupported: true, Method: "manual", Reason: reason}}
 	case TargetMiniMaxCode:
@@ -313,10 +313,10 @@ func (s requestPlanner) agentMethodPlans(target Target, operation AgentOperation
 		// and updates to its latest release (Chat admits v1.150.0 or newer).
 		// Its Chat binding is Unix only, so Windows gets no install route.
 		if s.goos == "darwin" || s.goos == "linux" {
-			manual := manualPlan(target, "Install the latest official standalone Docker Agent binary (v1.150.0 or newer). Docker Desktop is optional; Orchestrator supports native ACP Chat only.", agentDocumentationURLs[target])
+			manual := manualPlan(target, "Install the latest official standalone Docker Agent binary (v1.150.0 or newer). Docker Desktop is optional; PullCrew supports native ACP Chat only.", agentDocumentationURLs[target])
 			plans = []Plan{s.planBrew(target, "docker-agent"), manual}
 		} else {
-			plans = []Plan{manualPlan(target, "Orchestrator runs Docker Agent Chat on macOS and Linux only.", agentDocumentationURLs[target])}
+			plans = []Plan{manualPlan(target, "PullCrew runs Docker Agent Chat on macOS and Linux only.", agentDocumentationURLs[target])}
 		}
 	case TargetMemcode:
 		if s.goos == "darwin" || s.goos == "linux" {
@@ -877,7 +877,7 @@ func bindKimiInstallerUpdate(goos string, plan Plan, binaryPath, home, pathList 
 	root, ok := kimiInstallRoot(goos, binaryPath, home)
 	if !ok {
 		plan.Unsupported = true
-		plan.Reason = fmt.Sprintf("Orchestrator updates Kimi Code only in its default ~/.kimi-code installation; %q is managed elsewhere, so update it manually.", binaryPath)
+		plan.Reason = fmt.Sprintf("PullCrew updates Kimi Code only in its default ~/.kimi-code installation; %q is managed elsewhere, so update it manually.", binaryPath)
 		return plan
 	}
 	env := []string{"KIMI_INSTALL_DIR=" + root, "KIMI_NO_MODIFY_PATH=1"}
@@ -947,7 +947,7 @@ func targetInstalledCopy(goos string, plan Plan, target Target, binaryPath strin
 		uncAbsolute := strings.HasPrefix(slashed, "//") && len(strings.Split(strings.TrimPrefix(slashed, "//"), "/")) >= 3
 		if !driveAbsolute && !uncAbsolute {
 			plan.Unsupported = true
-			plan.Reason = "Orchestrator could not preserve the confirmed Grok installation directory; update it manually."
+			plan.Reason = "PullCrew could not preserve the confirmed Grok installation directory; update it manually."
 			return plan
 		}
 		end := strings.LastIndex(slashed, "/")
@@ -1009,7 +1009,7 @@ func (s *Service) validateNPMUpdateTarget(ctx context.Context, plan Plan, planne
 			writable, _ = s.pathWritable.PathWritable(ctx, plan.PackagePrefix)
 		}
 		if !writable {
-			return reject(fmt.Sprintf("The npm prefix %s that holds the %s sessions run is not writable by the current user. Update it manually; Orchestrator will not use sudo.", plan.PackagePrefix, plan.Target))
+			return reject(fmt.Sprintf("The npm prefix %s that holds the %s sessions run is not writable by the current user. Update it manually; PullCrew will not use sudo.", plan.PackagePrefix, plan.Target))
 		}
 	}
 	if len(plan.Command) > 1 && plan.Command[0] != "npm" {
@@ -1018,7 +1018,7 @@ func (s *Service) validateNPMUpdateTarget(ctx context.Context, plan Plan, planne
 		node, nodeOK := s.toolVersion(ctx, plan.Command[0], "--version")
 		_, npmOK := s.toolVersion(ctx, plan.Command[0], plan.Command[1], "--version")
 		if !nodeOK || !npmOK {
-			return reject(fmt.Sprintf("Orchestrator could not validate the Node.js and npm in %s that update %s.", plan.PackagePrefix, plan.Target))
+			return reject(fmt.Sprintf("PullCrew could not validate the Node.js and npm in %s that update %s.", plan.PackagePrefix, plan.Target))
 		}
 		if !versionAtLeast(node, minimum) {
 			return reject(fmt.Sprintf("Node.js %s+ is required to update %s with the Node in %s; found %s.", formatToolVersion(minimum), plan.Target, plan.PackagePrefix, formatToolVersion(node)))

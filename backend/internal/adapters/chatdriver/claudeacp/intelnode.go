@@ -112,8 +112,8 @@ func resolveJITCapableNode(ctx context.Context, node string) (string, bool, erro
 			return "", false, ctxErr
 		}
 		return "", false, errors.Errorf("packaged Node at %s crashes when V8 compiles JavaScript on this Intel Mac "+
-			"(its signature lacks com.apple.security.cs.allow-unsigned-executable-memory), and Orchestrator could not "+
-			"re-sign a copy: %w. Switch the session to Terminal mode until an updated Orchestrator build is installed", node, err)
+			"(its signature lacks com.apple.security.cs.allow-unsigned-executable-memory), and PullCrew could not "+
+			"re-sign a copy: %w. Switch the session to Terminal mode until an updated PullCrew build is installed", node, err)
 	}
 	return repaired, true, nil
 }
@@ -287,7 +287,7 @@ func defaultJITRepairRoot() (string, error) {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return "", errors.Errorf("resolve Orchestrator data dir: %w", err)
+		return "", errors.Errorf("resolve PullCrew data dir: %w", err)
 	}
 	return filepath.Join(home, ".ao", "data", "acp-runtime", "node-jit"), nil
 }

@@ -248,7 +248,7 @@ func TestChromeE2E(t *testing.T) {
 
 	// The agent works in a tab group in the user's window, behind the tab the
 	// user has in front, without opening a window of its own.
-	agentWindow := windowOf("Orchestrator · " + session)
+	agentWindow := windowOf("PullCrew · " + session)
 	if windows := extension(fmt.Sprintf(`chrome.windows.getAll({ windowTypes: ["normal"] }).then((all) => ({ count: all.length, ours: all.some((w) => w.id === %d) }))`, agentWindow)); windows["count"].(float64) != 1 || windows["ours"] != true {
 		t.Fatalf("normal windows = %v, want only the user's window", windows)
 	}
@@ -297,7 +297,7 @@ func TestChromeE2E(t *testing.T) {
 			if (visibility !== "hidden") await new Promise((r) => setTimeout(r, 50));
 		}
 		return { visibility };
-	})()`, "Orchestrator · "+session))
+	})()`, "PullCrew · "+session))
 	if hidden["visibility"] != "hidden" {
 		t.Fatalf("minimized agent page visibility = %v, want hidden", hidden["visibility"])
 	}
@@ -331,14 +331,14 @@ func TestChromeE2E(t *testing.T) {
 	if err := <-secondConsent; err != nil {
 		t.Fatalf("second consent: %v", err)
 	}
-	if windowOf("Orchestrator · "+second) != agentWindow {
+	if windowOf("PullCrew · "+second) != agentWindow {
 		t.Fatal("the second session opened a window instead of joining the user's")
 	}
 	if err := broker.DestroySession(ctx, second); err != nil {
 		t.Fatalf("destroy second: %v", err)
 	}
 	time.Sleep(300 * time.Millisecond)
-	if left := extension(fmt.Sprintf(`Promise.all([chrome.windows.getAll(), chrome.tabGroups.query({ title: %q })]).then(([all, groups]) => ({ open: all.some((w) => w.id === %d), groups: groups.length }))`, "Orchestrator · "+second, agentWindow)); left["open"] != true || left["groups"].(float64) != 0 {
+	if left := extension(fmt.Sprintf(`Promise.all([chrome.windows.getAll(), chrome.tabGroups.query({ title: %q })]).then(([all, groups]) => ({ open: all.some((w) => w.id === %d), groups: groups.length }))`, "PullCrew · "+second, agentWindow)); left["open"] != true || left["groups"].(float64) != 0 {
 		t.Fatalf("after the second session ended: %v, want the user's window open and its group gone", left)
 	}
 
@@ -375,7 +375,7 @@ func TestChromeE2E(t *testing.T) {
 	if reopened["isLoading"] == nil {
 		t.Fatalf("open after closing the window = %#v", reopened)
 	}
-	if got := windowOf("Orchestrator · " + session); got != other {
+	if got := windowOf("PullCrew · " + session); got != other {
 		t.Fatalf("session window after the user closed theirs = %d, want the user's other window %d", got, other)
 	}
 

@@ -1,6 +1,6 @@
 {
 	"expo": {
-		"name": "Orchestrator",
+		"name": "PullCrew",
 		"slug": "ao-mobile",
 		"version": "2.6.0",
 		"runtimeVersion": {
@@ -9,7 +9,7 @@
 		"orientation": "portrait",
 		"icon": "./assets/icon.png",
 		"userInterfaceStyle": "automatic",
-		"backgroundColor": "#0a0b0d",
+		"backgroundColor": "#05282c",
 		"scheme": ["aomobile", "ao-app"],
 		"updates": {
 			"url": "https://u.expo.dev/2d7dec61-2206-4943-8582-a37e160907ea",
@@ -17,7 +17,7 @@
 			"fallbackToCacheTimeout": 0
 		},
 		"ios": {
-			"icon": "./assets/AO.icon",
+			"icon": "./assets/icon.png",
 			"supportsTablet": true,
 			"bundleIdentifier": "aoagents.ao",
 			"config": {
@@ -47,8 +47,8 @@
 				]
 			},
 			"infoPlist": {
-				"NSLocalNetworkUsageDescription": "Orchestrator connects to the Orchestrator app running on your computer over your local network.",
-				"NSPhotoLibraryUsageDescription": "Orchestrator uses your photo library so you can attach images to an agent conversation.",
+				"NSLocalNetworkUsageDescription": "PullCrew connects to the PullCrew app running on your computer over your local network.",
+				"NSPhotoLibraryUsageDescription": "PullCrew uses your photo library so you can attach images to an agent conversation.",
 				"NSAppTransportSecurity": {
 					"NSAllowsLocalNetworking": true
 				},
@@ -118,22 +118,22 @@
 			[
 				"expo-camera",
 				{
-					"cameraPermission": "Allow Orchestrator to scan the pairing QR code.",
+					"cameraPermission": "Allow PullCrew to scan the pairing QR code.",
 					"recordAudioAndroid": false
 				}
 			],
 			[
 				"expo-image-picker",
 				{
-					"photosPermission": "Allow Orchestrator to attach images to agent conversations."
+					"photosPermission": "Allow PullCrew to attach images to agent conversations."
 				}
 			],
 			"expo-document-picker",
 			[
 				"expo-speech-recognition",
 				{
-					"microphonePermission": "Allow Orchestrator to use the microphone so you can dictate prompts to an agent.",
-					"speechRecognitionPermission": "Allow Orchestrator to transcribe your speech into prompts for an agent."
+					"microphonePermission": "Allow PullCrew to use the microphone so you can dictate prompts to an agent.",
+					"speechRecognitionPermission": "Allow PullCrew to transcribe your speech into prompts for an agent."
 				}
 			],
 			[
@@ -164,7 +164,7 @@
 				{
 					"image": "./assets/splash-icon.png",
 					"resizeMode": "contain",
-					"backgroundColor": "#0a0b0d"
+					"backgroundColor": "#05282c"
 				}
 			]
 		],

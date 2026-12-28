@@ -230,15 +230,15 @@ describe("FileTree", () => {
 		renderWithQuery(<FileTree changedOnly changedOnlyData={changedOnlyData} onSelectPath={vi.fn()} selectedPath={null} sessionId="sess-1" filterText="zzz" />);
 		expect(await screen.findByText("No changed files match this filter.")).toBeInTheDocument();
 		expect(screen.queryByText("This folder is empty")).not.toBeInTheDocument();
-		expect(document.querySelector("[data-ruto-scene]")).toBeNull();
+		expect(document.querySelector("[data-empty-drawing]")).toBeNull();
 	});
 
-	it("draws Ruto over an empty folder, and not over a filter that matched nothing", async () => {
+	it("draws the mark over an empty folder, and not over a filter that matched nothing", async () => {
 		getMock.mockImplementation(async (path: string) => path.endsWith("/search") ? { data: { sessionId: "sess-1", query: "zzz", results: [] } } : treeResponse("", []));
 		const onEmptyChange = vi.fn();
 		const view = renderWithQuery(<FileTree changedOnly={false} changedOnlyData={[]} onEmptyChange={onEmptyChange} onSelectPath={vi.fn()} selectedPath={null} sessionId="sess-1" filterText="" />);
 		expect(await screen.findByText("This folder is empty")).toBeInTheDocument();
-		expect(document.querySelector('[data-ruto-scene="emptyFolder"]')).not.toBeNull();
+		expect(document.querySelector('[data-empty-drawing]')).not.toBeNull();
 		// The preview beside the tree drops its own drawing while this one shows.
 		expect(onEmptyChange).toHaveBeenLastCalledWith(true);
 		view.unmount();
@@ -246,7 +246,7 @@ describe("FileTree", () => {
 
 		renderWithQuery(<FileTree changedOnly={false} changedOnlyData={[]} onSelectPath={vi.fn()} selectedPath={null} sessionId="sess-1" filterText="zzz" />);
 		expect(await screen.findByText("No files match this filter.")).toBeInTheDocument();
-		expect(document.querySelector("[data-ruto-scene]")).toBeNull();
+		expect(document.querySelector("[data-empty-drawing]")).toBeNull();
 	});
 
 	it("says a removed worktree is not on disk and offers Retry instead of the daemon's text", async () => {

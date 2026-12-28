@@ -153,7 +153,7 @@ func (c *commandContext) answerPending(cmd *cobra.Command, request pendingReques
 	requestID := url.PathEscape(request.RequestID)
 	if request.Kind == "approval" {
 		if c.fromSession != "" {
-			return exitError{code: exitNeedsInput, err: errors.New("only the user approves what an agent does: ask them to answer it in Orchestrator")}
+			return exitError{code: exitNeedsInput, err: errors.New("only the user approves what an agent does: ask them to answer it in PullCrew")}
 		}
 		at := slices.IndexFunc(request.Detail.Decisions, func(decision pendingDecision) bool {
 			return len(answers) == 1 && (decision.ID == answers[0] || strings.EqualFold(decision.Label, answers[0]))

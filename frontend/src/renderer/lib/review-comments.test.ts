@@ -76,7 +76,7 @@ function blockFor(input: { provider?: SessionPRSummary; states?: PRReviewState[]
 const bodies = (comments: ReviewComment[]) => comments.map((comment) => comment.body);
 
 describe("buildReviewBlocks", () => {
-	it("keeps the newest Orchestrator pass open and earlier passes out of Open", () => {
+	it("keeps the newest PullCrew pass open and earlier passes out of Open", () => {
 		const block = blockFor({
 			states: [state()],
 			runs: [
@@ -113,10 +113,10 @@ describe("buildReviewBlocks", () => {
 		expect(bodies(block.comments)).toEqual(["From the state.", "Older."]);
 	});
 
-	it("leaves out provider reviews the Orchestrator posted and the PR author's own", () => {
+	it("leaves out provider reviews the PullCrew posted and the PR author's own", () => {
 		const block = blockFor({
 			states: [state()],
-			runs: [run({ githubReviewId: "111", body: "Orchestrator summary." })],
+			runs: [run({ githubReviewId: "111", body: "PullCrew summary." })],
 			provider: summary({
 				review: {
 					decision: "changes_requested",
@@ -124,14 +124,14 @@ describe("buildReviewBlocks", () => {
 					unresolvedBy: [],
 					reviews: [
 						{ reviewerId: "ada", verdict: "changes_requested", submittedAt: "2026-06-16T09:00:00Z", reviewUrl: `${PR_URL}#pullrequestreview-100`, body: "Self review.", autoInjectReview: true },
-						{ reviewerId: "ada", verdict: "approved", submittedAt: "2026-06-16T10:00:00Z", reviewUrl: `${PR_URL}#pullrequestreview-111`, body: "Orchestrator summary.", autoInjectReview: true },
+						{ reviewerId: "ada", verdict: "approved", submittedAt: "2026-06-16T10:00:00Z", reviewUrl: `${PR_URL}#pullrequestreview-111`, body: "PullCrew summary.", autoInjectReview: true },
 						{ reviewerId: "maya", verdict: "changes_requested", submittedAt: "2026-06-16T11:00:00Z", reviewUrl: `${PR_URL}#pullrequestreview-222`, body: "Please add tests.", autoInjectReview: false },
 					],
 				},
 			}),
 		});
 
-		expect(bodies(block.comments)).toEqual(["Please add tests.", "Orchestrator summary."]);
+		expect(bodies(block.comments)).toEqual(["Please add tests.", "PullCrew summary."]);
 		expect(block.comments[0]).toMatchObject({ source: "provider", author: "maya", verdict: "changes_requested", delivered: false, rerequestReviewerId: "maya" });
 		expect(block.comments[1]).toMatchObject({ source: "orchestrator" });
 	});
@@ -157,7 +157,7 @@ describe("buildReviewBlocks", () => {
 		expect(block.comments[1]!.rerequestReviewerId).toBe("maya");
 	});
 
-	it("credits an inline thread to the Orchestrator by its review id, though it posts as the PR author", () => {
+	it("credits an inline thread to the PullCrew by its review id, though it posts as the PR author", () => {
 		const block = blockFor({
 			states: [state()],
 			runs: [run({ githubReviewId: "111", body: "Summary." })],
@@ -313,7 +313,7 @@ describe("buildReviewBlocks", () => {
 		expect(bodies(block.comments)).toEqual(["A later note.", "Summary.", "First file.", "Second file."]);
 	});
 
-	it("names who reviewed: the Orchestrator first, then each provider reviewer once, then those still asked", () => {
+	it("names who reviewed: the PullCrew first, then each provider reviewer once, then those still asked", () => {
 		const block = blockFor({
 			states: [state({ status: "changes_requested" })],
 			runs: [run({ verdict: "changes_requested" })],
@@ -448,7 +448,7 @@ describe("buildReviewBlocks", () => {
 	});
 
 	// A GitHub user may be called "orchestrator": their row and the Orchestrator reviewer's must still differ.
-	it("keeps a person named orchestrator apart from the Orchestrator reviewer", () => {
+	it("keeps a person named orchestrator apart from the PullCrew reviewer", () => {
 		const block = blockFor({
 			runs: [run({ verdict: "changes_requested" })],
 			provider: summary({

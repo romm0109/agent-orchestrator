@@ -69,7 +69,7 @@ describe("buildLinuxAppMenuTemplate", () => {
 
 
 describe("buildMacAppMenuTemplate", () => {
-	const quit = { appName: "Agent Orchestrator", onQuit: () => undefined };
+	const quit = { appName: "PullCrew", onQuit: () => undefined };
 
 	function macViewSubmenu(onToggleDevTools = () => undefined): readonly SubmenuItem[] {
 		const viewMenu = buildMacAppMenuTemplate(onToggleDevTools, quit, { allowShellDebugging: true }).find(
@@ -129,7 +129,7 @@ describe("buildMacAppMenuTemplate", () => {
 
 	it("routes Command+Q through a plain Quit item that reports whether the shortcut fired it", () => {
 		const onQuit = vi.fn();
-		const appMenu = buildMacAppMenuTemplate(() => undefined, { appName: "Agent Orchestrator", onQuit }).find(
+		const appMenu = buildMacAppMenuTemplate(() => undefined, { appName: "PullCrew", onQuit }).find(
 			(item) => item.role === "appMenu",
 		);
 		const submenu = Array.isArray(appMenu?.submenu) ? appMenu.submenu : [];
@@ -140,7 +140,7 @@ describe("buildMacAppMenuTemplate", () => {
 			expect.objectContaining({ role: "about" }),
 			expect.objectContaining({ role: "hide" }),
 		]));
-		expect(quitItem).toMatchObject({ label: "Quit Agent Orchestrator" });
+		expect(quitItem).toMatchObject({ label: "Quit PullCrew" });
 
 		quitItem?.click?.(undefined as never, undefined as never, { triggeredByAccelerator: true } as never);
 		quitItem?.click?.(undefined as never, undefined as never, {} as never);

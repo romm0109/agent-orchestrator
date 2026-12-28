@@ -65,7 +65,7 @@ func (b *bridge) wait(ctx context.Context) error {
 	case <-ready:
 		return nil
 	case <-ctx.Done():
-		return errors.Errorf("connect the container to Orchestrator: %w", ctx.Err())
+		return errors.Errorf("connect the container to PullCrew: %w", ctx.Err())
 	}
 }
 
@@ -105,7 +105,7 @@ func (e *Engine) serveBridge(container, session string, b *bridge) {
 			return
 		}
 		if retry == bridgeRetryFirst {
-			e.opts.Log.Warn("container lost its connection to Orchestrator; reconnecting", "container", container, "error", err)
+			e.opts.Log.Warn("container lost its connection to PullCrew; reconnecting", "container", container, "error", err)
 		}
 		if time.Since(started) > bridgeRetryMax {
 			retry = bridgeRetryFirst

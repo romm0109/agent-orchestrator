@@ -98,7 +98,7 @@ export class Bridge {
 			const reason = this.chrome.runtime.lastError?.message;
 			if (reason && !this.lastError) {
 				this.lastError = /not found|specified native messaging host/i.test(reason)
-					? { code: "HOST_NOT_INSTALLED", message: "Orchestrator is not set up for Chrome. Run `ao browser chrome setup`." }
+					? { code: "HOST_NOT_INSTALLED", message: "PullCrew is not set up for Chrome. Run `ao browser chrome setup`." }
 					: { code: "HOST_DISCONNECTED", message: reason };
 			}
 			this.port = undefined;
@@ -225,8 +225,8 @@ export class Bridge {
 		const title = busy
 			? `Orchestrator agent working: ${sessions.join(", ")}`
 			: this.ready
-				? "Orchestrator Browser Bridge: connected"
-				: "Orchestrator Browser Bridge: not connected to Orchestrator";
+				? "PullCrew Browser Bridge: connected"
+				: "PullCrew Browser Bridge: not connected to PullCrew";
 		await this.chrome.action.setTitle({ title }).catch(() => undefined);
 	}
 }

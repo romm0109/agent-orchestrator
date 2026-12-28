@@ -50,12 +50,12 @@ func validateInitialize(init acpsdk.InitializeResponse) error {
 	}
 	installed, ok := parseVersion(init.AgentInfo.Version)
 	if !ok {
-		return errors.Errorf("unrecognized %s version %q (Orchestrator requires %s or newer)",
+		return errors.Errorf("unrecognized %s version %q (PullCrew requires %s or newer)",
 			serverAgentName, init.AgentInfo.Version, minimumServerVersion)
 	}
 	minimum, _ := parseVersion(minimumServerVersion)
 	if installed.less(minimum) {
-		return errors.Errorf("%s %s is older than Orchestrator's tested minimum %s",
+		return errors.Errorf("%s %s is older than PullCrew's tested minimum %s",
 			serverAgentName, init.AgentInfo.Version, minimumServerVersion)
 	}
 	return nil

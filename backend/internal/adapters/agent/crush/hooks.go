@@ -68,7 +68,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 			return errors.Errorf("crush.GetAgentHooks: %w", err)
 		}
 		if !managed {
-			return errors.Errorf("crush.GetAgentHooks: refusing to overwrite non-Orchestrator file at %s", promptPath)
+			return errors.Errorf("crush.GetAgentHooks: refusing to overwrite non-PullCrew file at %s", promptPath)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return errors.Errorf("crush.GetAgentHooks: stat system prompt: %w", err)

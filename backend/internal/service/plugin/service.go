@@ -338,7 +338,7 @@ type Runtime struct {
 func (s *Service) Runtime(ctx context.Context) (Runtime, error) {
 	node, err := s.deps.Node(ctx)
 	if err != nil {
-		return Runtime{}, apierr.Unavailable("PLUGIN_RUNTIME_MISSING", "The Node that ships with Orchestrator was not found: "+err.Error())
+		return Runtime{}, apierr.Unavailable("PLUGIN_RUNTIME_MISSING", "The Node that ships with PullCrew was not found: "+err.Error())
 	}
 	return Runtime{Node: node, HostDir: s.hostDir}, nil
 }

@@ -280,7 +280,7 @@ function AgentsSection({ project, onConnectAgent }: NewProjectFormProps) {
 	return (
 		<GroupedSection title="Agents">
 			<AgentRow title="Workers run" agents={project.available} value={project.workerAgent} onChange={project.chooseWorkerAgent} testID="new-project-worker-agent" />
-			<AgentRow title="Orchestrator runs" agents={project.available} value={project.orchestratorAgent} onChange={project.chooseOrchestratorAgent} testID="new-project-orchestrator-agent" />
+			<AgentRow title="PullCrew runs" agents={project.available} value={project.orchestratorAgent} onChange={project.chooseOrchestratorAgent} testID="new-project-orchestrator-agent" />
 		</GroupedSection>
 	);
 }

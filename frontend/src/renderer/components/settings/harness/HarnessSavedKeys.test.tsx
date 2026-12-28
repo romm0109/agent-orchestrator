@@ -17,7 +17,7 @@ describe("HarnessSavedKeys", () => {
 		render(<HarnessSavedKeys agentId="amp" providerKeys={[ampKey, openAIKey, unsavedKey]} />);
 		expect(screen.getByText("API keys")).toBeVisible();
 		expect(screen.getByText("Amp API key")).toBeVisible();
-		expect(screen.getByText("Saved, ending abcd · Also set outside AO")).toBeVisible();
+		expect(screen.getByText("Saved, ending abcd · Also set outside PullCrew")).toBeVisible();
 		expect(screen.queryByText("OpenAI API key")).toBeNull();
 		expect(screen.queryByText("Factory API key")).toBeNull();
 	});
@@ -64,7 +64,7 @@ describe("HarnessSavedKeys", () => {
 		render(<HarnessSavedKeys agentId="amp" providerKeys={[ampKey]} />);
 		await user.click(screen.getByRole("button", { name: "Remove" }));
 		await user.click(screen.getByRole("button", { name: "Confirm remove" }));
-		expect(await screen.findByText("Removed, but apps outside AO can still see this key until you log out.")).toBeVisible();
+		expect(await screen.findByText("Removed, but apps outside PullCrew can still see this key until you log out.")).toBeVisible();
 	});
 
 	it("keeps the key and shows why when removal fails", async () => {

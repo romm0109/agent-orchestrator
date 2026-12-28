@@ -151,7 +151,7 @@ func (s *Service) Start(ctx context.Context, req domain.StartAwakeRequest) error
 	if req.Mode != "indefinite" {
 		return invalid("unknown awake session mode")
 	}
-	source := domain.AwakeSession{ID: uuid.NewString(), Scope: req.Scope, Mode: req.Mode, CreatedAt: s.now(), Label: "For Orchestrator", LidClosed: req.LidClosed}
+	source := domain.AwakeSession{ID: uuid.NewString(), Scope: req.Scope, Mode: req.Mode, CreatedAt: s.now(), Label: "For PullCrew", LidClosed: req.LidClosed}
 	s.pruneEndedSessions()
 	if len(s.doc.Sessions) >= maxAwakeSessions {
 		return invalid("too many active awake sessions; end some first")

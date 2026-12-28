@@ -247,12 +247,12 @@ describe("apiClient runtime base URL", () => {
 		setApiDaemonStatus({
 			state: "error",
 			code: "exited",
-			message: "Orchestrator daemon exited with code 1",
+			message: "PullCrew daemon exited with code 1",
 		});
 
 		const { error } = await apiClient.GET("/api/v1/projects");
 
-		expect(error).toEqual({ code: "exited", message: "Orchestrator daemon exited with code 1" });
+		expect(error).toEqual({ code: "exited", message: "PullCrew daemon exited with code 1" });
 	});
 });
 

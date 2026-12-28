@@ -16,10 +16,10 @@ describe("new orchestrator defaults", () => {
 		expect(nextOrchestratorColor(["blue.drummer", "green"])).toBe("violet");
 	});
 	it("names a new one uniquely", () => {
-		expect(nextOrchestratorName(["release-app", "Orchestrator 2"])).toBe("Orchestrator 3");
+		expect(nextOrchestratorName(["release-app", "PullCrew 2"])).toBe("PullCrew 3");
 		expect(uniqueOrchestratorName("PR Reviewer", ["pr reviewer", "PR Reviewer 2"])).toBe("PR Reviewer 3");
 		expect(startingIdentity(ORCHESTRATOR_OBJECTIVES[0], [], [])).toEqual({ name: "PR Reviewer", color: "violet", character: "listener" });
-		expect(startingIdentity(undefined, ["a"], ["blue"])).toEqual({ name: "Orchestrator 2", color: "green", character: "conductor" });
+		expect(startingIdentity(undefined, ["a"], ["blue"])).toEqual({ name: "PullCrew 2", color: "green", character: "conductor" });
 	});
 	it("measures the objective cap in bytes", () => {
 		expect(objectiveTooLong("x".repeat(16 * 1024))).toBe(false);

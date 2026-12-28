@@ -403,7 +403,7 @@ async function hostFileVersion(fetchHost: HostFetch, url: string, signal?: Abort
 	await response.body?.cancel().catch(() => undefined);
 	if (!response.ok) throw hostFileError(response);
 	const version = hostShareFingerprint(response.headers);
-	if (!version) throw new CloudShareError("host_unsupported", "The machine this file is on is running an older Orchestrator. Update it to share its files.");
+	if (!version) throw new CloudShareError("host_unsupported", "The machine this file is on is running an older PullCrew. Update it to share its files.");
 	const resolvedPath = hostResolvedPath(response.headers);
 	return { ...version, ...(resolvedPath ? { resolvedPath } : {}) };
 }
@@ -465,7 +465,7 @@ export async function snapshotHostShareFile(
 	const version = hostShareFingerprint(response.headers);
 	if (!version || !response.body) {
 		await response.body?.cancel().catch(() => undefined);
-		throw new CloudShareError("host_unsupported", "The machine this file is on is running an older Orchestrator. Update it to share its files.");
+		throw new CloudShareError("host_unsupported", "The machine this file is on is running an older PullCrew. Update it to share its files.");
 	}
 	// A symlink pointed at another file since it was looked up.
 	if (options.expectedResolvedPath !== undefined && hostResolvedPath(response.headers) !== options.expectedResolvedPath) {

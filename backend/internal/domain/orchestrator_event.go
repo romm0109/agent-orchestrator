@@ -214,7 +214,7 @@ func (r RoutineDue) LateText() string {
 	case RoutineLatePaused:
 		return "it was due at " + r.ScheduledFor + " and runs late because you were paused"
 	case RoutineLateNotRunning:
-		return "it was due at " + r.ScheduledFor + " and runs late because Orchestrator wasn't running then"
+		return "it was due at " + r.ScheduledFor + " and runs late because PullCrew wasn't running then"
 	}
 	return ""
 }

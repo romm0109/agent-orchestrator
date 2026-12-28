@@ -8309,12 +8309,12 @@ paths:
     get:
       operationId: getOrchestrator
       parameters:
-      - description: Orchestrator session identifier, e.g. project-orchestrator.
+      - description: PullCrew session identifier, e.g. project-orchestrator.
         in: path
         name: id
         required: true
         schema:
-          description: Orchestrator session identifier, e.g. project-orchestrator.
+          description: PullCrew session identifier, e.g. project-orchestrator.
           type: string
       responses:
         "200":

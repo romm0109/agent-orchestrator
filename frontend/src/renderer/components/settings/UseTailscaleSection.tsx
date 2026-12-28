@@ -128,7 +128,7 @@ function TailscaleFailureNote({ failure, onRetry }: { failure: TailscaleFailure;
 			: reason === "serve_failed"
 				? t("mobile.useTailscale.reason.serve_failed", "Tailscale couldn't start sharing: {{detail}}", { detail })
 				: reason === "unreachable"
-					? t("mobile.useTailscale.reason.unreachable", "Tailscale is set up, but {{link}} doesn't reach Orchestrator.", { link: detail })
+					? t("mobile.useTailscale.reason.unreachable", "Tailscale is set up, but {{link}} doesn't reach PullCrew.", { link: detail })
 					: t(`mobile.useTailscale.reason.${reason}`, "Tailscale isn't ready on this computer.");
 	const fix =
 		reason === "not_installed"

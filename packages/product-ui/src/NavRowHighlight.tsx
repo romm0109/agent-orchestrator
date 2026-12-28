@@ -35,7 +35,7 @@ export function NavRowHighlight({
 		<span
 			aria-hidden="true"
 			className={cn(
-				"pointer-events-none absolute inset-0 rounded-lg bg-interactive-hover",
+				"pointer-events-none absolute inset-0 rounded-full bg-interactive-hover",
 				active ? "bg-interactive-active opacity-100" : "opacity-0",
 				disabled && !active && "opacity-0!",
 				className,

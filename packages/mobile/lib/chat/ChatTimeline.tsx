@@ -1968,7 +1968,7 @@ function CommandBody({ activity }: { activity: ConversationActivity }) {
 		{detail.arguments !== undefined ? <ChatBox label="Arguments" copyText={printable(detail.arguments)}><BoxCode value={printable(detail.arguments)} /></ChatBox> : null}
 		{detail.terminalInput ? <TerminalInput text={detail.terminalInput} truncated={detail.terminalInputTruncated} /> : null}
 		{output ? <ChatBox label={detail.error && !detail.output ? "Error" : "Output"} copyText={output}><BoxCode value={output} /></ChatBox> : null}
-		{detail.outputTruncated || detail.patchOutputTruncated ? <Text style={[styles.partial, { color: t.amber }]}>This output is longer than Orchestrator stores, so it stops early. Open the worktree shell for the full run.</Text> : detail.outputMayBePartial ? <Text style={styles.partial}>{detail.outputSource === "stream" ? "Streamed live; the provider may have omitted the beginning." : "The provider's rolled-up output may omit the beginning."} Open the worktree shell for the full run.</Text> : null}
+		{detail.outputTruncated || detail.patchOutputTruncated ? <Text style={[styles.partial, { color: t.amber }]}>This output is longer than PullCrew stores, so it stops early. Open the worktree shell for the full run.</Text> : detail.outputMayBePartial ? <Text style={styles.partial}>{detail.outputSource === "stream" ? "Streamed live; the provider may have omitted the beginning." : "The provider's rolled-up output may omit the beginning."} Open the worktree shell for the full run.</Text> : null}
 		{Array.isArray(detail.files) ? <FileList files={detail.files} /> : null}
 	</View>;
 }
@@ -2011,7 +2011,7 @@ function GenericActivityRow({ activity, repeats = [] }: { activity: Conversation
 function TerminalInput({ text, truncated }: { text: string; truncated?: boolean }) {
 	const t = useTheme();
 	const styles = useThemedStyles(makeStyles);
-	return <View style={styles.terminalInput}><View style={styles.terminalInputTitle}><Feather name="corner-down-right" size={iconSize.xs} color={t.textTertiary} /><Text style={styles.detailHeading}>Agent typed</Text></View><CodeOutput value={caretNotation(text)} />{truncated ? <Text style={styles.partial}>Orchestrator stopped recording keystrokes at its cap; more were sent.</Text> : null}</View>;
+	return <View style={styles.terminalInput}><View style={styles.terminalInputTitle}><Feather name="corner-down-right" size={iconSize.xs} color={t.textTertiary} /><Text style={styles.detailHeading}>Agent typed</Text></View><CodeOutput value={caretNotation(text)} />{truncated ? <Text style={styles.partial}>PullCrew stopped recording keystrokes at its cap; more were sent.</Text> : null}</View>;
 }
 
 function McpToolRow({ activity }: { activity: ConversationActivity }) {
@@ -2032,7 +2032,7 @@ function McpToolRow({ activity }: { activity: ConversationActivity }) {
 			<StepState activity={activity} failed={failed} />
 			{body ? <FoldChevron open={open} color={t.textFaint} size={iconSize.xs} /> : null}
 		</Pressable>
-		{open && body ? <StepBodyLine>{detail.error ? <Text style={[styles.detailCopy, { color: t.red }]}>{detail.error}</Text> : null}{detail.arguments !== undefined || detail.input !== undefined ? <JsonPayload label="Arguments" value={detail.arguments ?? detail.input} /> : null}{detail.result !== undefined ? <JsonPayload label="Result" value={detail.result} /> : null}{detail.progress ? <View><ChatBox label="Progress" copyText={detail.progress}><BoxCode value={detail.progress} /></ChatBox>{detail.progressTruncated ? <Text style={styles.partial}>Progress was longer than Orchestrator stores.</Text> : null}</View> : null}</StepBodyLine> : null}
+		{open && body ? <StepBodyLine>{detail.error ? <Text style={[styles.detailCopy, { color: t.red }]}>{detail.error}</Text> : null}{detail.arguments !== undefined || detail.input !== undefined ? <JsonPayload label="Arguments" value={detail.arguments ?? detail.input} /> : null}{detail.result !== undefined ? <JsonPayload label="Result" value={detail.result} /> : null}{detail.progress ? <View><ChatBox label="Progress" copyText={detail.progress}><BoxCode value={detail.progress} /></ChatBox>{detail.progressTruncated ? <Text style={styles.partial}>Progress was longer than PullCrew stores.</Text> : null}</View> : null}</StepBodyLine> : null}
 	</View>;
 }
 
@@ -2105,7 +2105,7 @@ function PatchBlock({ patch, truncated, label = "Patch" }: { patch: string; trun
 		<ChatBox label={label} copyText={patch}>
 			<HighlightedCodeText code={patch} language="diff" style={styles.patchCode} />
 		</ChatBox>
-		{truncated ? <Text style={[styles.partial, { color: t.amber }]}>This patch is longer than Orchestrator stores. The complete change remains in the worktree.</Text> : null}
+		{truncated ? <Text style={[styles.partial, { color: t.amber }]}>This patch is longer than PullCrew stores. The complete change remains in the worktree.</Text> : null}
 	</View>;
 }
 
@@ -2624,7 +2624,7 @@ function ApprovalCard({ activity, busy, onDecide, handledBelow }: { activity: Co
 					})
 					.finally(() => setSubmitting(undefined));
 			},
-		}))} /></View> : <Text style={[styles.partial, { color: t.amber }]}>The agent offered no decisions Orchestrator can present. Open diagnostics from the host.</Text>}
+		}))} /></View> : <Text style={[styles.partial, { color: t.amber }]}>The agent offered no decisions PullCrew can present. Open diagnostics from the host.</Text>}
 		{submitError ? <Text accessibilityRole="alert" selectable style={styles.validation}>{submitError}</Text> : null}
 	</View>;
 }
@@ -2695,7 +2695,7 @@ function UserInputCard({ activity, busy, onResolve, handledBelow }: { activity: 
 						haptics.error();
 					});
 			}} /> : <ElicitationAction label={submitting ? "Sending…" : step.primaryLabel} primary reportsOutcome disabled={busy || submitting} onPress={submit} />}
-		</View> : pending ? <Text style={[styles.partial, { color: t.amber }]}>This request has no provider identity, so Orchestrator cannot answer it safely. Open diagnostics on the host.</Text> : <Text style={styles.partial}>Already answered. This card is kept for the record.</Text>}
+		</View> : pending ? <Text style={[styles.partial, { color: t.amber }]}>This request has no provider identity, so PullCrew cannot answer it safely. Open diagnostics on the host.</Text> : <Text style={styles.partial}>Already answered. This card is kept for the record.</Text>}
 	</View>;
 }
 
@@ -2752,7 +2752,7 @@ function truncationNote(value: unknown): string | undefined {
 	const record = value as { truncated?: unknown; bytes?: unknown };
 	if (record.truncated !== true) return undefined;
 	const bytes = typeof record.bytes === "number" ? ` (${formatBytes(record.bytes)})` : "";
-	return `This payload${bytes} was larger than Orchestrator stores, so it was not kept.`;
+	return `This payload${bytes} was larger than PullCrew stores, so it was not kept.`;
 }
 
 function formatBytes(bytes: number): string {

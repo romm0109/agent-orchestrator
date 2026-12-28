@@ -144,7 +144,7 @@ describe("allowedWhileNotificationsOff", () => {
 });
 
 describe("showsWhileLooking", () => {
-	it("shows another computer's use of this one even while Orchestrator has focus", () => {
+	it("shows another computer's use of this one even while PullCrew has focus", () => {
 		expect(showsWhileLooking("computer_use_remote")).toBe(true);
 	});
 

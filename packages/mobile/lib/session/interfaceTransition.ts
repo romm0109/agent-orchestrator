@@ -76,7 +76,7 @@ export function interfaceHandoffPending(
 
 export function mobileInterfaceTransitionRecoveryMessage(transition?: InterfaceTransition): string | undefined {
 	if (!mobileInterfaceTransitionIsActive(transition) || transition?.errorCode !== "TARGET_STOP_UNCONFIRMED") return undefined;
-	return transition.errorDetail || "Orchestrator could not confirm the target controller stopped. Restart Orchestrator on your computer to retry recovery. This session remains blocked; other sessions can still be used.";
+	return transition.errorDetail || "PullCrew could not confirm the target controller stopped. Restart PullCrew on your computer to retry recovery. This session remains blocked; other sessions can still be used.";
 }
 
 export function mobileInterfaceTransitionIsBusy(transition?: InterfaceTransition): boolean {
@@ -223,32 +223,32 @@ export function interfaceSwitchAlert(
 	if (recheck.outcome === "not-attempted") {
 		return {
 			title: "Not connected yet",
-			message: "Orchestrator has not finished loading this phone's connection settings. Try again in a moment.",
+			message: "PullCrew has not finished loading this phone's connection settings. Try again in a moment.",
 		};
 	}
 	if (recheck.outcome === "failed") {
 		switch (classifyConnectionFailure(recheck.status)) {
 			case "auth":
 				return {
-					title: "Orchestrator rejected this phone",
+					title: "PullCrew rejected this phone",
 					message:
-						"The connection password has changed, so this phone can no longer talk to Orchestrator. Open Settings \u2192 Connect Mobile on your computer and scan the code again.",
+						"The connection password has changed, so this phone can no longer talk to PullCrew. Open Settings \u2192 Connect Mobile on your computer and scan the code again.",
 				};
 			case "rate-limited":
 				return {
-					title: "Orchestrator is not accepting requests",
+					title: "PullCrew is not accepting requests",
 					message:
-						"Orchestrator has paused this phone for a minute. That usually means the connection password changed \u2014 re-scan the code in Settings \u2192 Connect Mobile on your computer.",
+						"PullCrew has paused this phone for a minute. That usually means the connection password changed \u2014 re-scan the code in Settings \u2192 Connect Mobile on your computer.",
 				};
 			case "server-error":
 				return {
-					title: "Orchestrator could not answer",
-					message: `Orchestrator was reached but could not say whether this session can switch to Chat. ${recheck.error}`,
+					title: "PullCrew could not answer",
+					message: `PullCrew was reached but could not say whether this session can switch to Chat. ${recheck.error}`,
 				};
 			default:
 				return {
-					title: "Couldn't reach Orchestrator",
-					message: `This phone could not reach Orchestrator to check whether this session can switch to Chat. ${recheck.error}`,
+					title: "Couldn't reach PullCrew",
+					message: `This phone could not reach PullCrew to check whether this session can switch to Chat. ${recheck.error}`,
 				};
 		}
 	}

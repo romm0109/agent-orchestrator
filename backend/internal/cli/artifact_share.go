@@ -36,13 +36,13 @@ func newArtifactShareCommands(ctx *commandContext) []*cobra.Command {
 		Short: "Publish an artifact as a private share link",
 		Long: "Publish a file in a session's artifacts as a private share link owned by your\n" +
 			"Orchestrator account, and print the link. Only you can open it; you review it and\n" +
-			"make it public from the Share menu in the Orchestrator app. An HTML page goes with\n" +
+			"make it public from the Share menu in the PullCrew app. An HTML page goes with\n" +
 			"the images and other files it uses from its own folder. Sharing a file again\n" +
 			"updates the same link, unless the link is public or shared with someone: then only\n" +
 			"you can change it, in the app.\n\n" +
 			"Inside a session, the session is this one; an agent shares only its own session's\n" +
 			"artifacts.\n\n" +
-			"These commands need `ao login`. With --host cloud, Orchestrator must also be running on\n" +
+			"These commands need `ao login`. With --host cloud, PullCrew must also be running on\n" +
 			"this machine: it keeps the record of each link.",
 		Example: `  ao artifact share proof/index.html
   ao artifact share 4f0c9e2a-... report.html --host cloud`,
@@ -364,7 +364,7 @@ func (c *commandContext) privateShare(ctx context.Context, file, shareID string)
 		}
 		opensFor = strings.Join(names, ", ")
 	}
-	return "", exitError{code: exitRefused, err: fmt.Errorf("%s is shared at %s and opens for %s; only the user can change a link they made public or shared, from the Share menu in the Orchestrator app", file, link.url(), opensFor)}
+	return "", exitError{code: exitRefused, err: fmt.Errorf("%s is shared at %s and opens for %s; only the user can change a link they made public or shared, from the Share menu in the PullCrew app", file, link.url(), opensFor)}
 }
 
 func writeShareSummary(out io.Writer, r shareResult) error {
@@ -372,7 +372,7 @@ func writeShareSummary(out io.Writer, r shareResult) error {
 	if r.Replaced {
 		verb = "Updated " + r.Path
 	}
-	if _, err := fmt.Fprintf(out, "%s: %s\nIt opens only for you. Make it public from the Share menu in the Orchestrator app.\n", verb, r.URL); err != nil {
+	if _, err := fmt.Fprintf(out, "%s: %s\nIt opens only for you. Make it public from the Share menu in the PullCrew app.\n", verb, r.URL); err != nil {
 		return err
 	}
 	if r.PageFiles != nil {

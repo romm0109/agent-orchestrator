@@ -56,7 +56,7 @@ npm run web:capture -- --url http://127.0.0.1:<port> --route /usage?view=spend -
 These are not taste. `src/renderer/design-system-guard.test.ts` fails CI on text strength, type size, icon size, corner radius, raw colours and dialog composition. The full tables are in `DESIGN.md`, "Hard rules, checked by CI".
 
 - **Text strength:** only `text-foreground`, `text-muted-foreground` or `text-passive`. Never an opacity step (`text-muted-foreground/60`). `opacity-*` is for disabled, pending and dragging states, never for a label or icon.
-- **Type size:** `text-caption` (11), `text-xs`/`text-label` (12), `text-control` (13), `text-sm`/`text-body` (14), `text-subtitle` (16), `text-heading-sm` (18), `text-heading` (22). Never `text-[Npx]` or a new font-size token.
+- **Type size:** `text-caption` (11), `text-xs`/`text-label` (12), `text-control` (13), `text-sm`/`text-body` (14), `text-subtitle` (16), `text-heading-sm` (18), `text-heading` (24). Never `text-[Npx]` or a new font-size token.
 - **Icon size:** `size-icon-xs` (12), `size-icon-sm` (14, the default), `size-icon-md` (16, icon buttons and the top bar), `size-icon-lg` (18). Never `size-4`, `h-3 w-3`, `size={16}` or `[&_svg]:size-4`.
 - **Corner radius:** `rounded-xs/sm/md/lg/full` or a named token. Controls take `--radius-control`; a container's radius is its inner radius plus the gap between them. Never `rounded-[Npx]`.
 - **Colour:** semantic tokens only (`text-success`, `text-warning`, `text-caution`, `text-destructive`, `text-status-*`), in classes and constants.

@@ -574,7 +574,7 @@ export function ChatSessionScreen({ session: boardSession, justMade = false }: {
 	const interfaceTransitionNoticeText =
 		interfaceTransitionNotice?.errorDetail ||
 		(interfaceTransitionRecovered
-			? "Orchestrator restored the session in its last committed interface."
+			? "PullCrew restored the session in its last committed interface."
 			: interfaceTransitionNotice?.phase === "recovery_required"
 				? "The interface switch needs recovery before more work is sent."
 				: interfaceTransitionNotice?.targetAccountId
@@ -980,7 +980,7 @@ export function ChatSessionScreen({ session: boardSession, justMade = false }: {
 			"Switch to Terminal UI?",
 			turnWaiting
 				? "This turn is waiting for your input. Finish waits for your answer; stop cancels it and switches now."
-				: "Keep the same Orchestrator session, worktree, and native agent conversation.",
+				: "Keep the same PullCrew session, worktree, and native agent conversation.",
 			[
 				{ text: "Keep Chat", style: "cancel" },
 				{ text: "Finish, then switch", onPress: () => void startInterfaceSwitch("drain") },
@@ -1189,7 +1189,7 @@ export function ChatSessionScreen({ session: boardSession, justMade = false }: {
 					haptics.warning();
 					Alert.alert(
 						"Stop the turn and move?",
-						`The agent is still working. Orchestrator stops it now and resumes the conversation on ${target ? agentAccountLabel(target, oneRowPerLogin(accounts, current)) : "that account"}.`,
+						`The agent is still working. PullCrew stops it now and resumes the conversation on ${target ? agentAccountLabel(target, oneRowPerLogin(accounts, current)) : "that account"}.`,
 						[
 							{ text: "Cancel", style: "cancel" },
 							{ text: "Stop and move", style: "destructive", onPress: () => move(accountId, true) },

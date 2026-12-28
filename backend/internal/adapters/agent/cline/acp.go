@@ -97,7 +97,7 @@ func CheckACPCredential(provider string, env map[string]string) error {
 	}
 	return errors.Errorf("%w: cline: Chat cannot use the API key saved for provider %q: "+
 		"`cline --acp` authenticates only with a Cline, ClinePass or ChatGPT sign-in, or with CLINE_API_KEY; "+
-		"set CLINE_API_KEY to that provider's key in Orchestrator's environment, "+
+		"set CLINE_API_KEY to that provider's key in PullCrew's environment, "+
 		"select a sign-in provider with `cline auth`, or run Cline as a terminal session",
 		ports.ErrChatAuthRequired, provider)
 }

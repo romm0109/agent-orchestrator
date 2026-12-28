@@ -355,7 +355,7 @@ describe("Cloud project settings", () => {
 		project.config = { trackerIntake: { enabled: true, assignee: "octo" } };
 		mount("general");
 		expect(await screen.findByText(/opened by the repository's owners, members and collaborators/)).toHaveTextContent(
-			"or by Orchestrator agents when the issue carries the label. Issues from anyone else are skipped. These workers don't get the project's environment variables.",
+			"or by PullCrew agents when the issue carries the label. Issues from anyone else are skipped. These workers don't get the project's environment variables.",
 		);
 		expect(screen.queryByText("Auto-spawn workers from matching tracker issues.")).not.toBeInTheDocument();
 	});
@@ -521,9 +521,9 @@ describe("Cloud project settings", () => {
 		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", { config: { workersRequestReview: true } }));
 	});
 
-	it("turns off naming Orchestrator a commit co-author through the settings patch", async () => {
+	it("turns off naming PullCrew a commit co-author through the settings patch", async () => {
 		mount("general");
-		const toggle = await screen.findByRole("switch", { name: "Add Orchestrator as a commit co-author" });
+		const toggle = await screen.findByRole("switch", { name: "Add PullCrew as a commit co-author" });
 		expect(toggle).toBeChecked();
 		// The page is read by admins too, for every session's commits: it promises nothing about who "you" are.
 		expect(screen.getByText("When enabled, commits the agents make in this project list the Orchestrator GitHub App as a co-author. The commit author does not change.")).toBeInTheDocument();
@@ -536,7 +536,7 @@ describe("Cloud project settings", () => {
 		mocks.patch.mockRejectedValueOnce(new CloudCpError("unsupported or null config.coAuthorCommits", { status: 422, code: "validation_error" }));
 		useUiStore.setState({ globalToast: null, globalToasts: [] });
 		mount("general");
-		const toggle = await screen.findByRole("switch", { name: "Add Orchestrator as a commit co-author" });
+		const toggle = await screen.findByRole("switch", { name: "Add PullCrew as a commit co-author" });
 		await userEvent.click(toggle);
 		await waitFor(() => expect(useUiStore.getState().globalToast).toMatchObject({
 			title: "This Orchestrator Cloud server does not support the co-author setting yet, so it stays on.", tone: "error",
@@ -601,7 +601,7 @@ describe("Cloud project settings", () => {
 		useUiStore.setState({ globalToast: null, globalToasts: [] });
 		const onSaveState = vi.fn();
 		mount("general", onSaveState);
-		const toggle = await screen.findByRole("switch", { name: "Add Orchestrator as a commit co-author" });
+		const toggle = await screen.findByRole("switch", { name: "Add PullCrew as a commit co-author" });
 		await userEvent.click(toggle);
 		await waitFor(() => expect(onSaveState).toHaveBeenLastCalledWith(expect.objectContaining({ phase: "failed", error: failure.message })));
 		expect(toggle).not.toBeChecked();

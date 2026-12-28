@@ -261,7 +261,7 @@ export function useProjectBotOps(workspace: WorkspaceSummary, target: Orchestrat
 								grants = (await granted.refetch()).data ?? [];
 								grant = grants.find((repo) => sameRepository(repo.htmlUrl, url));
 							}
-							if (!grant) throw new AoError("CLOUD_REPO_NOT_GRANTED", `Orchestrator can't see ${url} on GitHub. Give the Orchestrator GitHub App access to it, then add it again.`);
+							if (!grant) throw new AoError("CLOUD_REPO_NOT_GRANTED", `PullCrew can't see ${url} on GitHub. Give the Orchestrator GitHub App access to it, then add it again.`);
 							await cloudClient.addProjectRepository(cloudOrgId, projectId, grant.githubRepositoryId);
 						} catch (error) {
 							failures.push({ repo: url, error });

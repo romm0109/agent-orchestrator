@@ -781,7 +781,7 @@ describe("SessionInspector PR section", () => {
     expect(section.getByRole("link", { name: /gitlab.com\/release\/notes MR #9/ })).toHaveAttribute("href", "https://gitlab.com/release/notes/-/merge_requests/9");
     expect(section.getByText("Reported by worker")).toBeInTheDocument();
     expect(section.getByText("External repository")).toBeInTheDocument();
-    expect(section.getByRole("button", { name: /Linked for reference.*Orchestrator does not track checks/ })).toBeInTheDocument();
+    expect(section.getByRole("button", { name: /Linked for reference.*PullCrew does not track checks/ })).toBeInTheDocument();
     expect(section.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
     expect(section.queryByRole("button", { name: /^Merge PR #|merge: PR #/ })).not.toBeInTheDocument();
     expect(section.queryByText("No pull request opened yet.")).not.toBeInTheDocument();
@@ -4918,7 +4918,7 @@ describe("SessionInspector summary reviews", () => {
     expect(screen.queryByTestId("review-comment")).not.toBeInTheDocument();
   });
 
-  it("lists the Orchestrator review as one row that opens to its Markdown", async () => {
+  it("lists the PullCrew review as one row that opens to its Markdown", async () => {
     mockCommonGets([], "reviewer-pane", [{
       ...reviewState(3, "up_to_date", "abc123"),
       latestRun: { ...approvedReview, body: "Fix **auth validation**.\n\n- Add tests" },
@@ -4928,9 +4928,9 @@ describe("SessionInspector summary reviews", () => {
     await openReviewsSection();
 
     const row = await screen.findByTestId("review-comment");
-    expect(row).toHaveTextContent("Orchestrator");
+    expect(row).toHaveTextContent("PullCrew");
     // The agent shows as its logo, named on hover rather than in a chip.
-    expect(within(row).getByTitle("Orchestrator · Codex")).toBeInTheDocument();
+    expect(within(row).getByTitle("PullCrew · Codex")).toBeInTheDocument();
     expect(row).not.toHaveTextContent("Codex");
     expect(row).toHaveTextContent("Approved");
     await expandComment(row);
@@ -4955,7 +4955,7 @@ describe("SessionInspector summary reviews", () => {
     expect(await screen.findByTestId("review-comment")).toHaveTextContent("Requested by agent");
   });
 
-  it("keeps earlier Orchestrator passes under Resolved", async () => {
+  it("keeps earlier PullCrew passes under Resolved", async () => {
     const latest = {
       ...approvedReview,
       id: "run-codex",
@@ -5010,7 +5010,7 @@ describe("SessionInspector summary reviews", () => {
     expect(sends()).toBe(1);
   });
 
-  it("sends an Orchestrator review to the worker and opens it in the Browser", async () => {
+  it("sends a PullCrew review to the worker and opens it in the Browser", async () => {
     const reviewUrl = "https://github.com/acme/repo/pull/3#pullrequestreview-98765";
     const onWorkerMessageSent = vi.fn();
     mockCommonGets([], "reviewer-pane", [{
@@ -5048,8 +5048,8 @@ describe("SessionInspector summary reviews", () => {
     expect(onWorkerMessageSent).toHaveBeenCalledOnce();
     expect(within(row).getByRole("status", { name: "Sent to agent" })).toBeInTheDocument();
 
-    await userEvent.click(within(row).getByRole("button", { name: "Actions for Orchestrator" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Open in Orchestrator Browser" }));
+    await userEvent.click(within(row).getByRole("button", { name: "Actions for PullCrew" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Open in PullCrew Browser" }));
     await waitFor(() =>
       expect(postMock).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}/preview", {
         params: { path: { sessionId: "sess-1" } },
@@ -5059,7 +5059,7 @@ describe("SessionInspector summary reviews", () => {
     expect(useUiStore.getState().inspectorSessions["sess-1"]?.view).toBe("browser");
   });
 
-  it("lists provider reviews, threads, and PR comments with the Orchestrator's, leaving out the author's notes and deploy bots", async () => {
+  it("lists provider reviews, threads, and PR comments with PullCrew's, leaving out the author's notes and deploy bots", async () => {
     serveProviderPR(prSummary(3, "open", {
       author: "aditi",
       review: {
@@ -5403,7 +5403,7 @@ describe("SessionInspector summary reviews", () => {
     }));
   });
 
-  it("shows the Orchestrator's inline comments as its own and marks delivered comments sent", async () => {
+  it("shows PullCrew's inline comments as its own and marks delivered comments sent", async () => {
     const run = {
       ...approvedReview,
       verdict: "changes_requested",
@@ -5434,7 +5434,7 @@ describe("SessionInspector summary reviews", () => {
     await openReviewsSection();
 
     const aoInline = await commentRowWith("Current-pass comment.");
-    expect(aoInline).toHaveTextContent("Orchestrator");
+    expect(aoInline).toHaveTextContent("PullCrew");
     expect(aoInline).not.toHaveTextContent("codebanditssss");
     const external = await commentRowWith("External comment.");
     expect(within(external).getByRole("status", { name: "Sent to agent" })).toBeInTheDocument();
@@ -5444,7 +5444,7 @@ describe("SessionInspector summary reviews", () => {
     expect(within(aoInline).getByRole("button", { name: "Send to agent" })).toBeInTheDocument();
     expect(header(external)).toHaveAttribute("aria-expanded", "false");
 
-    await userEvent.click(within(aoInline).getByRole("button", { name: "Actions for Orchestrator" }));
+    await userEvent.click(within(aoInline).getByRole("button", { name: "Actions for PullCrew" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Send to agent" }));
     await waitFor(() => expect(postMock).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}/send", {
       params: { path: { sessionId: "sess-1" } },
@@ -7578,7 +7578,7 @@ describe("SessionInspector summary reviews", () => {
 
     await openPanel("reviews");
     expect(await screen.findByText("Reviews start once the worker opens a pull request.")).toBeInTheDocument();
-    expect(screen.getByText("Comments from the Orchestrator reviewer and from GitHub will show here.")).toBeInTheDocument();
+    expect(screen.getByText("Comments from the PullCrew reviewer and from GitHub will show here.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Review now" })).toBeDisabled();
     expect(screen.getByRole("switch", { name: "Auto-review" })).toBeInTheDocument();
   });
@@ -8202,7 +8202,7 @@ describe("SessionInspector Cloud reviews", () => {
     });
     const row = await screen.findByTestId("review-comment");
     expect(row).toHaveTextContent("Cloud review is ready for the worker.");
-    await userEvent.click(within(row).getByRole("button", { name: "Actions for Orchestrator" }));
+    await userEvent.click(within(row).getByRole("button", { name: "Actions for PullCrew" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Send to agent" }));
 
     await waitFor(() =>

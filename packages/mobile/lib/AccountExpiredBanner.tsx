@@ -49,7 +49,7 @@ export function AccountExpiredBanner() {
 	return (
 		<AccountNotice
 			icon={EXPIRED_SYMBOL}
-			label="Signed out of Orchestrator"
+			label="Signed out of Orchestrator Cloud"
 			action={signingInAgain ? undefined : { label: "Sign in", onPress: start }}
 			busy={signingInAgain}
 		/>

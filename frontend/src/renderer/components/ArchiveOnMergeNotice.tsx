@@ -55,7 +55,7 @@ const NEXT_PHASE: Record<PreviewPhase, PreviewPhase> = {
 	archived: "open",
 };
 
-const PREVIEW_BRAND = "Orchestrator";
+const PREVIEW_BRAND = "PullCrew";
 const PREVIEW_PROJECT_NAME = "agent-orchestrator";
 const PREVIEW_SEARCH_SHORTCUT = "⌘ K";
 const PREVIEW_ARTIFACTS_COUNT = "12";

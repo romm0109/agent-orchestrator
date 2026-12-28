@@ -161,7 +161,7 @@ describe("review actions sheet on Android", () => {
 	it("marks section titles as headers", async () => {
 		const root = await render(<ReviewActionsSheet {...sheet()} />);
 		const headers = root.findAll((node) => node.type === ("Text" as never) && node.props.accessibilityRole === "header");
-		expect(headers.map((node) => node.props.children)).toEqual(["Automation", "Orchestrator reviewer", "External reviewers"]);
+		expect(headers.map((node) => node.props.children)).toEqual(["Automation", "PullCrew reviewer", "External reviewers"]);
 	});
 
 	it("announces failures", async () => {

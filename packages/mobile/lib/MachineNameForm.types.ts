@@ -11,4 +11,4 @@ export type MachineNameFormProps = {
 	onSave: () => void;
 };
 
-export const MACHINE_NAME_HINT = "Choose a name you'll recognize in Orchestrator.";
+export const MACHINE_NAME_HINT = "Choose a name you'll recognize in PullCrew.";

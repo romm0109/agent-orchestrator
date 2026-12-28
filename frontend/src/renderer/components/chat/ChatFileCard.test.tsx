@@ -267,7 +267,7 @@ describe("file cards in the timeline", () => {
 		expect(rows[rows.length - 1]!.getAttribute("data-kind")).toBe("add");
 		// The header keeps the whole change's count, and the card says where the rest is.
 		expect(container.querySelector("[data-chat-file-card]")).toHaveTextContent("+2000");
-		expect(screen.getByText(/longer than Orchestrator stores/)).toBeInTheDocument();
+		expect(screen.getByText(/longer than PullCrew stores/)).toBeInTheDocument();
 		// A fixed-height box the reader scrolls inside, not 2,000 lines down the chat.
 		expect(container.querySelector("[data-chat-file-card] .max-h-80.overflow-auto")).not.toBeNull();
 	});

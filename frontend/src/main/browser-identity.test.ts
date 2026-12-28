@@ -48,7 +48,7 @@ describe("browserUserAgent", () => {
 	it("keeps Chromium's own platform token", () => {
 		expect(
 			browserUserAgent(
-				"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Agent Orchestrator/1.0.0 Chrome/144.0.7559.173 Electron/40.5.0 Safari/537.36",
+				"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) PullCrew/1.0.0 Chrome/144.0.7559.173 Electron/40.5.0 Safari/537.36",
 			),
 		).toBe("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Electron/40.5.0 Safari/537.36");
 	});

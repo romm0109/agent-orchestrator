@@ -279,6 +279,6 @@ func (l *Lender) Execute(ctx context.Context, sessionID domain.SessionID, action
 func NotConnected(mac string) browserruntime.CommandError {
 	return browserruntime.CommandError{
 		Code:    "LEND_NOT_CONNECTED",
-		Message: mac + " is not connected. Open Orchestrator on " + mac + ", or turn off its row.",
+		Message: mac + " is not connected. Open PullCrew on " + mac + ", or turn off its row.",
 	}
 }

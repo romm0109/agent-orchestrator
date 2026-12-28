@@ -12,10 +12,10 @@ export type GitPreparationErrorText = {
 };
 
 const ACTION_FAILED: Record<string, string> = {
-	git_init: "Orchestrator could not initialize a Git repository in this folder.",
-	git_commit: "Orchestrator could not create the first commit in this folder.",
-	create_remote_repository: "Orchestrator could not create the GitHub repository.",
-	set_remote: "Orchestrator could not add the remote to this repository.",
+	git_init: "PullCrew could not initialize a Git repository in this folder.",
+	git_commit: "PullCrew could not create the first commit in this folder.",
+	create_remote_repository: "PullCrew could not create the GitHub repository.",
+	set_remote: "PullCrew could not add the remote to this repository.",
 };
 
 /** The part of a daemon error that git or gh printed, without the step and command it ran. */
@@ -30,7 +30,7 @@ export function toolOutput(error: string): string {
 
 const NETWORK_FAILURE = {
 	test: /could not resolve host|network is unreachable|connection (?:refused|reset|timed out)|i\/o timeout|dial tcp|TLS handshake/i,
-	message: "Orchestrator could not reach GitHub. Check your internet connection, then try again.",
+	message: "PullCrew could not reach GitHub. Check your internet connection, then try again.",
 };
 
 /**

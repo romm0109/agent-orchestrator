@@ -49,7 +49,7 @@ func (e *Engine) Open(ctx context.Context) error {
 	case runtime.GOOS == "linux" && current == "desktop-linux":
 		command = []string{"systemctl", "--user", "start", "docker-desktop"}
 	default:
-		return errors.Errorf("%w: Orchestrator cannot open it on this computer", ports.ErrDockerUnavailable)
+		return errors.Errorf("%w: PullCrew cannot open it on this computer", ports.ErrDockerUnavailable)
 	}
 	if out, err := aoprocess.CommandContext(ctx, command[0], command[1:]...).CombinedOutput(); err != nil {
 		return errors.Errorf("open Docker: %w: %s", err, tail(string(out), 400))
@@ -470,7 +470,7 @@ func (e *Engine) Clean(ctx context.Context, clean ports.DockerClean, keep func(d
 	for _, path := range runtimes {
 		used, _ := diskusage.Dir(ctx, path)
 		if err := os.RemoveAll(path); err != nil {
-			errs = append(errs, errors.Errorf("remove an old copy of Orchestrator: %w", err))
+			errs = append(errs, errors.Errorf("remove an old copy of PullCrew: %w", err))
 			continue
 		}
 		count, bytes = count+1, bytes+used

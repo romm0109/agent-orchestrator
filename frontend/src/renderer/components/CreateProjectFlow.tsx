@@ -601,7 +601,7 @@ export function CreateProjectFlow({
 			const message = cloneSelection
 				? t("createProject.cloneRegistrationFailed", {
 					path: selectedPath,
-					message: safeProjectCreationError(apiErrorMessage(err), t("createProject.createFailedBody", { defaultValue: "Orchestrator could not create this project. Try again." })),
+					message: safeProjectCreationError(apiErrorMessage(err), t("createProject.createFailedBody", { defaultValue: "PullCrew could not create this project. Try again." })),
 				})
 				: apiErrorMessage(err, t("createProject.couldNotAdd"));
 			if (!cloneSelection && selectedKind === "single_repo" && isRepositorySetupRecoveryCode(code)) {
@@ -613,7 +613,7 @@ export function CreateProjectFlow({
 			}
 			else if (selectedKind === "single_repo") reportProjectError(safeProjectCreationError(
 				message,
-				t("createProject.createFailedBody", { defaultValue: "Orchestrator could not create this project. Try again." }),
+				t("createProject.createFailedBody", { defaultValue: "PullCrew could not create this project. Try again." }),
 				code,
 			));
 			else reportProjectError(message);
@@ -1157,7 +1157,7 @@ function importValidationMessage(result: ImportValidationResult): string {
 function importBlockingErrorLabel(code: string): string {
 	switch (code) {
 		case "INVALID_PATH":
-			return "Choose a folder Orchestrator can read.";
+			return "Choose a folder PullCrew can read.";
 		case "PATH_NOT_FOUND":
 			return "This folder no longer exists. It may have been moved, renamed or deleted. Choose it again.";
 		case "PATH_NOT_DIRECTORY":
@@ -1167,9 +1167,9 @@ function importBlockingErrorLabel(code: string): string {
 		case "UNSUPPORTED_GIT_METADATA":
 			return "Repair the Git metadata or choose a different folder.";
 		case "CHILD_REPO_SCAN_FAILED":
-			return "Orchestrator could not inspect the repositories under this folder.";
+			return "PullCrew could not inspect the repositories under this folder.";
 		case "IMPORT_PATH_UNSAFE":
-			return "Choose a specific project folder outside Orchestrator's own state directories.";
+			return "Choose a specific project folder outside PullCrew's own state directories.";
 		case "DETACHED_HEAD":
 			return "This repository is checked out in detached HEAD state. Check out a named branch before importing it.";
 		case "WORKSPACE_CHILD_REPO_REQUIRED":

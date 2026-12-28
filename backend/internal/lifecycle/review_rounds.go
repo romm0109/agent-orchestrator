@@ -303,7 +303,7 @@ func findingResolved(run domain.ReviewRun, comments []domain.PullRequestComment)
 func formatFindingMessage(run domain.ReviewRun, pr domain.PullRequest) string {
 	name := domain.SanitizeControlChars(run.ReviewerName)
 	if name == "" {
-		name = "Orchestrator's reviewer"
+		name = "PullCrew's reviewer"
 	}
 	var msg strings.Builder
 	fmt.Fprintf(&msg, "%s requested changes on your PR.\nPR: %s\nReviewed commit: %s", name, domain.SanitizeControlChars(run.PRURL), domain.SanitizeControlChars(run.TargetSHA))

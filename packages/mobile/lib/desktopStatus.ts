@@ -35,7 +35,7 @@ export function describeDesktopStatus(input: {
 	}
 	switch (failure) {
 		case "incompatible-host":
-			return { label: "Update Orchestrator", tone: "error" };
+			return { label: "Update PullCrew", tone: "error" };
 		case "auth":
 			return { label: "Password rejected", tone: "error" };
 		case "rate-limited":

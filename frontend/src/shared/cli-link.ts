@@ -112,7 +112,7 @@ export function cliLinkSupport(input: {
 			ok: false,
 			hidden: true,
 			message:
-				"Windows is not supported. Orchestrator does not add ao to PATH, and this action will not create an elevated symlink or edit shell configuration.",
+				"Windows is not supported. PullCrew does not add ao to PATH, and this action will not create an elevated symlink or edit shell configuration.",
 		};
 	}
 	if (input.appImage) {
@@ -124,12 +124,12 @@ export function cliLinkSupport(input: {
 		};
 	}
 	if (input.platform === "darwin" && (input.appCliPath?.includes("/AppTranslocation/") || input.appCliPath?.startsWith("/Volumes/"))) {
-		return { ok: false, message: "Move Orchestrator to Applications before installing the ao command." };
+		return { ok: false, message: "Move PullCrew to Applications before installing the ao command." };
 	}
 	if (!input.isPackaged) {
 		return {
 			ok: false,
-			message: "This checkout is not an installed app. Install the ao command from the installed Orchestrator app.",
+			message: "This checkout is not an installed app. Install the ao command from the installed PullCrew app.",
 		};
 	}
 	if (input.platform !== "darwin" && input.platform !== "linux") {
@@ -305,7 +305,7 @@ export async function linkCli(io: CliLinkIo, request: CliLinkRequest): Promise<C
 	if (!view.ok) return view;
 	const { status } = view;
 	if (status.current.kind === "foreign") {
-		return failure("foreign", `The command at ${status.linkPath} is not an Orchestrator link. It was left unchanged.`, {
+		return failure("foreign", `The command at ${status.linkPath} is not a PullCrew link. It was left unchanged.`, {
 			linkPath: status.linkPath,
 			currentTarget: status.current.target,
 			proposedTarget: status.proposedTarget,
@@ -418,11 +418,11 @@ export async function addCliLinkToPath(io: CliLinkIo, request: CliLinkRequest): 
 	if (!view.ok) return view;
 	const { current, pathSetup, shadowedBy, linkPath } = view.status;
 	if (current.kind !== "linked" || shadowedBy || !pathSetup) {
-		return failure("unsupported", `Orchestrator cannot add ${io.parent(linkPath)} to PATH here.`, { linkPath });
+		return failure("unsupported", `PullCrew cannot add ${io.parent(linkPath)} to PATH here.`, { linkPath });
 	}
 	if (pathSetup.added) return view;
 	try {
-		await io.appendText(pathSetup.file, `\n# Added by Orchestrator\n${pathSetup.line}\n`);
+		await io.appendText(pathSetup.file, `\n# Added by PullCrew\n${pathSetup.line}\n`);
 	} catch (error) {
 		return failure("io", error instanceof Error ? error.message : `Could not change ${pathSetup.file}.`, { linkPath });
 	}
@@ -434,17 +434,17 @@ export async function unlinkCli(io: CliLinkIo, request: CliLinkRequest): Promise
 	if (!view.ok) return view;
 	const { status } = view;
 	if (status.current.kind === "foreign") {
-		return failure("foreign", `The command at ${status.linkPath} is not an Orchestrator link. It was left unchanged.`, {
+		return failure("foreign", `The command at ${status.linkPath} is not a PullCrew link. It was left unchanged.`, {
 			linkPath: status.linkPath, currentTarget: status.current.target,
 		});
 	}
 	if (status.current.kind === "linked" && status.current.managed === false) {
-		return failure("foreign", `The command at ${status.linkPath} was not linked by Orchestrator. It was left unchanged.`, {
+		return failure("foreign", `The command at ${status.linkPath} was not linked by PullCrew. It was left unchanged.`, {
 			linkPath: status.linkPath, currentTarget: status.current.target,
 		});
 	}
 	if (!request.confirmReplacement || request.expectedTarget !== (status.current.kind === "missing" ? null : status.current.target)) {
-		return failure("confirmation-required", `Remove the Orchestrator link at ${status.linkPath}?`, {
+		return failure("confirmation-required", `Remove the PullCrew link at ${status.linkPath}?`, {
 			linkPath: status.linkPath,
 			currentTarget: status.current.kind === "missing" ? null : status.current.target,
 		});
@@ -454,7 +454,7 @@ export async function unlinkCli(io: CliLinkIo, request: CliLinkRequest): Promise
 	}
 	const latest = await classify(io, status.linkPath, request.appCliPath, await readMarker(io, request.dataDir));
 	if (latest.kind === "foreign" || latest.kind === "missing" || !latest.managed || latest.target !== status.current.target) {
-		return failure("foreign", `The command at ${status.linkPath} is not an Orchestrator link. It was left unchanged.`, {
+		return failure("foreign", `The command at ${status.linkPath} is not a PullCrew link. It was left unchanged.`, {
 			linkPath: status.linkPath,
 		});
 	}

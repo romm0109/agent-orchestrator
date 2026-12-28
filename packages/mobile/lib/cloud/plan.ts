@@ -9,7 +9,7 @@ import type { CloudBillingSummary, CloudCredits, CloudFreeHour, CloudOffering, C
 // (PLAN_DESKTOP_NOTE), with no link.
 
 /** Where a plan is chosen or fixed, said wherever the plan stops someone. */
-export const PLAN_DESKTOP_NOTE = "Plans are managed in Orchestrator on your desktop.";
+export const PLAN_DESKTOP_NOTE = "Plans are managed in PullCrew on your desktop.";
 
 /** The 402 refusal for creating or waking a session once the free hour is used. */
 export const FREE_HOUR_USED_CODE = "FREE_CLOUD_USED";
@@ -38,7 +38,7 @@ export const FREE_HOUR_USED_NOTE = `Your work is saved. ${PLAN_DESKTOP_NOTE}`;
 // Where they run out it says only where credits are managed, with no link.
 
 /** Where credits are bought, said where they run out. */
-export const CREDITS_DESKTOP_NOTE = "Credits are managed in Orchestrator on your desktop.";
+export const CREDITS_DESKTOP_NOTE = "Credits are managed in PullCrew on your desktop.";
 /** The refusal for a session the organization's credits can't pay for (402). */
 export const CREDITS_REQUIRED_CODE = "CREDITS_REQUIRED";
 
@@ -408,7 +408,7 @@ export function planRefusalTitle(code: string | undefined): string {
 		case "WINDOW_LIMIT_REACHED": return "Usage limit reached";
 		case "WEEKLY_LIMIT_REACHED": return "Weekly limit reached";
 		case "WORKER_SLOTS_FULL": return "All running sessions in use";
-		case "ORCHESTRATOR_SLOTS_FULL": return "Orchestrator already running";
+		case "ORCHESTRATOR_SLOTS_FULL": return "PullCrew already running";
 		case "SESSION_LIMIT_REACHED": return "Session limit reached";
 		case CREDITS_REQUIRED_CODE: return "Not enough usage credits";
 		default: return "Your plan";

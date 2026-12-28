@@ -18,7 +18,7 @@ describe("DaemonStartupLoader", () => {
 	it("shows only the mascot and announces startup to assistive tech", () => {
 		render(<DaemonStartupLoader />);
 
-		const status = screen.getByRole("status", { name: "Orchestrator is starting" });
+		const status = screen.getByRole("status", { name: "PullCrew is starting" });
 		expect(status.textContent).toBe("");
 		expect(status.querySelector("img")).not.toBeNull();
 	});

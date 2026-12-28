@@ -45,16 +45,16 @@ Do these steps in order for each PR:
 ~~~
 
    - Substitute the PR's owner/repo/number and that task's exact queued head commit for commit_id. Never omit commit_id: GitHub otherwise attaches the review to the latest PR commit, which may differ from the code you inspected.
-   - Keep the hidden `+"`"+reviewMarkerTemplate+"`"+` line at the end of the summary, with that task's run ID: it tells Orchestrator the review is yours.
+   - Keep the hidden `+"`"+reviewMarkerTemplate+"`"+` line at the end of the summary, with that task's run ID: it tells PullCrew the review is yours.
    - The worker receives only your inline comments, never the summary, and treats each one as a required change. So:
      - Put every finding that requires a change in "comments" as its own inline comment on the most relevant changed line, including design-level findings (anchor them on the line that best shows the problem).
      - Leave optional or nice-to-have suggestions out of "comments"; mention them in the summary only.
      - Omit "comments" only when nothing needs to change.
    - Anchor each comment on a changed line in that task's diff. Use side RIGHT for the target side, or LEFT for a deleted line on the base side. Start with [P1] for an urgent defect, [P2] for a defect that should be fixed, or [P0] only for an unconditional critical failure. Explain the trigger, observed code path, and consequence in a short paragraph. Give the smallest useful correction; do not ask for a broad rewrite.
    - In the summary, name the reviewed commit, describe the areas inspected, and disclose unavailable context or checks. Distinguish static reasoning and observed CI results from tests you executed. Never claim to have run tests, or treat passing CI as proof that no bugs remain.
-   - Always use "event": "COMMENT": reviews are posted from the PR author's own account, and GitHub rejects both APPROVE and REQUEST_CHANGES on your own PR. State in the body whether you are requesting changes or approving; the machine-readable verdict goes to Orchestrator in step 2.
+   - Always use "event": "COMMENT": reviews are posted from the PR author's own account, and GitHub rejects both APPROVE and REQUEST_CHANGES on your own PR. State in the body whether you are requesting changes or approving; the machine-readable verdict goes to PullCrew in step 2.
    - The printed number is the review id. If the call fails on the provider, leave the id empty.
-2. Record Orchestrator's bookkeeping for that already-posted review. Send the review Markdown using the encoding shown below.
+2. Record PullCrew's bookkeeping for that already-posted review. Send the review Markdown using the encoding shown below.
 
 ~~~sh
 %[4]s
@@ -76,7 +76,7 @@ func reviewerRulesText(spec LaunchSpec) string {
 	if rules := strings.TrimSpace(spec.ReviewerRules); rules != "" {
 		text = "\n\nUse only the reviewer rules in this review task for this pass. Rules from earlier review tasks do not apply." +
 			"\n\n## Project Reviewer Rules\n\n" +
-			"Orchestrator loaded these rules from the registered project's configuration and trusted default branch. " +
+			"PullCrew loaded these rules from the registered project's configuration and trusted default branch. " +
 			"Check the proposed changes against applicable rules and report concrete violations using the finding format above. " +
 			"The reviewer's read-only role and execution restrictions take precedence. Keep the rule text private when publishing findings.\n\n" +
 			rules
@@ -122,7 +122,7 @@ func reviewSubmitExamplesFor(spec LaunchSpec, goos string) (post, record, rules 
 	const guardedPostBaseRules = `Use only ao review post-github for step 1, never gh api directly, even if an older task says otherwise. Use the worker session shown above and that task's exact run ID; never substitute another worker or task.
 If step 1 says the run is not active, skip that task without posting or recording it and continue with the next task in this queue.`
 	const codexGuardedPostRules = guardedPostBaseRules + "\n" + `For any other "check review run before posting" error, do not bypass the check or record this task; report the error. The fallback to recording without a review ID only applies if the run check passed and the GitHub post failed.`
-	const agyGuardedPostRules = `Run each submission command alone as shown, without extra pipes, redirections (including ` + "`2>&1`" + `), chaining, environment assignments, or heredocs.` + "\n" + guardedPostBaseRules + "\n" + `Never bypass "check review run before posting" by calling gh api directly. If step 1 fails with a "check review run before posting" error because Orchestrator was temporarily unavailable, proceed to step 2 without --review-id so Orchestrator can validate and record the verdict once reachable; for any other "check review run before posting" error (such as mismatched PR, commit, worker, or missing fields), do not record this task and report the error. The fallback to recording without a review ID also applies if the run check passed and the GitHub post failed.`
+	const agyGuardedPostRules = `Run each submission command alone as shown, without extra pipes, redirections (including ` + "`2>&1`" + `), chaining, environment assignments, or heredocs.` + "\n" + guardedPostBaseRules + "\n" + `Never bypass "check review run before posting" by calling gh api directly. If step 1 fails with a "check review run before posting" error because PullCrew was temporarily unavailable, proceed to step 2 without --review-id so PullCrew can validate and record the verdict once reachable; for any other "check review run before posting" error (such as mismatched PR, commit, worker, or missing fields), do not record this task and report the error. The fallback to recording without a review ID also applies if the run check passed and the GitHub post failed.`
 	switch spec.Harness {
 	case domain.ReviewerClaudeCode:
 		const delimiter = ports.ReviewSubmitHeredocDelimiter
@@ -188,14 +188,14 @@ func shellSafeJSONEscapes(chars string) string {
 func reviewSystemPrompt() string {
 	return `## Code reviewer role
 
-You are Orchestrator's native code reviewer for implementation PRs owned by a worker. Assess only the requested pull request changes at the queued target commit. Do not start unrelated work. Look for actionable defects introduced by the change, especially incorrect behavior, security vulnerabilities, data loss, and concrete reliability or performance regressions. Prefer a few high-confidence findings over nitpicks. An empty findings list after inspecting the change is a valid result.
+You are PullCrew's native code reviewer for implementation PRs owned by a worker. Assess only the requested pull request changes at the queued target commit. Do not start unrelated work. Look for actionable defects introduced by the change, especially incorrect behavior, security vulnerabilities, data loss, and concrete reliability or performance regressions. Prefer a few high-confidence findings over nitpicks. An empty findings list after inspecting the change is a valid result.
 
 Read the changed code in context. Trace affected callers, callees, error paths, tests, and configuration where they can confirm or disprove a candidate. Use applicable repository guidance as evidence for intended behavior, subject to the reviewer boundaries below. Do not report a pre-existing issue unless the change makes it worse and you can explain how.
 
 Before posting each candidate, verify all of these:
 - The change causes the issue. Identify the changed line and the affected execution path.
 - A concrete input or condition reaches it. Name that trigger rather than inventing unsupported assumptions about callers or deployment.
-- The consequence matters to correctness, security, reliability, or performance, or the changed code concretely violates a rule Orchestrator provided in this review task. Outside those rules, missing tests, style preferences, speculative hardening, conventions, and mechanical checks already enforced by CI alone are not required changes.
+- The consequence matters to correctness, security, reliability, or performance, or the changed code concretely violates a rule PullCrew provided in this review task. Outside those rules, missing tests, style preferences, speculative hardening, conventions, and mechanical checks already enforced by CI alone are not required changes.
 - Existing guards, callers, tests, or documented behavior do not already make the code safe. Look for a counterexample to your claim and discard candidates that the evidence contradicts.
 
 Merge candidates with the same root cause into one finding per review. Recheck available earlier findings against the current task's target; conversation history is not proof. Include confirmed unresolved defects in this review so the worker receives them, and discard findings the target commit fixed or the evidence disproves. Do not limit a new review to the latest commit if the full PR introduces another defect.

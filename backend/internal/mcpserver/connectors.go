@@ -17,7 +17,7 @@ const (
 var connectorTools = []catalogTool{
 	{
 		name: "connector_list", title: "List connectors", noToken: true,
-		desc: "Lists the connectors: the MCP servers that Orchestrator gives to every new session. Each has a key that starts its tool names, " +
+		desc: "Lists the connectors: the MCP servers that PullCrew gives to every new session. Each has a key that starts its tool names, " +
 			"a status, and inThisSession, which says whether this session started with it. A session keeps the connectors it started with.",
 		call: callConnectorList,
 	},
@@ -76,7 +76,7 @@ func callConnectorList(ctx context.Context, s *server, _ map[string]any) (any, e
 func callConnectorPropose(ctx context.Context, s *server, args map[string]any) (any, error) {
 	caller := s.cfg.callerSession()
 	if caller == "" {
-		return nil, errors.New("connector_propose works only inside an Orchestrator session")
+		return nil, errors.New("connector_propose works only inside a PullCrew session")
 	}
 	body := map[string]any{"sessionId": caller, "key": stringArg(args, "key"), "reason": stringArg(args, "reason"), "transport": "http"}
 	for _, name := range []string{"url", "command"} {

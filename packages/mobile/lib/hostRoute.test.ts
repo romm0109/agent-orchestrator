@@ -169,7 +169,7 @@ describe("host-qualified mobile routes", () => {
 		expect(rejectedMachineCopy(401)).toMatchObject({ title: "Your machine rejected this phone", icon: "monitor-off" });
 		expect(rejectedMachineCopy(403).title).toBe("Your machine rejected this phone");
 		expect(rejectedMachineCopy(429).title).toBe("Too many attempts");
-		expect(rejectedMachineCopy(426).title).toBe("Orchestrator versions are incompatible");
+		expect(rejectedMachineCopy(426).title).toBe("PullCrew versions are incompatible");
 		expect(rejectedMachineLine(401)).toBe("Your machine rejected this phone. It was removed from that machine, or the password changed. Scan a new code there.");
 		expect(rejectionRepairsWithQr(401)).toBe(true);
 		expect(rejectionRepairsWithQr(403)).toBe(true);

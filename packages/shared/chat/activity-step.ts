@@ -427,7 +427,7 @@ function toolSearchStep(query: string | undefined): CommandStep {
 		return { done: "Loaded the canvas tools", live: "Loading the canvas tools", icon: "tool" };
 	}
 	if (names.length > 0 && names.every((name) => name.startsWith("mcp__ao__"))) {
-		return { done: "Loaded Orchestrator tools", live: "Loading Orchestrator tools", icon: "tool" };
+		return { done: "Loaded PullCrew tools", live: "Loading PullCrew tools", icon: "tool" };
 	}
 	if (names.length > 0) {
 		const shown = names.map((name) => /^mcp__.+?__(.+)$/.exec(name)?.[1] ?? name);
@@ -1458,7 +1458,7 @@ function isOrchestratorGuide(path: string): boolean {
  */
 function aoStep(args: string[]): CommandStep {
 	if (args.includes("--help") || args.includes("-h") || args[0] === "help") {
-		return { done: "Looked up how to use Orchestrator", live: "Looking up how to use Orchestrator", icon: "read" };
+		return { done: "Looked up how to use PullCrew", live: "Looking up how to use PullCrew", icon: "read" };
 	}
 	const values = positionals(args, AO_VALUE_FLAGS);
 	const [area, action] = values;
@@ -1504,7 +1504,7 @@ function aoStep(args: string[]): CommandStep {
 		case "project":
 			return { done: "Checked projects", live: "Checking projects", icon: "list" };
 	}
-	return { done: "Used Orchestrator", live: "Using Orchestrator", icon: "tool" };
+	return { done: "Used PullCrew", live: "Using PullCrew", icon: "tool" };
 }
 
 function aoBrowserStep(

@@ -348,7 +348,7 @@ func liveEvent(ctx context.Context, p *liveProcess, env liveEnvelope, sink *noti
 	case "permission_request":
 		// Chat runs bridged harnesses without interactive approvals, so anything memcode still asks about is refused.
 		if err := p.send(ctx, "permission_response", env.ID, map[string]any{
-			"allow": false, "reason": "Orchestrator Chat cannot ask for approval; this action was not run.",
+			"allow": false, "reason": "PullCrew Chat cannot ask for approval; this action was not run.",
 		}); err != nil {
 			return false, err
 		}

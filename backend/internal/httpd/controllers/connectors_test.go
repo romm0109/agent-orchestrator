@@ -167,7 +167,7 @@ func TestConnectorSignInRoutesAndCallbackPage(t *testing.T) {
 	}{
 		{"state=s1&code=c1", http.StatusOK, "Signed in to Linear &lt;b&gt;"},
 		{"state=s1&error=access_denied", http.StatusBadRequest, "The server refused the sign-in: access_denied"},
-		{"state=other&code=c1", http.StatusNotFound, "copy the address of this page and paste it in Orchestrator"},
+		{"state=other&code=c1", http.StatusNotFound, "copy the address of this page and paste it in PullCrew"},
 	} {
 		status, body := connectorCall(t, srv, http.MethodGet, "/oauth/mcp/callback?"+tt.query, "")
 		if status != tt.status || !strings.Contains(body, tt.want) || strings.Contains(body, "<b>") {

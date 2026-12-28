@@ -55,7 +55,7 @@ describe("registerChatImageIpc", () => {
 			dialog: dialog as never,
 			downloadsDirectory: () => "/Users/me/Downloads",
 			write,
-			appName: "Orchestrator",
+			appName: "PullCrew",
 			markDownloaded,
 		});
 		return { registered, clipboard, image, dialog, write, markDownloaded };
@@ -91,7 +91,7 @@ describe("registerChatImageIpc", () => {
 		const bytes = new Uint8Array([9]);
 		const saved = setup({ canceled: false, filePath: "/Users/me/Downloads/report.pdf" });
 		await saved.registered.get("chatImage:save")?.({}, { name: "report.pdf", bytes });
-		expect(saved.markDownloaded).toHaveBeenCalledExactlyOnceWith("/Users/me/Downloads/report.pdf", "Orchestrator");
+		expect(saved.markDownloaded).toHaveBeenCalledExactlyOnceWith("/Users/me/Downloads/report.pdf", "PullCrew");
 		expect(saved.write.mock.invocationCallOrder[0]).toBeLessThan(saved.markDownloaded.mock.invocationCallOrder[0]!);
 		const failing = setup({ canceled: false, filePath: "/Users/me/Downloads/a.bin" });
 		failing.markDownloaded.mockRejectedValueOnce(new Error("xattr failed"));

@@ -483,7 +483,7 @@ describe("SessionsBoard", () => {
 		expect(indicator.compareDocumentPosition(task) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(indicator).toHaveTextContent("12.0 GB");
 		expect(indicator).toHaveAttribute("data-memory-state", "tight");
-		expect(indicator).toHaveAttribute("aria-label", "Tight · 2.0 GB free of 32.0 GB · Orchestrator holds 12.0 GB · pressure 35.0");
+		expect(indicator).toHaveAttribute("aria-label", "Tight · 2.0 GB free of 32.0 GB · PullCrew holds 12.0 GB · pressure 35.0");
 		await userEvent.click(indicator);
 		expect(await screen.findByTestId("session-memory-stacked")).toBeInTheDocument();
 	});
@@ -1946,14 +1946,14 @@ describe("SessionsBoard", () => {
 			expect(card).toHaveClass(
 				"animate-attention-card-pulse",
 				"border-status-needs-you",
-				"bg-[color-mix(in_srgb,var(--color-status-needs-you)_8%,var(--color-surface))]",
+				"bg-[color-mix(in_srgb,var(--color-status-needs-you)_10%,var(--color-bg-board-card))]",
 			);
 		}
 
 		const ordinaryCard = screen
 			.getByText("idle worker")
 			.closest('[data-testid="board-session-card"]');
-		expect(ordinaryCard).toHaveClass("border-border", "bg-surface");
+		expect(ordinaryCard).toHaveClass("border-transparent", "bg-board-card");
 		expect(ordinaryCard).not.toHaveClass("animate-attention-card-pulse");
 	});
 

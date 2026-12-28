@@ -58,11 +58,11 @@ export function conversationActionError(error: unknown): string {
 		case "CHAT_RENAME_UNSUPPORTED": return "This agent does not support conversation titles.";
 		case "CHAT_TITLE_REQUIRED": return "Enter a conversation title.";
 		case "CHAT_CONTROLLER_NOT_READY": return "The agent controller is not running. Resume it before trying again.";
-		case "CHAT_AUTH_REQUIRED": return "Sign in with the agent CLI on the Orchestrator host, then resume this session.";
-		case "CHAT_DRIVER_UNAVAILABLE": return "The agent CLI is unavailable on the Orchestrator host. Install it or open the worktree shell.";
-		case "CHAT_AGENT_UPDATE_REQUIRED": return `${daemonDetail(error) ?? "The installed agent CLI is too old for Orchestrator Chat."} Then resume this session.`;
-		case "CHAT_DRIVER_INCOMPATIBLE": return "The installed agent CLI is not compatible with Orchestrator Chat. Update it, then resume this session.";
-		case "CHAT_RESUME_FAILED": return "Orchestrator could not resume this agent. The conversation and worktree are preserved.";
+		case "CHAT_AUTH_REQUIRED": return "Sign in with the agent CLI on the PullCrew host, then resume this session.";
+		case "CHAT_DRIVER_UNAVAILABLE": return "The agent CLI is unavailable on the PullCrew host. Install it or open the worktree shell.";
+		case "CHAT_AGENT_UPDATE_REQUIRED": return `${daemonDetail(error) ?? "The installed agent CLI is too old for PullCrew Chat."} Then resume this session.`;
+		case "CHAT_DRIVER_INCOMPATIBLE": return "The installed agent CLI is not compatible with PullCrew Chat. Update it, then resume this session.";
+		case "CHAT_RESUME_FAILED": return "PullCrew could not resume this agent. The conversation and worktree are preserved.";
 		case "CHAT_PROVIDER_REFUSED": return daemonDetail(error) ?? "The provider refused this action.";
 		case "CHAT_EDIT_BUSY": return "Stop the current turn before editing an earlier message.";
 		case "CHAT_EDIT_UNSUPPORTED": return "This agent cannot branch an earlier message.";

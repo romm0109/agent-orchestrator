@@ -101,7 +101,7 @@ it("explains an incompatible host without adding it", async () => {
 	fireEvent.change(screen.getByRole("textbox", { name: "Address" }), { target: { value: "http://box-a:3001" } });
 	fireEvent.change(screen.getByLabelText("Pairing code or password"), { target: { value: "secret123" } });
 	fireEvent.click(screen.getByRole("button", { name: "Add host" }));
-	await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Update Orchestrator"));
+	await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Update PullCrew"));
 	expect(saved.entries).toEqual([]);
 });
 
@@ -193,7 +193,7 @@ it("asks a computer running the desktop app which version it installs, then conf
 	expect(screen.queryByText("v0.15.4")).toBeNull();
 	fireEvent.click(screen.getByRole("button", { name: "Update Studio Mac" }));
 	expect(remotes.checkHostUpdate).toHaveBeenCalledWith("http://studio:3011");
-	expect(await screen.findByText("Update Orchestrator on Studio Mac to v0.15.3?")).toBeVisible();
+	expect(await screen.findByText("Update PullCrew on Studio Mac to v0.15.3?")).toBeVisible();
 	expect(remotes.startHostUpdate).not.toHaveBeenCalled();
 	expect(screen.getByText("The app closes and relaunches on that computer. Its agents keep running.")).toBeVisible();
 	fireEvent.click(screen.getByRole("button", { name: "Update" }));
@@ -211,7 +211,7 @@ it("shows why a computer running the desktop app named no version, and asks agai
 	expect(screen.queryByText(/Update Orchestrator on Studio Mac to/)).toBeNull();
 	expect(remotes.startHostUpdate).not.toHaveBeenCalled();
 	fireEvent.click(screen.getByRole("button", { name: "Update Studio Mac" }));
-	expect(await screen.findByText("Update Orchestrator on Studio Mac to v0.15.3?")).toBeVisible();
+	expect(await screen.findByText("Update PullCrew on Studio Mac to v0.15.3?")).toBeVisible();
 	expect(remotes.checkHostUpdate).toHaveBeenCalledTimes(2);
 	useHostUpdateStore.setState({ byUrl: {} });
 });
@@ -229,7 +229,7 @@ it("asks one computer at a time, so an answer cannot change an open confirmation
 	fireEvent.click(office);
 	expect(remotes.checkHostUpdate).toHaveBeenCalledTimes(1);
 	await act(async () => answerStudio("0.15.3"));
-	expect(await screen.findByText("Update Orchestrator on Studio Mac to v0.15.3?")).toBeVisible();
+	expect(await screen.findByText("Update PullCrew on Studio Mac to v0.15.3?")).toBeVisible();
 	useHostUpdateStore.setState({ byUrl: {} });
 });
 
