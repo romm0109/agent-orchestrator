@@ -178,8 +178,12 @@ func reviewShellText(spec LaunchSpec) string {
 	if spec.Harness != domain.ReviewerOpenCodeV2 {
 		return ""
 	}
+	listed := ""
+	if len(spec.Capabilities.Commands) > 0 {
+		listed = " and the commands listed under your extra permissions"
+	}
 	return `
-Your shell runs only these read commands; use the read, glob, and grep tools for files:
+Your shell runs only these read commands` + listed + `; use the read, glob, and grep tools for files:
 - ` + "`gh api repos/{owner}/{repo}/...`" + ` for PR metadata. The base commit is ` + "`base.sha`" + ` in ` + "`gh api repos/{owner}/{repo}/pulls/{number}`" + `. After the endpoint you may add only ` + "`--paginate`" + ` and ` + "`--jq <expression>`" + ` (or ` + "`-q`" + `), with no quotes, for example ` + "`gh api repos/{owner}/{repo}/pulls/{number}/files --paginate --jq .[].filename`" + `.
 - ` + "`git diff`, `git log`, `git show`, `git status`, `git rev-parse`, `git merge-base`, and `git ls-tree`" + `, with the subcommand first; read a file at a commit with ` + "`git show <commit>:<path>`" + `. Do not use ` + "`git -C`" + ` or ` + "`git --no-pager`" + `.
 Avoid shell glob patterns using ` + "`*`" + `, ` + "`?`" + `, or brackets. Keep jq array syntax such as ` + "`.[]`" + ` inside jq expressions.
