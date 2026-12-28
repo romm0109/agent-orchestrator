@@ -603,7 +603,7 @@ func (m *Service) InitializeRepository(ctx context.Context, in InitializeReposit
 				rollback()
 			}
 		}()
-		if _, err := gitOutput(ctx, path, "init", "-b", domain.DefaultBranchName); err != nil {
+		if err := gitdefault.InitRepository(ctx, gitOutput, path, domain.DefaultBranchName); err != nil {
 			return InitializeRepositoryResult{}, apierr.Invalid("GIT_INIT_FAILED", "Could not initialize a Git repository in this folder.", map[string]any{"error": err.Error()})
 		}
 	}

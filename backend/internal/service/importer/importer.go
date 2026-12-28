@@ -542,7 +542,7 @@ func directChildImportStatuses(ctx context.Context, root string) ([]RepoGitStatu
 func runGitPreparationAction(ctx context.Context, path, action string, in GitRepositoryPreparationInput) error {
 	switch action {
 	case GitPreparationActionInit:
-		_, err := importGitOutput(ctx, path, "init", "-b", domain.DefaultBranchName)
+		err := gitdefault.InitRepository(ctx, importGitOutput, path, domain.DefaultBranchName)
 		if err != nil {
 			return errors.Errorf("initialize repository: %w", err)
 		}

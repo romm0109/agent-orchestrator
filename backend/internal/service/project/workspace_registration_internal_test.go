@@ -28,6 +28,9 @@ func TestInitWorkspaceParentRollsBackWhenDefaultMarkerFails(t *testing.T) {
 			}
 			return "", nil
 		}
+		if args[0] == "symbolic-ref" {
+			return "", nil
+		}
 		return "", errors.New("config failed")
 	}
 
@@ -46,10 +49,35 @@ func TestInitWorkspaceParentRollsBackWhenDefaultMarkerFails(t *testing.T) {
 		t.Fatalf(".gitignore after rollback = %q, want %q", gotGitignore, originalGitignore)
 	}
 	wantCalls := [][]string{
-		{"init", "-b", domain.DefaultBranchName},
+		{"init", "--quiet"},
+		{"symbolic-ref", "HEAD", "refs/heads/" + domain.DefaultBranchName},
 		{"config", "--local", gitdefault.ManagedDefaultConfigKey, domain.DefaultBranchName},
 	}
 	if !reflect.DeepEqual(calls, wantCalls) {
 		t.Fatalf("git calls = %#v, want %#v", calls, wantCalls)
+	}
+}
+
+func TestInitWorkspaceParentKeepsExistingRepositoryOnFailure(t *testing.T) {
+	parent := t.TempDir()
+	head := filepath.Join(parent, ".git", "HEAD")
+	if err := os.Mkdir(filepath.Dir(head), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(head, []byte("ref: refs/heads/work\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runGit := func(_ context.Context, _ string, args ...string) (string, error) {
+		if args[0] == "init" {
+			return "", nil
+		}
+		return "", errors.New("detected dubious ownership")
+	}
+
+	if err := initWorkspaceParentWithGit(context.Background(), parent, nil, runGit); err == nil {
+		t.Fatal("initWorkspaceParentWithGit succeeded, want failure")
+	}
+	if _, err := os.Stat(head); err != nil {
+		t.Fatalf("the user's repository was removed: %v", err)
 	}
 }
