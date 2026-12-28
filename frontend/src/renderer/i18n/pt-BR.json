@@ -2448,7 +2448,7 @@
 	"settings.orchestrator.nameTooLong": "O nome deve ter no máximo {{max}} caracteres.",
 	"settings.orchestrator.workers": "Workers",
 	"settings.orchestrator.silentWorkers": "Acordar quando um worker ficar em silêncio",
-	"settings.orchestrator.silentWorkersDescription": "Se um worker iniciado por ele parar por 10 minutos sem relatar, o orquestrador acorda para verificar. Quando desativado, ele fica sabendo na próxima vez que acordar.",
+	"settings.orchestrator.silentWorkersDescription": "Se um worker iniciado por ele parar por 5 minutos sem relatar, o orquestrador acorda para verificar. Quando desativado, ele fica sabendo na próxima vez que acordar.",
 	"settings.orchestrator.chat": "Chat",
 	"settings.orchestrator.summary": "Mostrar atualizações em segundo plano",
 	"settings.orchestrator.summaryDescription": "O que ele resolveu sem você, como workers terminando, aparece no chat. Perguntas e resultados que você pediu sempre aparecem.",

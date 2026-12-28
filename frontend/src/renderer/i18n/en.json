@@ -2974,7 +2974,7 @@
 	"settings.orchestrator.nameTooLong": "Name must be {{max}} characters or fewer.",
 	"settings.orchestrator.workers": "Workers",
 	"settings.orchestrator.silentWorkers": "Wake when a worker goes quiet",
-	"settings.orchestrator.silentWorkersDescription": "If a worker it started stops for 10 minutes without reporting, the orchestrator wakes to check on it. When off, it finds out the next time it wakes.",
+	"settings.orchestrator.silentWorkersDescription": "If a worker it started stops for 5 minutes without reporting, the orchestrator wakes to check on it. When off, it finds out the next time it wakes.",
 	"settings.orchestrator.chat": "Chat",
 	"settings.orchestrator.summary": "Show background updates",
 	"settings.orchestrator.summaryDescription": "Updates it handled without you, such as workers finishing, show in the chat. Questions and results you asked for always show.",

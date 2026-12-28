@@ -18,7 +18,7 @@ import (
 const (
 	HealthInterval = time.Minute
 	// SilentStopAfter is how long a turn must be over, and the user quiet, before a stop counts as silent.
-	SilentStopAfter = 10 * time.Minute
+	SilentStopAfter = 5 * time.Minute
 )
 
 // HealthStore is what the health loop reads, with no model or network call.

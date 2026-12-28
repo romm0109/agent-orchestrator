@@ -2392,7 +2392,7 @@
 	"settings.orchestrator.nameTooLong": "Der Name darf höchstens {{max}} Zeichen lang sein.",
 	"settings.orchestrator.workers": "Worker",
 	"settings.orchestrator.silentWorkers": "Wecken, wenn ein Worker verstummt",
-	"settings.orchestrator.silentWorkersDescription": "Wenn ein von ihm gestarteter Worker 10 Minuten ohne Bericht stillsteht, wacht der Orchestrator auf und sieht nach. Ist dies aus, erfährt er es erst beim nächsten Aufwachen.",
+	"settings.orchestrator.silentWorkersDescription": "Wenn ein von ihm gestarteter Worker 5 Minuten ohne Bericht stillsteht, wacht der Orchestrator auf und sieht nach. Ist dies aus, erfährt er es erst beim nächsten Aufwachen.",
 	"settings.orchestrator.chat": "Chat",
 	"settings.orchestrator.summary": "Hintergrund-Updates zeigen",
 	"settings.orchestrator.summaryDescription": "Was er ohne dich erledigt hat, etwa fertige Worker, erscheint im Chat. Fragen und Ergebnisse, um die du gebeten hast, erscheinen immer.",
