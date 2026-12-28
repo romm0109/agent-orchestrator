@@ -825,6 +825,41 @@ describe("editor handoff (win32 fallback discovery)", () => {
 		installed.add(cursorBin);
 		expect((await handoff.getState("ao-1")).targets.some(({ id }) => id === "cursor")).toBe(true);
 	});
+
+	it("checks only files the directory listings contain, so a long PATH cannot block the main process", async () => {
+		const codeDir = path.win32.dirname(vscodeSystemBin);
+		const isExecutable = vi.fn((candidatePath: string) => candidatePath === vscodeSystemBin);
+		const readDirectory = vi.fn(async (directory: string) => {
+			if (directory === codeDir) return ["Code.cmd", "code"];
+			throw Object.assign(new Error("missing"), { code: "ENOENT" });
+		});
+		const handoff = createEditorHandoff(winDeps({
+			env: { PATH: Array.from({ length: 40 }, (_, index) => `C:\\tools\\${index}`).join(";"), PATHEXT: ".COM;.EXE;.BAT;.CMD", ProgramFiles: "C:\\Program Files" },
+			isExecutable,
+			readDirectory,
+		}));
+		await handoff.getState("ao-1");
+		const reads = readDirectory.mock.calls.length;
+		expect((await handoff.getState("ao-1")).targets.map(({ id }) => id)).toEqual(["vscode", "file-manager", "terminal"]);
+		expect(isExecutable.mock.calls.length).toBeLessThan(10);
+		expect(readDirectory).toHaveBeenCalledTimes(reads);
+	});
+
+	it("does not wait for an unreachable PATH folder before listing the other editors", async () => {
+		vi.useFakeTimers();
+		try {
+			const handoff = createEditorHandoff(winDeps({
+				env: { PATH: "\\\\server\\share;C:\\bin", PATHEXT: ".EXE" },
+				isExecutable: (candidatePath) => candidatePath === "C:\\bin\\code.exe",
+				readDirectory: (directory) => directory === "C:\\bin" ? Promise.resolve(["code.exe"]) : new Promise(() => undefined),
+			}));
+			const state = handoff.getState("ao-1");
+			await vi.advanceTimersByTimeAsync(2_000);
+			expect((await state).targets.some(({ id }) => id === "vscode")).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });
 
 describe("shared terminal command", () => {

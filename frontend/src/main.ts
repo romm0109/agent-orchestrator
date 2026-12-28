@@ -2115,6 +2115,7 @@ const editorHandoff = createEditorHandoff({
 	},
 	openInBrowser: (filePath) => openFileInDefaultBrowser(filePath),
 	realPath: (candidatePath) => realpath(candidatePath),
+	readDirectory: (directory) => readdir(directory),
 	copyText: (text) => clipboard.writeText(text),
 	discoverTerminalApps: discoverMacTerminalApps,
 	readIcon: (appPath) => readNativeAppIcon(appPath, {
