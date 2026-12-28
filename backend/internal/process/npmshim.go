@@ -36,7 +36,7 @@ func unwrapNPMShim(argv []string, lookPath func(string) (string, error)) []strin
 	target := func(match []string) string {
 		return filepath.Join(dir, filepath.FromSlash(strings.ReplaceAll(match[1], `\`, "/")))
 	}
-	var program []string
+	program := make([]string, 0, len(argv)+1)
 	if match := npmNodeShim.FindStringSubmatch(string(data)); match != nil && strings.Contains(string(data), `SET "_prog=node"`) {
 		node := filepath.Join(dir, "node.exe")
 		if _, err := os.Stat(node); err != nil {
@@ -44,9 +44,9 @@ func unwrapNPMShim(argv []string, lookPath func(string) (string, error)) []strin
 				return argv
 			}
 		}
-		program = []string{node, target(match)}
+		program = append(program, node, target(match))
 	} else if match := npmBinaryShim.FindStringSubmatch(string(data)); match != nil {
-		program = []string{target(match)}
+		program = append(program, target(match))
 	} else {
 		return argv
 	}
