@@ -15,11 +15,11 @@ vi.mock("../hooks/useSystemRequirementsGate", () => ({
 }));
 
 describe("DaemonStartupLoader", () => {
-	it("shows only the mascot and announces startup to assistive tech", () => {
+	it("shows only the drawing and announces startup to assistive tech", () => {
 		render(<DaemonStartupLoader />);
 
 		const status = screen.getByRole("status", { name: "PullCrew is starting" });
 		expect(status.textContent).toBe("");
-		expect(status.querySelector("img")).not.toBeNull();
+		expect(status.querySelector("[data-empty-drawing]")).not.toBeNull();
 	});
 });

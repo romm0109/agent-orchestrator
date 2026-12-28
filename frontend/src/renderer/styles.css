@@ -241,6 +241,7 @@ html[data-window-translucent="true"]::view-transition-old(root) {
 	--transition-duration-moderate: var(--duration-moderate);
 	--transition-duration-slow: var(--duration-slow);
 	--transition-duration-panel: var(--duration-panel);
+	--transition-duration-spring: var(--duration-spring);
 	--transition-duration-shell: var(--duration-shell);
 
 	/* Motion — press-feedback scale for interactive elements */
@@ -370,6 +371,8 @@ html[data-window-translucent="true"]::view-transition-old(root) {
 	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 	/* Drawer settle for the sidebar and shell panel. */
 	--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+	/* An underdamped spring sampled into linear(): 8% past the target, then settles. */
+	--ease-spring: linear(0, 0.119, 0.368, 0.629, 0.84, 0.981, 1.056, 1.082, 1.078, 1.059, 1.037, 1.018, 1.004, 0.997, 0.993, 0.993, 0.995, 0.996, 0.998, 0.999, 1);
 
 	--animate-status-pulse: status-pulse 1.8s ease-in-out infinite;
 	--animate-overlay-in: overlay-in var(--duration-quick) var(--ease-out);
@@ -471,7 +474,7 @@ html[data-modal-handoff] .dialog-overlay,
 }
 
 @utility toast-enter {
-	animation: toast-enter var(--duration-moderate) var(--ease-out);
+	animation: toast-enter var(--duration-spring) var(--ease-spring);
 }
 
 @utility toast-exit {
@@ -3341,7 +3344,7 @@ html[data-theme="light"] .chat-scroll-viewport.edge-fade--surface[data-fade-end]
 @keyframes session-marker-pop {
 	from {
 		opacity: 0;
-		transform: scale(0.6);
+		transform: scale(0.3);
 	}
 	to {
 		opacity: 1;
@@ -3350,7 +3353,7 @@ html[data-theme="light"] .chat-scroll-viewport.edge-fade--surface[data-fade-end]
 }
 
 .session-marker-pop {
-	animation: session-marker-pop var(--duration-moderate) var(--ease-out) both;
+	animation: session-marker-pop var(--duration-spring) var(--ease-spring) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3523,7 +3526,7 @@ html[data-theme="light"] .chat-scroll-viewport.edge-fade--surface[data-fade-end]
 }
 
 @keyframes toast-enter {
-	from { opacity: 0; transform: translateY(8px) scale(0.98); }
+	from { opacity: 0; transform: translateY(24px) scale(0.92); }
 	to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
@@ -5312,25 +5315,25 @@ html [data-bubble-turn] [data-chat-focus-bubble].chat-bubble {
 	}
 }
 
-/* A bubble arriving in a bubbles chat fades in and scales from 0.96 where it
+/* A bubble arriving in a bubbles chat fades in and springs up from 0.8 where it
    will sit, from the corner nearest its sender: the bot's top left, the
    user's top right. It does not rise: the view jumps to the end as it lands,
    so the scale alone says it arrived. */
 @keyframes chat-bubble-in {
 	from {
 		opacity: 0;
-		transform: scale(0.96);
+		transform: scale(0.8);
 	}
 }
 
 .chat-reply-enter {
 	transform-origin: 0 0;
-	animation: chat-bubble-in var(--duration-moderate) var(--ease-out) both;
+	animation: chat-bubble-in var(--duration-spring) var(--ease-spring) both;
 }
 
 [data-bubble-turn] .chat-human-message-enter {
 	transform-origin: 100% 0;
-	animation: chat-bubble-in var(--duration-moderate) var(--ease-out) both;
+	animation: chat-bubble-in var(--duration-spring) var(--ease-spring) both;
 }
 
 /* What the bot is doing sits beside its face, not in a bubble: a reply bubble's
@@ -9964,14 +9967,13 @@ html[data-new-desktop-ui][data-window-translucent="true"]:not([data-theme="light
 	--color-bg-primary: var(--solid-bg-sidebar);
 }
 
-/* Motion: hovers are instant and nothing fades. Dialogs, backdrops, tooltips
- * and hover cards open and close with no animation. A menu or popover opening
- * only grows from its trigger side, fully opaque from the first frame, on an
- * expo ease-out; closing is instant. Content motion (streaming, toasts,
- * loaders, panel slides) is untouched. */
+/* Motion: backdrops, tooltips and hover cards open and close with no
+ * animation. A menu or popover springs open from its trigger side, fully
+ * opaque from the first frame; closing is instant. Content motion (streaming,
+ * toasts, loaders, panel slides) is untouched. */
 @keyframes new-ui-menu-in {
 	from {
-		scale: 0.96;
+		scale: 0.9;
 	}
 	to {
 		scale: 1;
@@ -9979,7 +9981,7 @@ html[data-new-desktop-ui][data-window-translucent="true"]:not([data-theme="light
 }
 
 html[data-new-desktop-ui] [class*="animate-popover-in"]:not([data-state="closed"]) {
-	animation: new-ui-menu-in var(--duration-normal) var(--ease-out);
+	animation: new-ui-menu-in var(--duration-spring) var(--ease-spring);
 }
 
 html[data-new-desktop-ui] :is([class*="animate-popover-out"], [class*="animate-overlay-out"], [class*="animate-modal-out"])[data-state="closed"],
@@ -10538,11 +10540,12 @@ html[data-new-desktop-ui][data-window-translucent="true"]:not([data-theme="light
 	--color-bg-elevated: var(--ao-float-fill);
 }
 
-/* A dialog opens from 0.98 to 1, opaque throughout: a larger surface than a
- * menu, so a smaller step. The scrim appears at once, and both leave at once. */
+/* A dialog springs up from 0.95 to 1, opaque throughout: a larger surface than
+ * a menu, so a smaller step. The scrim appears at once, and both leave at once. */
 @keyframes new-ui-dialog-in {
 	from {
-		scale: 0.98;
+		scale: 0.95;
+		translate: 0 12px;
 	}
 	to {
 		scale: 1;
@@ -10551,7 +10554,7 @@ html[data-new-desktop-ui][data-window-translucent="true"]:not([data-theme="light
 
 @media (prefers-reduced-motion: no-preference) {
 	html[data-new-desktop-ui] [data-slot="dialog-content"][data-state="open"]:not(:has(> [data-slot="command"]), [data-dialog-surface="bare"]) {
-		animation: new-ui-dialog-in var(--duration-normal) var(--ease-out);
+		animation: new-ui-dialog-in var(--duration-spring) var(--ease-spring);
 	}
 }
 
@@ -11143,5 +11146,125 @@ html[data-new-desktop-ui][data-window-translucent="true"]:not([data-theme="light
 	}
 	.media-viewer-thumb {
 		transition: none;
+	}
+}
+
+/* Playful motion (DESIGN.md §10). Entries spring in once and settle; the
+ * individual translate, scale and rotate properties leave any transform the
+ * element already carries alone. No fill is kept afterwards. */
+@media (prefers-reduced-motion: no-preference) {
+	.page-enter,
+	.page-enter-host > * {
+		animation: page-in var(--duration-spring) var(--ease-out);
+	}
+
+	.welcome-word {
+		display: inline-block;
+		animation: rise-in var(--duration-spring) var(--ease-spring) calc(var(--word) * 45ms) backwards;
+	}
+
+	[data-testid="home-recents"] > * {
+		animation: rise-in var(--duration-spring) var(--ease-spring) 180ms backwards;
+	}
+
+	[data-testid="home-recents"] > :nth-child(2) { animation-delay: 230ms; }
+	[data-testid="home-recents"] > :nth-child(3) { animation-delay: 280ms; }
+	[data-testid="home-recents"] > :nth-child(n + 4) { animation-delay: 330ms; }
+
+	.welcome-prompt-suggestion {
+		animation: rise-in var(--duration-spring) var(--ease-spring) 120ms backwards;
+	}
+
+	li:nth-child(2) > .welcome-prompt-suggestion { animation-delay: 170ms; }
+	li:nth-child(3) > .welcome-prompt-suggestion { animation-delay: 220ms; }
+	li:nth-child(n + 4) > .welcome-prompt-suggestion { animation-delay: 270ms; }
+
+	[data-unread-count],
+	[data-slot="checkbox-tick"] {
+		animation: pop-in var(--duration-spring) var(--ease-spring);
+	}
+
+	[data-orchestrator-row] [data-bot-character] {
+		transition: scale var(--duration-spring) var(--ease-spring), rotate var(--duration-spring) var(--ease-spring);
+	}
+
+	[data-orchestrator-row]:hover [data-bot-character] {
+		scale: 1.12;
+		rotate: -7deg;
+	}
+
+	:is([data-telemetry-id="composer.send"], [data-telemetry-id="composer.stop"]) svg {
+		animation: pop-in var(--duration-spring) var(--ease-spring);
+		transition: translate var(--duration-fast) var(--ease-out);
+	}
+
+	[data-telemetry-id="composer.send"]:active svg {
+		translate: 0 -4px;
+	}
+
+	.empty-drawing path {
+		stroke-dasharray: 1;
+		animation: strand-draw 620ms var(--ease-out) 120ms backwards;
+	}
+
+	.empty-drawing circle {
+		transform-box: fill-box;
+		transform-origin: center;
+		animation: pop-in var(--duration-spring) var(--ease-spring) backwards;
+	}
+
+	.empty-drawing circle.empty-drawing-b { animation-delay: 70ms; }
+	.empty-drawing circle.empty-drawing-c { animation-delay: 140ms; }
+	.empty-drawing circle.empty-drawing-end { animation-delay: 480ms; }
+
+	.empty-drawing-live circle {
+		animation:
+			pop-in var(--duration-spring) var(--ease-spring) backwards,
+			crew-bob 1.6s ease-in-out 900ms infinite;
+	}
+
+	.empty-drawing-live circle.empty-drawing-b { animation-delay: 70ms, 1050ms; }
+	.empty-drawing-live circle.empty-drawing-c { animation-delay: 140ms, 1200ms; }
+	.empty-drawing-live circle.empty-drawing-end { animation-delay: 480ms, 1500ms; }
+}
+
+@keyframes page-in {
+	from {
+		opacity: 0;
+		translate: 0 14px;
+	}
+}
+
+@keyframes rise-in {
+	from {
+		opacity: 0;
+		translate: 0 18px;
+		scale: 0.94;
+	}
+}
+
+@keyframes pop-in {
+	from {
+		scale: 0.2;
+	}
+}
+
+@keyframes strand-draw {
+	from {
+		stroke-dashoffset: 1;
+	}
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+@keyframes crew-bob {
+	0%,
+	60%,
+	100% {
+		translate: 0 0;
+	}
+	30% {
+		translate: 0 -5px;
 	}
 }

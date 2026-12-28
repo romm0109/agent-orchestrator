@@ -18,6 +18,8 @@ export const MOTION_MS = {
 	slow: 250,
 	/** Sidebar and shell layout settling. */
 	panel: 280,
+	/** Entries that overshoot and settle, with --ease-spring. */
+	spring: 420,
 	/** Interface v2's sidebars sliding open or closed (SHELL_SPRING), and the chrome that follows them. */
 	shell: 200,
 } as const;
@@ -30,6 +32,7 @@ export const MOTION_S = {
 	moderate: MOTION_MS.moderate / 1000,
 	slow: MOTION_MS.slow / 1000,
 	panel: MOTION_MS.panel / 1000,
+	spring: MOTION_MS.spring / 1000,
 	shell: MOTION_MS.shell / 1000,
 } as const;
 

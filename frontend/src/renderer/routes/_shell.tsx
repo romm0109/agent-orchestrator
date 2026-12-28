@@ -255,14 +255,14 @@ function ShellLayoutWithSettings() {
  * The routed page stays mounted while settings is open (so a session's scroll,
  * drafts, and terminal survive) and is only hidden behind the settings page.
  */
-function ShellOutlet({ startingChat }: { startingChat: ReactNode }) {
+function ShellOutlet({ startingChat, pageEnters }: { startingChat: ReactNode; pageEnters: boolean }) {
 	const settingsOpen = useUiStore((state) => state.settingsModal?.scope === "global");
 	return (
 		<>
 			<div className={cn("relative flex min-h-0 flex-1 flex-col", settingsOpen && "hidden")}>
 				{/* Settings and a starting chat hide the page but keep it mounted; videos in it pause. */}
 				<MainViewVisibleContext.Provider value={!settingsOpen && !startingChat}>
-					<div className={startingChat ? "absolute inset-0 invisible pointer-events-none" : "contents"} inert={startingChat ? true : undefined}><Outlet /><LocalSessionHost /></div>
+					<div className={startingChat ? "absolute inset-0 invisible pointer-events-none" : cn("contents", pageEnters && "page-enter-host")} inert={startingChat ? true : undefined}><Outlet /><LocalSessionHost /></div>
 				</MainViewVisibleContext.Provider>
 				{startingChat}
 			</div>
@@ -402,7 +402,7 @@ const ShellCenter = memo(function ShellCenter({
 			// The unsent new chat page (Home too) has no top bar, so its panel takes the band back.
 			topbar={pageHasTopbar({ isNewChatRoute: isNewChatRoute && !newChatSending, startingOrchestrator })}
 		>
-			<ShellOutlet startingChat={startingChat} />
+			<ShellOutlet startingChat={startingChat} pageEnters={!isSessionRoute && !isNewChatRoute} />
 		</CenterPanelShell>
 	);
 });

@@ -18,7 +18,7 @@ const Checkbox = React.forwardRef<
 		)}
 		{...props}
 	>
-		<CheckboxPrimitive.Indicator>
+		<CheckboxPrimitive.Indicator data-slot="checkbox-tick">
 			<Check className="size-icon-xs stroke-[2.5]" aria-hidden="true" />
 		</CheckboxPrimitive.Indicator>
 	</CheckboxPrimitive.Root>
