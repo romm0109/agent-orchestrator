@@ -182,7 +182,7 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 		intakeRepo: intake.repo ?? "",
 		intakeAssignee: intake.assignee ?? "",
 		intakeLabel: intake.label ?? "",
-		...(asOrchestrator ? { digestEnabled: config.digest?.enabled ?? false } : {}),
+		...(asOrchestrator ? { digestEnabled: config.digest?.enabled ?? false, silentWorkersWake: silentWorkersWake(config) } : {}),
 	};
 	const activeOrchestrator = newestActiveOrchestrator(workspace?.sessions ?? []);
 	const agentsQuery = useAgentReadinessQuery(true, hostId);
@@ -277,6 +277,7 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 				};
 		next.browserTemporary = values.browserTemporary || undefined;
 		if (asOrchestrator) next.digest = blankToUndefined({ ...config.digest, enabled: values.digestEnabled || undefined });
+		if (asOrchestrator && values.silentWorkersWake !== silentWorkersWake(config)) next.silentWorkers = values.silentWorkersWake ? "wake" : "log";
 		const selectionChanged = values.orchestratorAgent !== baseline.orchestratorAgent || values.orchestratorModel !== baseline.orchestratorModel;
 		if (selectionChanged && (hostId ? remoteProjectQuery.isPending || remoteProjectQuery.error : workspaceQuery.isPending || workspaceQuery.error)) {
 			throw new Error(t(asOrchestrator ? "settings.orchestrator.stateUnavailable" : "settings.project.orchestratorStateUnavailable"));
@@ -395,6 +396,10 @@ function scratchSupportedConfig(config: ProjectConfig): ProjectConfig {
 		...supported
 	} = config as ProjectConfig;
 	return supported;
+}
+
+function silentWorkersWake(config: ProjectConfig): boolean {
+	return (config.silentWorkers || "wake") === "wake";
 }
 
 function blankToUndefined<T extends object>(obj: T): T | undefined {

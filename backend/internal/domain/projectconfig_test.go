@@ -338,7 +338,7 @@ func TestOrchestratorIdentityYAMLUsesStoredNames(t *testing.T) {
 	if !got.AutoReview || got.AutoInjectCI == nil || !*got.AutoInjectCI {
 		t.Errorf("autoReview/autoInjectCI = %v/%v", got.AutoReview, got.AutoInjectCI)
 	}
-	if got.SilentWorkers != string(SilentWorkersLog) {
+	if got.SilentWorkers != string(SilentWorkersWake) {
 		t.Errorf("silentWorkers = %q, want the default written out", got.SilentWorkers)
 	}
 	if got.DoneReports != string(DoneReportsWake) {

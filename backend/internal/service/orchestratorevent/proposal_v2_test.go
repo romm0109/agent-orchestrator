@@ -249,8 +249,8 @@ func TestSilentNoteOncePerIdleStretch(t *testing.T) {
 		// An undelivered note is merged into a later report (superseded) or an earlier same note (repeat).
 		superseded := r.FilterDecision == domain.ReportFilterHold &&
 			(strings.HasPrefix(r.FilterReason, "superseded by ") || strings.HasPrefix(r.FilterReason, "repeat of "))
-		if r.FilterDecision != domain.ReportFilterRideAlong && !superseded {
-			t.Fatalf("silent note %s = %s (%s), want ride_along by default", r.ID, r.FilterDecision, r.FilterReason)
+		if r.FilterDecision != domain.ReportFilterWake && !superseded {
+			t.Fatalf("silent note %s = %s (%s), want wake by default", r.ID, r.FilterDecision, r.FilterReason)
 		}
 	}
 }

@@ -126,8 +126,8 @@ orchestrator. The others come with its next wake or the user's next message.
 |---|---|---|
 | `--done-reports` | `wake` (default) | A done report wakes you |
 | | `log` | It waits for your next wake, unless a follow-up is waiting for it or no other worker is still running |
-| `--silent-workers` | `log` (default) | A worker that stopped mid-task without reporting adds one note to your next wake |
-| | `wake` | That note wakes you |
+| `--silent-workers` | `wake` (default) | A worker that stopped mid-task without reporting wakes you with one note |
+| | `log` | That note waits for your next wake |
 | | `off` | No note is written |
 
 A routine worker's result wakes you whatever these are set to, unless you are

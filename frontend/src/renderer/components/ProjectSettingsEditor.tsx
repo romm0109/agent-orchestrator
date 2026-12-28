@@ -7,7 +7,7 @@ import { OrchestratorNameField } from "./projectbots/OrchestratorLookSettings";
 import type { ProjectSettingsSaveState, ProjectSettingsSection as SettingsSection } from "./ProjectSettingsForm";
 import { deriveRepoHost, deriveRepoPath, IntakeFields, intakeNeedsRule } from "./IntakeFields";
 import { ProductExternalLink } from "./ProductExternalLink";
-import { AgentModelField, ProjectAttributionToggles, ProjectAutoReviewToggle, ProjectBrowserStartSelect, OrchestratorSummaryToggle, ProjectCoAuthorCommitsToggle, ProjectWorkersRequestReviewToggle } from "./settings/ProjectAgentRoleControls";
+import { AgentModelField, ProjectAttributionToggles, ProjectAutoReviewToggle, ProjectBrowserStartSelect, OrchestratorSilentWorkersToggle, OrchestratorSummaryToggle, ProjectCoAuthorCommitsToggle, ProjectWorkersRequestReviewToggle } from "./settings/ProjectAgentRoleControls";
 import { SettingsOptionMenu } from "./settings/SettingsOptionMenu";
 import { Button } from "./ui/button";
 
@@ -37,6 +37,8 @@ export type ProjectSettingsDraft = {
 	browserTemporary?: boolean;
 	/** Orchestrator V2: show the user a "While you were away" summary in the chat. */
 	digestEnabled?: boolean;
+	/** Local-only, Orchestrator V2: a worker that stops without reporting wakes the orchestrator. */
+	silentWorkersWake?: boolean;
 	/** Cloud-only: agent commits name the AO GitHub App as a co-author. */
 	coAuthorCommits?: boolean;
 	/** Local-only, Orchestrator attribution beta: add the Co-authored-by trailer to commits. */
@@ -295,6 +297,9 @@ export function ProjectSettingsEditor({ initialValues, section, capabilities, de
 				{objective}
 				{repositories}
 				{intakeSection}
+				{draft.silentWorkersWake !== undefined && <ProjectSettingsSection title={t("settings.orchestrator.workers")} grouped>
+					{settingRow("silentWorkers", ["silentWorkersWake"], <OrchestratorSilentWorkersToggle checked={draft.silentWorkersWake} onCheckedChange={(silentWorkersWake) => patch({ silentWorkersWake })} />)}
+				</ProjectSettingsSection>}
 				<ProjectSettingsSection title={t("settings.orchestrator.chat")} grouped>
 					{settingRow("summary", ["digestEnabled"], <OrchestratorSummaryToggle checked={draft.digestEnabled ?? false} onCheckedChange={(digestEnabled) => patch({ digestEnabled })} />)}
 				</ProjectSettingsSection>

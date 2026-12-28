@@ -135,7 +135,7 @@ type ProjectConfig struct {
 
 	// DoneReports says whether a done report wakes a V2 orchestrator; empty means wake.
 	DoneReports DoneReportsMode `json:"doneReports,omitempty"`
-	// SilentWorkers says what a V2 worker's silent stop does; empty means log.
+	// SilentWorkers says what a V2 worker's silent stop does; empty means wake.
 	SilentWorkers SilentWorkersMode `json:"silentWorkers,omitempty"`
 
 	// Paused holds every wake of a V2 orchestrator except the user's own messages.
@@ -167,10 +167,10 @@ const (
 	SilentWorkersOff SilentWorkersMode = "off"
 )
 
-// WithDefault resolves an empty mode to SilentWorkersLog.
+// WithDefault resolves an empty mode to SilentWorkersWake.
 func (m SilentWorkersMode) WithDefault() SilentWorkersMode {
 	if m == "" {
-		return SilentWorkersLog
+		return SilentWorkersWake
 	}
 	return m
 }

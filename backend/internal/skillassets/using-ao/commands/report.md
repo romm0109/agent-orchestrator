@@ -88,7 +88,7 @@ dropped.
 If your turn ends mid-task without any report, the orchestrator gets one note
 that you stopped without reporting, once per idle stretch, until you report or
 are given new work. Whether that note wakes it depends on its `silentWorkers`
-setting: `wake` wakes it, `log` (the default) brings it along with the next
+setting: `wake` (the default) wakes it, `log` brings it along with the next
 wake, and `off` sends no note at all. If you are deliberately waiting, such as for CI, say so
 with `--waiting`; it covers the current turn only and does not wake the
 orchestrator. Add `--for` with how long you expect to wait (1m to 24h); if you
