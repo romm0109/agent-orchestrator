@@ -40,6 +40,7 @@ ao project rm <project-id>
 | Field | Purpose |
 | --- | --- |
 | `canonicalRepoURL` | Trusted upstream for numeric PR claims. It does not change where Orchestrator checks out or pushes. |
+| `openPrWhenDone` | When `true`, a worker opens a pull request (a merge request on GitLab) for every finished task that changed code. A worker that forgets is reminded once, then you are notified. In the app: the project's pull request settings. CLI: `--open-pr-when-done on\|off`. |
 | `autoReview` | Default automatic-review setting copied to new worker sessions. |
 | `workersRequestReview` | When `true`, new workers request an Orchestrator review of their own PR once it is ready, and again after each fix. When unset, workers ask the user or orchestrator before starting one. |
 | `defaultBranch` | Base branch for new Git worktrees. Defaults to `auto`. |

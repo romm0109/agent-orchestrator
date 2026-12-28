@@ -724,6 +724,7 @@ the report. Re-running skips rows that already exist.
 | `ao session history [<id>]`        | `GET /api/v1/sessions/{id}/history`; turns newest first, defaulting to the current session. |
 | `ao session top`                    | `GET /api/v1/sessions` and `GET /api/v1/usage/sessions/memory`; memory per live session. |
 | `ao session claim-pr [<id>] <pr-ref>` | `POST /api/v1/sessions/{id}/pr/claim`        |
+| `ao session skip-pr [<id>]`         | `POST /api/v1/sessions/{id}/pr/skip`           |
 | `ao session fork <id> [--check]` | `POST /api/v1/sessions/{id}/fork`             |
 | `ao session switch <id> [agent]` / `--from <agent> [agent]` `[--model <m>] [--effort <e>] [--permission <p>] [--force] [-m <text>]` | `--from` lists via `GET /api/v1/sessions?active=true`; each switch is `POST /api/v1/sessions/{id}/provider-switch`, then `POST /api/v1/sessions/{id}/send` for `-m` |
 | `ao session answer <id> [<answer>...]` | `GET /api/v1/sessions/{id}/conversation`, then `POST .../conversation/approvals/{requestId}/resolve` or `.../inputs/{requestId}/resolve` |

@@ -991,6 +991,15 @@ between `active`, `idle`, `waiting_input` and `blocked` as the agent reports.
 `exited` means the agent process ended while its session (and possibly its
 terminal) stays; it can be resumed. Only `is_terminated` ends a session.
 
+### Pull request reminders
+
+`prreminder.Checker` sweeps the projects with `openPrWhenDone` on. When a
+worker's turn has ended, it asks the session service whether a changed repo has
+no pull request, sends the worker one reminder, and creates a
+`pull_request_missing` notification if the next turn still brings none. It never
+opens or merges a pull request. What it sent is stored in
+`pull_request_reminders`, so a restart does not repeat it.
+
 ### Termination guardrails
 
 `ApplyRuntimeObservation` (`backend/internal/lifecycle/manager.go`) terminates a

@@ -860,6 +860,19 @@ type ProjectReviewer struct {
 	Mode      domain.ReviewerMode
 }
 
+type PullRequestReminder struct {
+	SessionID  string
+	RemindedAt sql.NullTime
+	NotifiedAt sql.NullTime
+	SkippedAt  sql.NullTime
+	Changes    string
+}
+
+type PullRequestReminderProject struct {
+	ProjectID string
+	Since     time.Time
+}
+
 type Report struct {
 	ID                     string
 	SessionID              string

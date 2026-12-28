@@ -7,7 +7,7 @@ import { OrchestratorNameField } from "./projectbots/OrchestratorLookSettings";
 import type { ProjectSettingsSaveState, ProjectSettingsSection as SettingsSection } from "./ProjectSettingsForm";
 import { deriveRepoHost, deriveRepoPath, IntakeFields, intakeNeedsRule } from "./IntakeFields";
 import { ProductExternalLink } from "./ProductExternalLink";
-import { AgentModelField, ProjectAttributionToggles, ProjectAutoReviewToggle, ProjectBrowserStartSelect, OrchestratorSilentWorkersToggle, OrchestratorSummaryToggle, ProjectCoAuthorCommitsToggle, ProjectWorkersRequestReviewToggle } from "./settings/ProjectAgentRoleControls";
+import { AgentModelField, ProjectAttributionToggles, ProjectAutoReviewToggle, ProjectOpenPrWhenDoneToggle, ProjectBrowserStartSelect, OrchestratorSilentWorkersToggle, OrchestratorSummaryToggle, ProjectCoAuthorCommitsToggle, ProjectWorkersRequestReviewToggle } from "./settings/ProjectAgentRoleControls";
 import { SettingsOptionMenu } from "./settings/SettingsOptionMenu";
 import { Button } from "./ui/button";
 
@@ -33,6 +33,8 @@ export type ProjectSettingsDraft = {
 	autoReview: boolean;
 	/** Local-only: workers may ask AO to review their own PRs. */
 	workersRequestReview?: boolean;
+	/** Local-only: workers open a pull request for every finished task that changed code. */
+	openPrWhenDone?: boolean;
 	/** Local-only: sessions open their desktop browser in a temporary profile. */
 	browserTemporary?: boolean;
 	/** Orchestrator V2: show the user a "While you were away" summary in the chat. */
@@ -70,6 +72,7 @@ type Capabilities = {
 	reviewer: boolean;
 	requiredAgents: boolean;
 	workersRequestReview?: boolean;
+	openPrWhenDone?: boolean;
 	browserTemporary?: boolean;
 	/**
 	 * Orchestrator V2 settings: the page names an orchestrator, not a project.
@@ -276,6 +279,7 @@ export function ProjectSettingsEditor({ initialValues, section, capabilities, de
 	const intakeSection = capabilities.intake && <ProjectSettingsSection title={t("settings.project.issues")} grouped>{settingRow("intake", ["intakeEnabled", "intakeRepo", "intakeAssignee", "intakeLabel"], <IntakeFields variant="settings" description={intakeDescription} form={intake} onChange={(values) => patch({ intakeEnabled: values.enabled ?? draft.intakeEnabled, intakeRepo: values.repo ?? draft.intakeRepo, intakeAssignee: values.assignee ?? draft.intakeAssignee, intakeLabel: values.label ?? draft.intakeLabel })} repoPreview={{ value: draft.intakeRepo.trim() || deriveRepoPath(repository ?? ""), host: deriveRepoHost(repository ?? "") }} />)}{draft.intakeEnabled && intakeWarning ? <p className="px-(--settings-row-inset) text-xs text-warning" role="status">{intakeWarning}</p> : null}</ProjectSettingsSection>;
 	const pullRequests = <>
 		<ProjectSettingsSection title={t("settings.project.pullRequests")} titleHidden={section === "pullRequests"} grouped>
+			{capabilities.openPrWhenDone && settingRow("openPrWhenDone", ["openPrWhenDone"], <ProjectOpenPrWhenDoneToggle checked={draft.openPrWhenDone ?? false} onCheckedChange={(openPrWhenDone) => patch({ openPrWhenDone })} />)}
 			{settingRow("autoReview", ["autoReview"], <ProjectAutoReviewToggle description={autoReviewDescription} checked={draft.autoReview} onCheckedChange={(autoReview) => patch({ autoReview })} />)}
 			{capabilities.workersRequestReview && settingRow("workersRequestReview", ["workersRequestReview"], <ProjectWorkersRequestReviewToggle checked={draft.workersRequestReview ?? false} onCheckedChange={(workersRequestReview) => patch({ workersRequestReview })} />)}
 			{capabilities.coAuthorCommits && settingRow("coAuthorCommits", ["coAuthorCommits"], <ProjectCoAuthorCommitsToggle checked={draft.coAuthorCommits ?? true} onCheckedChange={(coAuthorCommits) => patch({ coAuthorCommits })} />)}

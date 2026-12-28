@@ -32,6 +32,10 @@ shows on this session: branch attribution runs on a poll and can lag. Use the fu
 URL for a child repository's PR. If the claim is refused because another session
 owns the PR, report it instead of retrying without the flag.
 
+In a project with "Open a pull request when a task is done" on, PullCrew checks
+for the PR after you finish and reminds you once. If the user told you not to
+open one, run `ao session skip-pr`.
+
 ## Continuing one
 
 This covers more implementation, CI recovery, and review follow-up that the user

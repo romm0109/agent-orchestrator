@@ -89,6 +89,7 @@ var catalog = []Action{
 	onSession("session.exit-agent", LevelOperate, http.MethodPost, "/exit-agent"),
 	onSession("session.resume-agent", LevelOperate, http.MethodPost, "/resume-agent"),
 	onSession("session.claim-pr", LevelOperate, http.MethodPost, "/pr/claim"),
+	onSession("session.skip-pr", LevelOperate, http.MethodPost, "/pr/skip"),
 	onSession("session.rollback", LevelOperate, http.MethodPost, "/rollback"),
 	onSession("session.fork", LevelOperate, http.MethodPost, "/fork"),
 	onSession("session.move", LevelOperate, http.MethodPost, "/move"),

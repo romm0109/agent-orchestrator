@@ -35,6 +35,9 @@ const (
 	// NotificationDockerWaiting means a Docker worker cannot run until the user
 	// does something: start Docker, fix the setup, or free disk space or memory.
 	NotificationDockerWaiting NotificationType = "docker_waiting"
+	// NotificationPullRequestMissing means a worker finished, was reminded, and
+	// still opened no pull request in a project that asks for one.
+	NotificationPullRequestMissing NotificationType = "pull_request_missing"
 	// NotificationPluginQuestion is a question a plugin asks the user about a worker.
 	NotificationPluginQuestion NotificationType = "plugin_question"
 	// NotificationPluginFailed means a plugin failed on a worker, or was paused.
@@ -46,7 +49,7 @@ const (
 var notificationTypes = []NotificationType{
 	NotificationNeedsInput, NotificationReadyToMerge, NotificationPRMerged, NotificationPRClosedUnmerged,
 	NotificationReviewCompleted, NotificationReviewChangesRequested, NotificationOrchestratorMessage,
-	NotificationTurnFinished, NotificationReviewIncomplete, NotificationDockerWaiting, NotificationPluginQuestion, NotificationPluginFailed,
+	NotificationTurnFinished, NotificationReviewIncomplete, NotificationDockerWaiting, NotificationPullRequestMissing, NotificationPluginQuestion, NotificationPluginFailed,
 }
 
 // NeedsInputBody is a needs_input notification's body when the question is not known.

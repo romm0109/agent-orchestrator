@@ -274,6 +274,28 @@ ao session kill mer-3
 
 ---
 
+### ao session skip-pr
+
+Say that a session's changes need no pull request, such as when the user asked
+not to open one. In a project with "Open a pull request when a task is done" on
+(`openPrWhenDone`), PullCrew then stops reminding the session. A pull request can
+still be opened later.
+
+**Syntax:**
+```
+ao session skip-pr [<session-id>] [flags]
+```
+
+**Flags:**
+
+| Flag | Meaning | Default / Required |
+|---|---|---|
+| `-p, --project string` | Project id to scope the lookup | - |
+
+Without a session id, it applies to the current session (`AO_SESSION_ID`).
+
+---
+
 ### ao session interrupt
 
 Request a stop of an active turn without terminating the session or workspace.

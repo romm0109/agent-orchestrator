@@ -419,6 +419,13 @@ func (f *fakeSessionService) SetReviewerHarness(_ context.Context, id domain.Ses
 	return s, nil
 }
 
+func (f *fakeSessionService) SkipPullRequest(_ context.Context, id domain.SessionID) error {
+	if _, ok := f.sessions[id]; !ok {
+		return apierr.NotFound("SESSION_NOT_FOUND", "Unknown session")
+	}
+	return nil
+}
+
 func (f *fakeSessionService) SetAutoReview(_ context.Context, id domain.SessionID, enabled bool) (domain.Session, error) {
 	s, ok := f.sessions[id]
 	if !ok {

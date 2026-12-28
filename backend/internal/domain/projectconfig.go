@@ -121,6 +121,11 @@ type ProjectConfig struct {
 	// Read at spawn, when the worker prompt is built.
 	WorkersRequestReview bool `json:"workersRequestReview,omitempty"`
 
+	// OpenPRWhenDone asks workers to open a pull request for every finished task
+	// that changed code. The daemon reminds one that did not, once, and then
+	// notifies the user.
+	OpenPRWhenDone bool `json:"openPrWhenDone,omitempty"`
+
 	// BrowserTemporary opens every session's desktop browser in a Temporary,
 	// signed-out profile that is cleared when the session ends, instead of the
 	// user's persistent default profile. A profile the user picks for one

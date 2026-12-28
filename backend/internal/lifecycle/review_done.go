@@ -285,6 +285,15 @@ func (m *Manager) SweepReviewDoneNotices(ctx context.Context) {
 	}
 }
 
+// NudgeWorker sends an idle worker a message from the daemon, and reports false when the worker cannot take it now.
+func (m *Manager) NudgeWorker(ctx context.Context, id domain.SessionID, message string) (bool, error) {
+	if m.guard == nil {
+		return false, nil
+	}
+	outcome, err := m.guard.Nudge(ctx, id, message)
+	return outcome == sessionguard.Sent, err
+}
+
 // StartReviewDoneSweep runs SweepReviewDoneNotices now and then every
 // interval (DefaultReviewNoticeSweepInterval when not positive) until ctx is
 // cancelled. The returned channel closes on exit.

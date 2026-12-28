@@ -45,7 +45,7 @@ func TestV2PromptsNeverSayProject(t *testing.T) {
 			project := store.projects["mer"]
 			project.Kind, project.RootManaged = domain.ProjectKindWorkspace, rootManaged
 			project.Config.AgentRules, project.Config.OrchestratorRules = userRules, userRules
-			project.Config.WorkersRequestReview = requestReview
+			project.Config.WorkersRequestReview, project.Config.OpenPRWhenDone = requestReview, requestReview
 			store.projects["mer"] = project
 			prompts := map[string]string{
 				"orchestrator": scopePrompt(t, mgr, domain.KindOrchestrator, "mer-orchestrator"),
