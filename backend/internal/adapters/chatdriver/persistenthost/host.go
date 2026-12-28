@@ -763,7 +763,8 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	defer func() { _ = listener.Close() }()
 
-	child := aoprocess.Command(cfg.Argv[0], cfg.Argv[1:]...) //nolint:gosec // provider argv is constructed by AO's driver.
+	argv := aoprocess.UnwrapNPMShim(cfg.Argv)
+	child := aoprocess.Command(argv[0], argv[1:]...) //nolint:gosec // provider argv is constructed by AO's driver.
 	child.Dir = cfg.Workdir
 	child.Env = cfg.Env
 	// A helper the provider starts in its own session (Codex's npx MCP servers)
