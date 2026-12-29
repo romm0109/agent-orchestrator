@@ -12,7 +12,7 @@ import (
 func localServiceOperations() []operation {
 	const services = "/api/v1/projects/{id}/services"
 	project := []any{controllers.ProjectIDParam{}}
-	one := append(project[:1:1], any(controllers.LocalServiceIDParam{}))
+	one := [...]any{controllers.ProjectIDParam{}, controllers.LocalServiceIDParam{}}
 	resps := func(status int, body any) []respUnit {
 		problem := envelope.APIError{}
 		return []respUnit{
@@ -32,11 +32,11 @@ func localServiceOperations() []operation {
 	}, {
 		method: http.MethodPut, path: services + "/{serviceId}", id: "updateLocalService", tag: "projects",
 		summary:    "Replace how a service runs; a running one keeps its old settings until it restarts",
-		pathParams: one, reqBody: domain.LocalServiceConfig{}, resps: resps(http.StatusOK, domain.LocalService{}),
+		pathParams: one[:], reqBody: domain.LocalServiceConfig{}, resps: resps(http.StatusOK, domain.LocalService{}),
 	}, {
 		method: http.MethodDelete, path: services + "/{serviceId}", id: "removeLocalService", tag: "projects",
 		summary:    "Stop a service and forget it",
-		pathParams: one, resps: resps(http.StatusNoContent, nil),
+		pathParams: one[:], resps: resps(http.StatusNoContent, nil),
 	}, {
 		method: http.MethodPost, path: services + "/run", id: "runLocalServices", tag: "projects",
 		summary:    "Start services, after switching their folders to a branch or a worker's task when asked; returns questions instead when the user must answer first",
