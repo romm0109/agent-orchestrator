@@ -90,7 +90,8 @@ func (s *Service) recordLocalClones(ctx context.Context, store localCloneStore, 
 			continue
 		}
 		key := string(rec.ID) + "\n" + path
-		if last, noted := s.localCloneNotes.Load(key); noted && now.Sub(last.(time.Time)) < localCloneNoteInterval {
+		noted, _ := s.localCloneNotes.Load(key)
+		if last, ok := noted.(time.Time); ok && now.Sub(last) < localCloneNoteInterval {
 			continue
 		}
 		if err := store.RecordSessionLocalClone(ctx, rec.ID, path, now); err != nil {
