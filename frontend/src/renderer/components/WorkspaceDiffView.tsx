@@ -893,7 +893,7 @@ function FileFeedbackComposer({ annotation, autoFocus, target }: { annotation: F
 					>
 						{t("files.cancelFeedback")}
 					</Button>
-					{annotation.collects ? <Button className="px-2" disabled={!text.trim()} size="sm" type="submit" variant="secondary">{t("localReview.addComment")}</Button> : <Button
+					{annotation.collects ? <Button disabled={!text.trim()} size="sm" type="submit" variant="secondary">{t("localReview.addComment")}</Button> : <Button
 						aria-label={sent ? t("files.feedbackSent") : t("files.sendFeedback")}
 						className="disabled:opacity-100"
 						loading={sending}

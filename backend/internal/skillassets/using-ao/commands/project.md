@@ -229,6 +229,8 @@ ao project set-config <id> [flags]
 | `--env stringArray` | Env var `KEY=VALUE` forwarded into sessions (repeatable) | - |
 | `--json` | Output the updated project as JSON | - |
 | `--max-reviewers string` | How many reviews may run at once in the project; more wait in line. A number from 1, or `unlimited`. Workers are not counted | `unlimited` |
+| `--review-location string` | Where reviews happen: `local` (on this computer, before any PR) or `pull_request` (posted on the PR) | `local` |
+| `--review-limit int` | How many local reviews in a row may ask for changes before the user decides | `3` |
 | `--model string` | Agent model override (e.g. `claude-opus-4-5`) | - |
 | `--orchestrator-agent string` | Harness override for orchestrator sessions | - |
 | `--orchestrator-rules string` | Project-specific standing instructions appended to orchestrator session prompts. Replaces the full text; an empty string clears it | - |

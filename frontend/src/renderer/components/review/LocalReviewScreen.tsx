@@ -423,8 +423,8 @@ function RepoFiles({ comments, named, onPick, own, pickedPath, repo: { change, t
 
 function CommentShell({ avatar, children, foot, name, tag }: { avatar?: ReactNode; children: ReactNode; foot?: ReactNode; name: string; tag?: ReactNode }) {
 	return (
-		<div className="w-full whitespace-normal px-2.5 py-1.5 font-sans [contain:inline-size]" data-testid="local-review-comment">
-			<article className="flex min-w-0 max-w-[44rem] flex-col gap-1 rounded-lg bg-muted px-3 py-2 text-xs">
+		<div className="w-full whitespace-normal px-2.5 py-1.5 font-sans @container" data-testid="local-review-comment">
+			<article className="flex min-w-0 max-w-2xl flex-col gap-1 rounded-lg bg-muted px-3 py-2 text-xs">
 				<div className="flex min-w-0 items-center gap-2">
 					{avatar}
 					<span className="min-w-0 truncate font-semibold text-foreground">{name}</span>
