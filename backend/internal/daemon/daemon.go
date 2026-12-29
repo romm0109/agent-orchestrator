@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/dockersetup"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/localservice"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/reposetup"
 
 	"github.com/google/uuid"
@@ -1601,6 +1602,8 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	lcStack.workerCheckDone = workercheck.New(workercheck.Deps{
 		Store: store, Unpublished: sessionSvc.UnpublishedWork, Send: lcStack.LCM.NudgeWorker, Tell: reportSvc.FileStopped, Notify: notificationWriter.Notify, Logger: log,
 	}).Start(ctx)
+	localServices := localservice.New(localservice.Deps{Store: store, Notify: notificationWriter.Notify, Logger: log})
+	defer localServices.Close()
 	lcStack.reviewDoneDone = lcStack.LCM.StartReviewDoneSweepStaggered(ctx, 0, 19*time.Second)
 	// Push-device registry: persisted phones that receive OS push notifications.
 	// A load failure must not block boot — degrade to no push rather than refusing
@@ -1754,6 +1757,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		DesktopWorkspaces:  sessionSvc,
 		PRs:                prActions,
 		Reviews:            reviewSvc,
+		LocalServices:      localServices,
 		DockerSetup:        dockersetup.New(ctx, dockersetup.Deps{Store: store, Engine: dockerEngine, Runner: sessMgr, Sessions: sessionSvc, Log: log}),
 		ContainerURL:       dockerEngine.HostURL,
 		Reviewers:          reviewersvc.New(store, reviewSvc.CapabilitySupport),
@@ -2277,6 +2281,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	}
 	codexSwitchCancel()
 	managedPreview.Close()
+	localServices.Close()
 	pluginSvc.Close()
 	if err := deviceSvc.Shutdown(); err != nil {
 		log.Error("device support shutdown", "err", err)

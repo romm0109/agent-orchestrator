@@ -8886,6 +8886,7 @@ func (m *Manager) orchestratorV2SkillPointer(chat bool) string {
 	pointer := "## Using the ao CLI\n\n" +
 		"Guides named `commands/<name>.md` are in `" + dir + "`, never in your workspace. " +
 		"`orchestrator-v2.md` there lists the commands you coordinate with; use only those, and read only the relevant guide. Don't use the full `SKILL.md` catalog: its other commands are for workers, setup or the user. " +
+		"To run or show the app on this computer, use `ao local` (`commands/local.md`), never a server of your own. " +
 		"To add to or automate PullCrew itself, spawn a worker to write a plugin, and tell it to read `commands/plugin.md` first.\n\n" +
 		m.browserSection()
 	if !chat {

@@ -155,6 +155,12 @@ func isLANControlBlockedPath(path string) bool {
 	if strings.HasPrefix(path, "/api/v1/projects/") && strings.HasSuffix(trimmedPath, "/move") {
 		return true
 	}
+	// A local service runs any command on this computer.
+	if rest, ok := strings.CutPrefix(path, "/api/v1/projects/"); ok {
+		if parts := strings.Split(rest, "/"); len(parts) > 1 && parts[1] == "services" {
+			return true
+		}
+	}
 	for _, prefix := range lanControlBlockedPrefixes {
 		trimmed := prefix
 		if len(trimmed) > 1 && trimmed[len(trimmed)-1] == '/' {

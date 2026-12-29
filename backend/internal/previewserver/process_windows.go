@@ -33,11 +33,15 @@ func previewCommand(name string, args ...string) *exec.Cmd {
 		return cmd
 	}
 	cmd := aoprocess.Command(name, args...)
+	ownGroup(cmd)
+	return cmd
+}
+
+func ownGroup(cmd *exec.Cmd) {
 	if cmd.SysProcAttr == nil {
 		cmd.SysProcAttr = &syscall.SysProcAttr{}
 	}
 	cmd.SysProcAttr.CreationFlags |= windows.CREATE_NEW_PROCESS_GROUP
-	return cmd
 }
 
 func isWindowsBatchFile(path string) bool {
