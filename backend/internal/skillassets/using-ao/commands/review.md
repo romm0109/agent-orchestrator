@@ -1,11 +1,30 @@
 # ao review
 
-Manage PullCrew's native code reviewer for a worker's PR.
+Manage PullCrew's native code reviewer for a worker's changes.
 
-PullCrew's reviewer is an isolated reviewer agent for implementation PRs owned by a
-worker. To review that worker's PR, use `ao review trigger`. Inside a worker,
+A project reviews in one of two places (`ao project set-config <id>
+--review-location local|pull_request`). With `local`, the default, reviewers
+check a private copy of the worker's changes, uncommitted files included, before
+any PR exists. Everything stays on this computer: the review, its comments and
+the code. With `pull_request`, they check the PR and post on it.
+
+In local reviews:
+
+- The changes of each repository are named `pullcrew-local://<session>/<repo>`
+  where a PR would have its URL. `--pr` takes that name too.
+- A review does not push, commit or open a PR. The user opens it with **Create
+  pull request**, or the worker does once every reviewer approved when the
+  project has `--open-pr-when-done on`. The worker waits for one of these: it
+  does not push or open a PR on its own after a review.
+- After `--review-limit` reviews in a row that ask for changes (3 by default),
+  PullCrew asks the user what to do. `ao review release` allows one more round.
+- After the PR is open, later changes are checked here first and then pushed.
+  The review comments are never copied to the PR.
+
+PullCrew's reviewer is an isolated reviewer agent for the changes a worker
+owns. To review them, use `ao review trigger`. Inside a worker,
 the review commands default to the calling session (`AO_SESSION_ID`), so
-`ao review trigger` reviews your own implementation PR. An orchestrator passes
+`ao review trigger` reviews your own changes. An orchestrator passes
 the implementation worker's session id.
 
 For a requested review of someone else's PR, spawn a normal worker for that
@@ -91,7 +110,8 @@ ao review ls mer-3
 
 ### ao review submit
 
-Record a reviewer's result for a worker's PR. For Claude Code and Codex reviewers,
+Record a reviewer's result for a worker's changes. A local review stays on this
+computer. On a PR, for Claude Code and Codex reviewers,
 PullCrew then posts the review and its inline comments to the PR or GitLab
 merge request, so the reviewer needs no GitHub or GitLab write access. The command
 fails if the provider refuses the review; fix the inline comments and run it
@@ -250,7 +270,8 @@ ao review release mer-3
 
 ### ao review trigger
 
-Start PullCrew's reviewer on a worker's open PR heads (default: the calling session).
+Start PullCrew's reviewer on a worker's changes (default: the calling session):
+the copy on this computer in local reviews, its open PR heads otherwise.
 Aliases: `execute`, `restart`. Reviewer panes cannot run it.
 
 **Syntax:**

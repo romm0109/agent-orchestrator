@@ -97,6 +97,13 @@ type ProjectConfig struct {
 	// wait their turn. Zero means no limit.
 	MaxReviewers int `json:"maxReviewers,omitempty"`
 
+	// ReviewLocation says whether reviews read the changes on this computer and
+	// stay in PullCrew (the default), or read a pull request and are posted there.
+	ReviewLocation ReviewLocation `json:"reviewLocation,omitempty" enum:"local,pull_request"`
+	// ReviewLimit is how many local reviews in a row may ask for changes before
+	// PullCrew stops and asks the user. Zero means DefaultReviewLimit.
+	ReviewLimit int `json:"reviewLimit,omitempty"`
+
 	// TerminateOnPRMerge controls whether new worker sessions spawned for this project
 	// have PR-merge auto-termination enabled by default. Nil falls back to the
 	// user/global default. Users can still override the per-session toggle after spawn.
@@ -407,6 +414,12 @@ func (c ProjectConfig) Validate() error {
 	}
 	if c.MaxReviewers < 0 {
 		return errors.Errorf("maxReviewers: %d is negative; use 0 for no limit", c.MaxReviewers)
+	}
+	if l := c.ReviewLocation; l != "" && l != ReviewOnComputer && l != ReviewOnPullRequest {
+		return errors.Errorf("reviewLocation: must be %q or %q, not %q", ReviewOnComputer, ReviewOnPullRequest, l)
+	}
+	if c.ReviewLimit < 0 {
+		return errors.Errorf("reviewLimit: %d is negative; use 0 for the default", c.ReviewLimit)
 	}
 	for i, rv := range c.Reviewers {
 		if !rv.Harness.IsKnown() {

@@ -21,6 +21,7 @@ import { useSettings } from "../hooks/useSettings";
 import { useOrchestratorV2Cached } from "../hooks/useOrchestratorMode";
 import { DevicePanel, useSessionDeviceOn } from "./DevicePanel";
 import { AppLink } from "./AppLink";
+import { LocalReviewSummary } from "./review/LocalReviewSummary";
 import { ReviewRounds, RunReviewerMenu } from "./review/ReviewRounds";
 import { buildReviewBlocks, type ReviewComment, type ReviewPRBlock } from "../lib/review-comments";
 import { reviewCommentsWorkerMessage, reviewCommentWorkerMessage } from "../../../../packages/shared/review/review-messages";
@@ -161,6 +162,7 @@ import { appI18n } from "../i18n";
 import type { MessageKey } from "../i18n";
 import { usesPreviewWorkspaceData as usePreviewData } from "../lib/preview-mode";
 import {
+	isLocalReview,
 	openReviewStatesFor,
 	combinedFromStatus,
 	reviewIsRunning,
@@ -2880,7 +2882,7 @@ function LocalReviewsSection({
 	const queryClient = useQueryClient();
 	const workspaceKey = workspaceQueryKeyForHost(hostId);
 	const reviewsKey = sessionReviewsQueryKey(session.id, hostId);
-	const reviewsEnabled = hasPr || session.autoReviewEnabled === true;
+	const reviewsEnabled = hasPr || session.autoReviewEnabled === true || session.kind !== "orchestrator";
 	const [rerunConfirmation, setRerunConfirmation] = useState<{ ownerKey: string; heads: string; reviewer?: string } | null>(null);
 	const reviewsQuery = useQuery(
 		sessionReviewsQueryOptions(session, reviewsEnabled, undefined, hostId),
@@ -3183,10 +3185,12 @@ function LocalReviewsSection({
 	};
 	return (
 		<>
+			<LocalReviewSummary hostId={hostId} session={session} />
 			{/* Running a review is an action; reading them is a list. The action stays
 			    on top, then one list carrying both sources keyed by PR. */}
 			<ReviewPanel
 				autoReviewEnabled={autoReviewEnabled}
+				local={Boolean(reviewsQuery.data?.local)}
 				config={projectConfigQuery.data}
 				error={
 					reviewsQuery.error ??
@@ -3799,6 +3803,7 @@ const AUTO_REVIEW_DECISION_KEYS = {
 
 function ReviewPanel({
 	cloud = false,
+	local = false,
 	readOnly = false,
 	notice,
 	cloudReviewerHarnesses = [],
@@ -3878,6 +3883,8 @@ function ReviewPanel({
 	onKill: () => void;
 	/** Cloud sessions choose from only credentials connected for the session owner. */
 	cloud?: boolean;
+	/** Reviews read the changes on this computer, whose own card says where they stand. */
+	local?: boolean;
 	/** Reached through a share: the reviews show, but only the owner runs them. */
 	readOnly?: boolean;
 	/** Cloud-only: the trigger declined to run and says why. */
@@ -3909,6 +3916,7 @@ function ReviewPanel({
 	}
 
 	const openReviewStates = openReviewStatesFor(session, reviewStates);
+	const reviewable = hasOpenPR || openReviewStates.some((review) => isLocalReview(review.prUrl));
 	// Whichever PR happens to come first is not the reviewer to name. With one PR
 	// reviewed earlier by claude-code and another running under codex, taking the
 	// first run reported the wrong agent as the one working. Prefer the run
@@ -3940,7 +3948,7 @@ function ReviewPanel({
 	// Auto-review does not lock the reviewer or Review now: a manual pass reuses one
 	// already running, and a reviewed head asks before reviewing it again.
 	const reviewerControlsLocked = reviewRunning || isKilling || isSwitchingReviewer || isTriggering || isCancelling;
-	const runDisabled = !hasOpenPR || isKilling || isSwitchingReviewer || isCancelling || (cloud && !cloudReviewerReady) || reviewRunDisabled(openReviewStates, isTriggering);
+	const runDisabled = !reviewable || isKilling || isSwitchingReviewer || isCancelling || (cloud && !cloudReviewerReady) || reviewRunDisabled(openReviewStates, isTriggering);
 	const hasReviewerSession = reviewerHandleId.trim() !== "" ||
 		Boolean(reviewerSurface?.mode === "chat" && reviewerSurface.reviewId);
 	// Each live reviewer can be opened; an agent may have asked one other than the selected reviewer.
@@ -4024,14 +4032,14 @@ function ReviewPanel({
 						)}
 						<InspectorPolicyRow
 							checked={autoReviewEnabled}
-							description={t("inspector.review.autoReviewHint")}
+							description={t(local ? "inspector.review.autoReviewHintLocal" : "inspector.review.autoReviewHint")}
 							disabled={isAutoReviewSaving}
 							id={`auto-review-${sessionUiKey(session.id, hostId)}`}
 							label={t("inspector.review.autoReviewLabel")}
 							onCheckedChange={onAutoReviewChange}
 							tooltipClassName="max-w-64"
 						/>
-						{autoReviewDecision && (autoReviewEnabled || autoReviewDecision.code !== "disabled" || autoReviewDecision.isError) ? (
+						{autoReviewDecision && (!local || autoReviewDecision.isError) && (autoReviewEnabled || autoReviewDecision.code !== "disabled" || autoReviewDecision.isError) ? (
 							<p
 								className={cn(
 									"m-0 flex min-w-0 flex-wrap items-baseline gap-x-1.5 pb-1 text-xs leading-normal",
@@ -4078,14 +4086,14 @@ function ReviewPanel({
 									onClick={onTrigger}
 									size="sm"
 									type="button"
-									variant="primary"
+									variant={local ? "secondary" : "primary"}
 								>
 									{reviewFailure
 											? t("inspector.review.retryReview")
 											: t("inspector.review.reviewNow")}
 								</Button>
 							)}
-							{onRunReviewer ? <RunReviewerMenu disabled={!hasOpenPR || isTriggering || isKilling} hostId={hostId} onRun={onRunReviewer} projectId={session.workspaceId} /> : null}
+							{onRunReviewer ? <RunReviewerMenu disabled={!reviewable || isTriggering || isKilling} hostId={hostId} onRun={onRunReviewer} projectId={session.workspaceId} /> : null}
 							{showMore ? (
 								<DropdownMenu>
 									<DropdownMenuTrigger asChild>
@@ -4119,11 +4127,11 @@ function ReviewPanel({
 						</div>
 					</>
 				)}
-				<div className="mt-2">
+				{local && !reviewable ? null : <div className="mt-2">
 					<ReviewStatusLine
 						activeHarness={activeReviewerHarness}
 						failed={Boolean(reviewFailure)}
-						hasOpenPR={hasOpenPR}
+						hasOpenPR={reviewable}
 						hasVerdict={openReviewStates.some((review) => (review.combined?.state ?? "not_reviewed") !== "not_reviewed")}
 						isCancelling={isCancelling}
 						lastCompleted={lastCompletedRun}
@@ -4133,7 +4141,7 @@ function ReviewPanel({
 						running={runningStates}
 						selectedHarness={selectedHarness}
 					/>
-				</div>
+				</div>}
 			</div>
 		</Section>
 	);

@@ -8,7 +8,7 @@ import { useRetryPluginWorkflow } from "../../hooks/usePluginWorkflows";
 import { useProjectReviewers } from "../../hooks/useReviewers";
 import { apiErrorException } from "../../lib/api-error-exception";
 import { clientForSessionHost } from "../../lib/host-clients";
-import { sessionReviewsQueryKey, type PRReviewState, type ReviewsResponse } from "../../lib/session-reviews";
+import { isLocalReview, sessionReviewsQueryKey, type PRReviewState, type ReviewsResponse } from "../../lib/session-reviews";
 import { cn } from "../../lib/utils";
 import { useUiStore } from "../../stores/ui-store";
 import { AgentAvatar } from "../AgentAvatar";
@@ -22,7 +22,7 @@ type HeldFeedback = components["schemas"]["HeldFeedback"];
 
 export const BUILT_IN_REVIEWER = "default";
 
-const reviewerName = (t: TFunction, reviewer: Pick<RoundReviewer, "name">) => reviewer.name || t("reviewers.builtIn");
+export const reviewerName = (t: TFunction, reviewer: Pick<RoundReviewer, "name">) => reviewer.name || t("reviewers.builtIn");
 
 function combinedText(t: TFunction, combined: CombinedReview | undefined): { label: string; tone: string } {
 	switch (combined?.state) {
@@ -39,7 +39,7 @@ function combinedText(t: TFunction, combined: CombinedReview | undefined): { lab
 	}
 }
 
-function reviewerStatus(t: TFunction, reviewer: RoundReviewer): { label: string; tone: string } {
+export function reviewerStatus(t: TFunction, reviewer: RoundReviewer): { label: string; tone: string } {
 	switch (reviewer.status) {
 		case "waiting":
 			return {
@@ -72,7 +72,7 @@ const PLUGIN_STATUS = {
 	cancelled: { label: "pluginWorkflow.state.cancelled", tone: "text-muted-foreground" },
 } as const;
 
-const canRetry = (reviewer: RoundReviewer) => reviewer.status === "failed" || reviewer.status === "skipped" || reviewer.status === "cancelled";
+export const canRetryReviewer = (reviewer: RoundReviewer) => reviewer.status === "failed" || reviewer.status === "skipped" || reviewer.status === "cancelled";
 
 export async function retryReviews(sessionId: string, body: { reviewer?: string; prUrl?: string }, hostId?: string): Promise<ReviewsResponse> {
 	const { data, error } = await clientForSessionHost(hostId).POST("/api/v1/sessions/{sessionId}/reviews/retry", {
@@ -157,7 +157,7 @@ export function ReviewRounds({ heldFeedback, hostId, reviewStates, rounds, sessi
 					return (
 						<div key={state.prUrl} className="flex min-w-0 flex-col" data-review-round={state.prNumber}>
 							<p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm" role="status">
-								<span className="tabular-nums text-muted-foreground">{`#${state.prNumber}`}</span>
+								{isLocalReview(state.prUrl) ? blocks.length > 1 ? <span className="text-muted-foreground">{state.title}</span> : null : <span className="tabular-nums text-muted-foreground">{`#${state.prNumber}`}</span>}
 								<span className={cn("font-medium", verdict.tone)}>{verdict.label}</span>
 							</p>
 							{missing.length > 0 ? <p className="text-xs leading-normal text-muted-foreground">{t("reviewers.verdict.missing", { names: missing.join(", ") })}</p> : null}
@@ -171,7 +171,7 @@ export function ReviewRounds({ heldFeedback, hostId, reviewStates, rounds, sessi
 												<AgentAvatar className="size-4 shrink-0" decorative provider={reviewer.harness ?? "reviewer"} />
 												<span className="min-w-0 flex-1 truncate text-foreground">{reviewerName(t, reviewer)}</span>
 												<span className={cn("shrink-0 text-xs", status.tone)}>{status.label}</span>
-												{canRetry(reviewer) ? (
+												{canRetryReviewer(reviewer) ? (
 													<Button
 														type="button"
 														variant="ghost"

@@ -526,7 +526,7 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 		HarnessUse: mgr,
 		Store:      store,
 		Sessions:   store,
-		PRs:        store,
+		PRs:        reviewTargets{store},
 		Projects:   store,
 		RuleFiles:  gitWS,
 		Launcher: reviewcore.NewLauncher(reviewers, runtime, cfg.DataDir,
@@ -547,9 +547,17 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 		reviewsvc.WithCustomReviewers(reviewersvc.New(store, reviewEngine.CapabilitySupport)),
 		reviewsvc.WithCodexAccountOperationGate(codexOperationGate),
 	}
+	localReviews := reviewsvc.LocalDeps{
+		Store: store, Capture: sessionSvc.CaptureLocalChanges, Lines: sessionSvc.FollowLocalLines,
+		Message: func(ctx context.Context, id domain.SessionID, message string) error {
+			return sessionSvc.Send(ctx, id, message, nil)
+		},
+	}
 	if lcm != nil {
+		localReviews.Send = lcm.NudgeWorker
 		reviewOpts = append(reviewOpts, reviewsvc.WithReviewDoneNotifier(lcm), reviewsvc.WithRounds(store, lcm))
 	}
+	reviewOpts = append(reviewOpts, reviewsvc.WithLocalReviews(localReviews))
 	if scmProvider != nil {
 		reviewOpts = append(reviewOpts,
 			reviewsvc.WithReviewRequester(scmProvider),
@@ -562,9 +570,17 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 	if reviewRefresher != nil {
 		reviewOpts = append(reviewOpts, reviewsvc.WithThreadRefresher(reviewRefresher))
 	}
-	reviewSvc := reviewsvc.New(reviewEngine, store, reviewOpts...)
+	reviewSvc := reviewsvc.New(reviewEngine, reviewTargets{store}, reviewOpts...)
 	mgr.SetReviewerTerminator(reviewSvc)
 	return sessionSvc, reviewSvc, mgr, nil
+}
+
+// reviewTargets is the store as reviews see it: where a project reviews on this
+// computer, a worker's pull requests are its local changes.
+type reviewTargets struct{ *sqlite.Store }
+
+func (t reviewTargets) ListPRsBySession(ctx context.Context, id domain.SessionID) ([]domain.PullRequest, error) {
+	return reviewsvc.Targets(ctx, t.Store, id)
 }
 
 // runtimeMessageSender is the narrow part of the concrete runtime needed by

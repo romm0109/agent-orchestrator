@@ -66,6 +66,8 @@ type ProjectSettingsFormProps = {
 	asOrchestrator?: boolean;
 };
 
+const DEFAULT_REVIEW_LIMIT = 3;
+
 export function ProjectSettingsForm(props: ProjectSettingsFormProps) {
 	return props.cloudOrgId !== undefined
 		? <CloudProjectSettingsAdapter {...props} cloudOrgId={props.cloudOrgId} />
@@ -174,6 +176,8 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 		reviewerEffort: config.reviewers?.[0]?.agentConfig?.effort ?? config.agentConfig?.effort ?? "",
 		reviewerPermissions: config.reviewers?.[0]?.agentConfig?.permissions ?? config.agentConfig?.permissions ?? "",
 		autoReview: config.autoReview ?? false,
+		reviewLocation: config.reviewLocation || "local",
+		reviewLimit: config.reviewLimit || DEFAULT_REVIEW_LIMIT,
 		workersRequestReview: config.workersRequestReview ?? false,
 		openPrWhenDone: config.openPrWhenDone ?? false,
 		browserTemporary: config.browserTemporary ?? false,
@@ -269,6 +273,8 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 						config.trackerIntake,
 					),
 					autoReview: values.autoReview,
+					reviewLocation: values.reviewLocation === "pull_request" ? values.reviewLocation : undefined,
+					reviewLimit: values.reviewLimit === DEFAULT_REVIEW_LIMIT ? undefined : values.reviewLimit,
 					workersRequestReview: values.workersRequestReview || undefined,
 					openPrWhenDone: values.openPrWhenDone || undefined,
 					// Opt-outs: an unset field means on, so only a switched-off part is stored.
@@ -343,7 +349,7 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 			onOpenChange={(open) => { if (!open) stopPrompt?.answer(false); }}
 		/>
 		<ProjectSettingsEditor refreshOrchestratorDefaults defaultPermissions={(agent) => settings?.harnessDefaults?.[agent]?.permissions} initialValues={initialValues} section={section} disabled={!hostConnected}
-		capabilities={{ workflow: !isScratchProject, sessionPrefix: !isScratchProject, sessionPrefixPlaceholder: "orchestrator", intake: intakeVisible, reviewer: !isScratchProject, requiredAgents: true, workersRequestReview: !isScratchProject, openPrWhenDone: !isScratchProject, browserTemporary: !hostId, orchestrator: asOrchestrator, attribution: !isScratchProject && !hostId && !!settings?.commitAttribution }}
+		capabilities={{ workflow: !isScratchProject, sessionPrefix: !isScratchProject, sessionPrefixPlaceholder: "orchestrator", intake: intakeVisible, reviewer: !isScratchProject, requiredAgents: true, workersRequestReview: !isScratchProject, openPrWhenDone: !isScratchProject, reviewLocation: !isScratchProject, browserTemporary: !hostId, orchestrator: asOrchestrator, attribution: !isScratchProject && !hostId && !!settings?.commitAttribution }}
 		details={[{ label: t(asOrchestrator ? "settings.orchestrator.path" : "settings.project.path"), value: project.path, href: hostId ? undefined : `file://${encodeURI(project.path)}` }, { label: t("settings.project.repo"), value: project.repo || "—", href: project.repo ? repositoryHref(project.repo) : undefined }]}
 		workspaceRepos={project.kind === "workspace" ? project.workspaceRepos ?? [] : undefined} repository={project.repo}
 		modelScope={() => ""} defaultReviewer={(draft) => WORKER_DEFAULT_REVIEWERS[draft.workerAgent] ?? "claude-code"}
@@ -393,6 +399,8 @@ function scratchSupportedConfig(config: ProjectConfig): ProjectConfig {
 		defaultBranch: _defaultBranch,
 		reviewers: _reviewers,
 		autoReview: _legacyAutoReview,
+		reviewLocation: _reviewLocation,
+		reviewLimit: _reviewLimit,
 		workersRequestReview: _workersRequestReview,
 		openPrWhenDone: _openPrWhenDone,
 		trackerIntake: _trackerIntake,

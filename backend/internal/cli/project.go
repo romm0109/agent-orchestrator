@@ -146,6 +146,8 @@ type projectConfig struct {
 	TrackerIntake         trackerIntakeConfig  `json:"trackerIntake,omitempty"`
 	AutoReview            bool                 `json:"autoReview,omitempty"`
 	MaxReviewers          int                  `json:"maxReviewers,omitempty"`
+	ReviewLocation        string               `json:"reviewLocation,omitempty"`
+	ReviewLimit           int                  `json:"reviewLimit,omitempty"`
 	TerminateOnPRMerge    *bool                `json:"terminateOnPrMerge,omitempty"`
 	// The auto-fix defaults for new sessions round-trip so a CLI edit keeps them.
 	AutoInjectCI     *bool `json:"autoInjectCI,omitempty"`
@@ -244,6 +246,8 @@ type projectSetConfigOptions struct {
 	reviewers             []string
 	doneReports           string
 	silentWorkers         string
+	reviewLocation        string
+	reviewLimit           int
 	openPRWhenDone        string
 	paused                string
 	digest                string
@@ -491,6 +495,8 @@ func newConfigSetCommand(ctx *commandContext, noun, short, long string) *cobra.C
 	f.StringVar(&opts.trackerLabel, "tracker-label", "", "Issue label also required for intake eligibility (default: any label)")
 	f.StringArrayVar(&opts.reviewers, "reviewer", nil, "Reviewer harness that reviews worker PRs (e.g. claude-code); only the first one given runs")
 	f.StringVar(&opts.openPRWhenDone, "open-pr-when-done", "", "Whether workers open a pull request for every finished task that changed code: on or off (default)")
+	f.StringVar(&opts.reviewLocation, "review-location", "", "Where reviews happen: local (default; on this computer, before any pull request) or pull_request (posted on the pull request)")
+	f.IntVar(&opts.reviewLimit, "review-limit", 0, "How many local reviews in a row may ask for changes before the user decides (0 is the default, 3)")
 	f.StringVar(&opts.silentWorkers, "silent-workers", "", "Orchestrator V2: when a worker stops and does not say whether it is done, stuck or waiting: wake (default), log or off (it is not asked)")
 	f.StringVar(&opts.doneReports, "done-reports", "", "Orchestrator V2: whether a worker's done report wakes the orchestrator: wake (default) or log")
 	f.StringVar(&opts.paused, "paused", "", "Orchestrator V2: true holds every wake except your own messages until set to false")
@@ -511,6 +517,7 @@ var projectConfigFlags = []string{
 	"orchestrator-rules", "orchestrator-rules-file", "reviewer-rules", "reviewer-rules-file", "live-test-instructions", "env", "symlink", "post-create",
 	"pre-remove", "tracker-intake", "tracker-repo", "tracker-assignee", "tracker-label", "reviewer",
 	"done-reports", "silent-workers", "paused", "digest", "max-workers", "max-reviewers", "docker", "open-pr-when-done",
+	"review-location", "review-limit",
 }
 
 // buildProjectConfig turns the set-config flags into the typed config sent to
@@ -565,6 +572,10 @@ func buildProjectConfig(opts projectSetConfigOptions, changed func(name string) 
 	setIfChanged("tracker-label", &cfg.TrackerIntake.Label, opts.trackerLabel)
 	setIfChanged("done-reports", &cfg.DoneReports, opts.doneReports)
 	setIfChanged("silent-workers", &cfg.SilentWorkers, opts.silentWorkers)
+	setIfChanged("review-location", &cfg.ReviewLocation, opts.reviewLocation)
+	if changed("review-limit") {
+		cfg.ReviewLimit = opts.reviewLimit
+	}
 	if changed("paused") {
 		paused, err := strconv.ParseBool(strings.TrimSpace(opts.paused))
 		if err != nil {

@@ -1052,7 +1052,7 @@ type WorkspaceHistoryResponse struct {
 
 // WorkspaceViewResponse describes whose history a workspace read covers.
 type WorkspaceViewResponse struct {
-	Kind      sessionsvc.WorkspaceViewKind  `json:"kind" enum:"checked_out,branch,pull_request"`
+	Kind      sessionsvc.WorkspaceViewKind  `json:"kind" enum:"checked_out,branch,pull_request,local"`
 	Name      string                        `json:"name,omitempty" description:"Branch name, or the pull request's source branch."`
 	TipSHA    string                        `json:"tipSha,omitempty" description:"Fence a later view read with it as expectedTipSha."`
 	BaseSHA   string                        `json:"baseSha,omitempty" description:"Set only in since_base mode. Fence a later view read with it as expectedBaseSha."`

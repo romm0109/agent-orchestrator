@@ -44,14 +44,14 @@ export function openThreads(prs: readonly SessionPRSummary[]): DiffThread[] {
 			.map((thread) => ({ key: `${pr.url}#${thread.id}`, pr, thread })));
 }
 
-export const threadSide = (thread: PRThread): DiffSide => (thread.side === "LEFT" ? "deletions" : "additions");
+export const threadSide = (thread: Pick<PRThread, "side">): DiffSide => (thread.side === "LEFT" ? "deletions" : "additions");
 
 /**
  * Whether the diff draws the thread's line. A comment on a deleted line needs
  * that line deleted here too: the session can compare against another base
  * than the PR does, and then old-file line numbers differ.
  */
-export function threadLineShown(thread: PRThread, diff: FileDiffMetadata): boolean {
+export function threadLineShown(thread: Pick<PRThread, "line" | "side">, diff: FileDiffMetadata): boolean {
 	const line = thread.line;
 	if (!line) return false;
 	for (const hunk of diff.hunks) {
@@ -70,6 +70,14 @@ export function threadLineShown(thread: PRThread, diff: FileDiffMetadata): boole
 		}
 	}
 	return false;
+}
+
+/** The line the diff can draw a card under: its own, or the closest shown one. */
+export function shownCardLine(line: number, side: DiffSide, diff: FileDiffMetadata): { line: number; side: DiffSide } | undefined {
+	if (threadLineShown({ line, side: side === "deletions" ? "LEFT" : "RIGHT" }, diff)) return { line, side };
+	const lines = diff.hunks.filter((hunk) => hunk.additionCount > 0).map((hunk) => Math.min(Math.max(line, hunk.additionStart), hunk.additionStart + hunk.additionCount - 1));
+	if (lines.length === 0) return undefined;
+	return { line: lines.reduce((best, candidate) => (Math.abs(candidate - line) < Math.abs(best - line) ? candidate : best)), side: "additions" };
 }
 
 /**

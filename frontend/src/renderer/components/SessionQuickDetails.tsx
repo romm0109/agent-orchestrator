@@ -48,8 +48,10 @@ import { markCloudTried, useCloudTried } from "../lib/cloud-tried";
 import { LOCAL_HOST, sessionUiKey } from "../lib/hosts";
 import { isMacPlatform } from "../lib/platform";
 import { sessionBranchPresentation } from "../lib/session-branch";
+import { LOCAL_REVIEW_STALE_MS, sessionReviewsQueryOptions } from "../lib/session-reviews";
 import { cn } from "../lib/utils";
 import { artifactDragProps, pullRequestDragProps } from "../lib/reference-drag";
+import { useLocalReviewStore } from "../stores/local-review-store";
 import { useUiStore, type InspectorView } from "../stores/ui-store";
 import {
 	sessionDeliverables,
@@ -76,6 +78,7 @@ import { AgentAvatar } from "./AgentAvatar";
 import { MenuEntries, MenuKitContext, dropdownMenuKit, type MenuEntry } from "./menu-model";
 import { SessionContextMenuItems, useCopyToClipboard } from "./SessionContextMenuItems";
 import { QuickSessionControls } from "./SessionInspector";
+import { isOpenComment } from "./review/LocalReviewSummary";
 import { PluginWorkflowsSection } from "./plugin-workflows/PluginWorkflowsSection";
 import { PluginPlace } from "./plugins/PluginPlace";
 import { workerContext } from "../lib/plugin-ui";
@@ -301,6 +304,8 @@ export const SessionQuickDetailsPanel = memo(function SessionQuickDetailsPanel({
 	const artifactCount = artifacts.length;
 	const artifactPreviews = artifacts.slice(0, artifactsExpanded ? BOARD_ARTIFACT_EXPANDED_LIMIT : BOARD_ARTIFACT_LIMIT);
 	const showReviews = !orchestrator && (Boolean(session.cloud) || prs.some((p) => p.state === "open" || p.state === "draft"));
+	const localReview = useQuery(sessionReviewsQueryOptions(session, !orchestrator && !session.cloud && !shipped && diff.files > 0, LOCAL_REVIEW_STALE_MS, hostId)).data?.local;
+	const showLocalReview = Boolean(localReview) && diff.files > 0 && !shipped;
 	const showChanges = !orchestrator && (!session.needsResume || diff.files > 0);
 	const title =
 		session.workspaceId === STANDALONE_WORKSPACE_ID
@@ -515,6 +520,16 @@ export const SessionQuickDetailsPanel = memo(function SessionQuickDetailsPanel({
 						</span>
 					)}
 				</Pressable>
+			) : null}
+
+			{showLocalReview ? (
+				<QuickRow
+					count={localReview?.comments.filter(isOpenComment).length || undefined}
+					icon={<CheckWaves aria-hidden="true" className="size-icon-sm shrink-0 text-muted-foreground group-hover:text-foreground" />}
+					label={t("localReview.open")}
+					onClick={() => useLocalReviewStore.getState().open(uiSessionId)}
+					testId="quick-details-local-review"
+				/>
 			) : null}
 
 			{/* Design: the frames on the session's canvas */}

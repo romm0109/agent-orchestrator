@@ -17,6 +17,8 @@ export type ReviewerActivityState = ReviewsResponse["reviewerActivityState"];
  * and the command palette both subscribe through this, so React Query shares
  * one cache entry per session and one fetch path (including the preview mock).
  */
+export const LOCAL_REVIEW_STALE_MS = 30_000;
+
 export const sessionReviewsQueryKey = (sessionId: string, hostId?: string) =>
 	hostId ? ["session-reviews", hostId, sessionId] as const : ["session-reviews", sessionId] as const;
 
@@ -42,14 +44,17 @@ export function sessionReviewsQueryOptions(session: WorkspaceSession, enabled: b
 	});
 }
 
-/** Review states for a session's active PRs. Open and draft PRs can be reviewed; merged/closed PRs cannot. */
+/** Whether a review's address names changes that are only on this computer. */
+export const isLocalReview = (prUrl: string) => prUrl.startsWith("pullcrew-local://");
+
+/** Review states for a session's local changes and active PRs. Open and draft PRs can be reviewed; merged/closed PRs cannot. */
 export function openReviewStatesFor(session: WorkspaceSession, reviewStates: PRReviewState[]): PRReviewState[] {
 	const openPRURLs = new Set(
 		sortedPRs(session)
 			.filter((pr) => pr.state === "open" || pr.state === "draft")
 			.map((pr) => pr.url),
 	);
-	return reviewStates.filter((reviewState) => openPRURLs.has(reviewState.prUrl));
+	return reviewStates.filter((reviewState) => isLocalReview(reviewState.prUrl) || openPRURLs.has(reviewState.prUrl));
 }
 
 export type ReviewRunStatus = ReviewRunFacts["status"];

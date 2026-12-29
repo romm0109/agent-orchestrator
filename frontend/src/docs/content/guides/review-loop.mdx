@@ -1,11 +1,28 @@
 ---
 title: Review loop
-description: Route GitHub feedback to workers and run dedicated Orchestrator reviewer agents.
+description: Review a worker's changes on your computer, run reviewer agents, and route GitHub feedback to workers.
 ---
 
-Orchestrator supports two complementary review loops: observing feedback already posted on a claimed GitHub PR, and launching an Orchestrator reviewer agent against a worker's PR.
+Orchestrator reviews a worker's changes on your computer before anyone else can see them. Once a pull request is open, it also brings the feedback people post there back to the worker.
 
-Start with a worker session that has a linked PR and a current head. Open that worker, then use the inspector's **Reviews** section. The reviewer runs against the worker's PR; it is not the worker agent and does not own the worker's branch. Use the [Dashboard review controls](/dashboard#pull-requests-and-reviews) to find the PR summary, review status, and Files view.
+## Review on your computer
+
+This is the default. When a worker finishes, its changes stay on your computer, and so do the reviews.
+
+1. Open the worker and choose **Review changes**. You see every changed file, in each repository of the project.
+2. The automatic reviewers start about a minute after the worker is done. Their comments show under the code. The worker gets all of them in one message, fixes them, and the reviewers check again.
+3. Add your own comments: hover over a line and press **+**. The worker gets them when you press **Send**.
+4. When you are happy, press **Create pull request**. The worker commits what is left, pushes, and opens the pull request, one in each changed repository. Until then nothing is pushed.
+
+If the reviewers ask for changes three times in a row, Orchestrator asks you: allow another round, open the pull request anyway, or fix it yourself. A reviewer that fails is never counted as an approval.
+
+After the pull request is open, later changes are checked on your computer first, and only what is new. The comments are not copied to the pull request.
+
+In **Project settings > General > Reviews** you can change the number of reviews, or set **Where reviews happen** to the pull request. With **Open a pull request when a task is done** on, the worker opens it by itself once every automatic reviewer approved.
+
+## Review on the pull request
+
+With **Where reviews happen** set to the pull request, reviewers check it there and post their comments on it. Start with a worker session that has a linked PR and a current head. Open that worker, then use the inspector's **Reviews** section. The reviewer runs against the worker's PR; it is not the worker agent and does not own the worker's branch. Use the [Dashboard review controls](/dashboard#pull-requests-and-reviews) to find the PR summary, review status, and Files view.
 
 <Diagram label="A worker's pull request gets feedback from the repository host and from Orchestrator's reviewer, and lifecycle sends it back to the worker" caption="Lifecycle sends the unresolved feedback back to the worker, which pushes the fix to the same pull request.">
 	<DiagramColumn title="Worker">

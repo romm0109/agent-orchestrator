@@ -49,6 +49,7 @@ import { STANDALONE_WORKSPACE_ID, type WorkspaceSummary } from "../types/workspa
 import { aoBridge } from "../lib/bridge";
 import { appI18n } from "../i18n";
 import { sessionReviewsQueryKey } from "../lib/session-reviews";
+import { useLocalReviewStore } from "../stores/local-review-store";
 import { retryReviews } from "./review/ReviewRounds";
 import { formatTimeCompact } from "../lib/format-time";
 import { LOCAL_HOST, parseRefKey, refKey, sessionUiKey, type HostId } from "../lib/hosts";
@@ -254,6 +255,7 @@ function useNotificationTargetNavigation() {
 					setInspectorView(sessionId, "summary");
 				}
 			}
+			if (notification.type.startsWith("review_") && !notification.prUrl) useLocalReviewStore.getState().open(sessionUiKey(sessionId, hostId));
 			navigateToSession(notification.projectId, sessionId, hostId);
 		},
 		[navigateToSession, orchestratorV2],

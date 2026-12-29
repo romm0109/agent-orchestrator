@@ -7293,6 +7293,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{sessionId}/reviews/local/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tell a worker to publish its changes on this computer as pull requests */
+        post: operations["publishLocalChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{sessionId}/reviews/local/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Capture a worker's newest changes on this computer for its review */
+        post: operations["refreshLocalReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{sessionId}/reviews/post": {
         parameters: {
             query?: never;
@@ -12956,6 +12990,7 @@ export interface components {
             activeReviewers: components["schemas"]["DomainReviewerSurface"][];
             autoReviewDecision?: components["schemas"]["AutoReviewDecision"];
             heldFeedback: components["schemas"]["HeldFeedback"][];
+            local?: components["schemas"]["LocalReview"];
             /** @enum {string} */
             reviewerActivityState?: "active" | "idle" | "waiting_input" | "blocked" | "exited";
             reviewerHandleId: string;
@@ -13058,6 +13093,40 @@ export interface components {
         };
         LoadPRDetailsRequest: {
             prUrl: string;
+        };
+        LocalReview: {
+            changes: components["schemas"]["LocalReviewedRepo"][];
+            comments: components["schemas"]["LocalReviewComment"][];
+            limit: number;
+            opensPullRequest: boolean;
+            publishing: boolean;
+            round: number;
+            /** @enum {string} */
+            state: "no_changes" | "not_reviewed" | "reviewing" | "changes_requested" | "incomplete" | "stuck" | "approved";
+        };
+        LocalReviewComment: {
+            body: string;
+            harness: string;
+            id: string;
+            line?: number;
+            path?: string;
+            review: number;
+            reviewerName?: string;
+            runId: string;
+            /** @enum {string} */
+            side?: "" | "LEFT" | "RIGHT";
+            /** @enum {string} */
+            state: "not_sent" | "sent" | "changed" | "earlier" | "fixed";
+            url: string;
+        };
+        LocalReviewedRepo: {
+            baseSha: string;
+            folder: string;
+            headSha: string;
+            pullRequestUrl?: string;
+            repo: string;
+            reviewedSha?: string;
+            url: string;
         };
         LocalService: {
             /** @description The agent that wrote these commands. They run once the user allows them. */
@@ -14079,6 +14148,9 @@ export interface components {
             postCreate?: string[];
             preRemove?: string[];
             retention?: components["schemas"]["DomainRetentionConfig"];
+            reviewLimit?: number;
+            /** @enum {string} */
+            reviewLocation?: "local" | "pull_request";
             reviewerRules?: string;
             reviewerRulesFile?: string;
             reviewers?: components["schemas"]["DomainReviewerConfig"][];
@@ -17196,7 +17268,7 @@ export interface components {
             /** @description Set only in since_base mode. Fence a later view read with it as expectedBaseSha. */
             baseSha?: string;
             /** @enum {string} */
-            kind: "checked_out" | "branch" | "pull_request";
+            kind: "checked_out" | "branch" | "pull_request" | "local";
             /** @description Branch name, or the pull request's source branch. */
             name?: string;
             /**
@@ -46627,6 +46699,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KillReviewResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    publishLocalChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReviewsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    refreshLocalReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListReviewsResponse"];
                 };
             };
             /** @description Not Found */

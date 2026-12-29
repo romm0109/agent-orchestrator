@@ -1,3 +1,4 @@
+import { apiErrorMessage } from "../lib/api-client";
 import { apiErrorException } from "../lib/api-error-exception";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState, type ReactNode } from "react";
@@ -21,18 +22,22 @@ import {
 import { useCloudBranchFacts } from "../hooks/useCloudBranchFacts";
 import { sessionWorkspaceFilesQueryOptions, type WorkspaceFileSummary } from "../hooks/useSessionWorkspaceFiles";
 import { clientForSessionHost } from "../lib/host-clients";
+import { useLocalReviewAction } from "../hooks/useLocalReview";
 import { useCloudCp } from "../hooks/useCloudCp";
 import { sessionUiKey } from "../lib/hosts";
+import { LOCAL_REVIEW_STALE_MS, sessionReviewsQueryOptions } from "../lib/session-reviews";
 import { sessionBranchPresentation } from "../lib/session-branch";
 import { cn } from "../lib/utils";
 import { BranchNamingLabel } from "./BranchNamingLabel";
 import { ChangeCounts, ChangedFilesList } from "./ChangedFilesList";
 import { usesPreviewWorkspaceData as usePreviewData } from "../lib/preview-mode";
+import { useLocalReviewStore } from "../stores/local-review-store";
 import { useSessionGitActionStore, type SessionGitActionKind } from "../stores/session-git-action-store";
 import type { SessionPRSummary } from "../hooks/useSessionScmSummary";
 import { type SessionBranchState, type WorkspaceSession, sessionIsActive, sessionWorkspaceReady } from "../types/workspace";
 import { ProductExternalLink } from "./ProductExternalLink";
 import { useSessionIssueLink } from "../hooks/useSessionIssueLink";
+import { isPublishing } from "./review/LocalReviewSummary";
 import { Button } from "./ui/button";
 import { Pressable } from "./ui/pressable";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
@@ -131,6 +136,10 @@ export function SessionBranchSummary({
 	const localGit = showGit && !session.cloud;
 	// No worktree yet means a guaranteed 404; read it once the start publishes one.
 	const manifest = useQuery({ ...sessionWorkspaceFilesQueryOptions(session.id, undefined, hostId), enabled: localGit && sessionWorkspaceReady(session) });
+	const changed = Boolean(manifest.data?.files.some((file) => file.status !== "unmodified"));
+	const reviews = useQuery(sessionReviewsQueryOptions(session, localGit && !merged && changed, LOCAL_REVIEW_STALE_MS, hostId));
+	const local = reviews.data?.local;
+	const publish = useLocalReviewAction(session.id, hostId);
 	const cloudFacts = useCloudBranchFacts(session, showGit && Boolean(session.cloud));
 
 	const sections = manifest.data?.sections;
@@ -149,7 +158,11 @@ export function SessionBranchSummary({
 	};
 	// A Cloud branch has no push facts to plan a git step from; its rows only report the work.
 	const plan = cloudFacts ? null : gitActionPlan(facts, openPRNumber, shippedHeadShas, openPRConflicting, merged);
-	const { pending, run, error: sendError } = useAgentGitAction(session, hostId, "", (kind) => gitActionDone(kind, facts, openPRNumber, openPRConflicting));
+	const { pending: sentStep, run, error: stepError } = useAgentGitAction(session, hostId, "", (kind) => gitActionDone(kind, facts, openPRNumber, openPRConflicting));
+
+	const publishing = publish.isPending || (isPublishing(local, session) && openPRNumber === undefined);
+	const pending = sentStep ?? (publishing ? { kind: "createPR" as const } : undefined);
+	const sendError = stepError ?? (publish.error ? apiErrorMessage(publish.error, t("inspector.git.actionFailed")) : null);
 
 	const renderCards = (work: BranchWork | undefined) => {
 		const content = typeof pullRequests === "function" ? pullRequests(work) : pullRequests;
@@ -180,9 +193,11 @@ export function SessionBranchSummary({
 		remoteBranch: facts.branch?.remoteBranch,
 		hasOtherPRs,
 	};
-	const send = (kind: SessionGitActionKind) =>
-		run(kind, gitActionMessage(kind, facts.branch?.base ?? facts.base, openPRNumber, conflictFiles, target));
+	const send = (kind: SessionGitActionKind) => local && kind === "createPR"
+		? publish.mutate({ action: "publish" })
+		: run(kind, gitActionMessage(kind, facts.branch?.base ?? facts.base, openPRNumber, conflictFiles, target));
 
+	const reviewable = Boolean(local) && changed && !merged;
 	let action: ReactNode = null;
 	if (pending) {
 		action = (
@@ -190,11 +205,14 @@ export function SessionBranchSummary({
 				{plan ? primaryLabel(plan.primary, openPRNumber, behindBase, t, target) : pendingLabel(pending.kind, behindBase, t)}
 			</Button>
 		);
+	} else if (!plan && local && changed && openPRNumber === undefined) {
+		action = <Button className="w-full" onClick={() => send("createPR")} size="sm" type="button" variant="secondary"><GitPullRequest aria-hidden="true" className="size-icon-sm" />{t("localReview.createPR")}</Button>;
 	} else if (plan) {
 		action = (
 			<GitActionButton
 				menu={plan.menu.map((kind) => ({ kind, label: menuLabel(kind, behindBase, t) }))}
 				onRun={send}
+				secondary={reviewable}
 				primary={{ kind: plan.primary, label: primaryLabel(plan.primary, openPRNumber, behindBase, t, target) }}
 			/>
 		);
@@ -234,7 +252,10 @@ export function SessionBranchSummary({
 	const workRows = (
 		<>
 			{rows}
-			{action ? <div className={hasWork ? "mt-3" : undefined}>{action}</div> : null}
+			{reviewable ? (
+				<Button className="mt-3 w-full" onClick={() => useLocalReviewStore.getState().open(sessionUiKey(session.id, hostId))} size="sm" type="button" variant="primary">{t("localReview.open")}</Button>
+			) : null}
+			{action ? <div className={reviewable ? "mt-1.5" : hasWork ? "mt-3" : undefined}>{action}</div> : null}
 			{sendError ? (
 				<p className="mt-1.5 text-xs leading-normal text-error" role="status">
 					{sendError}
@@ -389,10 +410,13 @@ function GitActionButton({
 	menu,
 	onRun,
 	primary,
+	secondary = false,
 }: {
 	menu: GitStep[];
 	onRun: (kind: SessionGitActionKind) => void;
 	primary: GitStep;
+	/** Another button is the section's next step. */
+	secondary?: boolean;
 }) {
 	const { t } = useTranslation();
 	const icon = primary.kind === "push" || primary.kind === "commitPush"
@@ -408,7 +432,7 @@ function GitActionButton({
 				onClick={() => onRun(primary.kind)}
 				size="sm"
 				type="button"
-				variant="primary"
+				variant={secondary ? "secondary" : "primary"}
 			>
 				{icon}
 				<span className="truncate">{primary.label}</span>
@@ -421,7 +445,7 @@ function GitActionButton({
 							className="w-control-md rounded-l-none border-l-primary-foreground/20 px-0"
 							size="sm"
 							type="button"
-							variant="primary"
+							variant={secondary ? "secondary" : "primary"}
 						>
 							<ChevronDown aria-hidden="true" className="size-icon-sm" />
 						</Button>

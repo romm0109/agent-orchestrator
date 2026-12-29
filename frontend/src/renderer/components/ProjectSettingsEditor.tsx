@@ -7,7 +7,7 @@ import { OrchestratorNameField } from "./projectbots/OrchestratorLookSettings";
 import type { ProjectSettingsSaveState, ProjectSettingsSection as SettingsSection } from "./ProjectSettingsForm";
 import { deriveRepoHost, deriveRepoPath, IntakeFields, intakeNeedsRule } from "./IntakeFields";
 import { ProductExternalLink } from "./ProductExternalLink";
-import { AgentModelField, ProjectAttributionToggles, ProjectAutoReviewToggle, ProjectOpenPrWhenDoneToggle, ProjectBrowserStartSelect, OrchestratorSilentWorkersToggle, OrchestratorSummaryToggle, ProjectCoAuthorCommitsToggle, ProjectWorkersRequestReviewToggle } from "./settings/ProjectAgentRoleControls";
+import { AgentModelField, ProjectAttributionToggles, ProjectAutoReviewToggle, ProjectOpenPrWhenDoneToggle, ProjectReviewAutomaticallyToggle, ProjectReviewLimit, ProjectReviewLocation, type ReviewLocation, ProjectBrowserStartSelect, OrchestratorSilentWorkersToggle, OrchestratorSummaryToggle, ProjectCoAuthorCommitsToggle, ProjectWorkersRequestReviewToggle } from "./settings/ProjectAgentRoleControls";
 import { SettingsOptionMenu } from "./settings/SettingsOptionMenu";
 import { Button } from "./ui/button";
 
@@ -31,6 +31,10 @@ export type ProjectSettingsDraft = {
 	orchestratorPermissions: string;
 	reviewerPermissions: string;
 	autoReview: boolean;
+	/** Local-only: reviews read the worker's changes here, or its pull request. */
+	reviewLocation?: ReviewLocation;
+	/** Local-only: reviews in a row that may ask for changes before the person decides. */
+	reviewLimit?: number;
 	/** Local-only: workers may ask AO to review their own PRs. */
 	workersRequestReview?: boolean;
 	/** Local-only: workers open a pull request for every finished task that changed code. */
@@ -73,6 +77,7 @@ type Capabilities = {
 	requiredAgents: boolean;
 	workersRequestReview?: boolean;
 	openPrWhenDone?: boolean;
+	reviewLocation?: boolean;
 	browserTemporary?: boolean;
 	/**
 	 * Orchestrator V2 settings: the page names an orchestrator, not a project.
@@ -277,10 +282,18 @@ export function ProjectSettingsEditor({ initialValues, section, capabilities, de
 	const nameLabel = t(capabilities.orchestrator ? "settings.orchestrator.name" : "settings.project.name");
 	const nameRow = settingRow("displayName", ["displayName"], <ProjectSettingsInputRow id="projectName" label={nameLabel} editLabel={t("settings.field.edit", { label: nameLabel })} editIcon={<Pencil className="settings-inline-edit-icon" aria-hidden="true" />} value={draft.displayName} describedBy={inlineError && draft.displayName !== savedValues.displayName ? "setting-displayName-feedback" : undefined} invalid={nameInvalid} onChange={(displayName) => patch({ displayName })} />);
 	const intakeSection = capabilities.intake && <ProjectSettingsSection title={t("settings.project.issues")} grouped>{settingRow("intake", ["intakeEnabled", "intakeRepo", "intakeAssignee", "intakeLabel"], <IntakeFields variant="settings" description={intakeDescription} form={intake} onChange={(values) => patch({ intakeEnabled: values.enabled ?? draft.intakeEnabled, intakeRepo: values.repo ?? draft.intakeRepo, intakeAssignee: values.assignee ?? draft.intakeAssignee, intakeLabel: values.label ?? draft.intakeLabel })} repoPreview={{ value: draft.intakeRepo.trim() || deriveRepoPath(repository ?? ""), host: deriveRepoHost(repository ?? "") }} />)}{draft.intakeEnabled && intakeWarning ? <p className="px-(--settings-row-inset) text-xs text-warning" role="status">{intakeWarning}</p> : null}</ProjectSettingsSection>;
+	const localReviews = Boolean(capabilities.reviewLocation) && draft.reviewLocation === "local";
 	const pullRequests = <>
-		<ProjectSettingsSection title={t("settings.project.pullRequests")} titleHidden={section === "pullRequests"} grouped>
-			{capabilities.openPrWhenDone && settingRow("openPrWhenDone", ["openPrWhenDone"], <ProjectOpenPrWhenDoneToggle checked={draft.openPrWhenDone ?? false} onCheckedChange={(openPrWhenDone) => patch({ openPrWhenDone })} />)}
-			{settingRow("autoReview", ["autoReview"], <ProjectAutoReviewToggle description={autoReviewDescription} checked={draft.autoReview} onCheckedChange={(autoReview) => patch({ autoReview })} />)}
+		{capabilities.reviewLocation && <ProjectSettingsSection title={t("settings.project.reviews")} grouped>
+			{settingRow("reviewLocation", ["reviewLocation"], <ProjectReviewLocation value={draft.reviewLocation ?? "local"} onChange={(reviewLocation) => patch({ reviewLocation })} />)}
+			{settingRow("autoReview", ["autoReview"], localReviews
+				? <ProjectReviewAutomaticallyToggle checked={draft.autoReview} onCheckedChange={(autoReview) => patch({ autoReview })} />
+				: <ProjectAutoReviewToggle description={autoReviewDescription} checked={draft.autoReview} onCheckedChange={(autoReview) => patch({ autoReview })} />)}
+			{localReviews && settingRow("reviewLimit", ["reviewLimit"], <ProjectReviewLimit value={draft.reviewLimit ?? 3} onChange={(reviewLimit) => patch({ reviewLimit })} />)}
+		</ProjectSettingsSection>}
+		<ProjectSettingsSection title={t("settings.project.pullRequests")} titleHidden={section === "pullRequests" && !capabilities.reviewLocation} grouped>
+			{capabilities.openPrWhenDone && settingRow("openPrWhenDone", ["openPrWhenDone"], <ProjectOpenPrWhenDoneToggle afterApproval={localReviews && draft.autoReview} checked={draft.openPrWhenDone ?? false} onCheckedChange={(openPrWhenDone) => patch({ openPrWhenDone })} />)}
+			{!capabilities.reviewLocation && settingRow("autoReview", ["autoReview"], <ProjectAutoReviewToggle description={autoReviewDescription} checked={draft.autoReview} onCheckedChange={(autoReview) => patch({ autoReview })} />)}
 			{capabilities.workersRequestReview && settingRow("workersRequestReview", ["workersRequestReview"], <ProjectWorkersRequestReviewToggle checked={draft.workersRequestReview ?? false} onCheckedChange={(workersRequestReview) => patch({ workersRequestReview })} />)}
 			{capabilities.coAuthorCommits && settingRow("coAuthorCommits", ["coAuthorCommits"], <ProjectCoAuthorCommitsToggle checked={draft.coAuthorCommits ?? true} onCheckedChange={(coAuthorCommits) => patch({ coAuthorCommits })} />)}
 		</ProjectSettingsSection>

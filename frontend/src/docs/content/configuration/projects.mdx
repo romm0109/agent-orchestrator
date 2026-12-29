@@ -5,7 +5,7 @@ description: Configure project workers, orchestrators, setup, reviews, and issue
 
 A project groups work in one repository, a multi-repository workspace, or an Orchestrator-managed Scratch directory. Orchestrator stores project settings in its database. There is no current `agent-orchestrator.yaml` project registry.
 
-To start, choose **Add project** in the desktop sidebar, select a repository, choose a worker agent in Project Settings, and create a small task. A worker implements the task in its own workspace. An orchestrator supervises workers. A reviewer is a separate agent run that checks a worker's pull request.
+To start, choose **Add project** in the desktop sidebar, select a repository, choose a worker agent in Project Settings, and create a small task. A worker implements the task in its own workspace. An orchestrator supervises workers. A reviewer is a separate agent run that checks a worker's changes.
 
 Use Project Settings for interactive edits. The CLI's `set-config` command has the limits described in [Update from the CLI](#update-from-the-cli).
 
@@ -42,6 +42,8 @@ ao project rm <project-id>
 | `canonicalRepoURL` | Trusted upstream for numeric PR claims. It does not change where Orchestrator checks out or pushes. |
 | `openPrWhenDone` | When `true`, a worker opens a pull request (a merge request on GitLab) for every finished task that changed code. A worker that forgets is reminded once, then you are notified. In the app: the project's pull request settings. CLI: `--open-pr-when-done on\|off`. |
 | `autoReview` | Default automatic-review setting copied to new worker sessions. |
+| `reviewLocation` | Where reviews happen. `local` (the default) checks a worker's changes on this computer before any pull request. `pull_request` checks the pull request and posts there. In the app: **Where reviews happen**. CLI: `--review-location`. |
+| `reviewLimit` | How many local reviews in a row may ask for changes before Orchestrator asks you what to do. Unset or 0 means 3. In the app: **Reviews before asking you**. CLI: `--review-limit`. |
 | `workersRequestReview` | When `true`, new workers request an Orchestrator review of their own PR once it is ready, and again after each fix. When unset, workers ask the user or orchestrator before starting one. |
 | `defaultBranch` | Base branch for new Git worktrees. Defaults to `auto`. |
 | `sessionPrefix` | Prefix for generated session identifiers and the orchestrator's branch name. Defaults to the first 12 characters of the project ID. |
@@ -183,7 +185,7 @@ These configuration fields choose a reviewer and enable automatic review for new
 
 Only the first entry of `reviewers` runs. Extra entries, including a repeated `--reviewer` flag, are stored but not used. An entry can set `agentConfig` for that reviewer: `model` and `effort`, or `mode` for a harness that offers modes instead of models, such as Amp. For example, `{ "harness": "codex", "agentConfig": { "model": "gpt-5.6-sol", "effort": "high" } }`. `autoReview` and `workersRequestReview` have no `set-config` flag; use the toggles in Project Settings or `--config-json`.
 
-`autoReview` sets the default for new workers. Existing sessions have their own toggle. Automatic review waits for an eligible PR head and an idle worker. It does not merge the pull request.
+`autoReview` sets the default for new workers. Existing sessions have their own toggle. Automatic review waits until the worker has been idle for about a minute, then checks its changes on this computer, or its pull request when `reviewLocation` is `pull_request`. It does not merge the pull request.
 
 ```bash
 ao review trigger <worker-session-id>

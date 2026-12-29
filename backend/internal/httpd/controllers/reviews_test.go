@@ -129,6 +129,10 @@ func (f *fakeReviewService) RetryReviewers(context.Context, domain.SessionID, st
 
 func (f *fakeReviewService) ReleaseFeedback(context.Context, domain.SessionID) error { return nil }
 
+func (f *fakeReviewService) RefreshLocalReview(context.Context, domain.SessionID) error { return nil }
+
+func (f *fakeReviewService) PublishLocalChanges(context.Context, domain.SessionID) error { return nil }
+
 func (f *fakeReviewService) Cancel(context.Context, domain.SessionID) (reviewcore.CancelResult, error) {
 	if f.cancelErr != nil {
 		return reviewcore.CancelResult{}, f.cancelErr

@@ -237,7 +237,7 @@ describe("ProjectSettingsForm", () => {
 		});
 
 		renderSettings();
-		await userEvent.click(await screen.findByRole("switch", { name: "Auto review PRs" }));
+		await userEvent.click(await screen.findByRole("switch", { name: "Review automatically" }));
 		await waitFor(() => expect(putMock).toHaveBeenCalledWith("/api/v1/projects/{id}", expect.objectContaining({
 			body: expect.objectContaining({ config: expect.objectContaining({ autoReview: true }) }),
 		})));
@@ -521,7 +521,7 @@ describe("ProjectSettingsForm", () => {
 		for (const gone of ["Project details", "Project name", "Folder", "Project folder", "Default branch", "Worker prefix", "Pull requests", "Workers start in"]) {
 			expect(screen.queryByText(gone)).not.toBeInTheDocument();
 		}
-		expect(screen.queryByRole("switch", { name: "Auto review PRs" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("switch", { name: "Review automatically" })).not.toBeInTheDocument();
 	});
 
 	it("in Orchestrator V2 changes the orchestrator's look at once, and puts it back when the save fails", async () => {
@@ -634,7 +634,7 @@ describe("ProjectSettingsForm", () => {
 
 		renderSettings("shop", undefined, "pullRequests", true);
 
-		await userEvent.click(await screen.findByRole("switch", { name: "Auto review PRs" }));
+		await userEvent.click(await screen.findByRole("switch", { name: "Review automatically" }));
 		submitSettings();
 
 		await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
@@ -650,7 +650,7 @@ describe("ProjectSettingsForm", () => {
 		renderSettings("notes", undefined, "pullRequests", true);
 
 		expect(await screen.findByText("Add a repository on General to set up pull requests.")).toBeInTheDocument();
-		expect(screen.queryByRole("switch", { name: "Auto review PRs" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("switch", { name: "Review automatically" })).not.toBeInTheDocument();
 	});
 
 	it("does not show the summary switch in project settings", async () => {
@@ -1424,7 +1424,7 @@ describe("ProjectSettingsForm", () => {
 
 		renderSettings("proj-1", undefined, "general");
 
-		const toggle = await screen.findByRole("switch", { name: "Auto review PRs" });
+		const toggle = await screen.findByRole("switch", { name: "Review automatically" });
 		expect(toggle).toBeChecked();
 
 		await userEvent.click(toggle);

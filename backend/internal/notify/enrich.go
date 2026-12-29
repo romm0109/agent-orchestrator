@@ -28,6 +28,10 @@ func enrich(intent Intent) (domain.NotificationRecord, error) {
 			return domain.NotificationRecord{}, domain.ErrInvalidNotificationRecord
 		}
 	case domain.NotificationNeedsInput:
+	case domain.NotificationReviewCompleted, domain.NotificationReviewChangesRequested, domain.NotificationReviewIncomplete:
+		if rec.PRURL == "" && (rec.SourceKey == "" || strings.TrimSpace(intent.Title) == "") {
+			return domain.NotificationRecord{}, domain.ErrInvalidNotificationRecord
+		}
 	default:
 		if rec.PRURL == "" {
 			return domain.NotificationRecord{}, domain.ErrInvalidNotificationRecord
@@ -42,6 +46,9 @@ func enrich(intent Intent) (domain.NotificationRecord, error) {
 }
 
 func titleForIntent(intent Intent) string {
+	if localReview(intent) {
+		return oneLine(intent.Title)
+	}
 	switch intent.Type {
 	case domain.NotificationNeedsInput:
 		return fmt.Sprintf("%s needs your input", sessionLabel(intent))
@@ -72,7 +79,20 @@ func titleForIntent(intent Intent) string {
 	}
 }
 
+// localReview reports a review of changes that are only on this computer, which has no pull request to name.
+func localReview(intent Intent) bool {
+	switch intent.Type {
+	case domain.NotificationReviewCompleted, domain.NotificationReviewChangesRequested, domain.NotificationReviewIncomplete:
+		return strings.TrimSpace(intent.PRURL) == ""
+	default:
+		return false
+	}
+}
+
 func bodyForIntent(intent Intent) string {
+	if localReview(intent) {
+		return strings.TrimSpace(intent.Body)
+	}
 	switch intent.Type {
 	case domain.NotificationNeedsInput:
 		return cmp.Or(strings.TrimSpace(intent.Body), domain.NeedsInputBody)

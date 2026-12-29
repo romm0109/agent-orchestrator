@@ -72,7 +72,7 @@ func containerCommits(ctx context.Context, workspace *workspaceReview, worker do
 		if err != nil {
 			return "", nil, err
 		}
-		if rel != repository && pr.Number > newest[rel] {
+		if number, known := newest[rel]; rel != repository && (!known || pr.Number > number) {
 			newest[rel] = pr.Number
 			commits[rel] = []string{pr.HeadSHA, pr.BaseSHA}
 		}

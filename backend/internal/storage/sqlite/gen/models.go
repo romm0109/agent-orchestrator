@@ -556,6 +556,29 @@ type KeptArtifactSession struct {
 	KeptAt    time.Time
 }
 
+type LocalChange struct {
+	SessionID  string
+	Repo       string
+	Folder     string
+	HeadSha    string
+	TreeSha    string
+	BaseSha    string
+	CommitSha  string
+	Committed  bool
+	Branch     string
+	CapturedAt time.Time
+}
+
+type LocalReviewProgress struct {
+	SessionID   string
+	Fixes       int64
+	Granted     bool
+	StuckAt     sql.NullTime
+	StuckOn     string
+	ApprovedOn  string
+	PublishedOn string
+}
+
 type LocalService struct {
 	ID        string
 	ProjectID string

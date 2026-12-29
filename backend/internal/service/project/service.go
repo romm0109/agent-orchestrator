@@ -20,6 +20,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/autoreview"
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/gitdefault"
@@ -1040,6 +1041,11 @@ func (m *Service) SetConfig(ctx context.Context, id domain.ProjectID, in SetConf
 	}
 	if in.Config.DockerMode && !row.Config.DockerMode && m.dockerTurnedOn != nil {
 		m.dockerTurnedOn()
+	}
+	if in.Config.AutoReview && !row.Config.AutoReview {
+		if err := autoreview.EnableForRunningWorkers(ctx, m.store, id, time.Now().UTC()); err != nil {
+			slog.Default().WarnContext(ctx, "project: review running workers automatically", "project", id, "err", err)
+		}
 	}
 	fresh, ok, err := m.store.GetProject(ctx, row.ID)
 	if err != nil || !ok {

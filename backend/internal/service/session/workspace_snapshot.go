@@ -19,7 +19,7 @@ func (s *Service) snapshotSelection(ctx context.Context, id domain.SessionID, in
 		return WorkspaceCommitSelection{}, err
 	}
 	var selection WorkspaceCommitSelection
-	if input.View.ExpectedTipSHA != "" {
+	if input.View.ExpectedTipSHA != "" && !domain.IsLocalReview(input.View.SourceURL) {
 		selection, err = s.pinnedSnapshotSelection(ctx, id, input.View, shas)
 	} else {
 		selection, _, err = s.workspaceSelection(ctx, id, input.View, shas, "", false)

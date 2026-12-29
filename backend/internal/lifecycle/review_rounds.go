@@ -70,6 +70,9 @@ func (m *Manager) prepareRoundBatch(ctx context.Context, rec domain.SessionRecor
 	if err := m.dropStaleHeld(ctx, rec.ID); err != nil {
 		return nil, false, err
 	}
+	if rounds, err = m.withoutStuckReviews(ctx, rec, rounds); err != nil {
+		return nil, false, err
+	}
 	sentBack := map[string]bool{}
 	for _, round := range rounds {
 		if err := m.addFindings(ctx, store, rec, round); err != nil {
@@ -95,6 +98,9 @@ func (m *Manager) finishRounds(ctx context.Context, id domain.SessionID, rounds 
 	m.batch.mu.Lock()
 	delete(m.batch.restored, id)
 	m.batch.mu.Unlock()
+	if err := m.countLocalFixes(ctx, id, rounds); err != nil {
+		return err
+	}
 	for _, round := range rounds {
 		if err := store.MarkReviewRoundDelivered(ctx, round.ID, m.clock()); err != nil {
 			return err
@@ -211,7 +217,7 @@ func (m *Manager) dropStaleHeld(ctx context.Context, id domain.SessionID) error 
 // addFindings puts the changes a round's reviewers asked for into rec's batch,
 // and labels their inline comments that are about an older commit.
 func (m *Manager) addFindings(ctx context.Context, store reviewRoundStore, rec domain.SessionRecord, round domain.ReviewRound) error {
-	pr, found, err := m.store.GetPR(ctx, round.PRURL)
+	pr, found, err := m.reviewTarget(ctx, round)
 	if err != nil || !found || pr.Merged || pr.Closed {
 		return err
 	}
@@ -220,6 +226,10 @@ func (m *Manager) addFindings(ctx context.Context, store reviewRoundStore, rec d
 		return err
 	}
 	ident := prIdent(pr)
+	format := formatFindingMessage
+	if domain.IsLocalReview(round.PRURL) {
+		format = formatLocalFindingMessage
+	}
 	for _, reviewer := range round.Reviewers {
 		if reviewer.RunID == "" {
 			continue
@@ -247,7 +257,7 @@ func (m *Manager) addFindings(ctx context.Context, store reviewRoundStore, rec d
 		}
 		m.addToBatch(rec.ID, round.PRURL, ident, pendingNudge{
 			key: "finding:" + round.PRURL + ":" + run.ID, sig: "finding", maxAttempts: reviewMaxNudge,
-			msg: formatFindingMessage(run, pr),
+			msg: format(run, pr),
 		})
 	}
 	return nil
@@ -257,7 +267,7 @@ func (m *Manager) addFindings(ctx context.Context, store reviewRoundStore, rec d
 // once for a workflow that joined the rounds of several PRs. Unlike a reviewer's
 // findings it goes out with auto-inject off: sending back is all it is for.
 func (m *Manager) addSendBacks(ctx context.Context, rec domain.SessionRecord, round domain.ReviewRound, added map[string]bool) error {
-	pr, found, err := m.store.GetPR(ctx, round.PRURL)
+	pr, found, err := m.reviewTarget(ctx, round)
 	if err != nil || !found || pr.Merged || pr.Closed {
 		return err
 	}
@@ -275,6 +285,9 @@ func (m *Manager) addSendBacks(ctx context.Context, rec domain.SessionRecord, ro
 }
 
 func prIdent(pr domain.PullRequest) string {
+	if pr.Provider == domain.LocalReviewProvider {
+		return "your changes"
+	}
 	if pr.Number > 0 {
 		return fmt.Sprintf("PR #%d", pr.Number)
 	}

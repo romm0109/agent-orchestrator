@@ -468,7 +468,11 @@ func (m *Manager) reviewDoneMessage(ctx context.Context, run domain.ReviewRun) (
 // so notices do not fall back to the raw automation card.
 func formatReviewDoneNotice(run domain.ReviewRun) string {
 	var msg strings.Builder
-	fmt.Fprintf(&msg, "AO review done: %s\nPR: %s\nReviewed commit: %s\nRun: %s", reviewDoneVerdict(run), domain.SanitizeControlChars(run.PRURL), domain.SanitizeControlChars(run.TargetSHA), run.ID)
+	target := domain.SanitizeControlChars(run.PRURL)
+	if session, _, ok := domain.ParseLocalReviewURL(run.PRURL); ok {
+		target = "none, it reviewed the changes of " + string(session) + " on this computer"
+	}
+	fmt.Fprintf(&msg, "AO review done: %s\nPR: %s\nReviewed commit: %s\nRun: %s", reviewDoneVerdict(run), target, domain.SanitizeControlChars(run.TargetSHA), run.ID)
 	if run.Harness != "" {
 		if run.ReviewerName != "" {
 			fmt.Fprintf(&msg, "\nReviewer: %s on %s", domain.SanitizeControlChars(run.ReviewerName), run.Harness)

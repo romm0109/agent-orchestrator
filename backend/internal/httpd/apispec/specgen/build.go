@@ -471,6 +471,9 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersSkipReviewRequest":             "SkipReviewRequest",
 	"ControllersRetryReviewRequest":            "RetryReviewRequest",
 	"DomainReviewRound":                        "ReviewRound",
+	"DomainLocalReview":                        "LocalReview",
+	"DomainLocalReviewedRepo":                  "LocalReviewedRepo",
+	"DomainLocalReviewComment":                 "LocalReviewComment",
 	"DomainRoundReviewer":                      "RoundReviewer",
 	"DomainRoundPlugin":                        "RoundPlugin",
 	"DomainCombinedReview":                     "CombinedReview",
@@ -4975,6 +4978,28 @@ func reviewOperations() []operation {
 		{
 			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/reviews/release", id: "releaseReviewFeedback", tag: "reviews",
 			summary:    "End a worker's open review rounds now and send it the feedback so far",
+			pathParams: []any{controllers.SessionIDParam{}},
+			resps: []respUnit{
+				{http.StatusOK, controllers.ListReviewsResponse{}},
+				{http.StatusUnprocessableEntity, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/reviews/local/refresh", id: "refreshLocalReview", tag: "reviews",
+			summary:    "Capture a worker's newest changes on this computer for its review",
+			pathParams: []any{controllers.SessionIDParam{}},
+			resps: []respUnit{
+				{http.StatusOK, controllers.ListReviewsResponse{}},
+				{http.StatusUnprocessableEntity, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/reviews/local/publish", id: "publishLocalChanges", tag: "reviews",
+			summary:    "Tell a worker to publish its changes on this computer as pull requests",
 			pathParams: []any{controllers.SessionIDParam{}},
 			resps: []respUnit{
 				{http.StatusOK, controllers.ListReviewsResponse{}},

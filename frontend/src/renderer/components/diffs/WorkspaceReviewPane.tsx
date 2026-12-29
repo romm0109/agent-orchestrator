@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { setDiffViewOption, useDiffViewOptions } from "../../lib/diff-view-options";
-import { threadLineShown, threadRowOrder, threadSide, type DiffThread } from "../../lib/diff-threads";
+import { shownCardLine, threadLineShown, threadRowOrder, threadSide, type DiffSide, type DiffThread } from "../../lib/diff-threads";
 import { prThreadDiffUrl } from "../../lib/pr-display";
 import type { WorkspaceSession } from "../../types/workspace";
 import { fileReferenceSource } from "../../lib/file-reference-source";
@@ -155,6 +155,11 @@ function isDeferredByDefault(file: WorkspaceFileSummary) {
 
 
 
+/** A card another review draws under a line. A new `key` draws it again. */
+export type ReviewLineCard = { key: string; path: string; line: number; side: DiffSide; content: ReactNode };
+
+const VIEWED_CHANGED_EVENT = "ao-files-viewed-changed";
+
 type ViewedRecord = Record<string, string>;
 
 function viewedStorageKey(sessionId: string, selectionKey: string) {
@@ -173,11 +178,14 @@ function isViewedRecord(file: WorkspaceFileSummary, records: ViewedRecord) {
 	return records[file.path] === (file.fileFingerprint ?? "legacy");
 }
 
-function useViewedFiles(sessionId: string, selectionKey: string, files: readonly WorkspaceFileSummary[]) {
+export function useViewedFiles(sessionId: string, selectionKey: string, files: readonly WorkspaceFileSummary[]) {
 	const key = viewedStorageKey(sessionId, selectionKey);
 	const [records, setRecords] = useState<ViewedRecord>(() => readViewedRecords(key));
 	useEffect(() => {
-		setRecords(readViewedRecords(key));
+		const read = () => setRecords(readViewedRecords(key));
+		read();
+		window.addEventListener(VIEWED_CHANGED_EVENT, read);
+		return () => window.removeEventListener(VIEWED_CHANGED_EVENT, read);
 	}, [key]);
 	const viewed = useMemo(
 		() => new Set(files.filter((file) => isViewedRecord(file, records)).map((file) => file.path)),
@@ -185,13 +193,11 @@ function useViewedFiles(sessionId: string, selectionKey: string, files: readonly
 	);
 	const toggle = useCallback(
 		(file: WorkspaceFileSummary) => {
-			setRecords((current) => {
-				const next = { ...current };
-				if (next[file.path] === (file.fileFingerprint ?? "legacy")) delete next[file.path];
-				else next[file.path] = file.fileFingerprint ?? "legacy";
-				window.localStorage.setItem(key, JSON.stringify(next));
-				return next;
-			});
+			const next = readViewedRecords(key);
+			if (isViewedRecord(file, next)) delete next[file.path];
+			else next[file.path] = file.fileFingerprint ?? "legacy";
+			window.localStorage.setItem(key, JSON.stringify(next));
+			window.dispatchEvent(new Event(VIEWED_CHANGED_EVENT));
 		},
 		[key],
 	);
@@ -200,6 +206,8 @@ function useViewedFiles(sessionId: string, selectionKey: string, files: readonly
 
 export function WorkspaceReviewPane({
 	allowVerticalScrollChaining = false,
+	cards,
+	hideSummary = false,
 	annotation,
 	target,
 	onRetry,
@@ -222,6 +230,9 @@ export function WorkspaceReviewPane({
 	onThreadRequestMissed,
 }: {
 	allowVerticalScrollChaining?: boolean;
+	cards?: readonly ReviewLineCard[];
+	/** The host shows the files and how far the review is. */
+	hideSummary?: boolean;
 	annotation: FileAnnotationModel;
 	/** What to review: the Files header's branch and changes. */
 	target: ReviewTarget;
@@ -248,7 +259,7 @@ export function WorkspaceReviewPane({
 	/** Tells the toolbar whether every file is collapsed, so it offers the other action. */
 	onAllCollapsedChange?: (allCollapsed: boolean) => void;
 	/** From the changed-files rail: bring this file's diff into view; a new key asks again. */
-	scrollRequest?: { path: string; key: number };
+	scrollRequest?: { path: string; key: number; line?: number; side?: DiffSide; onMount?: boolean };
 	/** The session under review, for its PRs' comments; without it the diff shows none. */
 	session?: WorkspaceSession;
 	/** A review of one PR: only its comments show. Without it, every session PR's comments do. */
@@ -269,6 +280,7 @@ export function WorkspaceReviewPane({
 	const fallbackRows = useRef(new Map<string, HTMLDivElement>());
 	const codeViewRef = useRef<CodeViewHandle<"feedback", undefined> | null>(null);
 	const [pendingScrollPath, setPendingScrollPath] = useState<string | null>(null);
+	const [pendingLine, setPendingLine] = useState<{ path: string; line: number; side: DiffSide } | null>(null);
 	const viewOptions = useDiffViewOptions();
 	const ignoreWhitespace = viewOptions.ignoreWhitespace;
 	const [pendingThread, setPendingThread] = useState<DiffThread | null>(null);
@@ -503,6 +515,18 @@ export function WorkspaceReviewPane({
 		}
 		return result;
 	}, [metadataByPath, threads.onCommit]);
+	const cardsByPath = useMemo(() => {
+		const result = new Map<string, ReviewLineCard[]>();
+		for (const card of cards ?? []) {
+			const metadata = metadataByPath.get(card.path);
+			const shown = metadata && shownCardLine(card.line, card.side, metadata);
+			if (!shown) continue;
+			const content = shown.line === card.line && shown.side === card.side ? card.content
+				: <><p className="px-2.5 pt-1.5 font-sans text-xs text-muted-foreground">{t("localReview.onLine", { line: card.line })}</p>{card.content}</>;
+			result.set(card.path, [...(result.get(card.path) ?? []), { ...card, ...shown, content }]);
+		}
+		return result;
+	}, [cards, metadataByPath, t]);
 	// The threads drawn in the diff, top to bottom, for each card's up and down.
 	const threadOrder = useMemo(() => {
 		const fileIndex = new Map(allFiles.map((file, index) => [file.path, index]));
@@ -543,10 +567,11 @@ export function WorkspaceReviewPane({
 				const fileAnnotationActive = fileTargets.some((target) => target.side === "file");
 				const activeTargets = fileTargets.filter((target) => target.side !== "file" && target.line != null);
 				const fileThreads = threadsByPath.get(file.path) ?? [];
+				const fileCards = cardsByPath.get(file.path) ?? [];
 				const id = itemId(file.path);
 				// Each set of open boxes gets its own revision, so opening or closing
 				// one among several still changes the item's version.
-				const annotationKey = [...activeTargets.map(fileAnnotationKey), ...fileThreads.map((entry) => `${entry.key}@${entry.thread.side ?? ""}${entry.thread.line ?? 0}`)].join("\n");
+				const annotationKey = [...activeTargets.map(fileAnnotationKey), ...fileThreads.map((entry) => `${entry.key}@${entry.thread.side ?? ""}${entry.thread.line ?? 0}`), ...fileCards.map((card) => `${card.key}@${card.side}${card.line}`)].join("\n");
 				const lastRevision = annotationRevisionsRef.current.get(id);
 				const annotationRevision = lastRevision?.key === annotationKey ? lastRevision.revision : (lastRevision?.revision ?? 0) + 1;
 				annotationRevisionsRef.current.set(id, { key: annotationKey, revision: annotationRevision });
@@ -555,6 +580,7 @@ export function WorkspaceReviewPane({
 				// One entry per line: its threads and an open feedback box share the row.
 				const annotatedLines = new Map<string, { lineNumber: number; side: "additions" | "deletions"; metadata: "feedback" }>();
 				for (const entry of fileThreads) annotatedLines.set(`${threadSide(entry.thread)}:${entry.thread.line}`, { lineNumber: entry.thread.line as number, side: threadSide(entry.thread), metadata: "feedback" });
+				for (const card of fileCards) annotatedLines.set(`${card.side}:${card.line}`, { lineNumber: card.line, side: card.side, metadata: "feedback" });
 				for (const target of activeTargets) {
 					const side = target.side === "old" ? "deletions" : "additions";
 					annotatedLines.set(`${side}:${target.line}`, { lineNumber: target.line as number, side, metadata: "feedback" });
@@ -575,7 +601,7 @@ export function WorkspaceReviewPane({
 				return [item];
 			});
 		},
-		[annotation.targets, collapsedPaths, endOfFileContents, endOfFileFiles, files, metadataByPath, reviewSelectionKey, threadsByPath],
+		[annotation.targets, cardsByPath, collapsedPaths, endOfFileContents, endOfFileFiles, files, metadataByPath, reviewSelectionKey, threadsByPath],
 	);
 
 	const beginLineAnnotation = useCallback((itemId: string, lineNumber: number, side: "deletions" | "additions") => {
@@ -674,11 +700,13 @@ export function WorkspaceReviewPane({
 		setPendingScrollPath(path);
 		return true;
 	}, [filteredFiles, pageKey]);
-	const handledScrollKey = useRef(scrollRequest?.key);
+	const handledScrollKey = useRef(scrollRequest?.onMount ? undefined : scrollRequest?.key);
 	useEffect(() => {
 		if (!scrollRequest || scrollRequest.key === handledScrollKey.current) return;
 		handledScrollKey.current = scrollRequest.key;
-		revealPath(scrollRequest.path);
+		const { line, path, side } = scrollRequest;
+		setPendingLine(line ? { path, line, side: side ?? "additions" } : null);
+		revealPath(path);
 	}, [revealPath, scrollRequest]);
 
 	// A picked thread: its commits are brought on screen first when another
@@ -819,6 +847,12 @@ export function WorkspaceReviewPane({
 		if (items.some((item) => item.id === id)) {
 			codeViewRef.current?.scrollTo({ type: "item", id, align: "start" });
 			setPendingScrollPath(null);
+			const metadata = metadataByPath.get(pendingScrollPath);
+			const shown = metadata && pendingLine?.path === pendingScrollPath ? shownCardLine(pendingLine.line, pendingLine.side, metadata) : undefined;
+			if (shown) {
+				requestAnimationFrame(() => codeViewRef.current?.scrollTo({ type: "line", id, lineNumber: shown.line, side: shown.side, align: "center" }));
+			}
+			setPendingLine(null);
 			return;
 		}
 		const batchIndex = batches.findIndex((paths) => paths.includes(pendingScrollPath));
@@ -834,7 +868,7 @@ export function WorkspaceReviewPane({
 			setPendingScrollPath(null);
 		});
 		return () => cancelAnimationFrame(frame);
-	}, [activeBatchCount, batches, items, pendingDiffPaths, pendingScrollPath, regularBatches.length, reviewSelectionKey]);
+	}, [activeBatchCount, batches, items, metadataByPath, pendingDiffPaths, pendingLine, pendingScrollPath, regularBatches.length, reviewSelectionKey]);
 	const staleSnapshot = patchQueries.some((query) => isStaleWorkspaceSnapshotError(query.error));
 	const staleRefreshVersion = useRef<string | undefined>(undefined);
 	const staleRefreshKey = `${hostId ?? "local"}:${sessionId}:${workspaceVersion ?? ""}`;
@@ -981,7 +1015,7 @@ export function WorkspaceReviewPane({
 					<Button disabled={pageIndex === pageCount - 1} onClick={() => setPage({ key: pageKey, index: pageIndex + 1 })} size="sm" type="button" variant="secondary">{t("files.nextPage")}</Button>
 				</nav>
 			) : null}
-			{allFiles.length > 0 ? (
+			{allFiles.length > 0 && !hideSummary ? (
 				<ReviewSummaryBar
 					files={filteredFiles}
 					listOpen={fileListOpen}
@@ -1048,7 +1082,8 @@ export function WorkspaceReviewPane({
 							const side = "side" in line ? line.side : undefined;
 							const target = annotation.targets.find((open) => open.surface !== "focused" && open.path === path && open.side !== "file" && open.line === line.lineNumber && (open.side === "old" ? "deletions" : "additions") === side);
 							const lineThreads = path ? (threadsByPath.get(path) ?? []).filter((entry) => entry.thread.line === line.lineNumber && threadSide(entry.thread) === side) : [];
-							if (lineThreads.length === 0) return target ? <FileAnnotationComposer annotation={annotation} target={target} /> : null;
+							const lineCards = path ? (cardsByPath.get(path) ?? []).filter((card) => card.line === line.lineNumber && card.side === side) : [];
+							if (lineThreads.length === 0 && lineCards.length === 0) return target ? <FileAnnotationComposer annotation={annotation} target={target} /> : null;
 							return (
 								<>
 									{session ? lineThreads.map((entry) => {
@@ -1068,6 +1103,7 @@ export function WorkspaceReviewPane({
 											/>
 										);
 									}) : null}
+									{lineCards.map((card) => <div key={card.key}>{card.content}</div>)}
 									{target ? <FileAnnotationComposer annotation={annotation} target={target} /> : null}
 								</>
 							);

@@ -23,7 +23,9 @@ const maxRecentCommits = 50
 // SourceURL when PRs share a number) a pull request associated with the
 // session; both are read from revisions only, so nothing is checked out. A
 // non-empty ExpectedTipSHA or ExpectedBaseSHA fences a branch or pull request
-// view against its refs having moved since the client listed it.
+// view against its refs having moved since the client listed it. A SourceURL
+// from domain.LocalChange.URL, without a PRNumber, reads captured local changes
+// from ExpectedBaseSHA to ExpectedTipSHA.
 type WorkspaceView struct {
 	Branch          string
 	PRNumber        int
@@ -40,6 +42,7 @@ const (
 	WorkspaceViewCheckedOut  WorkspaceViewKind = "checked_out"
 	WorkspaceViewBranch      WorkspaceViewKind = "branch"
 	WorkspaceViewPullRequest WorkspaceViewKind = "pull_request"
+	WorkspaceViewLocal       WorkspaceViewKind = "local"
 )
 
 // WorkspaceRangeMode says how a view's commit range was chosen.
@@ -87,6 +90,9 @@ func (s *Service) resolveWorkspaceView(ctx context.Context, id domain.SessionID,
 	if err := validateWorkspaceView(v); err != nil {
 		return resolvedWorkspaceView{}, err
 	}
+	if domain.IsLocalReview(v.SourceURL) {
+		return s.resolveLocalView(ctx, id, v)
+	}
 	if v.PRNumber > 0 {
 		view, err := s.resolvePRView(ctx, id, v.PRNumber, v.SourceURL)
 		if err != nil {
@@ -126,7 +132,9 @@ func validateWorkspaceView(v WorkspaceView) error {
 		return apierr.Invalid("WORKSPACE_VIEW_AMBIGUOUS", "Choose a branch or a pull request, not both", nil)
 	case v.PRNumber < 0:
 		return apierr.Invalid("INVALID_WORKSPACE_VIEW", "prNumber must be a positive integer", nil)
-	case v.SourceURL != "" && v.PRNumber == 0:
+	case domain.IsLocalReview(v.SourceURL) && (v.Branch != "" || v.PRNumber != 0):
+		return apierr.Invalid("WORKSPACE_VIEW_AMBIGUOUS", "Choose local changes, a branch or a pull request", nil)
+	case v.SourceURL != "" && v.PRNumber == 0 && !domain.IsLocalReview(v.SourceURL):
 		return apierr.Invalid("INVALID_WORKSPACE_VIEW", "sourceUrl requires prNumber", nil)
 	case v.Branch != "" && !validWorkspaceBranchName(v.Branch):
 		return apierr.Invalid("INVALID_WORKSPACE_BRANCH", "Branch name is not valid", nil)

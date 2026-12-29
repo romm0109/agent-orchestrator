@@ -206,6 +206,11 @@ func (m *Manager) flushFeedback(ctx context.Context, id domain.SessionID) error 
 		return nil
 	}
 	m.batch.mu.Unlock()
+	if live {
+		if err := m.holdPushes(ctx, rec, prs); err != nil {
+			return err
+		}
+	}
 
 	if !live {
 		m.batch.mu.Lock()

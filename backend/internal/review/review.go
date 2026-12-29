@@ -294,6 +294,8 @@ type SessionReviews struct {
 	ActiveReviewers []domain.ReviewerSurface
 	Rounds          []domain.ReviewRound
 	HeldFeedback    []domain.HeldFeedback
+	// Local is where the reviews of the worker's local changes stand, or nil when reviews happen on the pull request.
+	Local *domain.LocalReview
 }
 
 // CancelResult is the review state after a reviewer pane cancellation.
@@ -979,6 +981,11 @@ func (e *Engine) triggerReviewer(ctx stdctx.Context, workerID domain.SessionID, 
 	queueRuns := append([]domain.ReviewRun{}, restarted...)
 	queueRuns = append(queueRuns, created...)
 	queue := reviewQueue(queueRuns, trackedPRs)
+	for i := range queue {
+		if run, ok := latestCompletedRunForOtherSHA(runs, queue[i].PRURL, queue[i].TargetSHA); ok && domain.IsLocalReview(queue[i].PRURL) {
+			queue[i].ReviewedSHA = run.TargetSHA
+		}
+	}
 	launchRun := queueRuns[0]
 	freshReviewer := replaceConversation || (modelChanged && !keepServingReviewer)
 	launchAgentSessionID := reviewRow.AgentSessionID
@@ -1280,6 +1287,12 @@ func nothingToReviewError(reviews []PRReviewState, runs []domain.ReviewRun, harn
 	for _, review := range reviews {
 		if review.Status == ReviewStateIneligible {
 			continue
+		}
+		if domain.IsLocalReview(review.PRURL) {
+			if review.Status == ReviewStateRunning {
+				return errors.Errorf("%w: %s is already reviewing these changes; wait for it, or cancel it with `ao review cancel`", ErrReviewAlreadyRunning, harness)
+			}
+			return errors.Errorf("%w: these changes were already reviewed; change the code, or pass --rerun to review them again", ErrHeadAlreadyReviewed)
 		}
 		sha := shortSHA(review.TargetSHA)
 		if rerun {
@@ -2046,7 +2059,7 @@ func reviewQueue(runs []domain.ReviewRun, prs []domain.PullRequest) []ports.Revi
 			TargetSHA: run.TargetSHA,
 		}
 		for _, pr := range prs {
-			if isGitLabMergeRequest(pr.URL) && pr.URL == run.PRURL && pr.HeadSHA == run.TargetSHA {
+			if (isGitLabMergeRequest(pr.URL) || domain.IsLocalReview(pr.URL)) && pr.URL == run.PRURL && pr.HeadSHA == run.TargetSHA {
 				task.BaseSHA = pr.BaseSHA
 			}
 		}
