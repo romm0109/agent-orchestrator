@@ -29,6 +29,7 @@ import { REPLY_BUBBLE_CLASS } from "./chatBubble";
 import { BotMascot } from "../bots/BotMascot";
 import { useProjectOrchestratorBot } from "../projectbots/ProjectBotsSidebar";
 import { AgentAvatar } from "../AgentAvatar";
+import { LocalCloneMark } from "../LocalClone";
 import { SessionActivityGlyph, SessionMarkerIcon } from "../SessionMarkerGlyph";
 import { AGENT_LABELS, agentLabel, type AgentId } from "../../lib/agent-options";
 import { Pressable } from "../ui/pressable";
@@ -1255,6 +1256,7 @@ function SpawnedAgentCard({ spawn }: { spawn: SpawnedWorker }) {
 			<span aria-hidden="true" className="flex size-icon-sm shrink-0 items-center justify-center" data-worker-state={state.glyph}>
 				<CardStateGlyph glyph={state.glyph} />
 			</span>
+			{session ? <LocalCloneMark session={session} /> : null}
 			{href ? <ChevronRight aria-hidden="true" className="size-icon-md shrink-0 text-passive" /> : null}
 		</>
 	);
@@ -1372,6 +1374,7 @@ export function SpawnedAgentRow({ spawn, as: Row = "li", arrow = true }: {
 				<SpawnStateGlyph glyph={state.glyph} />
 				<span className="sr-only">{state.label}</span>
 			</span>
+			{session ? <LocalCloneMark session={session} /> : null}
 		</>
 	);
 	return (

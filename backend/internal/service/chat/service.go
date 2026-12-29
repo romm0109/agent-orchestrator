@@ -79,6 +79,7 @@ type Service struct {
 	repliesNotify          func(context.Context) bool
 	v2Orchestrator         func(context.Context, domain.SessionRecord) bool
 	turnsDispatched        func(domain.SessionID, []string)
+	placesChanged          func(domain.SessionID, []string)
 	onCodexCapacityChanged func(domain.SessionID, string, ports.CodexCapacityObservation)
 	telemetry              chatTelemetry
 	// onModelChanged syncs ChatUI's model override (including clearing it) to
@@ -410,6 +411,9 @@ type Options struct {
 	// just handed to its agent, for delivery latency telemetry. It must not
 	// block. Nil skips it.
 	TurnsDispatched func(domain.SessionID, []string)
+	// PlacesChanged is told the folders and files outside the session's workspace
+	// that a finished tool call may have changed. It must not block. Nil skips it.
+	PlacesChanged func(domain.SessionID, []string)
 	// ReconcileOutputType updates a session's output type at once after a
 	// render is kept as an artifact. Nil leaves it to the artifact observer.
 	ReconcileOutputType func(context.Context, domain.SessionID) error
@@ -459,6 +463,7 @@ func New(opts Options) *Service {
 		repliesNotify:          opts.RepliesNotify,
 		v2Orchestrator:         opts.V2Orchestrator,
 		turnsDispatched:        opts.TurnsDispatched,
+		placesChanged:          opts.PlacesChanged,
 		onCodexCapacityChanged: opts.OnCodexCapacityChanged,
 		onModelChanged:         opts.OnModelChanged,
 		onEffortChanged:        opts.OnEffortChanged,
@@ -1534,6 +1539,7 @@ func (s *Service) startLocked(ctx context.Context, cfg StartConfig) (*Controller
 		controller.pendingResume, _ = ctx.Value(resumeSwitchKey{}).(*switchResume)
 	}
 	controller.turnsDispatched = s.turnsDispatched
+	controller.placesChanged = s.placesChanged
 	controller.telemetry = &s.telemetry
 	controller.onUsageLimitResetMissing = s.backfillUsageLimitReset
 	controller.onTurnFinished = s.notifyTurnFinished

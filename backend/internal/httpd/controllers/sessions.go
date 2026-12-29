@@ -198,6 +198,12 @@ type CreatedPRClaimer interface {
 	ClaimCreatedPRs(id domain.SessionID, urls []string)
 }
 
+// ChangedPlacesRecorder is told where on disk an agent's finished tool call may
+// have changed something. It records in the background.
+type ChangedPlacesRecorder interface {
+	RecordChangedPlaces(id domain.SessionID, places []string)
+}
+
 // ManagedPreviewServer is the deterministic server lifecycle attached to a
 // worker. It is separate from static file rendering and browser automation.
 type ManagedPreviewServer interface {
@@ -234,6 +240,7 @@ type SessionsController struct {
 	Activity                 ActivityRecorder
 	PRRefresh                PRRefresher
 	CreatedPRs               CreatedPRClaimer
+	ChangedPlaces            ChangedPlacesRecorder
 	NativeSessions           ports.AgentNativeSessionResolver
 	TerminalReplies          ports.AgentResolver // adapters whose Stop hook omits the reply
 	DataDir                  string
@@ -3201,6 +3208,9 @@ func (c *SessionsController) activity(w http.ResponseWriter, r *http.Request) {
 	if urls := createdPRURLs(in.CreatedPRs); len(urls) > 0 && c.CreatedPRs != nil {
 		c.CreatedPRs.ClaimCreatedPRs(sessionID(r), urls)
 	}
+	if places := changedPlaces(in.ChangedPlaces); len(places) > 0 && c.ChangedPlaces != nil {
+		c.ChangedPlaces.RecordChangedPlaces(sessionID(r), places)
+	}
 	envelope.WriteJSON(w, http.StatusOK, SetActivityResponse{OK: true, SessionID: sessionID(r), State: in.State})
 }
 
@@ -3210,6 +3220,21 @@ const (
 	maxCreatedPRs      = 16
 	maxCreatedPRURLLen = 2048
 )
+
+const (
+	maxChangedPlaces   = 16
+	maxChangedPlaceLen = 4096
+)
+
+func changedPlaces(reported []string) []string {
+	var places []string
+	for _, place := range reported {
+		if filepath.IsAbs(place) && len(place) <= maxChangedPlaceLen && len(places) < maxChangedPlaces {
+			places = append(places, place)
+		}
+	}
+	return places
+}
 
 func createdPRURLs(reported []string) []string {
 	var urls []string

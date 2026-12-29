@@ -71,6 +71,7 @@ import { useContinueHere } from "./cloud-suggestions/ContinueHereButton";
 import { useContinueInCloud } from "./cloud-suggestions/ContinueInCloudButton";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DockerAppsPanel } from "./DockerWorker";
+import { LocalCloneDetails, LocalCloneMark } from "./LocalClone";
 import { blockedSentence, prMergeMethod, usePRMerge, usePRMergeAccess, usePRStateChange } from "./PRActions";
 import { SubagentIcon } from "./icons";
 import { AgentAvatar } from "./AgentAvatar";
@@ -483,6 +484,8 @@ export const SessionQuickDetailsPanel = memo(function SessionQuickDetailsPanel({
 				)}
 			</div>
 
+			{orchestrator ? null : <LocalCloneDetails className="px-2 pb-1.5" session={session} />}
+
 			{/* Primary row: Changes +X -Y */}
 			{showChanges ? (
 				<Pressable
@@ -650,6 +653,7 @@ export const SessionQuickDetailsPanel = memo(function SessionQuickDetailsPanel({
 									: <span aria-hidden="true" className="size-icon-sm shrink-0" />}
 								key={botSession.id}
 								label={botSession.title || botSession.id}
+								labelDetail={<LocalCloneMark className="align-middle" session={botSession} />}
 								onClick={(event) => (opensInMainView(event) ? onOpenSession?.(botSession.id, { mainView: true }) : onOpenSession?.(botSession.id))}
 								testId="quick-details-bot-session"
 							/>
@@ -1183,7 +1187,7 @@ type QuickRowProps = {
 	icon: ReactNode;
 	label: string;
 	/** Quieter text after the label, such as a PR's number after its title. */
-	labelDetail?: string;
+	labelDetail?: ReactNode;
 	/** The label alone on one line; the meta, and `metaEnd` at its far end, on a second line under it. */
 	stacked?: boolean;
 	metaEnd?: ReactNode;

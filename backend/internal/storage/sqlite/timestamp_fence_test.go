@@ -154,7 +154,8 @@ func TestTimestampRepairTriggerInventory(t *testing.T) {
 	// plugin_workflows_cdc_* and plugin_workflow_steps_cdc_* fire only on inserts or state changes, neither of which repair writes.
 	// review_round_plugin_cdc_* only append change_log rows, and the update one fires only when a round is released or its commit moves.
 	// local_changes_cdc_* and local_review_progress_cdc_* only append change_log rows, on inserts or when the review moves on.
-	const reviewed = "85ea592950e6a68a46fc3bdff3821d97af0a54d0585e3db30a74282e482304ff"
+	// session_local_clones_cdc_insert fires only on inserts, and its table postdates the legacy encodings.
+	const reviewed = "0a444705dd08b7add42e29c255b4405cad765921feffd69bc51a3cc858ec7907"
 	if got := fmt.Sprintf("%x", hash.Sum(nil)); got != reviewed {
 		t.Fatalf("timestamp trigger inventory changed; review preservation logic before updating fingerprint: %s", got)
 	}

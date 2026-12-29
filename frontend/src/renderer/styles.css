@@ -2823,6 +2823,17 @@ textarea,
 	border-bottom-left-radius: var(--tree-elbow);
 }
 
+/* A worker in the user's own folder: its folder sits on the spine, level with
+   the arm, so the title keeps its full width. Placed from the row's pill. */
+.sidebar-tree-mark {
+	position: absolute;
+	top: var(--tree-arm-y, 50%);
+	left: calc(var(--tree-x) - var(--tree-indent));
+	z-index: 1;
+	translate: -50% -50%;
+	background: var(--color-bg-sidebar);
+}
+
 /* Left sidebar v2: an orchestrator's workers hang off the same rail, its spine
    under the 32px mascot (10px inset plus half). */
 .sidebar-tree[data-orchestrator-workers] {

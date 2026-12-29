@@ -30,6 +30,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/memcode"
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/openinterpreter"
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/chatdriver/commanddetail"
+	"github.com/aoagents/agent-orchestrator/backend/internal/changedplaces"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	"github.com/aoagents/agent-orchestrator/backend/internal/pricing"
@@ -90,6 +91,8 @@ type setActivityAPIRequest struct {
 	// CreatedPRs are the pull requests a finished shell command opened (`gh pr
 	// create`, `glab mr create`), so the daemon attaches them to the session.
 	CreatedPRs []string `json:"createdPRs,omitempty"`
+	// ChangedPlaces are the folders and files a finished tool call may have changed.
+	ChangedPlaces []string `json:"changedPlaces,omitempty"`
 }
 
 type usageHookMetadata struct {
@@ -200,6 +203,32 @@ func hookCreatedPRURLs(payload []byte) []string {
 		}
 	}
 	return domain.CreatedPRURLs(commanddetail.UnwrapShell(command), output.String())
+}
+
+// hookChangedPlaces returns where a post-tool-use payload's shell command or
+// file edit may have changed something.
+func hookChangedPlaces(payload []byte) []string {
+	var p struct {
+		Cwd       string `json:"cwd"`
+		ToolName  string `json:"tool_name"`
+		ToolInput struct {
+			Command      json.RawMessage `json:"command"`
+			FilePath     string          `json:"file_path"`
+			NotebookPath string          `json:"notebook_path"`
+		} `json:"tool_input"`
+	}
+	if json.Unmarshal(normalizeHookPayload(payload), &p) != nil {
+		return nil
+	}
+	var command string
+	if json.Unmarshal(p.ToolInput.Command, &command) == nil && command != "" {
+		return changedplaces.FromCommand(commanddetail.UnwrapShell(command), p.Cwd)
+	}
+	tool := strings.ToLower(p.ToolName)
+	if !strings.Contains(tool, "edit") && !strings.Contains(tool, "write") {
+		return nil
+	}
+	return slices.DeleteFunc([]string{p.ToolInput.FilePath, p.ToolInput.NotebookPath}, func(path string) bool { return !filepath.IsAbs(path) })
 }
 
 // collectHookToolOutput appends every string in a tool result to out, one per
@@ -1094,7 +1123,11 @@ func (c *commandContext) runHook(ctx context.Context, agent, event string) error
 	if event == "post-tool-use" && prMayHaveChanged {
 		createdPRs = hookCreatedPRURLs(payload)
 	}
-	if !hasActivity && agentSessionID == "" && usage == nil && subagentID == "" && !prMayHaveChanged {
+	var places []string
+	if event == "post-tool-use" {
+		places = hookChangedPlaces(payload)
+	}
+	if !hasActivity && agentSessionID == "" && usage == nil && subagentID == "" && !prMayHaveChanged && len(places) == 0 {
 		// Unknown agent, or an event carrying neither activity nor resumable
 		// session metadata: report nothing.
 		return nil
@@ -1166,6 +1199,7 @@ func (c *commandContext) runHook(ctx context.Context, agent, event string) error
 		Usage:                        usage,
 		PRMayHaveChanged:             prMayHaveChanged,
 		CreatedPRs:                   createdPRs,
+		ChangedPlaces:                places,
 	}
 	if hasActivity {
 		req.State = string(state)
