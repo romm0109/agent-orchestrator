@@ -56,9 +56,9 @@ func WithLocalReviews(deps LocalDeps) Option {
 	return func(s *Service) { s.local = &localReviews{LocalDeps: deps} }
 }
 
-// ReviewTargets returns what a worker's reviews read: its local changes as pull
+// Targets returns what a worker's reviews read: its local changes as pull
 // requests in projects that review on this computer, otherwise its pull requests.
-func ReviewTargets(ctx context.Context, store LocalStore, id domain.SessionID) ([]domain.PullRequest, error) {
+func Targets(ctx context.Context, store LocalStore, id domain.SessionID) ([]domain.PullRequest, error) {
 	_, _, local, err := reviewsLocally(ctx, store, id)
 	if err != nil || !local {
 		if err != nil {

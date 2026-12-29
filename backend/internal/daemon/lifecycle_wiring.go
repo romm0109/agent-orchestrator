@@ -580,7 +580,7 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 type reviewTargets struct{ *sqlite.Store }
 
 func (t reviewTargets) ListPRsBySession(ctx context.Context, id domain.SessionID) ([]domain.PullRequest, error) {
-	return reviewsvc.ReviewTargets(ctx, t.Store, id)
+	return reviewsvc.Targets(ctx, t.Store, id)
 }
 
 // runtimeMessageSender is the narrow part of the concrete runtime needed by

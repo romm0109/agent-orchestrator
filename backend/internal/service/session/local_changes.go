@@ -236,8 +236,9 @@ func (s *Service) FollowLocalLines(ctx context.Context, id domain.SessionID, rep
 }
 
 func followLines(diff string) func(int) int {
-	var hunks [][4]int
-	for _, match := range diffHunkHeader.FindAllStringSubmatch(diff, -1) {
+	matches := diffHunkHeader.FindAllStringSubmatch(diff, -1)
+	hunks := make([][4]int, 0, len(matches))
+	for _, match := range matches {
 		hunk := [4]int{1, 1, 1, 1}
 		for i := range hunk {
 			if match[i+1] != "" {

@@ -176,7 +176,7 @@ func buildSystemPromptText(cfg systemPromptConfig) string {
 		} else if strings.TrimSpace(cfg.Project.Repo) != "" {
 			sections = append(sections, words(workerNativeReviewPrompt(cfg.Project, orchestratorID != "")))
 		}
-		if opensPR && !(cfg.Project.LocalReviews && cfg.Project.AutoReview) {
+		if opensPR && (!cfg.Project.LocalReviews || !cfg.Project.AutoReview) {
 			sections = append(sections, words(workerOpenPRPrompt()))
 		}
 		subagents := subagentsPrompt(cfg.Chat)
