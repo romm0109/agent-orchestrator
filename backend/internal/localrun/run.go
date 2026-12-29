@@ -277,6 +277,8 @@ func Answers(ctx context.Context, port int, path string) bool {
 type Reason struct {
 	Code   string
 	Detail string
+	// Seq is the line that says so.
+	Seq int64
 }
 
 var reasons = []struct {
@@ -301,7 +303,7 @@ func Explain(lines []Line) Reason {
 	for i := len(lines) - 1; i >= 0 && i >= len(lines)-200; i-- {
 		for _, reason := range reasons {
 			if match := reason.pattern.FindStringSubmatch(lines[i].Text); match != nil {
-				return Reason{Code: reason.code, Detail: match[1]}
+				return Reason{Code: reason.code, Detail: match[1], Seq: lines[i].Seq}
 			}
 		}
 	}

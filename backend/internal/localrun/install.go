@@ -81,7 +81,7 @@ func FindInstall(service domain.LocalServiceConfig, top string) (install Install
 		}
 	}
 	if install.Command == "" && manifest != "" {
-		install.Folder, install.Command, install.node = manifest, "npm install", true
+		install.Folder, install.Command, install.node = manifest, "npm install --no-package-lock", true
 	}
 	return install, install.Command != ""
 }

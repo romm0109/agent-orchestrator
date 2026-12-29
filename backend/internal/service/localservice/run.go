@@ -126,15 +126,19 @@ func (s *Service) watch(r *run, process *localrun.Process, settled chan struct{}
 
 func (s *Service) explain(r *run, problem *Problem) *Problem {
 	lines := r.log.After(r.from)
-	if reason := localrun.Explain(lines); reason.Code != "" {
+	reason := localrun.Explain(lines)
+	if reason.Code != "" {
 		problem.Code, problem.Detail = reason.Code, reason.Detail
 	}
-	for i := len(lines) - 1; i >= 0 && len(problem.Lines) < problemLines; i-- {
-		if strings.TrimSpace(lines[i].Text) != "" {
-			problem.Lines = append(problem.Lines, lines[i].Text)
-		}
+	lines = slices.DeleteFunc(lines, func(line localrun.Line) bool { return strings.TrimSpace(line.Text) == "" })
+	from := max(0, len(lines)-problemLines)
+	said := slices.IndexFunc(lines, func(line localrun.Line) bool { return line.Seq == reason.Seq })
+	if said >= 0 && said < from {
+		lines, from = append(lines[said:said+problemLines-1:said+problemLines-1], lines[len(lines)-1]), 0
 	}
-	slices.Reverse(problem.Lines)
+	for _, line := range lines[from:] {
+		problem.Lines = append(problem.Lines, line.Text)
+	}
 	return problem
 }
 

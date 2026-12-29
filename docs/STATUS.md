@@ -44,6 +44,11 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
 - Full session lifecycle over HTTP: list, get, spawn, kill, restore, rename,
   rollback, cleanup, send, activity, PR claim/list. Orchestrator routes
   (list/spawn/get) are wired too.
+- Services on this computer: the Services tab beside a local orchestrator's chat, and
+  `ao local`, run a project's services from the user's own clones, on a branch or
+  on a worker's task, with logs, settings and a notification when one stops by
+  itself. Services stop when the daemon stops. See
+  [architecture](architecture.md#services-on-this-computer).
 - Docker mode for one worker (`ao spawn --docker`, off by default): a worker
   with its own clone, container and copy of the agent's settings and login.
   `ao docker agents sync` prepares the agents on the computer. A project can turn

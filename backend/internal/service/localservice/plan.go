@@ -395,12 +395,12 @@ func (s *Service) stopsWith(groups []*group, port int) bool {
 type StepKind string
 
 const (
-	stepCheck    StepKind = "check"
-	stepStop     StepKind = "stop"
-	stepSwitch   StepKind = "switch"
-	stepInstall  StepKind = "install"
-	stepStart    StepKind = "start"
-	stepAnswer   StepKind = "answer"
+	stepCheck   StepKind = "check"
+	stepStop    StepKind = "stop"
+	stepSwitch  StepKind = "switch"
+	stepInstall StepKind = "install"
+	stepStart   StepKind = "start"
+	stepAnswer  StepKind = "answer"
 )
 
 // Step is one step of a switch or a start.

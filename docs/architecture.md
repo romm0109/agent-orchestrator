@@ -35,6 +35,7 @@ boundaries.
 - [HTTP layer](#http-layer)
 - [Terminal multiplexing](#terminal-multiplexing)
 - [Docker mode](#docker-mode)
+- [Services on this computer](#services-on-this-computer)
 - [Browser runtime bridge](#browser-runtime-bridge)
 
 ---
@@ -1489,6 +1490,39 @@ by default, and nothing below runs without it.
   reach each other.
 - **Codex's sandbox** cannot start in a container, so the container replaces it.
   Codex's read-only mode still asks before edits and commands it does not trust.
+
+## Services on this computer
+
+A project's services (a web app, its API) run from the user's own clones, not from
+worktrees. `internal/service/localservice` decides, `internal/localrun` runs the
+processes and the clone's git, and `internal/process` starts and stops process
+trees.
+
+- **Stored.** `local_services` holds each service's folder, commands, port and
+  settings. `local_service_folders` holds what a clone had before it was switched:
+  its branch, its commit and the files that were put aside. What runs, and why
+  something failed, is read from the processes and is lost when the daemon stops,
+  which also stops the services.
+- **Switching.** Every service in one clone switches together. The clone is
+  detached at the target's commit, because git does not allow one branch in a clone
+  and in a worktree at once. A worker's unfinished files are copied in from a
+  snapshot commit; the worktree is only read. "Back to my branch" restores the
+  branch and the files that were put aside. A clone without the target stays as it is.
+- **Questions.** `POST .../run` changes nothing until the request answers what it
+  needs: unfinished files, a worker that uses the clone, a program that has the port,
+  different database migrations, or a command to allow. The answer lists them as
+  `needs`.
+- **Commands from an agent.** A service that an agent added, or whose folder,
+  command, install or settings it changed, keeps the agent's session in `asked_by`.
+  It does not run until a request without a session sends the hash of exactly those
+  commands. Workers' containers and other computers cannot use these routes.
+- **Packages.** The install runs only when the package files differ from the ones
+  last installed in that clone.
+- **Failures.** A service that does not answer in time, or stops by itself, keeps the
+  reason and the log lines that say why. One that ran and then stopped also sends a
+  `service_stopped` notification.
+
+---
 
 ## Browser runtime bridge
 

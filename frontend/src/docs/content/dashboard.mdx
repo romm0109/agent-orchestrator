@@ -140,6 +140,17 @@ Use the Browser toolbar to open tabs, switch profiles, take a screenshot, open D
 
 In **Settings → Browser**, manage named profiles, saved passwords, and downloads, and set up Chrome mode so agents can browse in your own Chrome. Import can copy supported data from Chrome, Firefox, or Safari into Orchestrator-owned storage; availability and cookie support vary by OS/browser. Orchestrator reads the source profile without modifying it, and not every login transfers. Deleting an Orchestrator profile removes its saved browser state; choosing a different profile changes the cookies used by the view.
 
+## Run your services
+
+The **Services** tab beside a local orchestrator's chat runs your project's services, such as a web app and its API, from your own folders. Each one shows its address, whether it runs, and which branch or worker's task its code comes from. Choose **Add**, or ask the orchestrator to set them up. The first time, you allow the commands that it wrote.
+
+- **Run** at the top switches every folder that has the chosen task or branch. The others stay as they are. The menu on a service switches only its folder.
+- Unfinished files in your folder are never lost. Orchestrator asks first, puts them aside, and **Back to my branch** brings them back.
+- Packages are installed only when they changed.
+- When a service does not start, its card shows the reason and the log. **Ask the orchestrator to fix it** sends both to the chat.
+
+Services use your own database and settings files, and stop when Orchestrator closes.
+
 ## Archive and restore sessions
 
 Archive a session from the session tab's **⋮** menu, its sidebar row menu, or with Cmd+Shift+A (Ctrl+Shift+A). When the session has artifacts, the dialog offers **Also delete** them; leave it unchecked to keep them on the Artifacts page. Archiving stops the agent and removes the session's worktree; a worktree with uncommitted changes is kept.
