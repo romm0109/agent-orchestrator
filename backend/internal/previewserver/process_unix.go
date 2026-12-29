@@ -18,9 +18,11 @@ import (
 
 func previewCommand(name string, args ...string) *exec.Cmd {
 	cmd := aoprocess.Command(name, args...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	ownGroup(cmd)
 	return cmd
 }
+
+func ownGroup(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} }
 
 // errStalePreviewPID reports that a recorded preview PID could not be
 // re-verified as the process AO launched, so no signal was sent.

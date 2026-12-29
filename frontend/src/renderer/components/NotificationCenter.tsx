@@ -2329,6 +2329,7 @@ function notificationIcon(type: string) {
 		case "review_incomplete":
 		case "plugin_failed":
 		case "docker_waiting":
+		case "service_stopped":
 		case "pull_request_missing":
 			return CircleAlert;
 		case "agent_completed":
@@ -2370,6 +2371,7 @@ function notificationIconClass(type: string): string {
 		case "review_incomplete":
 		case "plugin_failed":
 		case "docker_waiting":
+		case "service_stopped":
 		case "pull_request_missing":
 			return "text-error";
 		case "agent_completed":

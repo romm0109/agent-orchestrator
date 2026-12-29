@@ -231,7 +231,7 @@ var runCleanupStep = runWorkspaceStep
 // and cleanup. WaitDelay bounds orphaned output pipes after shell exit or
 // cancellation; it does not impose a time limit on the running command.
 func runWorkspaceStep(ctx context.Context, workspacePath, command string, env map[string]string, output io.Writer) error {
-	cmd := workspaceStepCommand(ctx, command)
+	cmd := aoprocess.ShellCommandContext(ctx, command)
 	if box.Root(workspacePath) != "" {
 		argv, err := box.Wrap(ctx, workspacePath, cmd.Args)
 		if err != nil {

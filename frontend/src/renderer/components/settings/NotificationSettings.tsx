@@ -87,6 +87,11 @@ const KIND_COPY: Record<NotificationKindId, { icon: AppIcon; label: MessageKey; 
 		label: "settings.notifications.kind.pullRequestMissing",
 		description: "settings.notifications.kind.pullRequestMissing.description",
 	},
+	service_stopped: {
+		icon: Server,
+		label: "settings.notifications.kind.serviceStopped",
+		description: "settings.notifications.kind.serviceStopped.description",
+	},
 	review_changes: {
 		icon: MessageSquareDiff,
 		label: "settings.notifications.kind.reviewChanges",

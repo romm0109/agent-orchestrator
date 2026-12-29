@@ -10,7 +10,8 @@ var Orchestrator = orchestratorshell.New(aoCommands)
 
 // aoCommands lists the ao commands an orchestrator may run. A nil entry allows
 // the whole group. Commands that run a program, change this machine or grant
-// access are left out, so a new command is refused until it is added here.
+// access are left out, so a new command is refused until it is added here. local
+// is the exception: the user asks the orchestrator to run the project's services.
 var aoCommands = map[string][]string{
 	"account":      {"ls", "list", "show", "switch"},
 	"actions":      nil,
@@ -30,6 +31,7 @@ var aoCommands = map[string][]string{
 	"follow-up":    nil,
 	"help":         nil,
 	"hosts":        nil,
+	"local":        nil,
 	"media":        nil,
 	"orchestrator": nil,
 	"pane":         {"close", "focus", "interrupt", "list", "ls", "read", "remove", "split", "ungroup"},

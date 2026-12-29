@@ -18,7 +18,8 @@ import (
 )
 
 // orchestratorOnlyRoutes are the commands only an Orchestrator V2 orchestrator runs:
-// starting sessions (ao spawn, fork, delegate), its follow-ups, ending its wakes, and pausing its routines.
+// starting sessions (ao spawn, fork, delegate), its follow-ups, ending its wakes, pausing its routines, and
+// running services from the user's own clones.
 var orchestratorOnlyRoutes = map[string]string{
 	"POST /api/v1/sessions":                                            "ao spawn",
 	"POST /api/v1/cloud-spawns":                                        "ao spawn",
@@ -30,6 +31,11 @@ var orchestratorOnlyRoutes = map[string]string{
 	"POST /api/v1/projects/{id}/routines/{routineId}/pause":            "ao orchestrator routine pause",
 	"POST /api/v1/projects/{id}/follow-ups/{followUpId}/cancel":        "canceling a follow-up",
 	"POST /api/v1/projects/{id}/orchestrator/ensure-chat":              "starting the orchestrator chat",
+	"POST /api/v1/projects/{id}/services":                              "ao local add",
+	"POST /api/v1/projects/{id}/services/run":                          "ao local run",
+	"POST /api/v1/projects/{id}/services/stop":                         "ao local stop",
+	"POST /api/v1/projects/{id}/services/cancel":                       "ao local cancel",
+	"POST /api/v1/projects/{id}/services/put-back":                     "ao local put-back",
 }
 
 // projectAdminRoutes add, remove, move or re-wire projects and their repos. In

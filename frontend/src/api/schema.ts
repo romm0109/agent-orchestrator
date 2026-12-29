@@ -3712,6 +3712,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{id}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the services the user runs on this computer, what each does, and which code its folder holds */
+        get: operations["listLocalServices"];
+        put?: never;
+        /** Add a service without starting it */
+        post: operations["addLocalService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{id}/services/{serviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace how a service runs; a running one keeps its old settings until it restarts */
+        put: operations["updateLocalService"];
+        post?: never;
+        /** Stop a service and forget it */
+        delete: operations["removeLocalService"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{id}/services/{serviceId}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read a service's output */
+        get: operations["getLocalServiceLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{id}/services/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a switch or start and go back to what ran before */
+        post: operations["cancelLocalServices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{id}/services/put-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring unfinished files that were put aside back into their folder */
+        post: operations["putBackLocalFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{id}/services/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start services, after switching their folders to a branch or a worker's task when asked; returns questions instead when the user must answer first */
+        post: operations["runLocalServices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{id}/services/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop services */
+        post: operations["stopLocalServices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{id}/services/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the workers' tasks and the branches the services can run */
+        get: operations["listLocalServiceTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{id}/tasks/prepare": {
         parameters: {
             query?: never;
@@ -9768,6 +9906,10 @@ export interface components {
             mode: "on_demand" | "automatic";
             model?: string;
         };
+        CancelLocalServicesRequest: {
+            /** @description Omit for all of the project's services. */
+            serviceIds?: string[];
+        };
         CancelReviewResponse: {
             reviewerHandleId: string;
             reviews: components["schemas"]["PRReviewState"][];
@@ -12917,6 +13059,224 @@ export interface components {
         LoadPRDetailsRequest: {
             prUrl: string;
         };
+        LocalService: {
+            /** @description The agent that wrote these commands. They run once the user allows them. */
+            askedBy?: string;
+            /** @description Shell command that starts the service and keeps running. */
+            command: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Settings for this service only. */
+            env?: {
+                [key: string]: string;
+            };
+            /** @description Absolute folder in the user's own clone where the commands run. */
+            folder: string;
+            id: string;
+            /**
+             * @description When packages are installed before a start. Omit for changed: only when the package files differ from what is installed.
+             * @enum {string}
+             */
+            install?: "changed" | "never" | "always";
+            /** @description Omit to pick the command from the lockfile. */
+            installCommand?: string;
+            name: string;
+            /** @description Port the service answers on. Omit when it has none. */
+            port?: number;
+            projectId: string;
+            /** @description Path that must answer before the service counts as running. Omit to only wait for the port. */
+            readyPath?: string;
+            /** @description How long to wait for the first answer. Omit for 60. */
+            readySeconds?: number;
+        };
+        LocalServiceClone: {
+            error?: string;
+            folder: string;
+            /** @description False when the folder is in no clone, so it can't switch. */
+            git: boolean;
+            /** @description What the user had before the first switch. Absent when that is what it holds. */
+            home?: components["schemas"]["LocalServiceSource"];
+            /** @description The worker has newer code than the folder. */
+            newer?: boolean;
+            now: components["schemas"]["LocalServiceSource"];
+            putAside: components["schemas"]["LocalServicePutAside"][];
+            switch?: components["schemas"]["LocalServiceSwitch"];
+            unfinished?: number;
+            /** @description Workers that work directly in this folder. */
+            workers: components["schemas"]["LocalServiceSource"][];
+        };
+        LocalServiceConfig: {
+            /** @description Shell command that starts the service and keeps running. */
+            command: string;
+            /** @description Settings for this service only. */
+            env?: {
+                [key: string]: string;
+            };
+            /** @description Absolute folder in the user's own clone where the commands run. */
+            folder: string;
+            /**
+             * @description When packages are installed before a start. Omit for changed: only when the package files differ from what is installed.
+             * @enum {string}
+             */
+            install?: "changed" | "never" | "always";
+            /** @description Omit to pick the command from the lockfile. */
+            installCommand?: string;
+            name: string;
+            /** @description Port the service answers on. Omit when it has none. */
+            port?: number;
+            /** @description Path that must answer before the service counts as running. Omit to only wait for the port. */
+            readyPath?: string;
+            /** @description How long to wait for the first answer. Omit for 60. */
+            readySeconds?: number;
+        };
+        LocalServiceLogLine: {
+            /** Format: int64 */
+            seq: number;
+            text: string;
+        };
+        LocalServiceLogsResponse: {
+            lines: components["schemas"]["LocalServiceLogLine"][];
+        };
+        LocalServiceNeed: {
+            /** @description Identifies the commands to allow. */
+            allow?: string;
+            /** @description What an agent wants this service to run, with its settings. */
+            commands?: string[];
+            files?: string[];
+            folder: string;
+            /** @enum {string} */
+            kind: "unfinished" | "worker" | "address" | "allow";
+            now: components["schemas"]["LocalServiceSource"];
+            outside?: components["schemas"]["LocalServiceOutside"];
+            serviceId?: string;
+            serviceName?: string;
+            totalFiles?: number;
+            workers?: components["schemas"]["LocalServiceSource"][];
+        };
+        LocalServiceOutside: {
+            canStop: boolean;
+            folder?: string;
+            port: number;
+            /** @description Set when it is another of the services. */
+            serviceId?: string;
+            serviceName?: string;
+            source: components["schemas"]["LocalServiceSource"];
+        };
+        LocalServiceProblem: {
+            /** @enum {string} */
+            code: "address_taken" | "package_missing" | "file_missing" | "setting_missing" | "command_missing" | "ended" | "start_failed" | "not_answering" | "install_failed" | "switch_failed" | "not_stopped";
+            /** @description What the code is about: a package, a file, a setting, a command, a port, or git's own words. */
+            detail?: string;
+            exitCode?: number;
+            /** @description The service had been running before. */
+            later?: boolean;
+            /** @description The last lines of output. */
+            lines: string[];
+        };
+        LocalServicePutAside: {
+            /** Format: date-time */
+            at: string;
+            files: number;
+            from: components["schemas"]["LocalServiceSource"];
+            id: string;
+        };
+        LocalServiceSource: {
+            branch?: string;
+            commit?: string;
+            /** @description Only the worker's committed code could be copied. */
+            committedOnly?: boolean;
+            /** @description The task changes how the database is laid out, and the service uses the user's own database. */
+            database?: boolean;
+            /** @description How many files the task changed. */
+            files?: number;
+            sessionId?: string;
+            title?: string;
+        };
+        LocalServiceStatus: {
+            /** @description The agent that wrote these commands. They run once the user allows them. */
+            askedBy?: string;
+            /** @description The folder that holds the code. Services with the same one switch together. */
+            clone: string;
+            /** @description Shell command that starts the service and keeps running. */
+            command: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Settings for this service only. */
+            env?: {
+                [key: string]: string;
+            };
+            /** @description Absolute folder in the user's own clone where the commands run. */
+            folder: string;
+            id: string;
+            /**
+             * @description When packages are installed before a start. Omit for changed: only when the package files differ from what is installed.
+             * @enum {string}
+             */
+            install?: "changed" | "never" | "always";
+            /** @description Omit to pick the command from the lockfile. */
+            installCommand?: string;
+            name: string;
+            outside?: components["schemas"]["LocalServiceOutside"];
+            /** @description Port the service answers on. Omit when it has none. */
+            port?: number;
+            problem?: components["schemas"]["LocalServiceProblem"];
+            projectId: string;
+            /** @description Path that must answer before the service counts as running. Omit to only wait for the port. */
+            readyPath?: string;
+            /** @description How long to wait for the first answer. Omit for 60. */
+            readySeconds?: number;
+            /** Format: date-time */
+            startedAt?: string;
+            /** @enum {string} */
+            state: "stopped" | "starting" | "running" | "failed" | "not_answering" | "outside";
+        };
+        LocalServiceStep: {
+            /** Format: date-time */
+            finishedAt?: string;
+            /** @enum {string} */
+            kind: "check" | "stop" | "switch" | "install" | "start" | "answer";
+            name?: string;
+            serviceId?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** @enum {string} */
+            state: "waiting" | "running" | "done" | "skipped" | "failed";
+        };
+        LocalServiceSwitch: {
+            from?: components["schemas"]["LocalServiceSource"];
+            problem?: components["schemas"]["LocalServiceProblem"];
+            running: boolean;
+            serviceIds: string[];
+            /** Format: date-time */
+            startedAt: string;
+            steps: components["schemas"]["LocalServiceStep"][];
+            /** @description Absent when the services only start. */
+            to?: components["schemas"]["LocalServiceSource"];
+        };
+        LocalServiceTarget: {
+            /** Format: date-time */
+            at: string;
+            branch?: string;
+            commit?: string;
+            /** @description Only the worker's committed code could be copied. */
+            committedOnly?: boolean;
+            /** @description The task changes how the database is laid out, and the service uses the user's own database. */
+            database?: boolean;
+            /** @description How many files the task changed. */
+            files?: number;
+            folders: string[];
+            live?: boolean;
+            sessionId?: string;
+            title?: string;
+        };
+        LocalServiceTargetsResponse: {
+            branches: components["schemas"]["LocalServiceTarget"][];
+            tasks: components["schemas"]["LocalServiceTarget"][];
+        };
+        LocalServicesResponse: {
+            clones: components["schemas"]["LocalServiceClone"][];
+            services: components["schemas"]["LocalServiceStatus"][];
+        };
         LocalSkillResponse: {
             /** Format: int64 */
             bytes: number;
@@ -13200,7 +13560,7 @@ export interface components {
             target: components["schemas"]["NotificationTarget"];
             title: string;
             /** @enum {string} */
-            type: "needs_input" | "ready_to_merge" | "pr_merged" | "pr_closed_unmerged" | "review_completed" | "review_changes_requested" | "orchestrator_message" | "turn_finished" | "review_incomplete" | "docker_waiting" | "pull_request_missing" | "plugin_question" | "plugin_failed";
+            type: "needs_input" | "ready_to_merge" | "pr_merged" | "pr_closed_unmerged" | "review_completed" | "review_changes_requested" | "orchestrator_message" | "turn_finished" | "review_incomplete" | "docker_waiting" | "pull_request_missing" | "plugin_question" | "plugin_failed" | "service_stopped";
         };
         NotificationTarget: {
             /** @enum {string} */
@@ -13910,6 +14270,9 @@ export interface components {
             platform?: string;
             token?: string;
         };
+        PutBackLocalFilesRequest: {
+            id: string;
+        };
         PutCanvasFramesRequest: {
             frames: components["schemas"]["CanvasFrameInput"][];
             /** @description Ignore x and y on an entry that creates its frame, so the canvas places it. Each entry is checked against the frames present when it is applied: x and y move a frame that exists by then, including one an earlier entry of this change created. */
@@ -14544,6 +14907,34 @@ export interface components {
             runAs: "worker" | "orchestrator";
             schedule: string;
             scheduleText: string;
+        };
+        RunLocalServicesRequest: {
+            /** @description The allow values of the needs whose commands the user allows. Ignored from an agent. */
+            allow?: string[];
+            branch?: string;
+            /** @description The user agreed to switch a folder a worker works in. */
+            evenIfWorker?: boolean;
+            /** @description The user agreed to put unfinished files aside. */
+            putAside?: boolean;
+            /** @description Also restart services that already run. */
+            restart?: boolean;
+            /** @description Omit for all of the project's services. */
+            serviceIds?: string[];
+            sessionId?: string;
+            /** @description The user agreed to stop what uses a service's port. */
+            stopOther?: boolean;
+            /**
+             * @description What to put into the folders first: a branch, a worker's task, the user's own branch, or the worker's newest code. Omit to keep what they hold.
+             * @enum {string}
+             */
+            target?: "branch" | "task" | "home" | "update";
+        };
+        RunLocalServicesResponse: {
+            needs: components["schemas"]["LocalServiceNeed"][];
+            /** @description Folders that switch. */
+            switched: string[];
+            /** @description Services whose folder keeps what it holds, because the task or branch changes nothing there. */
+            unchanged: string[];
         };
         SaveMediaArtifactRequest: {
             /** @description Name for the file. Characters a file system refuses are replaced. */
@@ -15911,6 +16302,12 @@ export interface components {
             /** @enum {string} */
             state?: "queued" | "running" | "completed" | "recovered" | "interrupted" | "failed";
             turnId?: string;
+        };
+        StopLocalServicesRequest: {
+            /** @description The user agreed to also stop what uses their ports without being started here. */
+            outside?: boolean;
+            /** @description Omit for all of the project's services. */
+            serviceIds?: string[];
         };
         StorageDeleteRequest: {
             id: string;
@@ -30961,6 +31358,804 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLocalServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalServicesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    addLocalService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalServiceConfig"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalService"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    updateLocalService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalServiceConfig"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalService"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    removeLocalService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getLocalServiceLogs: {
+        parameters: {
+            query?: {
+                /** @description Return the lines after this number. */
+                after?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalServiceLogsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    cancelLocalServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelLocalServicesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalServicesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    putBackLocalFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutBackLocalFilesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalServicesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    runLocalServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunLocalServicesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunLocalServicesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    stopLocalServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopLocalServicesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalServicesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listLocalServiceTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalServiceTargetsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
