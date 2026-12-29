@@ -170,6 +170,7 @@ var remoteCommandTokens = map[string]struct{}{
 	"setup":            {},
 	"show":             {},
 	"skills":           {},
+	"skip-pr":          {},
 	"snapshot":         {},
 	"spawn":            {},
 	"split":            {},

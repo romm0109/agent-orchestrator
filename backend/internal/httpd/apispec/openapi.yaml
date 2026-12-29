@@ -21438,6 +21438,45 @@ paths:
       summary: Claim an existing pull request for a session
       tags:
       - sessions
+  /api/v1/sessions/{sessionId}/pr/skip:
+    post:
+      operationId: skipSessionPR
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkipPRResponse'
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Stop reminding a session to open a pull request
+      tags:
+      - sessions
   /api/v1/sessions/{sessionId}/preview:
     delete:
       operationId: clearSessionPreview
@@ -34977,9 +35016,9 @@ components:
           - blocked
           type: string
         waitingFor:
-          description: 'With state waiting in Orchestrator V2: how long the wait is
-            expected to last, as a Go duration from 1m to 24h. Orchestrator flags
-            the worker when it is still quiet after that.'
+          description: 'With state waiting: how long the wait is expected to last,
+            as a Go duration from 1m to 24h. Orchestrator asks the worker again when
+            that time is over.'
           type: string
       required:
       - sessionId
@@ -38374,6 +38413,7 @@ components:
           - turn_finished
           - review_incomplete
           - docker_waiting
+          - pull_request_missing
           - plugin_question
           - plugin_failed
           type: string
@@ -39638,6 +39678,8 @@ components:
           type: integer
         maxWorkers:
           type: integer
+        openPrWhenDone:
+          type: boolean
         orchestrator:
           $ref: '#/components/schemas/RoleOverride'
         orchestratorRules:
@@ -44710,6 +44752,16 @@ components:
       - text
       - state
       - createdAt
+      type: object
+    SkipPRResponse:
+      properties:
+        ok:
+          type: boolean
+        sessionId:
+          type: string
+      required:
+      - ok
+      - sessionId
       type: object
     SkipReviewRequest:
       properties:

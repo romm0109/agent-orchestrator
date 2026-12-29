@@ -14,19 +14,13 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 )
 
-// Health loop timing.
-const (
-	HealthInterval = time.Minute
-	// SilentStopAfter is how long a turn must be over, and the user quiet, before a stop counts as silent.
-	SilentStopAfter = 5 * time.Minute
-)
+// HealthInterval is how often the health loop looks.
+const HealthInterval = time.Minute
 
 // HealthStore is what the health loop reads, with no model or network call.
 type HealthStore interface {
 	ListProjects(ctx context.Context) ([]domain.ProjectRecord, error)
 	ListAllSessions(ctx context.Context) ([]domain.SessionRecord, error)
-	ListWorkerTurns(ctx context.Context) (map[domain.SessionID]domain.WorkerTurn, error)
-	CreateReport(ctx context.Context, rec domain.ReportRecord) (domain.ReportRecord, error)
 	GetLatestReportBySession(ctx context.Context, id domain.SessionID) (domain.ReportRecord, bool, error)
 	ListPendingReportsBySession(ctx context.Context, id domain.SessionID) ([]domain.ReportRecord, error)
 	ListDueOrchestratorTimers(ctx context.Context, now time.Time) ([]domain.OrchestratorFollowUp, error)
@@ -56,7 +50,7 @@ type TickHook interface {
 	HealthTick(ctx context.Context, projects []domain.ProjectRecord, sessions []domain.SessionRecord, now time.Time) error
 }
 
-// HealthLoop turns silent stops, idle projects, due follow-ups, due routines and unpauses into events for the filter.
+// HealthLoop turns idle projects, due follow-ups, due routines and unpauses into events for the filter.
 type HealthLoop struct {
 	store  HealthStore
 	handle func(context.Context, domain.OrchestratorEvent) error
@@ -218,13 +212,12 @@ func (h *HealthLoop) Tick(ctx context.Context) error {
 		h.wasPaused[id] = true
 		t.skip[id] = true
 	}
-	silentErr := h.checkSilentStops(ctx, t)
 	unpauseErr := h.unpause(ctx, t)
 	keep := maps.Clone(t.skip)
 	for id := range h.wasPaused {
 		keep[id] = true
 	}
-	errs := []error{silentErr, unpauseErr, h.sweepRideAlong(ctx, keep, now), h.fireDeliveredPausedWatches(ctx, t), h.exhaustUserFollowUps(ctx, t), h.fireTimers(ctx, t), h.checkWorkersIdle(ctx, t), h.pushStaleDone(ctx, t), h.runRoutines(ctx, t), h.checkRoutineWorkers(ctx, t)}
+	errs := []error{unpauseErr, h.sweepRideAlong(ctx, keep, now), h.fireDeliveredPausedWatches(ctx, t), h.exhaustUserFollowUps(ctx, t), h.fireTimers(ctx, t), h.checkWorkersIdle(ctx, t), h.pushStaleDone(ctx, t), h.runRoutines(ctx, t), h.checkRoutineWorkers(ctx, t)}
 	for _, hook := range append(slices.Clip(h.hooks), h.anyModeHooks...) {
 		errs = append(errs, hook.HealthTick(ctx, projects, sessions, now))
 	}
@@ -339,151 +332,6 @@ func (h *HealthLoop) sweepRideAlong(ctx context.Context, keep map[domain.Project
 		}
 	}
 	return nil
-}
-
-// checkSilentStops reports each turn that ended mid-task without a report; the silent report itself ends the match.
-// In a paused project the filter holds the report like any other.
-func (h *HealthLoop) checkSilentStops(ctx context.Context, t *tickState) error {
-	turns, err := h.store.ListWorkerTurns(ctx)
-	if err != nil {
-		return err
-	}
-	var errs []error
-	for _, rec := range t.sessions {
-		turn, ok := turns[rec.ID]
-		if !ok || !idleAfterTurn(rec, turn, t.orchestrated) {
-			continue
-		}
-		latest, found, err := h.store.GetLatestReportBySession(ctx, rec.ID)
-		if err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		mode := domain.SilentWorkersLog
-		if project, found := t.project(rec.ProjectID); found {
-			mode = project.Config.SilentWorkers.WithDefault()
-		}
-		// A silent report the filter never decided on failed to filter: replay it, even
-		// after a later background turn, before anything else is judged.
-		if found && latest.State == domain.ReportSilent && latest.DeliveryState == domain.ReportPending && latest.FilterDecision == "" {
-			if err := h.handleReport(ctx, latest); err != nil {
-				errs = append(errs, errors.Errorf("worker %s silent stop: %w", rec.ID, err))
-			}
-			continue
-		}
-		// Nobody waits for a quiet note on a task the user started, and one would hide its last real report.
-		if rec.StartedByUser {
-			awaited, err := h.followedUp(ctx, rec)
-			if err != nil {
-				errs = append(errs, err)
-				continue
-			}
-			if !awaited {
-				continue
-			}
-		}
-		if found && !latest.CreatedAt.Before(turn.StartedAt) {
-			// A wait that named its length and is still quiet past it gets one note,
-			// on its own clock rather than after the silent-stop grace.
-			if until := latest.WaitingUntil(); mode != domain.SilentWorkersOff && !until.IsZero() && !t.now.Before(until) {
-				if err := h.reportOverdueWait(ctx, rec, latest, t.now); err != nil {
-					errs = append(errs, errors.Errorf("worker %s overdue wait: %w", rec.ID, err))
-				}
-			}
-			continue
-		}
-		if !pastSilentGrace(rec, turn, t.now) || mode == domain.SilentWorkersOff || sameIdleStretch(rec, latest, found) {
-			continue
-		}
-		if err := h.reportSilentStop(ctx, rec, turn, t.now); err != nil {
-			errs = append(errs, errors.Errorf("worker %s silent stop: %w", rec.ID, err))
-		}
-	}
-	return errors.Join(errs...)
-}
-
-// followedUp reports an open follow-up of the orchestrator's on worker.
-func (h *HealthLoop) followedUp(ctx context.Context, worker domain.SessionRecord) (bool, error) {
-	followUps, err := h.store.ListOrchestratorFollowUps(ctx, worker.ProjectID)
-	if err != nil {
-		return false, err
-	}
-	return slices.ContainsFunc(followUps, func(f domain.OrchestratorFollowUp) bool {
-		return f.Status == domain.FollowUpOpen && !f.ForUser() && f.TargetSessionID == worker.ID
-	}), nil
-}
-
-// sameIdleStretch reports a worker whose latest report is already a silent note, with no new direction since:
-// it is still in the idle stretch that note covers, so a later turn ending without a report writes no new one.
-// The stretch ends when the worker reports, the user writes to it, or its orchestrator sends it new work;
-// a background turn with no new direction stays in the stretch.
-func sameIdleStretch(rec domain.SessionRecord, latest domain.ReportRecord, found bool) bool {
-	if !found || latest.State != domain.ReportSilent {
-		return false
-	}
-	direction := latestDirection(rec)
-	return direction.IsZero() || !direction.After(latest.CreatedAt)
-}
-
-// latestDirection is the newest message that gave the worker work: from the user or its orchestrator.
-func latestDirection(rec domain.SessionRecord) time.Time {
-	if rec.Metadata.LatestInteractionAt.After(rec.Metadata.LatestUserPromptAt) {
-		return rec.Metadata.LatestInteractionAt
-	}
-	return rec.Metadata.LatestUserPromptAt
-}
-
-// reportOverdueWait notes a worker still quiet after the time its waiting report named, once per wait.
-func (h *HealthLoop) reportOverdueWait(ctx context.Context, rec domain.SessionRecord, waiting domain.ReportRecord, now time.Time) error {
-	note := "Said it was waiting"
-	if text := strings.TrimSpace(waiting.Note); text != "" {
-		note += " on " + strings.TrimSuffix(text, ".")
-	}
-	note += " for about " + shortDuration(waiting.WaitingUntil().Sub(waiting.CreatedAt)) + "; still quiet " + shortDuration(now.Sub(waiting.WaitingUntil())) + " past that."
-	created, err := h.store.CreateReport(ctx, domain.ReportRecord{
-		ID: "rpt_" + uuid.NewString(), SessionID: rec.ID, ProjectID: rec.ProjectID, State: domain.ReportSilent,
-		Note: note, CreatedAt: now, DeliveryState: domain.ReportPending, AvailableAt: now.Add(RideAlongLimit + time.Hour), RepeatCount: 1,
-	})
-	if err != nil {
-		return err
-	}
-	return h.handleReport(ctx, created)
-}
-
-// idleAfterTurn reports a live, orchestrated worker that is idle after a finished turn.
-func idleAfterTurn(rec domain.SessionRecord, turn domain.WorkerTurn, orchestrated map[domain.ProjectID]bool) bool {
-	return rec.Kind == domain.KindWorker && !rec.IsTerminated && !rec.IsTaskPreparation && !rec.ProvisionState.IsProvisioning() &&
-		orchestrated[rec.ProjectID] && rec.Activity.State == domain.ActivityIdle &&
-		!turn.StartedAt.IsZero() && !turn.EndedAt.IsZero()
-}
-
-// pastSilentGrace reports a turn that ended, and a user prompt that came, long enough ago to call the stop silent.
-func pastSilentGrace(rec domain.SessionRecord, turn domain.WorkerTurn, now time.Time) bool {
-	if now.Sub(turn.EndedAt) < SilentStopAfter {
-		return false
-	}
-	prompt := rec.Metadata.LatestUserPromptAt
-	return prompt.IsZero() || now.Sub(prompt) >= SilentStopAfter
-}
-
-func (h *HealthLoop) reportSilentStop(ctx context.Context, rec domain.SessionRecord, turn domain.WorkerTurn, now time.Time) error {
-	created, err := h.store.CreateReport(ctx, domain.ReportRecord{
-		ID: "rpt_" + uuid.NewString(), SessionID: rec.ID, ProjectID: rec.ProjectID, State: domain.ReportSilent,
-		Note:      "Stopped mid-task without reporting; its turn ended " + shortDuration(now.Sub(turn.EndedAt)) + " ago.",
-		CreatedAt: now, DeliveryState: domain.ReportPending, AvailableAt: now.Add(RideAlongLimit + time.Hour), RepeatCount: 1,
-	})
-	if err != nil {
-		return err
-	}
-	return h.handleReport(ctx, created)
-}
-
-func (h *HealthLoop) handleReport(ctx context.Context, rec domain.ReportRecord) error {
-	event, err := domain.EventFromReport(rec)
-	if err != nil {
-		return err
-	}
-	return h.handle(ctx, event)
 }
 
 func (h *HealthLoop) dueFollowUps(ctx context.Context, now time.Time) ([]domain.OrchestratorFollowUp, error) {

@@ -268,7 +268,7 @@ func stateVerb(state domain.ReportState) string {
 	case domain.ReportBlocked:
 		return "is blocked"
 	case domain.ReportSilent:
-		return "stopped without reporting"
+		return "went quiet"
 	case domain.ReportWaiting:
 		return "is waiting"
 	default:

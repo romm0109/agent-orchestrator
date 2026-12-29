@@ -157,28 +157,6 @@ func TestUnpauseLeavesOutUserStartedTasks(t *testing.T) {
 	}
 }
 
-func TestUserStartedTaskStoppingQuietlyIsNotedOnlyWhenWatched(t *testing.T) {
-	for _, watched := range []bool{false, true} {
-		f := newFlow(t)
-		mine := f.userWorker()
-		if watched {
-			if _, err := f.followUps().Create(f.ctx, CreateFollowUpInput{SessionID: f.orchestratorID(), WorkerID: mine, State: "silent", Instruction: "check on it"}); err != nil {
-				t.Fatal(err)
-			}
-		}
-		f.turn(mine, f.now, f.now.Add(5*time.Minute))
-		f.now = f.now.Add(16 * time.Minute)
-		f.settle(f.healthLoop(domain.OrchestratorModeV2))
-		want := 0
-		if watched {
-			want = 1
-		}
-		if got := f.silentReports(mine); len(got) != want || len(f.delivery.sent) != want {
-			t.Fatalf("watched=%v: notes=%d wakes=%d, want %d", watched, len(got), len(f.delivery.sent), want)
-		}
-	}
-}
-
 func TestUserStartedTaskReportsStillReachAV1Orchestrator(t *testing.T) {
 	f := newFlow(t)
 	f.mode = domain.OrchestratorModeV1

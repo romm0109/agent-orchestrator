@@ -6821,6 +6821,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{sessionId}/pr/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop reminding a session to open a pull request */
+        post: operations["skipSessionPR"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{sessionId}/preview": {
         parameters: {
             query?: never;
@@ -11872,7 +11889,7 @@ export interface components {
             sessionId: string;
             /** @enum {string} */
             state?: "checkpoint" | "needs_input" | "stuck" | "done" | "waiting" | "blocked";
-            /** @description With state waiting in Orchestrator V2: how long the wait is expected to last, as a Go duration from 1m to 24h. Orchestrator flags the worker when it is still quiet after that. */
+            /** @description With state waiting: how long the wait is expected to last, as a Go duration from 1m to 24h. Orchestrator asks the worker again when that time is over. */
             waitingFor?: string;
         };
         CreateReportResponse: {
@@ -13170,7 +13187,7 @@ export interface components {
             target: components["schemas"]["NotificationTarget"];
             title: string;
             /** @enum {string} */
-            type: "needs_input" | "ready_to_merge" | "pr_merged" | "pr_closed_unmerged" | "review_completed" | "review_changes_requested" | "orchestrator_message" | "turn_finished" | "review_incomplete" | "docker_waiting" | "plugin_question" | "plugin_failed";
+            type: "needs_input" | "ready_to_merge" | "pr_merged" | "pr_closed_unmerged" | "review_completed" | "review_changes_requested" | "orchestrator_message" | "turn_finished" | "review_incomplete" | "docker_waiting" | "pull_request_missing" | "plugin_question" | "plugin_failed";
         };
         NotificationTarget: {
             /** @enum {string} */
@@ -13681,6 +13698,7 @@ export interface components {
             liveTestInstructions?: string;
             maxReviewers?: number;
             maxWorkers?: number;
+            openPrWhenDone?: boolean;
             orchestrator?: components["schemas"]["RoleOverride"];
             orchestratorRules?: string;
             orchestratorRulesFile?: string;
@@ -15678,6 +15696,10 @@ export interface components {
             startedAt?: null | string;
             state: string;
             text: string;
+        };
+        SkipPRResponse: {
+            ok: boolean;
+            sessionId: string;
         };
         SkipReviewRequest: {
             /** @description Skip the reviewer only on this PR. Omit for every open round of the worker. */
@@ -43690,6 +43712,56 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    skipSessionPR: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkipPRResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };

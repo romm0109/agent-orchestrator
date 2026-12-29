@@ -153,6 +153,7 @@ type projectConfig struct {
 	// WorkersRequestReview must round-trip through set-config so a CLI edit
 	// of another field never silently turns it off.
 	WorkersRequestReview bool `json:"workersRequestReview,omitempty"`
+	OpenPRWhenDone       bool `json:"openPrWhenDone,omitempty"`
 	// BrowserTemporary must round-trip through set-config like the other toggles.
 	BrowserTemporary bool             `json:"browserTemporary,omitempty"`
 	Reviewers        []reviewerConfig `json:"reviewers,omitempty"`
@@ -243,6 +244,7 @@ type projectSetConfigOptions struct {
 	reviewers             []string
 	doneReports           string
 	silentWorkers         string
+	openPRWhenDone        string
 	paused                string
 	digest                string
 	maxWorkers            string
@@ -488,7 +490,8 @@ func newConfigSetCommand(ctx *commandContext, noun, short, long string) *cobra.C
 	f.StringVar(&opts.trackerAssignee, "tracker-assignee", "", "Issue assignee required for intake eligibility")
 	f.StringVar(&opts.trackerLabel, "tracker-label", "", "Issue label also required for intake eligibility (default: any label)")
 	f.StringArrayVar(&opts.reviewers, "reviewer", nil, "Reviewer harness that reviews worker PRs (e.g. claude-code); only the first one given runs")
-	f.StringVar(&opts.silentWorkers, "silent-workers", "", "Orchestrator V2: when a worker stops mid-task without reporting: wake (default), log or off")
+	f.StringVar(&opts.openPRWhenDone, "open-pr-when-done", "", "Whether workers open a pull request for every finished task that changed code: on or off (default)")
+	f.StringVar(&opts.silentWorkers, "silent-workers", "", "Orchestrator V2: when a worker stops and does not say whether it is done, stuck or waiting: wake (default), log or off (it is not asked)")
 	f.StringVar(&opts.doneReports, "done-reports", "", "Orchestrator V2: whether a worker's done report wakes the orchestrator: wake (default) or log")
 	f.StringVar(&opts.paused, "paused", "", "Orchestrator V2: true holds every wake except your own messages until set to false")
 	f.StringVar(&opts.maxWorkers, "max-workers", "", "How many workers may start or work at once; more wait their turn (a number, or unlimited, the default). The orchestrator and reviewers are not counted")
@@ -507,7 +510,7 @@ var projectConfigFlags = []string{
 	"worker-agent", "orchestrator-agent", "agent-rules", "agent-rules-file",
 	"orchestrator-rules", "orchestrator-rules-file", "reviewer-rules", "reviewer-rules-file", "live-test-instructions", "env", "symlink", "post-create",
 	"pre-remove", "tracker-intake", "tracker-repo", "tracker-assignee", "tracker-label", "reviewer",
-	"done-reports", "silent-workers", "paused", "digest", "max-workers", "max-reviewers", "docker",
+	"done-reports", "silent-workers", "paused", "digest", "max-workers", "max-reviewers", "docker", "open-pr-when-done",
 }
 
 // buildProjectConfig turns the set-config flags into the typed config sent to
@@ -588,6 +591,16 @@ func buildProjectConfig(opts projectSetConfigOptions, changed func(name string) 
 			cfg.DockerMode = false
 		default:
 			return projectConfig{}, usageError{fmt.Errorf("--docker must be on or off, not %q", opts.docker)}
+		}
+	}
+	if changed("open-pr-when-done") {
+		switch strings.ToLower(strings.TrimSpace(opts.openPRWhenDone)) {
+		case "on", "true":
+			cfg.OpenPRWhenDone = true
+		case "off", "false":
+			cfg.OpenPRWhenDone = false
+		default:
+			return projectConfig{}, usageError{fmt.Errorf("--open-pr-when-done must be on or off, not %q", opts.openPRWhenDone)}
 		}
 	}
 	if changed("max-reviewers") {

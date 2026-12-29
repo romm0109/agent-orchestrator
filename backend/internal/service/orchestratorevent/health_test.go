@@ -231,16 +231,6 @@ func TestHealthLoopTimesOutWatches(t *testing.T) {
 	}
 }
 
-func (f *flow) turn(worker domain.SessionID, started, ended time.Time) {
-	f.t.Helper()
-	if err := f.store.RecordWorkerTurnStarted(f.ctx, worker, started); err != nil {
-		f.t.Fatal(err)
-	}
-	if err := f.store.RecordWorkerTurnEnded(f.ctx, worker, ended); err != nil {
-		f.t.Fatal(err)
-	}
-}
-
 func (f *flow) silentReports(worker domain.SessionID) []domain.ReportRecord {
 	f.t.Helper()
 	reports, err := f.store.ListReportsBySession(f.ctx, worker)
@@ -256,99 +246,38 @@ func (f *flow) silentReports(worker domain.SessionID) []domain.ReportRecord {
 	return silent
 }
 
-func TestLoggedSilentStopRidesAlongOncePerTurn(t *testing.T) {
+func (f *flow) stopped(worker domain.SessionID) {
+	f.t.Helper()
+	rec, ok, err := f.store.GetSession(f.ctx, worker)
+	if err != nil || !ok {
+		f.t.Fatalf("get session %s: %v %v", worker, ok, err)
+	}
+	if err := f.reports.FileStopped(f.ctx, rec, "Did not say why it stopped."); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func TestLoggedSilentStopRidesAlong(t *testing.T) {
 	f := newFlow(t)
 	f.editConfig(func(c *domain.ProjectConfig) { c.SilentWorkers = domain.SilentWorkersLog })
-	worker := f.session(domain.KindWorker)
-	asker := f.session(domain.KindWorker)
-	f.turn(worker, f.now, f.now.Add(5*time.Minute))
-	h := f.healthLoop(domain.OrchestratorModeV2)
-
-	f.now = f.now.Add(9 * time.Minute)
-	f.tick(h)
-	if got := f.silentReports(worker); len(got) != 0 {
-		t.Fatalf("reported before 5 minutes: %+v", got)
-	}
-	f.now = f.now.Add(2 * time.Minute)
-	f.tick(h)
-	f.tick(h)
-	got := f.silentReports(worker)
-	if len(got) != 1 || f.get(got[0].ID).FilterDecision != domain.ReportFilterRideAlong {
-		t.Fatalf("silent reports = %+v, want one riding along", got)
-	}
+	worker, asker := f.session(domain.KindWorker), f.session(domain.KindWorker)
+	f.stopped(worker)
 	f.runDue()
-	if len(f.delivery.sent) != 0 {
-		t.Fatalf("a logged silent stop woke the orchestrator: %+v", f.delivery.sent)
+	if got := f.silentReports(worker); len(got) != 1 || got[0].FilterDecision != domain.ReportFilterRideAlong || len(f.delivery.sent) != 0 {
+		t.Fatalf("silent reports = %+v, sent %+v, want one riding along", got, f.delivery.sent)
 	}
 	f.report(asker, domain.ReportNeedsInput, "which region?")
 	f.afterGather()
-	if len(f.delivery.sent) != 1 || !strings.Contains(f.delivery.sent[0].message, "[silent] ") ||
-		!strings.Contains(f.delivery.sent[0].message, "Stopped mid-task without reporting; its turn ended 6m ago.") {
+	if len(f.delivery.sent) != 1 || !strings.Contains(f.delivery.sent[0].message, "[silent] ") || !strings.Contains(f.delivery.sent[0].message, "Did not say why it stopped.") {
 		t.Fatalf("submissions = %+v", f.delivery.sent)
-	}
-}
-
-func TestSilentStopSkipsExpectedQuiet(t *testing.T) {
-	cases := map[string]func(f *flow, worker domain.SessionID){
-		"reported during the turn": func(f *flow, worker domain.SessionID) {
-			f.report(worker, domain.ReportCheckpoint, "tests pass")
-		},
-		"said it is waiting": func(f *flow, worker domain.SessionID) {
-			f.report(worker, domain.ReportWaiting, "CI running")
-		},
-		"user wrote to it recently": func(f *flow, worker domain.SessionID) {
-			if _, err := f.store.RecordSessionLatestUserPrompt(f.ctx, worker, "try again", f.now.Add(12*time.Minute)); err != nil {
-				f.t.Fatal(err)
-			}
-		},
-		"silentWorkers off": func(f *flow, _ domain.SessionID) {
-			project, _, _ := f.store.GetProject(f.ctx, "proj")
-			project.Config.SilentWorkers = domain.SilentWorkersOff
-			if err := f.store.UpsertProject(f.ctx, project); err != nil {
-				f.t.Fatal(err)
-			}
-		},
-		"still running": func(f *flow, worker domain.SessionID) {
-			f.setActivity(worker, domain.ActivityActive)
-		},
-	}
-	for name, setup := range cases {
-		t.Run(name, func(t *testing.T) {
-			f := newFlow(t)
-			worker := f.session(domain.KindWorker)
-			start := f.now
-			setup(f, worker)
-			f.turn(worker, start, start.Add(5*time.Minute))
-			f.now = start.Add(16 * time.Minute)
-			f.tick(f.healthLoop(domain.OrchestratorModeV2))
-			if got := f.silentReports(worker); len(got) != 0 {
-				t.Fatalf("silent reports = %+v, want none", got)
-			}
-		})
-	}
-}
-
-func TestWaitingCoversOnlyTheTurnItWasSentIn(t *testing.T) {
-	f := newFlow(t)
-	worker := f.session(domain.KindWorker)
-	f.report(worker, domain.ReportWaiting, "CI running")
-	f.now = f.now.Add(time.Hour)
-	f.turn(worker, f.now, f.now.Add(5*time.Minute))
-	f.now = f.now.Add(16 * time.Minute)
-	f.tick(f.healthLoop(domain.OrchestratorModeV2))
-	if got := f.silentReports(worker); len(got) != 1 {
-		t.Fatalf("silent reports = %+v, want one for the later turn", got)
 	}
 }
 
 func TestSilentStopsWakeOnceTogetherByDefault(t *testing.T) {
 	f := newFlow(t)
-	first := f.session(domain.KindWorker)
-	second := f.session(domain.KindWorker)
-	f.turn(first, f.now, f.now.Add(time.Minute))
-	f.turn(second, f.now, f.now.Add(2*time.Minute))
-	f.now = f.now.Add(15 * time.Minute)
-	f.tick(f.healthLoop(domain.OrchestratorModeV2))
+	first, second := f.session(domain.KindWorker), f.session(domain.KindWorker)
+	f.stopped(first)
+	f.stopped(second)
 	f.runDue()
 	if len(f.delivery.sent) != 0 {
 		t.Fatalf("woke before the grouping delay: %+v", f.delivery.sent)
@@ -371,14 +300,19 @@ func TestSilentWatchWakesEvenWhenLogged(t *testing.T) {
 	if _, err := f.followUps().Create(f.ctx, CreateFollowUpInput{SessionID: f.orchestratorID(), WorkerID: worker, State: "silent", Instruction: "restart it"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.asked) != 0 {
-		t.Fatalf("a silent watch messaged the worker: %+v", f.asked)
-	}
-	f.turn(worker, f.now, f.now.Add(time.Minute))
-	f.now = f.now.Add(12 * time.Minute)
-	f.tick(f.healthLoop(domain.OrchestratorModeV2))
+	f.stopped(worker)
 	f.runDue()
 	if len(f.delivery.sent) != 1 || !strings.Contains(f.delivery.sent[0].message, "Your follow-up for this: restart it") {
+		t.Fatalf("submissions = %+v", f.delivery.sent)
+	}
+}
+
+func TestSilentStopReachesAV1OrchestratorAtOnce(t *testing.T) {
+	f := newFlow(t)
+	f.mode = domain.OrchestratorModeV1
+	f.stopped(f.session(domain.KindWorker))
+	f.runDue()
+	if len(f.delivery.sent) != 1 || !strings.Contains(f.delivery.sent[0].message, "Did not say why it stopped.") {
 		t.Fatalf("submissions = %+v", f.delivery.sent)
 	}
 }
@@ -490,75 +424,6 @@ func TestTimerWaitsForTheGatherWindowWhileTheOrchestratorIsIdle(t *testing.T) {
 	f.tick(h)
 	if len(f.delivery.sent) != 1 {
 		t.Fatalf("submissions = %+v, want the timer after the window", f.delivery.sent)
-	}
-}
-
-func TestSilentStopIsFilteredAgainAfterAFilterError(t *testing.T) {
-	f := newFlow(t)
-	project, _, _ := f.store.GetProject(f.ctx, "proj")
-	project.Config.SilentWorkers = domain.SilentWorkersWake
-	if err := f.store.UpsertProject(f.ctx, project); err != nil {
-		t.Fatal(err)
-	}
-	worker := f.session(domain.KindWorker)
-	f.turn(worker, f.now, f.now.Add(time.Minute))
-	failOnce := true
-	h := NewHealthLoop(f.store, func(ctx context.Context, e domain.OrchestratorEvent) error {
-		if failOnce {
-			failOnce = false
-			return errors.New("store busy")
-		}
-		return f.filter.Handle(ctx, e)
-	}, func(context.Context) domain.OrchestratorMode { return domain.OrchestratorModeV2 }, func() time.Time { return f.now }, nil)
-
-	f.now = f.now.Add(15 * time.Minute)
-	if err := h.Tick(f.ctx); err == nil {
-		t.Fatal("the first tick should report the filter error")
-	}
-	f.tick(h)
-	got := f.silentReports(worker)
-	if len(got) != 1 || got[0].FilterDecision != domain.ReportFilterWake {
-		t.Fatalf("silent reports = %+v, want the same one set to wake", got)
-	}
-	f.afterGather()
-	if len(f.delivery.sent) != 1 {
-		t.Fatalf("submissions = %+v, want the silent-stop wake", f.delivery.sent)
-	}
-}
-
-func TestSilentStopIsFilteredAgainAfterABackgroundTurn(t *testing.T) {
-	f := newFlow(t)
-	project, _, _ := f.store.GetProject(f.ctx, "proj")
-	project.Config.SilentWorkers = domain.SilentWorkersWake
-	if err := f.store.UpsertProject(f.ctx, project); err != nil {
-		t.Fatal(err)
-	}
-	worker := f.session(domain.KindWorker)
-	f.turn(worker, f.now, f.now.Add(time.Minute))
-	failOnce := true
-	h := NewHealthLoop(f.store, func(ctx context.Context, e domain.OrchestratorEvent) error {
-		if failOnce {
-			failOnce = false
-			return errors.New("store busy")
-		}
-		return f.filter.Handle(ctx, e)
-	}, func(context.Context) domain.OrchestratorMode { return domain.OrchestratorModeV2 }, func() time.Time { return f.now }, nil)
-
-	f.now = f.now.Add(15 * time.Minute)
-	if err := h.Tick(f.ctx); err == nil {
-		t.Fatal("the first tick should report the filter error")
-	}
-	// A background turn runs before the retry; the undecided note is still replayed.
-	f.turn(worker, f.now.Add(time.Second), f.now.Add(2*time.Second))
-	f.now = f.now.Add(time.Minute)
-	f.tick(h)
-	got := f.silentReports(worker)
-	if len(got) != 1 || got[0].FilterDecision != domain.ReportFilterWake {
-		t.Fatalf("silent reports = %+v, want the same one set to wake", got)
-	}
-	f.afterGather()
-	if len(f.delivery.sent) != 1 {
-		t.Fatalf("submissions = %+v, want the silent-stop wake", f.delivery.sent)
 	}
 }
 

@@ -1,7 +1,6 @@
 package orchestratorevent
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -71,8 +70,8 @@ func TestV1KeepsItsReportsAndReadsBlockedAsNeedsInput(t *testing.T) {
 	if got.State != domain.ReportNeedsInput {
 		t.Fatalf("V1 blocked stored as %s, want needs_input", got.State)
 	}
-	if _, err := f.tryV2Report(reportsvc.CreateInput{SessionID: worker, State: domain.ReportWaiting, Note: "CI", WaitingFor: 30 * time.Minute}); !hasCode(err, "REPORT_WAITING_FOR_INVALID") {
-		t.Fatalf("V1 --for: err = %v, want REPORT_WAITING_FOR_INVALID", err)
+	if got := f.v2report(reportsvc.CreateInput{SessionID: worker, State: domain.ReportWaiting, Note: "CI", WaitingFor: 30 * time.Minute}); !got.WaitingUntil().Equal(got.CreatedAt.Add(30 * time.Minute)) {
+		t.Fatalf("V1 --for: waits until %v, want 30 minutes", got.WaitingUntil())
 	}
 }
 
@@ -90,9 +89,6 @@ func TestV2ReportRulesCoverOnlyAnOrchestratorsWorkers(t *testing.T) {
 	}
 	if got := f.v2report(reportsvc.CreateInput{SessionID: standalone, State: domain.ReportNeedsInput, Note: "which region?"}); got.State != domain.ReportNeedsInput {
 		t.Fatalf("standalone needs_input stored as %s", got.State)
-	}
-	if _, err := f.tryV2Report(reportsvc.CreateInput{SessionID: standalone, State: domain.ReportWaiting, Note: "CI", WaitingFor: time.Hour}); !hasCode(err, "REPORT_WAITING_FOR_INVALID") {
-		t.Fatalf("standalone --for: err = %v, want REPORT_WAITING_FOR_INVALID", err)
 	}
 	mine := f.userWorker()
 	if got := f.v2report(reportsvc.CreateInput{SessionID: mine, State: domain.ReportWaiting, Note: "CI", WaitingFor: time.Hour}); got.State != domain.ReportWaiting {
@@ -206,145 +202,6 @@ func TestBlockedWatchMatchesLegacyNeedsInputWatch(t *testing.T) {
 	f.v2report(reportsvc.CreateInput{SessionID: worker, State: domain.ReportBlocked, Note: "which region?"})
 	if fu := f.followUp(watch.ID); fu.Status != domain.FollowUpFired {
 		t.Fatalf("needs_input watch = %s after a blocked report, want fired", fu.Status)
-	}
-}
-
-func TestSilentNoteOncePerIdleStretch(t *testing.T) {
-	f := newFlow(t)
-	worker := f.session(domain.KindWorker)
-	h := f.healthLoop(domain.OrchestratorModeV2)
-	f.turn(worker, f.now, f.now.Add(time.Minute))
-	f.now = f.now.Add(12 * time.Minute)
-	f.tick(h)
-	if got := f.silentReports(worker); len(got) != 1 {
-		t.Fatalf("silent reports = %d, want 1", len(got))
-	}
-	// A later turn ends without a report while the worker is still in the same idle stretch.
-	f.turn(worker, f.now, f.now.Add(time.Minute))
-	f.now = f.now.Add(12 * time.Minute)
-	f.tick(h)
-	f.tick(h)
-	if got := f.silentReports(worker); len(got) != 1 {
-		t.Fatalf("silent reports = %d after a second quiet turn, want still 1", len(got))
-	}
-	// The user writes to it: a new stretch starts.
-	if _, err := f.store.RecordSessionLatestUserPrompt(f.ctx, worker, "keep going", f.now); err != nil {
-		t.Fatal(err)
-	}
-	f.turn(worker, f.now.Add(time.Second), f.now.Add(time.Minute))
-	f.now = f.now.Add(12 * time.Minute)
-	f.tick(h)
-	if got := f.silentReports(worker); len(got) != 2 {
-		t.Fatalf("silent reports = %d after the user wrote, want 2", len(got))
-	}
-	// A report ends the stretch too.
-	f.report(worker, domain.ReportWaiting, "CI running")
-	f.turn(worker, f.now.Add(time.Second), f.now.Add(time.Minute))
-	f.now = f.now.Add(12 * time.Minute)
-	f.tick(h)
-	if got := f.silentReports(worker); len(got) != 3 {
-		t.Fatalf("silent reports = %d after the worker reported, want 3", len(got))
-	}
-	for _, r := range f.silentReports(worker) {
-		// An undelivered note is merged into a later report (superseded) or an earlier same note (repeat).
-		superseded := r.FilterDecision == domain.ReportFilterHold &&
-			(strings.HasPrefix(r.FilterReason, "superseded by ") || strings.HasPrefix(r.FilterReason, "repeat of "))
-		if r.FilterDecision != domain.ReportFilterWake && !superseded {
-			t.Fatalf("silent note %s = %s (%s), want wake by default", r.ID, r.FilterDecision, r.FilterReason)
-		}
-	}
-}
-
-func TestWaitingPastItsDurationIsFlaggedOnce(t *testing.T) {
-	f := newFlow(t)
-	worker := f.session(domain.KindWorker)
-	h := f.healthLoop(domain.OrchestratorModeV2)
-	start := f.now
-	f.v2report(reportsvc.CreateInput{SessionID: worker, State: domain.ReportWaiting, Note: "CI running", WaitingFor: 30 * time.Minute})
-	f.turn(worker, start, f.now.Add(time.Second))
-	f.now = start.Add(20 * time.Minute)
-	f.tick(h)
-	if got := f.silentReports(worker); len(got) != 0 {
-		t.Fatalf("flagged before the wait was over: %+v", got)
-	}
-	f.now = start.Add(35 * time.Minute)
-	f.tick(h)
-	f.tick(h)
-	got := f.silentReports(worker)
-	if len(got) != 1 || !strings.Contains(got[0].Note, "waiting on CI running for about 30m") {
-		t.Fatalf("overdue notes = %+v, want one naming the wait", got)
-	}
-	f.now = f.now.Add(time.Hour)
-	f.tick(h)
-	if got := f.silentReports(worker); len(got) != 1 {
-		t.Fatalf("overdue notes = %d an hour later, want still 1", len(got))
-	}
-}
-
-// A short wait runs on its own clock, not after the five-minute silent-stop grace.
-func TestShortWaitIsFlaggedBeforeTheSilentGrace(t *testing.T) {
-	f := newFlow(t)
-	worker := f.session(domain.KindWorker)
-	h := f.healthLoop(domain.OrchestratorModeV2)
-	start := f.now
-	f.v2report(reportsvc.CreateInput{SessionID: worker, State: domain.ReportWaiting, Note: "a deploy", WaitingFor: 2 * time.Minute})
-	f.turn(worker, start, f.now.Add(time.Second))
-	f.now = start.Add(time.Minute)
-	f.tick(h)
-	if got := f.silentReports(worker); len(got) != 0 {
-		t.Fatalf("flagged before the wait was over: %+v", got)
-	}
-	f.now = start.Add(3 * time.Minute)
-	f.tick(h)
-	if got := f.silentReports(worker); len(got) != 1 || !strings.Contains(got[0].Note, "for about 2m") {
-		t.Fatalf("overdue notes three minutes in = %+v, want one", got)
-	}
-}
-
-// New work from the orchestrator starts a new idle stretch, like a message from the user.
-func TestOrchestratorAssignmentStartsANewIdleStretch(t *testing.T) {
-	f := newFlow(t)
-	worker := f.session(domain.KindWorker)
-	h := f.healthLoop(domain.OrchestratorModeV2)
-	f.turn(worker, f.now, f.now.Add(time.Minute))
-	f.now = f.now.Add(12 * time.Minute)
-	f.tick(h)
-	if got := f.silentReports(worker); len(got) != 1 {
-		t.Fatalf("silent reports = %d, want 1", len(got))
-	}
-	sessions, err := f.store.ListSessions(f.ctx, "proj")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var orchestrator domain.SessionID
-	for _, rec := range sessions {
-		if rec.Kind == domain.KindOrchestrator {
-			orchestrator = rec.ID
-		}
-	}
-	f.now = f.now.Add(time.Second)
-	if err := f.store.RecordSessionInteraction(f.ctx, worker, string(orchestrator), f.now); err != nil {
-		t.Fatal(err)
-	}
-	f.turn(worker, f.now.Add(time.Second), f.now.Add(time.Minute))
-	f.now = f.now.Add(12 * time.Minute)
-	f.tick(h)
-	if got := f.silentReports(worker); len(got) != 2 {
-		t.Fatalf("silent reports = %d after the orchestrator sent new work, want 2", len(got))
-	}
-}
-
-func TestWaitingWithoutDurationIsNeverFlagged(t *testing.T) {
-	f := newFlow(t)
-	worker := f.session(domain.KindWorker)
-	h := f.healthLoop(domain.OrchestratorModeV2)
-	start := f.now
-	f.v2report(reportsvc.CreateInput{SessionID: worker, State: domain.ReportWaiting, Note: "CI running"})
-	f.turn(worker, start, f.now.Add(time.Second))
-	f.now = start.Add(3 * time.Hour)
-	f.tick(h)
-	if got := f.silentReports(worker); len(got) != 0 {
-		t.Fatalf("a wait with no duration was flagged: %+v", got)
 	}
 }
 

@@ -83,8 +83,8 @@ const (
 	// ReportBlocked is Orchestrator V2's one state for a worker that has a question or cannot proceed.
 	// It replaces needs_input and stuck in V2.
 	ReportBlocked ReportState = "blocked"
-	// ReportSilent is written by Orchestrator, never a worker: the worker's turn
-	// ended mid-task without a report.
+	// ReportSilent is written by Orchestrator, never a worker: the worker stopped
+	// and did not say whether it is done, stuck or waiting when asked.
 	ReportSilent ReportState = "silent"
 )
 

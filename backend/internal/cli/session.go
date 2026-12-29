@@ -314,6 +314,7 @@ func newSessionCommand(ctx *commandContext) *cobra.Command {
 	cmd.AddCommand(newSessionCleanupCommand(ctx))
 	cmd.AddCommand(newSessionDeleteCommand(ctx))
 	cmd.AddCommand(newSessionClaimPRCommand(ctx))
+	cmd.AddCommand(newSessionSkipPRCommand(ctx))
 	cmd.AddCommand(newSessionHistoryCommand(ctx))
 	cmd.AddCommand(newSessionForkCommand(ctx))
 	cmd.AddCommand(newSessionMoveCommand(ctx))
@@ -601,6 +602,54 @@ func newSessionClaimPRCommand(ctx *commandContext) *cobra.Command {
 	addSessionProjectFlag(cmd.Flags(), &opts.project, "Project id to scope the lookup")
 	cmd.Flags().BoolVar(&opts.noTakeover, "no-takeover", false, "Refuse if another active session owns the PR")
 	cmd.Flags().BoolVar(&review, "review", false, "Claim to review someone else's PR: turn off automatic CI and review-comment fixing and native auto-review first, and refuse if another active session owns it (implies --no-takeover). --review=false turns fixing back on to take it over")
+	ctx.bindJSON(cmd, &opts.json)
+	return cmd
+}
+
+func newSessionSkipPRCommand(ctx *commandContext) *cobra.Command {
+	var opts sessionOptions
+	cmd := &cobra.Command{
+		Use:   "skip-pr [<session-id>]",
+		Short: "Say that a session's changes need no pull request",
+		Long: "Say that a session's changes need no pull request, such as when the user asked not to open one. " +
+			"When session-id is omitted, the current session is read from AO_SESSION_ID.\n\n" +
+			"PullCrew then stops reminding the session to open one, in a project with \"Open a pull request when a task is done\" on. " +
+			"A pull request can still be opened later.",
+		Args: func(cmd *cobra.Command, args []string) error {
+			if err := cobra.MaximumNArgs(1)(cmd, args); err != nil {
+				return usageError{err}
+			}
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			id := strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+			if len(args) == 1 {
+				id = args[0]
+			} else if id == "" {
+				return usageError{errors.New("session id is required (pass <session-id> or set AO_SESSION_ID)")}
+			}
+			id, err := normalizeSessionID(id)
+			if err != nil {
+				return err
+			}
+			if opts.project != "" {
+				if _, err := ctx.fetchScopedSession(cmd.Context(), id, opts.project); err != nil {
+					return err
+				}
+			}
+			if err := ctx.postJSON(cmd.Context(), "sessions/"+url.PathEscape(id)+"/pr/skip", struct{}{}, nil); err != nil {
+				return err
+			}
+			if opts.json {
+				return writeJSON(cmd.OutOrStdout(), struct {
+					SessionID string `json:"sessionId"`
+				}{id})
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "no pull request expected from session %s\n", id)
+			return err
+		},
+	}
+	addSessionProjectFlag(cmd.Flags(), &opts.project, "Project id to scope the lookup")
 	ctx.bindJSON(cmd, &opts.json)
 	return cmd
 }

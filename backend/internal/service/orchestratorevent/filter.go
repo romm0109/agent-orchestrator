@@ -557,7 +557,7 @@ func (f *Filter) applyDefault(ctx context.Context, self domain.ReportRecord, ear
 			if err != nil {
 				return err
 			}
-			_, err = f.store.SetReportFilterDecision(ctx, self.ID, domain.ReportFilterWake, "wakes with the other workers that stopped silently", at)
+			_, err = f.store.SetReportFilterDecision(ctx, self.ID, domain.ReportFilterWake, "wakes with the other workers that went quiet", at)
 			return err
 		}
 		_, err = f.store.SetReportFilterDecision(ctx, self.ID, domain.ReportFilterRideAlong, "rides along on the next wake", self.CreatedAt.Add(RideAlongLimit+time.Hour))
@@ -681,7 +681,7 @@ var heldStateText = map[domain.ReportState]string{
 	domain.ReportBlocked:    "blocked",
 	domain.ReportDone:       "done",
 	domain.ReportCheckpoint: "checkpoint",
-	domain.ReportSilent:     "stopped without reporting",
+	domain.ReportSilent:     "went quiet",
 	domain.ReportWaiting:    "waiting",
 }
 

@@ -82,6 +82,11 @@ const KIND_COPY: Record<NotificationKindId, { icon: AppIcon; label: MessageKey; 
 		label: "settings.notifications.kind.dockerWaiting",
 		description: "settings.notifications.kind.dockerWaiting.description",
 	},
+	pull_request_missing: {
+		icon: GitPullRequest,
+		label: "settings.notifications.kind.pullRequestMissing",
+		description: "settings.notifications.kind.pullRequestMissing.description",
+	},
 	review_changes: {
 		icon: MessageSquareDiff,
 		label: "settings.notifications.kind.reviewChanges",

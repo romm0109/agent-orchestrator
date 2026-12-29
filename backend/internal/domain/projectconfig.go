@@ -121,6 +121,11 @@ type ProjectConfig struct {
 	// Read at spawn, when the worker prompt is built.
 	WorkersRequestReview bool `json:"workersRequestReview,omitempty"`
 
+	// OpenPRWhenDone asks workers to open a pull request for every finished task
+	// that changed code. The daemon reminds one that did not, once, and then
+	// notifies the user.
+	OpenPRWhenDone bool `json:"openPrWhenDone,omitempty"`
+
 	// BrowserTemporary opens every session's desktop browser in a Temporary,
 	// signed-out profile that is cleared when the session ends, instead of the
 	// user's persistent default profile. A profile the user picks for one
@@ -135,7 +140,7 @@ type ProjectConfig struct {
 
 	// DoneReports says whether a done report wakes a V2 orchestrator; empty means wake.
 	DoneReports DoneReportsMode `json:"doneReports,omitempty"`
-	// SilentWorkers says what a V2 worker's silent stop does; empty means wake.
+	// SilentWorkers says what a worker that goes quiet does; empty means wake. V1 always wakes, unless it is off.
 	SilentWorkers SilentWorkersMode `json:"silentWorkers,omitempty"`
 
 	// Paused holds every wake of a V2 orchestrator except the user's own messages.

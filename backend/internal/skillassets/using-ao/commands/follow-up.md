@@ -36,8 +36,8 @@ characters.
   The first report in that state from that worker wakes you at once, with the
   instruction beside it, even a done report that would otherwise wait. A report
   that names the watch with `--follow-up` fires it too.
-  `silent` is the report PullCrew writes when the worker's turn ended
-  mid-task without a report.
+  `silent` is the report PullCrew writes when the worker went quiet:
+  it stopped and did not answer when asked whether it is done, stuck or waiting.
 - `watch --state checkpoint|any`: the text is a **condition**, such as "CI
   passes on your PR". PullCrew sends the worker one message asking it to
   run `ao report --done --follow-up <id> --note ...` once the condition is

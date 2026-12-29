@@ -128,6 +128,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
 	"github.com/aoagents/agent-orchestrator/backend/internal/terminal"
 	"github.com/aoagents/agent-orchestrator/backend/internal/webhook"
+	"github.com/aoagents/agent-orchestrator/backend/internal/workercheck"
 )
 
 // usageReconcileTick is the safety-net interval for the usage pipeline
@@ -1597,6 +1598,9 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	lcStack.automationDone = automationDone
 	autoReview := autoreview.New(store, reviewSvc, autoreview.Config{Logger: log})
 	lcStack.autoReviewDone = autoReview.Start(ctx)
+	lcStack.workerCheckDone = workercheck.New(workercheck.Deps{
+		Store: store, Unpublished: sessionSvc.UnpublishedWork, Send: lcStack.LCM.NudgeWorker, Tell: reportSvc.FileStopped, Notify: notificationWriter.Notify, Logger: log,
+	}).Start(ctx)
 	lcStack.reviewDoneDone = lcStack.LCM.StartReviewDoneSweepStaggered(ctx, 0, 19*time.Second)
 	// Push-device registry: persisted phones that receive OS push notifications.
 	// A load failure must not block boot — degrade to no push rather than refusing

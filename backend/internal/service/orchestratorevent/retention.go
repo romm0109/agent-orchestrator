@@ -146,7 +146,7 @@ func (r *Retention) kept(ctx context.Context, projectID domain.ProjectID) (map[s
 			}
 		}
 	}
-	// A session's latest report says how its last turn ended; without it the silent-stop check would flag it.
+	// A session's latest report says how its last turn ended; without it the worker check would ask about it.
 	sessions, err := r.store.ListSessions(ctx, projectID)
 	if err != nil {
 		return nil, err

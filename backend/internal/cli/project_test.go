@@ -257,10 +257,10 @@ func TestProjectConfigFlagsListsEveryFieldFlag(t *testing.T) {
 }
 
 // storedProjectConfig carries fields set in the desktop app that no
-// set-config flag manages (effort, preRemove, workersRequestReview, browserTemporary).
+// set-config flag manages (effort, preRemove, workersRequestReview, openPrWhenDone, browserTemporary).
 const storedProjectConfig = `{"sessionPrefix":"old","env":{"KEEP":"1"},"preRemove":["make clean"],` +
 	`"agentConfig":{"model":"m1","effort":"high"},"worker":{"agent":"codex","agentConfig":{"effort":"medium"}},` +
-	`"reviewers":[{"harness":"claude-code","agentConfig":{"effort":"max"}}],"workersRequestReview":true,"browserTemporary":true}`
+	`"reviewers":[{"harness":"claude-code","agentConfig":{"effort":"max"}}],"workersRequestReview":true,"openPrWhenDone":true,"browserTemporary":true}`
 
 type projectConfigCapture struct {
 	requests []string

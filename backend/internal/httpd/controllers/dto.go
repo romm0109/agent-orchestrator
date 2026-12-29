@@ -63,7 +63,7 @@ type CreateReportRequest struct {
 	Message    string                `json:"message,omitempty" maxLength:"1000"`
 	Outputs    []ReportOutputRequest `json:"outputs,omitempty"`
 	FollowUpID string                `json:"followUpId,omitempty" description:"Id of an open follow-up about this worker; the report closes it, or confirms a watch's condition."`
-	WaitingFor string                `json:"waitingFor,omitempty" description:"With state waiting in Orchestrator V2: how long the wait is expected to last, as a Go duration from 1m to 24h. Orchestrator flags the worker when it is still quiet after that."`
+	WaitingFor string                `json:"waitingFor,omitempty" description:"With state waiting: how long the wait is expected to last, as a Go duration from 1m to 24h. Orchestrator asks the worker again when that time is over."`
 }
 
 // ReportOutputRequest is one ordered structured output reference.
@@ -1361,6 +1361,12 @@ type MarkSessionReadRequest struct {
 
 func (m MarkSessionReadRequest) valid() bool {
 	return (m.UpTo != nil) != m.Unread
+}
+
+// SkipPRResponse is the body of POST /api/v1/sessions/{sessionId}/pr/skip.
+type SkipPRResponse struct {
+	OK        bool             `json:"ok"`
+	SessionID domain.SessionID `json:"sessionId"`
 }
 
 // SetSessionAutoReviewRequest configures daemon-side review automation.
@@ -3265,7 +3271,7 @@ type NotificationResponse struct {
 	SessionID string    `json:"sessionId"`
 	ProjectID string    `json:"projectId"`
 	PRURL     string    `json:"prUrl"`
-	Type      string    `json:"type" enum:"needs_input,ready_to_merge,pr_merged,pr_closed_unmerged,review_completed,review_changes_requested,orchestrator_message,turn_finished,review_incomplete,docker_waiting,plugin_question,plugin_failed"`
+	Type      string    `json:"type" enum:"needs_input,ready_to_merge,pr_merged,pr_closed_unmerged,review_completed,review_changes_requested,orchestrator_message,turn_finished,review_incomplete,docker_waiting,pull_request_missing,plugin_question,plugin_failed"`
 	Title     string    `json:"title"`
 	Body      string    `json:"body"`
 	Status    string    `json:"status" enum:"unread,read" description:"Seen state. unread means the user has not seen it yet: opening the notification panel, viewing its session, or AO resolving it reads it."`

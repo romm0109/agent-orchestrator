@@ -66,8 +66,8 @@ func TestPausedHoldsEveryWakeAndUnpauseSendsOne(t *testing.T) {
 	}
 	h := f.healthLoop(domain.OrchestratorModeV2)
 	f.editConfig(func(c *domain.ProjectConfig) { c.SilentWorkers = domain.SilentWorkersWake })
-	f.turn(quiet, f.now, f.now.Add(time.Minute))
 	f.setPaused(true)
+	f.stopped(quiet)
 
 	ask := f.report(asker, domain.ReportNeedsInput, "which API version?")
 	stuck := f.report(stucker, domain.ReportStuck, "blocked on credentials")
@@ -105,13 +105,13 @@ func TestPausedHoldsEveryWakeAndUnpauseSendsOne(t *testing.T) {
 	for _, want := range []string{
 		"While paused:", "/" + string(asker) + ") needs input", "/" + string(stucker) + ") stuck (3 times)",
 		"/" + string(finisher) + ") done", "watch " + watch.ID + " fired", "follow-up fu_t came due",
-		"/" + string(quiet) + ") stopped without reporting",
+		"/" + string(quiet) + ") went quiet",
 	} {
 		if !strings.Contains(summary, want) {
 			t.Fatalf("summary %q lacks %q", summary, want)
 		}
 	}
-	for _, want := range []string{"which API version?", "blocked on credentials", "docs updated", "schema merged", "review and merge", "fu_t is due: check CI", "Stopped mid-task without reporting", "Reports since your previous turn:"} {
+	for _, want := range []string{"which API version?", "blocked on credentials", "docs updated", "schema merged", "review and merge", "fu_t is due: check CI", "Did not say why it stopped.", "Reports since your previous turn:"} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("wake lacks %q:\n%s", want, msg)
 		}

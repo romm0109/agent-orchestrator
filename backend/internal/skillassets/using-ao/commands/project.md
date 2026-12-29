@@ -43,6 +43,7 @@ ao project add [flags]
 | `--default-branch string` | Base branch for new worktrees; needed when the repository has no remote. With `--as-workspace` it applies to the workspace's root repository; child repositories resolve their own | Resolved from the remote |
 | `--id string` | Project id | Derived by the daemon from the path |
 | `--name string` | Display name | - |
+| `--open-pr-when-done on\|off` | Workers open a pull request (a merge request on GitLab) for every finished task that changed code. PullCrew reminds one that forgets, once, then notifies the user | `off` |
 | `--orchestrator-agent string` | Default orchestrator session agent | - |
 | `--path string` | Path to the local git repo, relative to the current directory; with `--host`, a path on that machine | Required |
 | `--worker-agent string` | Default worker session agent | - |

@@ -1486,6 +1486,22 @@ type UsageTierRepair struct {
 	UsageSourceID int64
 }
 
+type WorkerQuestion struct {
+	SessionID  string
+	AskedAt    sql.NullTime
+	Waits      int64
+	SettledAt  sql.NullTime
+	RemindedAt sql.NullTime
+	NotifiedAt sql.NullTime
+	SkippedAt  sql.NullTime
+	Changes    string
+}
+
+type WorkerQuestionScope struct {
+	Scope string
+	Since time.Time
+}
+
 type WorkerQueue struct {
 	ID         int64
 	SessionID  string
