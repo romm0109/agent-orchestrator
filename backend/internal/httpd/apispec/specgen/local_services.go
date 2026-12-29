@@ -60,6 +60,6 @@ func localServiceOperations() []operation {
 	}, {
 		method: http.MethodGet, path: services + "/{serviceId}/logs", id: "getLocalServiceLogs", tag: "projects",
 		summary:    "Read a service's output",
-		pathParams: append(one, controllers.LocalServiceLogsQuery{}), resps: resps(http.StatusOK, controllers.LocalServiceLogsResponse{}),
+		pathParams: append(one[:], controllers.LocalServiceLogsQuery{}), resps: resps(http.StatusOK, controllers.LocalServiceLogsResponse{}),
 	}}
 }
