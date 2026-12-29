@@ -12,7 +12,7 @@ import (
 func localServiceOperations() []operation {
 	const services = "/api/v1/projects/{id}/services"
 	project := []any{controllers.ProjectIDParam{}}
-	one := []any{controllers.ProjectIDParam{}, controllers.LocalServiceIDParam{}}
+	one := append(project[:1:1], any(controllers.LocalServiceIDParam{}))
 	resps := func(status int, body any) []respUnit {
 		problem := envelope.APIError{}
 		return []respUnit{

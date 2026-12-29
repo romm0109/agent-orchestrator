@@ -32,7 +32,7 @@ const (
 	ownerEnv = "AO_LOCAL_SERVICE"
 )
 
-var terminalCodes = regexp.MustCompile(`\x1b(?:\[[0-?]*[\x20-\x2f]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])`)
+var terminalCodes = regexp.MustCompile(`\x1b(?:\[[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[\x40-\x5a\x5c-\x5f])`)
 
 // Line is one line of a service's output.
 type Line struct {
