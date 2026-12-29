@@ -428,10 +428,18 @@ const relayedSteerTimeout = 30 * time.Second
 // SendIntoTurn is Send for an orchestrator's message to its worker: it joins the
 // running turn instead of waiting for it to end. The message is queued first, so
 // one the agent does not take still goes out as the next turn. A steered message
-// is returned completed.
+// is returned completed. Its ask_user questions close, since the message answers them.
 func (c *Controller) SendIntoTurn(ctx context.Context, msg ports.ChatUserMessage) (domain.ConversationTurn, error) {
 	c.sendMu.Lock()
 	defer c.sendMu.Unlock()
+	turn, err := c.sendIntoTurnLocked(ctx, msg)
+	if err == nil && turn.ID != "" && !msg.Parked {
+		c.closeAskQuestionsOnReply(context.WithoutCancel(ctx))
+	}
+	return turn, err
+}
+
+func (c *Controller) sendIntoTurnLocked(ctx context.Context, msg ports.ChatUserMessage) (domain.ConversationTurn, error) {
 	turn, err := c.sendLocked(ctx, msg, true, nil, nil, nil)
 	if err != nil || turn.State != domain.TurnStateQueued || msg.Parked || !c.busy() {
 		return turn, err

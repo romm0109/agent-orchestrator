@@ -22,6 +22,7 @@ const (
 	StatusAnswered = "answered"
 	StatusSkipped  = "skipped"
 	StatusPending  = "pending"
+	StatusReplied  = "replied"
 
 	customAnswerMetaKey = "_askUserQuestionCustomAnswer"
 )
@@ -76,8 +77,8 @@ type Answer struct {
 	Answers  []string `json:"answers"`
 }
 
-// Response is a call's outcome: answered, skipped, or pending when the user
-// has not answered within the wait.
+// Response is a call's outcome: answered, skipped, pending when the user has
+// not answered within the wait, or replied when the orchestrator sent a message instead.
 type Response struct {
 	Status    string   `json:"status"`
 	RequestID string   `json:"requestId,omitempty"`
@@ -256,6 +257,9 @@ func ResultText(response Response) (string, error) {
 	case StatusPending:
 		return "The user has not answered yet. The question stays open in their chat, and their answer will arrive as their next message. " +
 			"End your turn now without repeating the question.", nil
+	case StatusReplied:
+		return "The orchestrator replied with a message instead, and the question is closed. Follow that message. " +
+			"If you do not see it yet, end your turn now: it arrives as your next message.", nil
 	default:
 		return "", errors.New("the question could not be shown")
 	}

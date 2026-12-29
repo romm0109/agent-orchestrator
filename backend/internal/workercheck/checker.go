@@ -266,7 +266,8 @@ func (c *Checker) check(ctx context.Context, w *worker) error {
 		}
 	}
 	answers := found && (report.State == domain.ReportDone || report.State == domain.ReportWaiting || report.State.Blocking())
-	current := answers && !report.CreatedAt.Before(w.turn.StartedAt)
+	replied := found && report.State.Blocking() && directed.After(report.CreatedAt) && !directed.After(w.turn.EndedAt)
+	current := answers && !replied && !report.CreatedAt.Before(w.turn.StartedAt)
 	asked := w.question.AskedAt
 	if directed.After(asked) {
 		w.question.Waits = 0

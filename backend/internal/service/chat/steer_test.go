@@ -17,6 +17,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/store"
+	"github.com/aoagents/agent-orchestrator/backend/pkg/askuser"
 )
 
 // Steering scenarios.
@@ -1632,6 +1633,49 @@ func TestOrchestratorMessageSteersTheWorkersRunningTurn(t *testing.T) {
 	if got := len(provider.steers()); got != 1 {
 		t.Fatalf("steers = %d, want a worker's message left in the queue", got)
 	}
+}
+
+func TestOrchestratorMessageClosesTheWorkersOpenQuestion(t *testing.T) {
+	h, provider := steerHarness(t)
+	ctx := context.Background()
+	sender := orchestratorSender(t, h)
+	answered := make(chan askuser.Response, 1)
+	go func() {
+		response, err := h.ctrl.AskQuestions(ctx, []askuser.Question{{Question: "Which database?"}}, time.Minute)
+		if err != nil {
+			t.Error(err)
+		}
+		answered <- response
+	}()
+	h.awaitSnapshot(t, func(store.ConversationSnapshot) bool {
+		return hasActivitySignal(h.activity.snapshot(), domain.ActivityWaitingInput, "chat.input.requested")
+	})
+
+	if _, _, err := h.svc.RelaySessionChatTurnState(ctx, testSession, "status?", "",
+		ports.MessageDeliveryOptions{SenderSessionID: string(testSession)}); err != nil {
+		t.Fatal(err)
+	}
+	if hasActivitySignal(h.activity.snapshot(), domain.ActivityActive, "chat.input.resolved") {
+		t.Fatal("another worker's message closed the question")
+	}
+	if _, _, err := h.svc.RelaySessionChatTurnState(ctx, testSession, "use Postgres", "", sender); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-answered; got.Status != askuser.StatusReplied {
+		t.Fatalf("tool result = %+v, want the orchestrator's reply named", got)
+	}
+	if !hasActivitySignal(h.activity.snapshot(), domain.ActivityActive, "chat.input.resolved") {
+		t.Fatalf("the worker still reads as waiting: %v", h.activity.snapshot())
+	}
+	h.awaitSnapshot(t, func(s store.ConversationSnapshot) bool {
+		return slices.ContainsFunc(s.Activities, func(a domain.ConversationActivity) bool {
+			return a.Kind == domain.ActivityKindUserInput && a.Status == domain.ActivityStatusResolved
+		})
+	})
+	provider.emit(ports.ChatEvent{Kind: ports.ChatEventTurnCompleted, ProviderTurnID: "provider-turn-1", TurnState: domain.TurnStateCompleted})
+	h.awaitSnapshot(t, func(store.ConversationSnapshot) bool {
+		return hasActivitySignal(h.activity.snapshot(), domain.ActivityIdle, "chat.turn.completed")
+	})
 }
 
 func TestOrchestratorMessageIsSteeredOnceTheAgentCanTakeIt(t *testing.T) {

@@ -343,6 +343,11 @@ export function needsYouNow(index: WorkerUpdateIndex | null, update: WorkerUpdat
 	return Boolean(update.state && STATES[update.state]?.attention && isCurrent(index, update));
 }
 
+/** The orchestrator or the user has written to the worker since it sent this. */
+function answeredSince(session: WorkspaceSession | undefined, update: WorkerUpdate): boolean {
+	return Date.parse(session?.lastInteractionAt ?? "") > Date.parse(update.createdAt);
+}
+
 const plain = (text: string) =>
 	text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/`([^`]*)`/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1");
 
@@ -374,7 +379,10 @@ const sessionHref = (update: Pick<WorkerUpdate, "sessionId" | "projectId">) =>
 
 /** The worker as this chat's links see it: the local daemon's, a remote host's, or Cloud's. */
 function useWorkerSource(sessionId: string | undefined, projectId?: string) {
-	const workspaces = useChatLinkWorkspaces();
+	return findWorkerSource(useChatLinkWorkspaces(), sessionId, projectId);
+}
+
+function findWorkerSource(workspaces: readonly WorkspaceSummary[], sessionId: string | undefined, projectId?: string) {
 	if (!sessionId) return undefined;
 	const scope = projectId ? workspaces.filter((workspace) => workspace.id === projectId) : workspaces;
 	for (const workspace of scope) {
@@ -427,7 +435,7 @@ function WorkerUpdateRow({ update }: { update: WorkerUpdate }) {
 	const { text, artifacts } = splitArtifacts(update.body);
 	const { headline, detail } = splitHeadline(text);
 	const state = update.state ? STATES[update.state] : undefined;
-	const attention = needsYouNow(index, update);
+	const attention = needsYouNow(index, update) && !answeredSince(session, update);
 	// An older message names its sender only by session id; the session supplies its project and title.
 	const href = sessionHref({ sessionId: update.sessionId, projectId: update.projectId ?? session?.workspaceId });
 	const name = <span className="block truncate">{update.name === update.sessionId ? session?.title || update.name : update.name}</span>;
@@ -526,7 +534,7 @@ function WorkerMessage({ update }: { update: WorkerUpdate }) {
 					</SessionLabelLink>
 				) : <span className="max-w-[45%] shrink-0 truncate font-medium text-foreground">{name}</span>}
 				<Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="group flex min-w-0 flex-1 items-center gap-2 rounded text-xs text-muted-foreground">
-					{state ? <span className={cn("shrink-0", needsYouNow(index, update) && "font-medium text-status-needs-you")}>{state.label}</span> : null}
+					{state ? <span className={cn("shrink-0", needsYouNow(index, update) && !answeredSince(session, update) && "font-medium text-status-needs-you")}>{state.label}</span> : null}
 					<span className="min-w-0 flex-1 truncate text-left transition-colors group-hover:text-foreground">{open ? null : splitHeadline(text).headline}</span>
 					<span className="shrink-0 tabular-nums">{formatMessageTimestamp(update.createdAt)}</span>
 					<ChevronRight aria-hidden="true" className={cn("size-icon-xs shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
@@ -557,7 +565,7 @@ export function WorkerMessages({ updates, queued }: { updates: readonly WorkerUp
  * opens to their rows. It is drawn like a subagent team: the first senders' marks overlapping, the count, then the rows
  * threaded from those marks. A
  * report whose worker still waits on the user (stuck counts too) keeps its count
- * on the closed line; a newer update from that worker clears it.
+ * on the closed line; a newer update from that worker, or an answer to it, clears it.
  */
 export function ReportsLine({ updates, open, onOpenChange }: {
 	updates: readonly WorkerUpdate[];
@@ -566,7 +574,8 @@ export function ReportsLine({ updates, open, onOpenChange }: {
 }) {
 	const { t } = useTranslation();
 	const index = useContext(WorkerUpdateIndexContext);
-	const needsYou = updates.filter((update) => needsYouNow(index, update)).length;
+	const workspaces = useChatLinkWorkspaces();
+	const needsYou = updates.filter((update) => needsYouNow(index, update) && !answeredSince(findWorkerSource(workspaces, update.sessionId, update.projectId)?.session, update)).length;
 	// One logo per sender, however many reports it sent.
 	const senders = [...new Map(updates.map((update) => [update.sessionId ?? update.key, update])).values()];
 	const stacked = senders.slice(0, 3);
@@ -1198,7 +1207,7 @@ function workerCardState(session: WorkspaceSession | undefined, report: WorkerUp
 			? { glyph: "fixing", label: t("shell.activityFixingCi") }
 			: { glyph: "working", label: t("shell.activityWorking") };
 	}
-	const reportWaiting = !!report?.state && !!STATES[report.state]?.attention && !(Date.parse(session.lastInteractionAt ?? "") > Date.parse(report.createdAt));
+	const reportWaiting = !!report?.state && !!STATES[report.state]?.attention && !answeredSince(session, report);
 	if (reportWaiting || sessionNeedsInput(session)) return { glyph: "input", label: t("chat.subagent.state.waiting") };
 	const marker = getSessionRowMarker(session);
 	if (marker === "attention") return { glyph: "attention", label: t(attentionLabelKey(session.displayStatus)) };

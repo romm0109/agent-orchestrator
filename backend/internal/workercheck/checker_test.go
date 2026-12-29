@@ -400,3 +400,20 @@ func TestABusyWorkerIsAskedLater(t *testing.T) {
 	f.after(sweepInterval)
 	f.want(1, 0, 0)
 }
+
+func TestAWorkerAnsweredInTheTurnItReportedInIsAsked(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		answered time.Duration
+		sent     int
+	}{{"never", -time.Second, 0}, {"before the turn ended", 30 * time.Second, 1}, {"after the turn ended", 2 * time.Minute, 0}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			f.runTurn(domain.ReportBlocked, 0)
+			f.report.CreatedAt = f.turn.StartedAt.Add(time.Second)
+			f.session.Metadata.LatestInteractionAt = f.turn.StartedAt.Add(tc.answered)
+			f.after(5 * time.Minute)
+			f.want(tc.sent, 0, 0)
+		})
+	}
+}
