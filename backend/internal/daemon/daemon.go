@@ -581,11 +581,13 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	// observer they ask for early refreshes, so they hold a late-bound handle.
 	reviewRefresher := &scmReviewRefresher{}
 	createdPRs := &createdPRClaimer{}
+	changedPlaces := &changedPlacesRecorder{}
 	orchestratorAlerts := orchestratorNotifications{store: store, settings: settingsSvc}
 	notificationWriter.SetOrchestratorWaiting(orchestratorAlerts.waiting)
 	chatSvc := chatsvc.New(chatsvc.Options{
 		PRChanged:           reviewRefresher.RequestSessionRefresh,
 		PRCreated:           createdPRs.ClaimCreatedPRs,
+		PlacesChanged:       changedPlaces.RecordChangedPlaces,
 		Notify:              notificationWriter.Notify,
 		ResolveNotification: notificationWriter.Resolve,
 		RepliesNotify:       settingsSvc.NotificationsRevampEnabled,
@@ -850,6 +852,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		return errors.Errorf("wire session service: %w", err)
 	}
 	createdPRs.Bind(sessionSvc)
+	changedPlaces.Bind(sessionSvc)
 	// Before anything marks agents exited: a crash writes no quit markers, so
 	// the sessions it cut off mid-turn and the orchestrators it stopped are
 	// read from what the last run recorded.
@@ -1819,6 +1822,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		Activity:           hookActivity,
 		PRRefresh:          reviewRefresher,
 		CreatedPRs:         createdPRs,
+		ChangedPlaces:      changedPlaces,
 		NativeSessions:     nativeSessions,
 		TerminalReplies:    agents,
 		UsageHooks:         usageHooks,

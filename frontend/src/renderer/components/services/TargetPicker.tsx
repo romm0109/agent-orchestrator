@@ -35,9 +35,10 @@ export function TargetPicker({
 	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
 	const targets = useLocalServiceTargets(projectId, open);
-	const has = (target: LocalTarget) => folder === undefined || target.folders.includes(folder);
-	const tasks = useMemo(() => (targets.data?.tasks ?? []).filter(has), [targets.data, folder]);
-	const branches = useMemo(() => (targets.data?.branches ?? []).filter(has), [targets.data, folder]);
+	const [tasks, branches] = useMemo(() => {
+		const has = (target: LocalTarget) => folder === undefined || target.folders.includes(folder);
+		return [(targets.data?.tasks ?? []).filter(has), (targets.data?.branches ?? []).filter(has)];
+	}, [targets.data, folder]);
 	const pick = (picked: PickedTarget) => {
 		setOpen(false);
 		onPick(picked);

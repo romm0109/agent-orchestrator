@@ -12,13 +12,13 @@ import (
 func localServiceOperations() []operation {
 	const services = "/api/v1/projects/{id}/services"
 	project := []any{controllers.ProjectIDParam{}}
-	service := []any{controllers.ProjectIDParam{}, controllers.LocalServiceIDParam{}}
+	one := []any{controllers.ProjectIDParam{}, controllers.LocalServiceIDParam{}}
 	resps := func(status int, body any) []respUnit {
-		out := []respUnit{{status, body}}
-		for _, status := range []int{http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusInternalServerError, http.StatusNotImplemented} {
-			out = append(out, respUnit{status, envelope.APIError{}})
+		problem := envelope.APIError{}
+		return []respUnit{
+			{status, body}, {http.StatusBadRequest, problem}, {http.StatusForbidden, problem}, {http.StatusNotFound, problem},
+			{http.StatusConflict, problem}, {http.StatusInternalServerError, problem}, {http.StatusNotImplemented, problem},
 		}
-		return out
 	}
 	status := resps(http.StatusOK, controllers.LocalServicesResponse{})
 	return []operation{{
@@ -32,11 +32,11 @@ func localServiceOperations() []operation {
 	}, {
 		method: http.MethodPut, path: services + "/{serviceId}", id: "updateLocalService", tag: "projects",
 		summary:    "Replace how a service runs; a running one keeps its old settings until it restarts",
-		pathParams: service, reqBody: domain.LocalServiceConfig{}, resps: resps(http.StatusOK, domain.LocalService{}),
+		pathParams: one, reqBody: domain.LocalServiceConfig{}, resps: resps(http.StatusOK, domain.LocalService{}),
 	}, {
 		method: http.MethodDelete, path: services + "/{serviceId}", id: "removeLocalService", tag: "projects",
 		summary:    "Stop a service and forget it",
-		pathParams: service, resps: resps(http.StatusNoContent, nil),
+		pathParams: one, resps: resps(http.StatusNoContent, nil),
 	}, {
 		method: http.MethodPost, path: services + "/run", id: "runLocalServices", tag: "projects",
 		summary:    "Start services, after switching their folders to a branch or a worker's task when asked; returns questions instead when the user must answer first",
@@ -60,6 +60,6 @@ func localServiceOperations() []operation {
 	}, {
 		method: http.MethodGet, path: services + "/{serviceId}/logs", id: "getLocalServiceLogs", tag: "projects",
 		summary:    "Read a service's output",
-		pathParams: append(service, controllers.LocalServiceLogsQuery{}), resps: resps(http.StatusOK, controllers.LocalServiceLogsResponse{}),
+		pathParams: append(one, controllers.LocalServiceLogsQuery{}), resps: resps(http.StatusOK, controllers.LocalServiceLogsResponse{}),
 	}}
 }

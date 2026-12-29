@@ -30,6 +30,8 @@ const (
 	problemLines   = 8
 	maxNeedFiles   = 20
 	maxTaskTargets = 50
+	// workerInCloneFor is how long a worker counts as using a clone after it last worked there.
+	workerInCloneFor = time.Hour
 )
 
 type store interface {
@@ -42,6 +44,7 @@ type store interface {
 	PutLocalFolder(ctx context.Context, folder string, state domain.LocalFolderState) error
 	ListSessions(ctx context.Context, project domain.ProjectID) ([]domain.SessionRecord, error)
 	ListLiveSessions(ctx context.Context) ([]domain.SessionRecord, error)
+	ListSessionLocalClones(ctx context.Context) (map[domain.SessionID][]domain.LocalClone, error)
 	ListSessionWorktrees(ctx context.Context, sessionID domain.SessionID) ([]domain.SessionWorktreeRecord, error)
 }
 
@@ -133,15 +136,15 @@ func (s *Service) Close() {
 	}
 }
 
-func (s *Service) project(ctx context.Context, id domain.ProjectID) (domain.ProjectRecord, error) {
-	project, ok, err := s.deps.Store.GetProject(ctx, string(id))
+func (s *Service) checkProject(ctx context.Context, id domain.ProjectID) error {
+	_, ok, err := s.deps.Store.GetProject(ctx, string(id))
 	if err != nil {
-		return project, err
+		return err
 	}
 	if !ok {
-		return project, apierr.NotFound("PROJECT_NOT_FOUND", "Unknown project")
+		return apierr.NotFound("PROJECT_NOT_FOUND", "Unknown project")
 	}
-	return project, nil
+	return nil
 }
 
 func (s *Service) services(ctx context.Context, project domain.ProjectID) ([]domain.LocalService, error) {
@@ -191,7 +194,7 @@ func upperFirst(text string) string {
 
 // Add saves a new service. It does not start it.
 func (s *Service) Add(ctx context.Context, project domain.ProjectID, cfg domain.LocalServiceConfig) (domain.LocalService, error) {
-	if _, err := s.project(ctx, project); err != nil {
+	if err := s.checkProject(ctx, project); err != nil {
 		return domain.LocalService{}, err
 	}
 	cfg, err := s.checked(ctx, project, "", cfg)
@@ -318,9 +321,13 @@ func holds(state domain.LocalFolderState, checkout localrun.Checkout) (now domai
 	return domain.LocalSource{Commit: checkout.Head}, nil, nil, false
 }
 
-// workersIn returns the live workers that work directly in the clone.
+// workersIn returns the live workers that work, or worked a moment ago, directly in the clone.
 func (s *Service) workersIn(ctx context.Context, folder string) ([]domain.SessionRecord, error) {
 	live, err := s.deps.Store.ListLiveSessions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	clones, err := s.deps.Store.ListSessionLocalClones(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -333,7 +340,10 @@ func (s *Service) workersIn(ctx context.Context, folder string) ([]domain.Sessio
 		if err != nil {
 			return nil, err
 		}
-		if slices.ContainsFunc(places, func(p place) bool { return p.path != "" && localrun.Holds(ctx, p.path, folder) }) {
+		if slices.ContainsFunc(places, func(p place) bool { return p.path != "" && localrun.Holds(ctx, p.path, folder) }) ||
+			slices.ContainsFunc(clones[session.ID], func(c domain.LocalClone) bool {
+				return time.Since(c.LastUsedAt) < workerInCloneFor && localrun.Holds(ctx, c.Path, folder)
+			}) {
 			workers = append(workers, session)
 		}
 	}

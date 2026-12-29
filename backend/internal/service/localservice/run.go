@@ -262,7 +262,7 @@ func (s *Service) Stop(ctx context.Context, project domain.ProjectID, ids []stri
 }
 
 func (s *Service) pick(ctx context.Context, project domain.ProjectID, ids []string) ([]domain.LocalService, error) {
-	if _, err := s.project(ctx, project); err != nil {
+	if err := s.checkProject(ctx, project); err != nil {
 		return nil, err
 	}
 	services, err := s.services(ctx, project)

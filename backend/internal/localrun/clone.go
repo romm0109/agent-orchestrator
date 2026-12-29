@@ -231,7 +231,8 @@ var changesDatabase = regexp.MustCompile(`(?i)(?:^|/)(?:migrations?|migrate|alem
 func ToTask(ctx context.Context, top string, worker Worker) (Move, error) {
 	to := domain.LocalSource{SessionID: worker.SessionID, Title: worker.Title, Branch: worker.Branch}
 	ref := taskRefs + string(worker.SessionID)
-	head, err := "", error(nil)
+	var head string
+	var err error
 	if worker.Path != "" {
 		to.Seen = Seen(ctx, worker.Path)
 		err = filesnapshot.Capture(ctx, worker.Path, ref)
@@ -294,8 +295,8 @@ func commonDir(ctx context.Context, dir string) string {
 }
 
 func resolved(path string) string {
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		return real
+	if actual, err := filepath.EvalSymlinks(path); err == nil {
+		return actual
 	}
 	return filepath.Clean(path)
 }

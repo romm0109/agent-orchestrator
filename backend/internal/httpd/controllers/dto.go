@@ -2292,6 +2292,7 @@ type SetActivityRequest struct {
 	Usage                        *UsageHookMetadata                  `json:"usage,omitempty" description:"Provider transcript metadata used by the local usage pipeline."`
 	PRMayHaveChanged             bool                                `json:"prMayHaveChanged,omitempty" description:"The finished tool call probably changed the session's pull request (gh pr merge, git push), so AO re-reads it early."`
 	CreatedPRs                   []string                            `json:"createdPRs,omitempty" maxItems:"16" description:"Pull or merge request URLs the finished tool call opened (gh pr create, glab mr create). AO attaches each to the session in the background and never takes one from another active session."`
+	ChangedPlaces                []string                            `json:"changedPlaces,omitempty" maxItems:"16" description:"Absolute folders and files the finished tool call may have changed. AO keeps only the ones inside a registered repository folder and outside the session's own workspace."`
 }
 
 // UsageHookMetadata is the transcript metadata carried by supported Claude

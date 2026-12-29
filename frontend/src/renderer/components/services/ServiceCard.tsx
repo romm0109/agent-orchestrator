@@ -29,7 +29,7 @@ const DOTS: Record<LocalService["state"], string> = {
 };
 
 export function ServiceDot({ state }: { state: LocalService["state"] }) {
-	return state === "starting" ? <span className="grid shrink-0 place-items-center text-status-working"><Spinner className="size-icon-sm" /></span> : <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", DOTS[state])} />;
+	return state === "starting" ? <span className="grid shrink-0 place-items-center text-status-working *:size-icon-sm"><Spinner /></span> : <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", DOTS[state])} />;
 }
 
 const STATE_LABELS = {
@@ -57,7 +57,7 @@ function StepRow({ step, name }: { step: LocalStep; name: string }) {
 		<li className={cn("flex items-center gap-2", step.state === "waiting" || step.state === "skipped" ? "text-muted-foreground" : "text-foreground")}>
 			<span className="grid size-icon-md shrink-0 place-items-center">
 				{step.state === "running" ? (
-					<span className="grid place-items-center text-status-working"><Spinner className="size-icon-sm" /></span>
+					<span className="grid place-items-center text-status-working *:size-icon-sm"><Spinner /></span>
 				) : step.state === "failed" ? (
 					<CircleX aria-label={t("services.step.failed")} className="size-icon-sm text-destructive" />
 				) : step.state === "waiting" ? (

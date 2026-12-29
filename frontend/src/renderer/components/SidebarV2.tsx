@@ -72,6 +72,7 @@ import {
 } from "./ui/context-menu";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "./ui/hover-card";
 import { SessionPreviewCardAdapter } from "./SessionsBoardAdapters";
+import { LocalCloneMark } from "./LocalClone";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -3122,6 +3123,7 @@ const SessionRow = memo(function SessionRow({
 				<span className="session-title-track" ref={titleTrackRef}>{session.title}</span>
 				{shimmer ? <span aria-hidden="true" className={cn("sidebar-working-shimmer", indicator === "fixing_ci" && "sidebar-working-shimmer--validating")}><span><span><span className="session-title-track">{session.title}</span></span></span></span> : null}
 			</span>
+			{tree ? null : <LocalCloneMark session={session} />}
 			{hostLabel && !detailed ? <Badge variant="outline" className="h-4 min-w-0 max-w-1/2 shrink justify-start px-1.5 text-caption"><span className="truncate">{hostLabel}</span></Badge> : null}
 			{session.cloudOrigin ? <Badge variant="outline" className="h-4 shrink-0 px-1.5 text-caption">{t("session.cloudOrigin.badge")}</Badge> : null}
 			{cloud && !detailed ? <CloudMark /> : null}
@@ -3231,6 +3233,7 @@ const SessionRow = memo(function SessionRow({
 					}}
 				>
 					<NavRowHighlight active={active} disabled={Boolean(reorder?.isDragging)} />
+					{tree ? <LocalCloneMark className="sidebar-tree-mark" session={session} /> : null}
 					<div className={cn("relative z-[1] flex min-w-0 flex-1", reorder?.isDragging && "cursor-grabbing")}>
 						<Pressable
 							aria-current={active ? "page" : undefined}

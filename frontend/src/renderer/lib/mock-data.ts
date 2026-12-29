@@ -7,6 +7,7 @@ import type { ShellTerminal } from "../hooks/useShellTerminals";
 const now = new Date().toISOString();
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000).toISOString();
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+const demoClone = (folder: string, minutes: number) => ({ path: `/Users/you/code/${folder}`, branch: "main", lastUsedAt: minutesAgo(minutes) });
 const previewAuthorAvatarUrl = `data:image/svg+xml,${encodeURIComponent(
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="20" fill="#24292f"/><circle cx="20" cy="16" r="7" fill="#fff"/><path d="M8 36c1-8 6-12 12-12s11 4 12 12" fill="#fff"/></svg>',
 )}`;
@@ -75,6 +76,7 @@ export const mockWorkspaces: WorkspaceSummary[] = [
 				title: "Build screenshot-ready dashboard data",
 				provider: "cursor",
 				branch: "demo/dashboard-screenshot",
+				localClones: [demoClone("payments", 2)],
 				status: "working",
 				kanbanColumn: "building",
 				displayStatus: "Working",
@@ -117,6 +119,7 @@ export const mockWorkspaces: WorkspaceSummary[] = [
 				title: "Review stacked browser preview flow",
 				provider: "copilot",
 				branch: "demo/browser-preview-stack",
+				localClones: [demoClone("payments", 12)],
 				status: "review_pending",
 				kanbanColumn: "needs_review",
 				displayStatus: "Awaiting review",
@@ -306,6 +309,7 @@ export const mockV2Workspaces: WorkspaceSummary[] = [
 				id: "wa-needs-input",
 				title: "Pick a chart library for the usage page",
 				branch: "atlas/usage-charts",
+				localClones: [demoClone("web-app", 5)],
 				status: "needs_input",
 				displayStatus: "Needs input",
 				activity: { state: "waiting_input", lastActivityAt: minutesAgo(5) },
@@ -317,6 +321,7 @@ export const mockV2Workspaces: WorkspaceSummary[] = [
 				id: "wa-ci-failed",
 				title: "Fix the flaky login end-to-end test",
 				branch: "atlas/login-e2e",
+				localClones: [demoClone("web-app", 9)],
 				status: "ci_failed",
 				displayStatus: "CI failing",
 				activity: { state: "idle", lastActivityAt: minutesAgo(9) },
@@ -339,6 +344,7 @@ export const mockV2Workspaces: WorkspaceSummary[] = [
 				id: "wa-in-review",
 				title: "Paginate the sessions API",
 				branch: "atlas/sessions-pagination",
+				localClones: [demoClone("api", 48)],
 				status: "review_pending",
 				displayStatus: "Awaiting review",
 				kanbanColumn: "needs_review",

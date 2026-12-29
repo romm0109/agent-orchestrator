@@ -34,6 +34,7 @@ boundaries.
 - [Observation loops](#observation-loops)
 - [HTTP layer](#http-layer)
 - [Terminal multiplexing](#terminal-multiplexing)
+- [Workers in your own folders](#workers-in-your-own-folders)
 - [Docker mode](#docker-mode)
 - [Services on this computer](#services-on-this-computer)
 - [Browser runtime bridge](#browser-runtime-bridge)
@@ -1381,6 +1382,23 @@ sequenceDiagram
     Mux->>Runtime: Close attachment stream
 ```
 
+## Workers in your own folders
+
+Every worker starts in its own copy. No setting puts one in the user's checkout, so
+`localClones` on a session is a record of what its agent did, not of how it was started.
+
+A finished Chat command or file edit, or a finished tool call reported by a terminal
+agent's `post-tool-use` hook, names the places it may have changed
+(`internal/changedplaces`). Commands that only read count for nothing. The session
+service keeps a place only when it is inside a registered project or repository folder,
+outside the worker's workspace and the data dir, and not in a linked worktree kept below
+that folder. It stores the folder and the time in `session_local_clones`, at most once a
+minute, and reads the folder's branch live.
+
+It is best effort: a script that writes elsewhere by itself, and a terminal agent whose
+hooks do not report every tool call (Codex), go unnoticed. Docker workers cannot reach
+the folder and are skipped.
+
 ## Docker mode
 
 `ao spawn --docker` gives one worker its own container, and
@@ -1509,7 +1527,8 @@ trees.
   snapshot commit; the worktree is only read. "Back to my branch" restores the
   branch and the files that were put aside. A clone without the target stays as it is.
 - **Questions.** `POST .../run` changes nothing until the request answers what it
-  needs: unfinished files, a worker that uses the clone, a program that has the port,
+  needs: unfinished files, a live worker that works in the clone or did in the last hour
+  (from [`localClones`](#workers-in-your-own-folders)), a program that has the port,
   different database migrations, or a command to allow. The answer lists them as
   `needs`.
 - **Commands from an agent.** A service that an agent added, or whose folder,

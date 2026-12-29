@@ -24,6 +24,7 @@ type memory struct {
 	services []domain.LocalService
 	folders  map[string]domain.LocalFolderState
 	sessions []domain.SessionRecord
+	clones   map[domain.SessionID][]domain.LocalClone
 }
 
 func (m *memory) GetProject(context.Context, string) (domain.ProjectRecord, bool, error) {
@@ -73,6 +74,10 @@ func (m *memory) ListSessions(context.Context, domain.ProjectID) ([]domain.Sessi
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return append([]domain.SessionRecord(nil), m.sessions...), nil
+}
+
+func (m *memory) ListSessionLocalClones(context.Context) (map[domain.SessionID][]domain.LocalClone, error) {
+	return m.clones, nil
 }
 
 func (m *memory) ListLiveSessions(ctx context.Context) ([]domain.SessionRecord, error) {
@@ -304,7 +309,12 @@ func TestTakenAddressIsAskedAbout(t *testing.T) {
 
 func TestWorkerInTheCloneIsNamedBeforeASwitch(t *testing.T) {
 	f := setUp(t, domain.LocalServiceConfig{Command: serve})
-	f.store.sessions = append(f.store.sessions, domain.SessionRecord{ID: "w-2", ProjectID: "p", Kind: domain.KindWorker, DisplayName: "Direct", Metadata: domain.SessionMetadata{WorkspacePath: f.clone}})
+	f.store.sessions = append(f.store.sessions, domain.SessionRecord{ID: "w-2", ProjectID: "p", Kind: domain.KindWorker, DisplayName: "Direct"})
+	f.store.clones = map[domain.SessionID][]domain.LocalClone{"w-2": {{Path: f.clone, LastUsedAt: time.Now().Add(-2 * time.Hour)}}}
+	if _, clone := f.status(); len(clone.Workers) != 0 {
+		t.Fatalf("a worker that left the clone long ago is named: %+v", clone.Workers)
+	}
+	f.store.clones["w-2"][0].LastUsedAt = time.Now()
 	result := f.run(Request{Target: TargetTask, SessionID: "w-1"})
 	if len(result.Needs) != 1 || result.Needs[0].Kind != NeedWorker || result.Needs[0].Workers[0].Title != "Direct" {
 		t.Fatalf("needs = %+v", result.Needs)

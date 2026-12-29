@@ -64,6 +64,7 @@ import { someoneElseWorking, type SessionPerson } from "../lib/session-people";
 import { SessionPeopleStack } from "./SessionPeople";
 import { SessionOwnerTag } from "./SessionOwnerTag";
 import { DockerLabel } from "./DockerWorker";
+import { LocalCloneDetails, LocalCloneMark } from "./LocalClone";
 import { MovedHereNote } from "./MovedHereNote";
 import { MovedToCloudNote } from "./MovedToCloudNote";
 import { useSessionContentExpired } from "../stores/content-expired-sessions-store";
@@ -413,7 +414,8 @@ function DesktopSessionCard({
 					<BoardArtifactLinks artifacts={sessionDeliverables(session)} onOpen={onOpenArtifact} onOpenInspector={onOpenArtifacts} session={session} />
 				) : undefined
 			}
-			branchAction={branchAction}
+			branchAction={interactive ? <>{branchAction}<LocalCloneMark session={session} /></> : branchAction}
+			place={interactive ? undefined : <LocalCloneDetails session={session} />}
 			branchLabel={sessionBranchPresentation(session).naming ? <BranchNamingLabel /> : undefined}
 			branchIcon={<GitBranch aria-hidden="true" className="size-icon-xs shrink-0" />}
 			error={termination.error ?? undefined}

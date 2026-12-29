@@ -49,6 +49,10 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
   on a worker's task, with logs, settings and a notification when one stops by
   itself. Services stop when the daemon stops. See
   [architecture](architecture.md#services-on-this-computer).
+- A folder icon marks each worker that left its own copy and changed files or ran
+  commands in one of your repository folders, filled when two live workers share the
+  folder. The hover card and the worker's page name the folder and its branch. See
+  [architecture](architecture.md#workers-in-your-own-folders).
 - Docker mode for one worker (`ao spawn --docker`, off by default): a worker
   with its own clone, container and copy of the agent's settings and login.
   `ao docker agents sync` prepares the agents on the computer. A project can turn
