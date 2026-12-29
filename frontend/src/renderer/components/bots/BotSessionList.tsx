@@ -25,6 +25,7 @@ import { SessionArchiveDialog } from "../SessionArchiveDialog";
 import { SESSION_MARKER_ICONS, SessionActivityGlyph, SessionMarkerIcon } from "../SessionMarkerGlyph";
 import { Button } from "../ui/button";
 import { Pressable } from "../ui/pressable";
+import { LocalCloneMark } from "../LocalClone";
 import { WorkerMessageForm, WorkerRowActions } from "../WorkerListControls";
 import { useBotOps } from "./bot-ops";
 import { BOT_PANEL_LIST_LIMIT, ShowMoreRow } from "./ShowMoreRow";
@@ -174,6 +175,7 @@ function SessionRow({ session, child, framed, onOpen }: { session: WorkspaceSess
 			>
 				<NavRowHighlight />
 				<span className="relative min-w-0 flex-1 truncate text-foreground">{session.title || session.id}</span>
+				<LocalCloneMark className="relative" session={session} />
 				<span className={cn("relative flex shrink-0 items-center gap-1.5 text-xs", tone)} title={status}>
 					{indicator === null ? null : isSessionRowWorkingIndicator(indicator) ? <SessionActivityGlyph state={indicator} /> : <SessionMarkerIcon marker={indicator} />}
 					<span className={indicator === null ? undefined : "sr-only @[22rem]:not-sr-only"}>{status}</span>

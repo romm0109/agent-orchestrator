@@ -160,6 +160,7 @@ export function toWorkspaceSession(
 		provisionState: session.provisionState,
 		workerQueue: session.workerQueue,
 		runsInDocker: session.runsInDocker,
+		...(session.localClones?.length ? { localClones: session.localClones } : {}),
 		docker: session.docker,
 		...(typeof session.workspacePublished === "boolean" ? { workspacePublished: session.workspacePublished } : {}),
 		provisionError: session.provisionError || undefined,
@@ -299,6 +300,7 @@ export function toLocalWorkspaceSession(
 		provisionState: session.provisionState,
 		workerQueue: session.workerQueue,
 		runsInDocker: session.runsInDocker,
+		...(session.localClones?.length ? { localClones: session.localClones } : {}),
 		docker: session.docker,
 		...(typeof session.workspacePublished === "boolean" ? { workspacePublished: session.workspacePublished } : {}),
 		provisionError: session.provisionError || undefined,
@@ -1545,6 +1547,13 @@ export function directSessionQueryOptions(queryClient: QueryClient, sessionId: s
 			return withOptimisticSessionTitle(toWorkspaceSession(session, project), readStartedAt);
 		},
 	};
+}
+
+/** Reads the lists the app already keeps, without ever fetching them itself. */
+export function useCachedWorkspaces<T>(hostId: string | undefined, select: (workspaces: WorkspaceSummary[]) => T): T | undefined {
+	const local = useQuery({ ...workspaceQueryOptions, enabled: false, subscribed: !hostId, select });
+	const remote = useQuery({ queryKey: remoteWorkspaceQueryKey(hostId ?? ""), queryFn: () => fetchRemoteWorkspaces(hostId ?? ""), enabled: false, select });
+	return (hostId ? remote : local).data;
 }
 
 /**

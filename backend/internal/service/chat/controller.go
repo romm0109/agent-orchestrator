@@ -29,6 +29,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/changedplaces"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/filesnapshot"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -277,6 +278,7 @@ type Controller struct {
 	prCreated          func(domain.SessionID, []string)
 	// turnsDispatched is Options.TurnsDispatched; set after construction.
 	turnsDispatched        func(domain.SessionID, []string)
+	placesChanged          func(domain.SessionID, []string)
 	telemetry              *chatTelemetry
 	onCodexCapacityChanged func(domain.SessionID, string, ports.CodexCapacityObservation)
 	// queuedSwitch asks for the switch the message at the head of the queue waits
@@ -4937,6 +4939,16 @@ func (c *Controller) apply(ctx context.Context, event ports.ChatEvent) error {
 				if urls := commandDetailCreatedPRs(event.Detail); len(urls) > 0 {
 					c.prCreated(c.sessionID, urls)
 				}
+			}
+		}
+		if c.placesChanged != nil && c.reviewID == "" && event.Kind == ports.ChatEventActivityCompleted &&
+			(event.ActivityKind == domain.ActivityKindCommand || event.ActivityKind == domain.ActivityKindFileChange) &&
+			ctx.Value(nativeHistoryImportKey{}) == nil {
+			outside := slices.DeleteFunc(changedplaces.FromActivity(event.Detail, c.workspaceDir), func(place string) bool {
+				return !pathOutsideSession(c.workspaceDir, c.artifactDir, place)
+			})
+			if len(outside) > 0 {
+				c.placesChanged(c.sessionID, outside)
 			}
 		}
 		// After the upsert, so the row exists to settle. Only when the provider

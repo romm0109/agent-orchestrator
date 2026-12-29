@@ -11238,6 +11238,8 @@ export interface components {
             lastUserMessageAt?: null | string;
             /** @description One plain line of the session's newest transcript text: the agent's latest reply, or the latest prompt before a reply. */
             latestMessage?: string;
+            /** @description The user's own repository folders where this worker changed files or ran commands, most recent first. Every worker starts in its own copy, so this is empty until it leaves it. */
+            localClones?: components["schemas"]["DomainLocalClone"][];
             /** @enum {string} */
             mode: "chat" | "tui";
             model?: string;
@@ -12246,6 +12248,17 @@ export interface components {
              * @enum {string}
              */
             state: "waiting" | "stopped";
+        };
+        DomainLocalClone: {
+            /** @description The branch that folder is on now. Empty when it is on no branch or cannot be read. */
+            branch?: string;
+            /**
+             * Format: date-time
+             * @description When the worker last changed a file or ran a command there.
+             */
+            lastUsedAt: string;
+            /** @description The user's folder. */
+            path: string;
         };
         DomainRetentionConfig: {
             reportsDays?: number;
@@ -14626,6 +14639,8 @@ export interface components {
             kind: string;
             /** @description Error of the session's latest Chat turn when that turn failed; absent once a newer turn starts. Best effort: also absent when the turn could not be read, so its absence does not prove the latest turn succeeded. */
             lastTurnError?: string;
+            /** @description The user's own repository folders where this worker changed files or ran commands, most recent first. Every worker starts in its own copy, so this is empty until it leaves it. */
+            localClones?: components["schemas"]["DomainLocalClone"][];
             /** @enum {string} */
             mode: "chat" | "tui";
             moveStarted?: string;
@@ -15194,6 +15209,8 @@ export interface components {
         SetActivityRequest: {
             /** @description Native agent session identifier used to resume its transcript. */
             agentSessionId?: string;
+            /** @description Absolute folders and files the finished tool call may have changed. AO keeps only the ones inside a registered repository folder and outside the session's own workspace. */
+            changedPlaces?: string[];
             /**
              * @description Whether the main-turn boundary came from a human or AO coordination.
              * @enum {string}

@@ -306,6 +306,7 @@ type Service struct {
 	// createdPRClaims holds the session and URL of each created PR being
 	// claimed in the background, so one PR reported twice is claimed once.
 	createdPRClaims sync.Map
+	localCloneNotes sync.Map
 	// signalCapable reports whether a harness has a hook pipeline that can
 	// deliver activity signals at all. Only capable harnesses are eligible for
 	// the no_signal downgrade: a hook-less harness staying silent forever is
@@ -2259,6 +2260,7 @@ func (s *Service) sessionsFromRecords(ctx context.Context, filtered []domain.Ses
 	waiting := s.workerQueue(ctx)
 	dockerWaits := s.dockerWaits(ctx)
 	inDocker := box.DockerSessions(s.dataDir)
+	localClones := s.localClones(ctx)
 	out := make([]domain.Session, 0, len(filtered))
 	for _, rec := range filtered {
 		facts, found := cleanupBySession[rec.ID]
@@ -2271,6 +2273,7 @@ func (s *Service) sessionsFromRecords(ctx context.Context, filtered []domain.Ses
 		sess.LastTurnError = turnErrors[rec.ID]
 		sess.WorkerQueue, sess.Docker = waiting[rec.ID], docker
 		sess.RunsInDocker = slices.Contains(inDocker, string(rec.ID))
+		sess.LocalClones = localClones[rec.ID]
 		out = append(out, sess)
 	}
 	if s.statusRecoveryRevision() != recoveryRevision {
@@ -2942,6 +2945,7 @@ func (s *Service) toSession(ctx context.Context, rec domain.SessionRecord) (doma
 	sess.Docker, sess.RunsInDocker = docker, box.DockerAgent(s.dataDir, string(rec.ID)) != ""
 	if rec.Kind == domain.KindWorker {
 		sess.WorkerQueue = s.workerQueue(ctx)[rec.ID]
+		sess.LocalClones = s.localClones(ctx)[rec.ID]
 	}
 	return sess, nil
 }
