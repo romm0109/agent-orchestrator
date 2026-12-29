@@ -125,6 +125,7 @@ import {
 } from "./ui/context-menu";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "./ui/hover-card";
 import { SessionPreviewCardAdapter } from "./SessionsBoardAdapters";
+import { LocalCloneMark } from "./LocalClone";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -3458,6 +3459,7 @@ const SessionRow = memo(function SessionRow({
 			}}
 		>
 			<NavRowHighlight active={active} disabled={isDragging} />
+			{tree ? <LocalCloneMark className="sidebar-tree-mark" session={session} /> : null}
 			{indent ? (
 				<span aria-hidden="true" className={cn("pointer-events-none absolute top-0 z-1 h-4 w-2.5 rounded-bl-sm border-b border-l border-border", indent.elbow)} data-testid="sidebar-stack-elbow" />
 			) : null}
@@ -3552,6 +3554,7 @@ const SessionRow = memo(function SessionRow({
 							<span className="session-title-track" ref={titleTrackRef}>{session.title}</span>
 							{shimmer ? <SidebarWorkingShimmer title={session.title} validating={indicator === "fixing_ci"} /> : null}
 						</span>
+						{tree ? null : <LocalCloneMark session={session} />}
 						{stack?.base ? <span className="flex shrink-0 text-muted-foreground" title={t("shell.stackBase")}><Layers aria-hidden="true" className="size-icon-xs" /></span> : null}
 						{hostLabel ? <Badge variant="outline" className="h-4 min-w-0 max-w-1/2 shrink justify-start px-1.5 text-caption"><span className="truncate">{hostLabel}</span></Badge> : null}
 						{session.cloudOrigin ? <Badge variant="outline" className="h-4 shrink-0 px-1.5 text-caption">{t("session.cloudOrigin.badge")}</Badge> : null}

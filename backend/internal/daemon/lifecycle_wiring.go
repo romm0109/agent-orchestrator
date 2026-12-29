@@ -1147,6 +1147,19 @@ func (c *createdPRClaimer) ClaimCreatedPRs(id domain.SessionID, urls []string) {
 	}
 }
 
+// changedPlacesRecorder is late-bound for the same reason as createdPRClaimer.
+type changedPlacesRecorder struct {
+	sessions atomic.Pointer[sessionsvc.Service]
+}
+
+func (c *changedPlacesRecorder) Bind(svc *sessionsvc.Service) { c.sessions.Store(svc) }
+
+func (c *changedPlacesRecorder) RecordChangedPlaces(id domain.SessionID, places []string) {
+	if svc := c.sessions.Load(); svc != nil {
+		svc.RecordChangedPlaces(id, places)
+	}
+}
+
 // reviewPRRefresher lets a review trigger fetch a worker's PR fresh from the
 // provider through the session service's claim, which re-reads the PR and
 // records it on the session. Claiming a PR the session already owns only

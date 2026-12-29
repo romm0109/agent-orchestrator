@@ -65,6 +65,7 @@ type APIDeps struct {
 	Activity           controllers.ActivityRecorder
 	PRRefresh          controllers.PRRefresher
 	CreatedPRs         controllers.CreatedPRClaimer
+	ChangedPlaces      controllers.ChangedPlacesRecorder
 	NativeSessions     ports.AgentNativeSessionResolver
 	TerminalReplies    ports.AgentResolver // Stop replies from native history; nil disables
 	UsageHooks         controllers.UsageHookRecorder
@@ -314,6 +315,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 			Activity:                 deps.Activity,
 			PRRefresh:                deps.PRRefresh,
 			CreatedPRs:               deps.CreatedPRs,
+			ChangedPlaces:            deps.ChangedPlaces,
 			NativeSessions:           deps.NativeSessions,
 			TerminalReplies:          deps.TerminalReplies,
 			DataDir:                  cfg.DataDir,

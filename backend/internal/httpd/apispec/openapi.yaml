@@ -33295,6 +33295,13 @@ components:
             agent''s latest reply, or the latest prompt before a reply.'
           maxLength: 160
           type: string
+        localClones:
+          description: The user's own repository folders where this worker changed
+            files or ran commands, most recent first. Every worker starts in its own
+            copy, so this is empty until it leaves it.
+          items:
+            $ref: '#/components/schemas/DomainLocalClone'
+          type: array
         mode:
           enum:
           - chat
@@ -35944,6 +35951,23 @@ components:
       - state
       - reason
       - since
+      type: object
+    DomainLocalClone:
+      properties:
+        branch:
+          description: The branch that folder is on now. Empty when it is on no branch
+            or cannot be read.
+          type: string
+        lastUsedAt:
+          description: When the worker last changed a file or ran a command there.
+          format: date-time
+          type: string
+        path:
+          description: The user's folder.
+          type: string
+      required:
+      - path
+      - lastUsedAt
       type: object
     DomainRetentionConfig:
       properties:
@@ -42047,6 +42071,13 @@ components:
             absent once a newer turn starts. Best effort: also absent when the turn
             could not be read, so its absence does not prove the latest turn succeeded.'
           type: string
+        localClones:
+          description: The user's own repository folders where this worker changed
+            files or ran commands, most recent first. Every worker starts in its own
+            copy, so this is empty until it leaves it.
+          items:
+            $ref: '#/components/schemas/DomainLocalClone'
+          type: array
         mode:
           enum:
           - chat
@@ -43559,6 +43590,14 @@ components:
         agentSessionId:
           description: Native agent session identifier used to resume its transcript.
           type: string
+        changedPlaces:
+          description: Absolute folders and files the finished tool call may have
+            changed. AO keeps only the ones inside a registered repository folder
+            and outside the session's own workspace.
+          items:
+            type: string
+          maxItems: 16
+          type: array
         conversationCheckpointOrigin:
           description: Whether the main-turn boundary came from a human or AO coordination.
           enum:

@@ -222,6 +222,8 @@ export type WorkspaceSession = {
 	workerQueue?: { kind: "start" | "message"; position: number; since: string };
 	/** Whether this worker runs in its own container (Docker mode). */
 	runsInDocker?: boolean;
+	/** The user's own folders this worker worked in, most recent first. */
+	localClones?: components["schemas"]["DomainLocalClone"][];
 	/** Set while its container does not run. */
 	docker?: components["schemas"]["DomainDockerStatus"];
 	/** Why a failed start stopped, in the daemon's words. */

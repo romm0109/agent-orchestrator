@@ -1249,6 +1249,12 @@ type SessionInterfaceTransitionMessage struct {
 	SenderName      string
 }
 
+type SessionLocalClone struct {
+	SessionID  string
+	Path       string
+	LastUsedAt time.Time
+}
+
 type SessionNumFloor struct {
 	IDPrefix string
 	MaxNum   int64

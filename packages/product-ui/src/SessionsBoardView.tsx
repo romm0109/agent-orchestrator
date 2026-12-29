@@ -248,6 +248,8 @@ export type SessionCardViewProps = {
 	/** Latest session artifacts, shown as evidence below the PRs. */
 	artifacts?: ReactNode;
 	branchAction?: ReactNode;
+	/** Where the session works, under its branch. */
+	place?: ReactNode;
 	branchIcon?: ReactNode;
 	branchLabel?: ReactNode;
 	error?: string;
@@ -283,6 +285,7 @@ export function SessionCardView({
 	action,
 	artifacts,
 	branchAction,
+	place,
 	branchIcon,
 	branchLabel,
 	error,
@@ -502,6 +505,7 @@ export function SessionCardView({
 						{branchRow}
 					</div>
 				) : null}
+				{place}
 			</div>
 			{(issueLink || prs.length > 0) && (
 				<div className={cn("flex min-w-0 flex-col gap-1.5 pb-1", still ? "px-3" : "px-3.5")}>
