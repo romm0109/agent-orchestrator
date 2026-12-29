@@ -29050,6 +29050,7 @@ components:
           - answered
           - skipped
           - pending
+          - replied
           type: string
       required:
       - status

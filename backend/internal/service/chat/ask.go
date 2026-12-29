@@ -153,22 +153,35 @@ func (c *Controller) closeAskQuestions(ctx context.Context, msg ports.ChatUserMe
 		strings.HasPrefix(msg.ClientMessageID, ports.ChatInputAnswerPrefix) {
 		return
 	}
+	detail, _ := json.Marshal(map[string]any{"action": ports.ChatInputActionCancel})
+	c.closeOpenAskQuestions(ctx, askuser.StatusSkipped, string(detail))
+}
+
+// closeAskQuestionsOnReply closes the open ask_user questions once the
+// orchestrator's message to its worker is accepted, and ends the wait they caused.
+func (c *Controller) closeAskQuestionsOnReply(ctx context.Context) {
+	if c.closeOpenAskQuestions(ctx, askuser.StatusReplied, `{"resolvedBy":"orchestrator"}`) {
+		c.reportInteractionResolved(ctx, "chat.input.resolved", c.now())
+	}
+}
+
+func (c *Controller) closeOpenAskQuestions(ctx context.Context, status, detail string) bool {
 	c.mu.Lock()
 	closed := make([]string, 0, len(c.askQuestions))
 	for requestID, question := range c.askQuestions {
 		closed = append(closed, requestID)
 		delete(c.askQuestions, requestID)
 		if question.waiting {
-			question.answered <- askuser.Response{Status: askuser.StatusSkipped, RequestID: requestID}
+			question.answered <- askuser.Response{Status: status, RequestID: requestID}
 		}
 	}
 	c.mu.Unlock()
-	detail, _ := json.Marshal(map[string]any{"action": ports.ChatInputActionCancel})
 	for _, requestID := range closed {
-		if err := c.store.ResolveApproval(ctx, c.conversation.ID, requestID, string(detail), c.now()); err != nil {
+		if err := c.store.ResolveApproval(ctx, c.conversation.ID, requestID, detail, c.now()); err != nil {
 			c.log.Debug("close unanswered question failed", "session", c.sessionID, "request", requestID, "error", err)
 		}
 	}
+	return len(closed) > 0
 }
 
 // settleAskQuestionsAtTurnEnd stops routing answers to the ended turn's calls

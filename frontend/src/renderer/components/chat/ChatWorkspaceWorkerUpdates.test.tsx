@@ -122,6 +122,16 @@ describe("orchestrator worker updates", () => {
 		expect(openSession).toHaveBeenCalledWith("ao://sessions/proj/proj-288");
 	});
 
+	it.each(["orchestrator", "worker"] as const)("stops marking a worker's question in the %s's chat once it was answered", (role) => {
+		const asked = [report("t1", 2, "[needs_input] [Audit usage](ao://sessions/proj/proj-288)\nWhich usage?"), reply("t1", 4, "Told it.")];
+		const marked = () => document.querySelectorAll(".text-status-needs-you").length;
+		renderOrchestrator(asked, vi.fn(), worker({ lastInteractionAt: at(1) }), role);
+		expect(marked()).toBe(1);
+		cleanup();
+		renderOrchestrator(asked, vi.fn(), worker({ lastInteractionAt: at(3) }), role);
+		expect(marked()).toBe(0);
+	});
+
 	it.each([["a worker's", false], ["a bot's", true]])("opens a worker %s chat spawned in its own session, not in the Subagents tab", async (_chat, bubbles) => {
 		const openSession = vi.fn();
 		const panel = { container: null, reveal: vi.fn(), onAvailableChange: vi.fn() };

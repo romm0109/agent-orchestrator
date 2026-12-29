@@ -4642,11 +4642,12 @@ type AskConversationQuestionOption struct {
 	Description string `json:"description,omitempty"`
 }
 
-// AskConversationQuestionsResponse is the user's answer, a skip, or pending
-// when the user has not answered within the wait; a pending question's answer
+// AskConversationQuestionsResponse is the user's answer, a skip, pending
+// when the user has not answered within the wait, or replied when the
+// orchestrator sent the worker a message instead; a pending question's answer
 // is sent to the agent as the user's next message.
 type AskConversationQuestionsResponse struct {
-	Status    string                          `json:"status" enum:"answered,skipped,pending"`
+	Status    string                          `json:"status" enum:"answered,skipped,pending,replied"`
 	RequestID string                          `json:"requestId,omitempty"`
 	Answers   []AskConversationQuestionAnswer `json:"answers,omitempty"`
 }
