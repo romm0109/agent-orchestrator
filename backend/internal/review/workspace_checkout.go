@@ -143,6 +143,9 @@ func (workspace *workspaceReview) previousCheckout(ctx context.Context, worker d
 }
 
 func savedReviewPR(url string) (domain.PullRequest, error) {
+	if session, repo, ok := domain.ParseLocalReviewURL(url); ok {
+		return domain.LocalChange{SessionID: session, Repo: repo}.PullRequest(), nil
+	}
 	ref, err := domain.ParseChangeRequestURL(url)
 	if err != nil {
 		return domain.PullRequest{}, errors.Errorf("%w: saved reviewer pull request is invalid; start a review for the intended pull request", ErrInvalid)
@@ -222,7 +225,8 @@ func workspaceCheckoutPath(ctx context.Context, p domain.ProjectRecord, w domain
 		return sameRepositoryName(id.Provider, name, pr.Repo)
 	}
 	name, rel, origin := "", "", ""
-	if matches(p.RepoOriginURL) || matches(p.Config.CanonicalRepoURL) {
+	local := pr.Provider == domain.LocalReviewProvider
+	if (local && pr.Repo == domain.RootWorkspaceRepoName) || (!local && (matches(p.RepoOriginURL) || matches(p.Config.CanonicalRepoURL))) {
 		name = domain.RootWorkspaceRepoName
 		origin = p.RepoOriginURL
 		if strings.TrimSpace(origin) == "" {
@@ -231,7 +235,7 @@ func workspaceCheckoutPath(ctx context.Context, p domain.ProjectRecord, w domain
 		rel = "."
 	}
 	for _, r := range repos {
-		if !matches(r.RepoOriginURL) {
+		if (local && r.Name != pr.Repo) || (!local && !matches(r.RepoOriginURL)) {
 			continue
 		}
 		if name != "" || r.Name == "" || r.Name == domain.RootWorkspaceRepoName || !filepath.IsLocal(r.RelativePath) || filepath.Clean(r.RelativePath) == "." {
@@ -280,6 +284,9 @@ func workspaceCheckoutPath(ctx context.Context, p domain.ProjectRecord, w domain
 	topPath, err := filepath.EvalSymlinks(filepath.FromSlash(strings.TrimSpace(string(top))))
 	if err != nil || !sameWorkspacePath(topPath, actual) {
 		return "", errors.Errorf("%w: unexpected workspace checkout root", ErrInvalid)
+	}
+	if local {
+		return path, nil
 	}
 	out, err := process.CommandContext(ctx, "git", "-C", path, "remote", "get-url", "origin").Output()
 	saved, savedErr := domain.ParseRepositoryIdentity(origin)

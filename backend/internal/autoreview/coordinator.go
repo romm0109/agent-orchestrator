@@ -48,6 +48,12 @@ type rounds interface {
 	JoinAutomatic(context.Context, domain.SessionID) error
 }
 
+// localChanges is implemented by a trigger that can review a worker's changes
+// before they are in a pull request.
+type localChanges interface {
+	CaptureLocalChanges(context.Context, domain.SessionID) error
+}
+
 // Result describes whether an evaluation started a review and why it skipped
 // or triggered.
 type Result struct {
@@ -215,6 +221,11 @@ func (c *Coordinator) EvaluateSession(ctx context.Context, id domain.SessionID) 
 	}
 	if !found || sessionGate(session, c.clock(), c.idleThreshold) != "" {
 		return c.evaluateBuiltIn(ctx, id)
+	}
+	if local, ok := c.reviews.(localChanges); ok {
+		if err := local.CaptureLocalChanges(ctx, id); err != nil {
+			return Result{}, err
+		}
 	}
 	builtIn, err := custom.RunsBuiltInAutomatically(ctx, id)
 	if err != nil {

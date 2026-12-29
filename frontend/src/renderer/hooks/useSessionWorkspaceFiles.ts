@@ -98,7 +98,9 @@ export type FilesBranchTarget =
 	| { kind: "checked_out" }
 	/** `tipSha` is the tip the branch list showed when it was picked. */
 	| { kind: "branch"; name: string; tipSha?: string }
-	| { kind: "pull_request"; number: number; url: string; branch: string; tipSha?: string };
+	| { kind: "pull_request"; number: number; url: string; branch: string; tipSha?: string }
+	/** One repository's captured changes in a local review, on no branch. */
+	| { kind: "local"; name: string; url: string; baseSha: string; tipSha: string };
 /**
  * The changes the Files review shows. `combined` is the "Changes" scope an
  * older daemon has instead of `uncommitted`. `commits` lists ticked SHAs newest

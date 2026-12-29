@@ -16,9 +16,12 @@ import { AgentModelCombobox } from "./AgentModelCombobox";
 import { EffortPicker } from "./EffortPicker";
 import { SettingsOptionMenu } from "./SettingsOptionMenu";
 import { SettingsRow } from "./SettingsRow";
+import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import { MENU_TRIGGER_CHROME, OptionMenuItem } from "../ui/option-menu";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
+
+export type ReviewLocation = "local" | "pull_request";
 
 export function AgentModelField({
 	role,
@@ -316,9 +319,44 @@ export function ProjectAutoReviewToggle({ checked, onCheckedChange, description 
 	return <ProjectToggleRow id="project-auto-review" label={t("settings.project.autoReviewToggle")} description={description ?? t("settings.project.autoReviewDescription")} checked={checked} onCheckedChange={onCheckedChange} />;
 }
 
-export function ProjectOpenPrWhenDoneToggle({ checked, onCheckedChange }: { checked: boolean; onCheckedChange: (checked: boolean) => void }) {
+export function ProjectReviewLocation({ value, onChange }: { value: ReviewLocation; onChange: (value: ReviewLocation) => void }) {
 	const { t } = useTranslation();
-	return <ProjectToggleRow id="project-open-pr-when-done" label={t("settings.project.openPrWhenDone")} description={t("settings.project.openPrWhenDoneDescription")} checked={checked} onCheckedChange={onCheckedChange} />;
+	return (
+		<SettingsRow label={t("settings.project.reviewLocation")} description={t("settings.project.reviewLocationDescription")}>
+			<Tabs value={value} onValueChange={(next) => onChange(next as ReviewLocation)}>
+				<TabsList aria-label={t("settings.project.reviewLocation")} variant="segmented">
+					<TabsTrigger value="local">{t("settings.project.reviewLocationLocal")}</TabsTrigger>
+					<TabsTrigger value="pull_request">{t("settings.project.reviewLocationPullRequest")}</TabsTrigger>
+				</TabsList>
+			</Tabs>
+		</SettingsRow>
+	);
+}
+
+export function ProjectReviewAutomaticallyToggle({ checked, onCheckedChange }: { checked: boolean; onCheckedChange: (checked: boolean) => void }) {
+	const { t } = useTranslation();
+	return <ProjectToggleRow id="project-auto-review" label={t("settings.project.reviewAutomatically")} description={t("settings.project.reviewAutomaticallyDescription")} checked={checked} onCheckedChange={onCheckedChange} />;
+}
+
+export function ProjectReviewLimit({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+	const { t } = useTranslation();
+	const choices = [...new Set([1, 2, 3, 4, 5, 10, value])].sort((a, b) => a - b);
+	return (
+		<SettingsRow label={t("settings.project.reviewLimit")} description={t("settings.project.reviewLimitDescription")}>
+			<SettingsOptionMenu
+				aria-label={t("settings.project.reviewLimit")}
+				value={String(value)}
+				options={choices.map((choice) => ({ value: String(choice), label: String(choice) }))}
+				triggerClassName="w-fit"
+				onChange={(next) => onChange(Number(next))}
+			/>
+		</SettingsRow>
+	);
+}
+
+export function ProjectOpenPrWhenDoneToggle({ checked, onCheckedChange, afterApproval = false }: { checked: boolean; onCheckedChange: (checked: boolean) => void; afterApproval?: boolean }) {
+	const { t } = useTranslation();
+	return <ProjectToggleRow id="project-open-pr-when-done" label={t("settings.project.openPrWhenDone")} description={t(afterApproval ? "settings.project.openPrWhenApprovedDescription" : "settings.project.openPrWhenDoneDescription")} checked={checked} onCheckedChange={onCheckedChange} />;
 }
 
 export function ProjectWorkersRequestReviewToggle({ checked, onCheckedChange }: { checked: boolean; onCheckedChange: (checked: boolean) => void }) {

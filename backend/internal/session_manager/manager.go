@@ -8507,8 +8507,9 @@ func isDefaultDevDataDir(dataDir string) bool {
 	return filepath.Clean(got) == filepath.Clean(want)
 }
 
-func buildPrompt(cfg ports.SpawnConfig) string {
+func buildPrompt(cfg ports.SpawnConfig, localReviews bool) string {
 	return buildTaskPrompt(taskPromptConfig{
+		LocalReviews: localReviews,
 		Role:         promptRoleForKind(cfg.Kind),
 		Prompt:       cfg.Prompt,
 		IssueID:      string(cfg.IssueID),
@@ -8546,6 +8547,8 @@ func promptProjectContext(projectID domain.ProjectID, project domain.ProjectReco
 
 		WorkersRequestReview: cfg.WorkersRequestReview,
 		OpenPRWhenDone:       cfg.OpenPRWhenDone,
+		LocalReviews:         cfg.ReviewsLocally() && project.Kind.WithDefault() != domain.ProjectKindScratch,
+		AutoReview:           cfg.AutoReview,
 	}
 }
 
@@ -8652,7 +8655,15 @@ func (m *Manager) buildSpawnTexts(ctx context.Context, cfg ports.SpawnConfig, se
 // spawnTexts is buildSpawnTexts that also returns the spawn's attribution
 // decision, made before the first prompt asks for the footer.
 func (m *Manager) spawnTexts(ctx context.Context, cfg ports.SpawnConfig, sessionID domain.SessionID) (prompt, systemPrompt string, attr spawnAttribution, err error) {
-	prompt = buildPrompt(cfg)
+	localReviews := false
+	if cfg.ProjectID != "" && cfg.IssueID != "" {
+		project, _, err := m.store.GetProject(ctx, string(cfg.ProjectID))
+		if err != nil {
+			return "", "", spawnAttribution{}, errors.Errorf("read project %s: %w", cfg.ProjectID, err)
+		}
+		localReviews = promptProjectContext(cfg.ProjectID, project).LocalReviews
+	}
+	prompt = buildPrompt(cfg, localReviews)
 	if cfg.Fork != nil {
 		// The lineage row is written after spawn returns, so name the
 		// original here; restores read it from the lineage.
@@ -8800,6 +8811,7 @@ func (m *Manager) buildSystemPrompt(ctx context.Context, kind domain.SessionKind
 	if requestedOutput != "" {
 		cfg.Project.OpenPRWhenDone = false
 	}
+	cfg.Project.AutoReview = cfg.Project.AutoReview || m.hasAutomaticReviewer(ctx, projectID)
 	if kind == domain.KindWorker && requestedOutput == domain.RequestedOutputArtifact {
 		cfg.AdditionalSections = append(cfg.AdditionalSections, artifactOutputPrompt)
 	}

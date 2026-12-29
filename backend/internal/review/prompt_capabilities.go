@@ -105,6 +105,9 @@ You tested this pull request before, at commit %[1]s. It has new commits since. 
 `, env.lastTest.TargetSHA, spec.TargetSHA, blockquote(env.lastTest.Body))
 		test = "Do not repeat every check from your last test. Check again each problem you reported, test what changed since, then go through the app's main flow once, quickly, to see that it still works. Report every problem that is still there as a finding again, say in the summary which ones are fixed, and list under notTested what you relied on your last test for."
 	}
+	if domain.IsLocalReview(spec.PRURL) {
+		start = "\nThese changes are only on this computer. There is no pull request: where this task says \"pull request\", it means these changes. Never push or post them anywhere.\n" + start
+	}
 	return fmt.Sprintf(`Live test one pull request.
 
 - Pull request: %[1]s

@@ -25,6 +25,9 @@ func reviewTexts(spec LaunchSpec) (prompt, systemPrompt string) {
 	systemPrompt = reviewSystemPrompt() + extraPermissionsText(spec.Capabilities)
 
 	queueText := reviewQueueText(spec)
+	if domain.IsLocalReview(spec.PRURL) {
+		return localReviewTask(spec, queueText) + reviewerRulesText(spec), systemPrompt
+	}
 	steps := postThenRecordReviewText(spec)
 	if spec.Harness.SubmitsOnly() {
 		steps = submitOnlyReviewText(spec)
@@ -292,5 +295,9 @@ func queuedBaseText(task ports.ReviewTask) string {
 	if task.BaseSHA == "" {
 		return ""
 	}
-	return ", base commit " + task.BaseSHA
+	base := ", base commit " + task.BaseSHA
+	if task.ReviewedSHA != "" {
+		base += ", you last reviewed commit " + task.ReviewedSHA
+	}
+	return base
 }

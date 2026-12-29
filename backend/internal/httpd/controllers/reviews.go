@@ -46,6 +46,9 @@ type ListReviewsResponse struct {
 	Rounds []domain.ReviewRound `json:"rounds"`
 	// HeldFeedback is what the worker gets once its open rounds have ended.
 	HeldFeedback []domain.HeldFeedback `json:"heldFeedback"`
+	// Local is where the reviews of the changes on this computer stand. It is
+	// absent where reviews happen on the pull request.
+	Local *domain.LocalReview `json:"local,omitempty"`
 }
 
 // AutoReviewDecision describes the most recent per-session auto-review
@@ -210,6 +213,8 @@ func (c *ReviewsController) Register(r chi.Router) { //nolint:dupl // route tabl
 	r.Post("/sessions/{sessionId}/reviews/skip", c.skip)
 	r.Post("/sessions/{sessionId}/reviews/retry", c.retry)
 	r.Post("/sessions/{sessionId}/reviews/release", c.release)
+	r.Post("/sessions/{sessionId}/reviews/local/refresh", c.refreshLocal)
+	r.Post("/sessions/{sessionId}/reviews/local/publish", c.publishLocal)
 	r.Post("/sessions/{sessionId}/reviews/kill", c.kill)
 	r.Post("/sessions/{sessionId}/reviews/restore", c.restore)
 	r.Post("/sessions/{sessionId}/reviews/switch", c.switchReviewer)
@@ -457,6 +462,22 @@ func (c *ReviewsController) release(w http.ResponseWriter, r *http.Request) {
 	c.writeRounds(w, r, c.Svc.ReleaseFeedback(r.Context(), sessionID(r)))
 }
 
+func (c *ReviewsController) refreshLocal(w http.ResponseWriter, r *http.Request) {
+	if c.Svc == nil {
+		apispec.NotImplemented(w, r, "POST", "/api/v1/sessions/{sessionId}/reviews/local/refresh")
+		return
+	}
+	c.writeRounds(w, r, c.Svc.RefreshLocalReview(r.Context(), sessionID(r)))
+}
+
+func (c *ReviewsController) publishLocal(w http.ResponseWriter, r *http.Request) {
+	if c.Svc == nil {
+		apispec.NotImplemented(w, r, "POST", "/api/v1/sessions/{sessionId}/reviews/local/publish")
+		return
+	}
+	c.writeRounds(w, r, c.Svc.PublishLocalChanges(r.Context(), sessionID(r)))
+}
+
 func (c *ReviewsController) writeRounds(w http.ResponseWriter, r *http.Request, err error) {
 	if err != nil {
 		writeReviewError(w, r, err)
@@ -556,6 +577,7 @@ func reviewsResponse(res reviewcore.SessionReviews, reviews []reviewcore.PRRevie
 		ActiveReviewers:       activeReviewersPayload(res.ActiveReviewers),
 		Rounds:                roundsPayload(res.Rounds),
 		HeldFeedback:          heldFeedbackPayload(res.HeldFeedback),
+		Local:                 res.Local,
 	}
 }
 

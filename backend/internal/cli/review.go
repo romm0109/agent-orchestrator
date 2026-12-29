@@ -108,6 +108,28 @@ type listReviewsResponse struct {
 	Reviews          []reviewState  `json:"reviews"`
 	Rounds           []reviewRound  `json:"rounds"`
 	HeldFeedback     []heldFeedback `json:"heldFeedback"`
+	Local            *localReview   `json:"local,omitempty"`
+}
+
+// localReview mirrors domain.LocalReview.
+type localReview struct {
+	State            string `json:"state"`
+	Round            int    `json:"round"`
+	Limit            int    `json:"limit"`
+	OpensPullRequest bool   `json:"opensPullRequest"`
+}
+
+// reviewedLabel names what was reviewed: a pull request, or changes on this computer.
+func reviewedLabel(number int, prURL string) string {
+	_, repo, local := domain.ParseLocalReviewURL(prURL)
+	switch {
+	case !local:
+		return fmt.Sprintf("#%d", number)
+	case repo == domain.RootWorkspaceRepoName:
+		return "local changes"
+	default:
+		return "local changes in " + domain.SanitizeControlChars(repo)
+	}
 }
 
 // triggerReviewResponse mirrors controllers.TriggerReviewResponse: Created
@@ -820,13 +842,25 @@ func (c *commandContext) changeReviewRound(cmd *cobra.Command, args []string, op
 // and what it holds back.
 func writeReviewRounds(out io.Writer, res listReviewsResponse) error {
 	numbers := map[string]int{}
+	if local := res.Local; local != nil {
+		line := "reviews on this computer: " + strings.ReplaceAll(local.State, "_", " ")
+		if local.Round > 0 {
+			line += fmt.Sprintf(", review %d", local.Round)
+		}
+		if local.State == "stuck" {
+			line += "; the user decides what happens next, and `ao review release` allows one more"
+		}
+		if _, err := fmt.Fprintln(out, line); err != nil {
+			return err
+		}
+	}
 	for _, review := range res.Reviews {
 		numbers[review.PRURL] = review.PRNumber
 		combined := review.Combined
 		if combined.State == "" || combined.State == "not_reviewed" {
 			continue
 		}
-		line := fmt.Sprintf("#%d: combined verdict: %s, %d of %d done", review.PRNumber, combined.State, combined.Done, combined.Total)
+		line := fmt.Sprintf("%s: combined verdict: %s, %d of %d done", reviewedLabel(review.PRNumber, review.PRURL), combined.State, combined.Done, combined.Total)
 		if len(combined.Missing) > 0 {
 			line += ", missing " + domain.SanitizeControlChars(strings.Join(combined.Missing, ", "))
 		}
@@ -836,7 +870,7 @@ func writeReviewRounds(out io.Writer, res listReviewsResponse) error {
 	}
 	for _, round := range res.Rounds {
 		for _, reviewer := range round.Reviewers {
-			line := fmt.Sprintf("#%d: %s %s", numbers[round.PRURL], reviewerLabel(reviewRun{Harness: reviewer.Harness, ReviewerName: reviewer.Name}), reviewer.Status)
+			line := fmt.Sprintf("%s: %s %s", reviewedLabel(numbers[round.PRURL], round.PRURL), reviewerLabel(reviewRun{Harness: reviewer.Harness, ReviewerName: reviewer.Name}), reviewer.Status)
 			switch reviewer.Status {
 			case "waiting":
 				if reviewer.QueuePosition > 0 {
@@ -1057,7 +1091,7 @@ func writeReviewList(cmd *cobra.Command, session string, res listReviewsResponse
 		if review.LatestRun != nil && review.LatestRun.Verdict != "" {
 			verdict = review.LatestRun.Verdict
 		}
-		if _, err := fmt.Fprintf(tw, "#%d\t%s\t%s\t%s\t%s\n", review.PRNumber, review.Status, reviewRunLabel(review.LatestRun), verdict, review.Title); err != nil {
+		if _, err := fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", reviewedLabel(review.PRNumber, review.PRURL), review.Status, reviewRunLabel(review.LatestRun), verdict, review.Title); err != nil {
 			return err
 		}
 	}
@@ -1067,7 +1101,7 @@ func writeReviewList(cmd *cobra.Command, session string, res listReviewsResponse
 	for _, review := range res.Reviews {
 		for i := range review.CustomRuns {
 			run := &review.CustomRuns[i]
-			line := fmt.Sprintf("#%d: %s: %s", review.PRNumber, reviewerLabel(*run), reviewRunLabel(run))
+			line := fmt.Sprintf("%s: %s: %s", reviewedLabel(review.PRNumber, review.PRURL), reviewerLabel(*run), reviewRunLabel(run))
 			if run.Verdict != "" {
 				line += ", " + run.Verdict
 			}
@@ -1087,7 +1121,7 @@ func writeReviewList(cmd *cobra.Command, session string, res listReviewsResponse
 		}
 		detail := domain.SanitizeControlChars(strings.TrimSpace(run.Body))
 		if detail != "" {
-			if _, err := fmt.Fprintf(out, "#%d: review run %s failed: %s\n", review.PRNumber, run.ID, detail); err != nil {
+			if _, err := fmt.Fprintf(out, "%s: review run %s failed: %s\n", reviewedLabel(review.PRNumber, review.PRURL), run.ID, detail); err != nil {
 				return err
 			}
 		}
@@ -1111,7 +1145,7 @@ func writeReviewList(cmd *cobra.Command, session string, res listReviewsResponse
 		// The error comes from the worker's runtime; strip control characters
 		// before writing it to the terminal.
 		reason := domain.SanitizeControlChars(run.WorkerNoticeError)
-		if _, err := fmt.Fprintf(out, "#%d: review done message for run %s %s after %d failed attempt(s): %s\n", review.PRNumber, run.ID, state, run.WorkerNoticeAttempts, reason); err != nil {
+		if _, err := fmt.Fprintf(out, "%s: review done message for run %s %s after %d failed attempt(s): %s\n", reviewedLabel(review.PRNumber, review.PRURL), run.ID, state, run.WorkerNoticeAttempts, reason); err != nil {
 			return err
 		}
 	}

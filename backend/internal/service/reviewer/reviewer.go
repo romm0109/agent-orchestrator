@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/autoreview"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
@@ -121,6 +122,9 @@ func (s *Service) insert(ctx context.Context, profile domain.ReviewerProfile, mo
 		if err := s.store.SetProjectReviewer(ctx, profile.ProjectID, profile.ID, mode); err != nil {
 			return domain.ReviewerProfile{}, err
 		}
+		if err := s.reviewRunningWorkers(ctx, profile.ProjectID, mode); err != nil {
+			return domain.ReviewerProfile{}, err
+		}
 	}
 	return profile, nil
 }
@@ -210,7 +214,17 @@ func (s *Service) SetForProject(ctx context.Context, projectID domain.ProjectID,
 	if err := s.store.SetProjectReviewer(ctx, projectID, id, mode); err != nil {
 		return ProjectReviewer{}, err
 	}
+	if err := s.reviewRunningWorkers(ctx, projectID, mode); err != nil {
+		return ProjectReviewer{}, err
+	}
 	return projectReviewer(profile, map[string]domain.ReviewerMode{id: mode}), nil
+}
+
+func (s *Service) reviewRunningWorkers(ctx context.Context, projectID domain.ProjectID, mode domain.ReviewerMode) error {
+	if mode != domain.ReviewerModeAutomatic {
+		return nil
+	}
+	return autoreview.EnableForRunningWorkers(ctx, s.store, projectID, time.Now().UTC())
 }
 
 func reviewerMode(mode domain.ReviewerMode) (domain.ReviewerMode, error) {

@@ -57,6 +57,8 @@ export type FileAnnotationModel = {
 	cancel: (target?: ActiveFileAnnotationTarget) => void;
 	/** Sends the comment on `target` (`text` is that box's local draft), or every written comment when no target is given. */
 	submit: (target?: ActiveFileAnnotationTarget, text?: string) => Promise<void>;
+	/** Submit keeps the comment for one later send: its button says so. */
+	collects?: boolean;
 	/** Leaves a thread on `target` and closes its box. Present only for an unpublished artifact. */
 	add?: (target: ActiveFileAnnotationTarget, text: string) => void;
 	/** As `add`, and puts the thread in the session's chat box too (the Add to chat shortcut). */
@@ -880,7 +882,7 @@ function FileFeedbackComposer({ annotation, autoFocus, target }: { annotation: F
 				) : null}
 				<div className="mt-1 flex items-center justify-end gap-1">
 					{/* Truncates rather than squeezing the buttons in a narrow split column. */}
-					<span className="mr-auto min-w-0 truncate text-caption text-passive">{writtenCount > 1 ? t("files.feedbackShortcutAll") : t("files.feedbackShortcut")}</span>
+					<span className="mr-auto min-w-0 truncate text-caption text-passive">{annotation.collects ? t("localReview.addShortcut") : writtenCount > 1 ? t("files.feedbackShortcutAll") : t("files.feedbackShortcut")}</span>
 					<Button
 						className="px-2"
 						disabled={sending}
@@ -891,7 +893,7 @@ function FileFeedbackComposer({ annotation, autoFocus, target }: { annotation: F
 					>
 						{t("files.cancelFeedback")}
 					</Button>
-					<Button
+					{annotation.collects ? <Button className="px-2" disabled={!text.trim()} size="sm" type="submit" variant="secondary">{t("localReview.addComment")}</Button> : <Button
 						aria-label={sent ? t("files.feedbackSent") : t("files.sendFeedback")}
 						className="disabled:opacity-100"
 						loading={sending}
@@ -902,7 +904,7 @@ function FileFeedbackComposer({ annotation, autoFocus, target }: { annotation: F
 						variant="quiet"
 					>
 						{sent ? <Check aria-hidden="true" className="text-success" /> : <SendIcon aria-hidden="true" className={cn(!text.trim() && "opacity-50")} />}
-					</Button>
+					</Button>}
 				</div>
 			</form>
 		</div>
@@ -917,7 +919,7 @@ export function FileAnnotationSendBar({ annotation, className, surface }: { anno
 	const written = annotation.targets.filter((target) => annotation.draftFor(target).trim());
 	const here = written.some((target) => (surface === "review" ? target.surface !== "focused" : target.surface !== "review"));
 	// An unpublished artifact's notes go to the chat box one by one: there is nothing to send from here.
-	if (annotation.add || !here || written.length < 2) return null;
+	if (annotation.add || annotation.collects || !here || written.length < 2) return null;
 	const sending = annotation.status === "sending";
 	const sent = annotation.status === "sent";
 	return (

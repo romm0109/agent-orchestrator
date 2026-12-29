@@ -83,6 +83,8 @@ type Manager interface {
 	SkipReviewer(ctx context.Context, workerID domain.SessionID, reviewer, prURL string) error
 	RetryReviewers(ctx context.Context, workerID domain.SessionID, reviewer, prURL string) error
 	ReleaseFeedback(ctx context.Context, workerID domain.SessionID) error
+	RefreshLocalReview(ctx context.Context, workerID domain.SessionID) error
+	PublishLocalChanges(ctx context.Context, workerID domain.SessionID) error
 	TerminateReviewer(ctx context.Context, workerID domain.SessionID, body string) error
 	ArchiveReviewer(ctx context.Context, workerID domain.SessionID) error
 	TeardownReviewerTerminal(ctx context.Context, workerID domain.SessionID) error
@@ -114,6 +116,7 @@ type Service struct {
 	reviewRefresher    ThreadRefresher
 	doneNotifier       DoneNotifier
 	customReviewers    CustomReviewers
+	local              *localReviews
 	rounds             *rounds
 	// engineTrigger indirects the engine's source-tagged trigger so the
 	// instrumented path can be exercised without standing up a full engine and
@@ -574,8 +577,16 @@ func (s *Service) TriggerRequested(ctx context.Context, workerID domain.SessionI
 	if profile != nil {
 		req.Harness, req.Config = profile.Harness, profile.AgentConfig
 	}
-	branchLookupFoundNone, err := s.refreshPRs(ctx, workerID, strings.TrimSpace(req.PRURL))
+	local, err := s.captureForReview(ctx, workerID)
 	if err != nil {
+		return TriggerOutcome{}, err
+	}
+	branchLookupFoundNone := false
+	if local {
+		if !domain.IsLocalReview(req.PRURL) {
+			req.PRURL = ""
+		}
+	} else if branchLookupFoundNone, err = s.refreshPRs(ctx, workerID, strings.TrimSpace(req.PRURL)); err != nil {
 		return TriggerOutcome{}, err
 	}
 	result, err := s.requestReview(ctx, workerID, reviewcore.TriggerOptions{
@@ -1077,6 +1088,9 @@ func (s *Service) submitOne(ctx context.Context, workerID domain.SessionID, revi
 	if run.SessionID != workerID {
 		return domain.ReviewRun{}, errors.Errorf("%w: review run %q does not belong to worker %q", ErrInvalid, runID, workerID)
 	}
+	if domain.IsLocalReview(run.PRURL) && len(review.Findings) == 0 && verdict == domain.VerdictChangesRequested {
+		body, review.Findings = inlineFindings(body)
+	}
 
 	switch run.Status {
 	case domain.ReviewRunLaunching, domain.ReviewRunRunning:
@@ -1094,7 +1108,7 @@ func (s *Service) submitOne(ctx context.Context, workerID domain.SessionID, revi
 		switch {
 		case githubReviewID != "":
 			publishState = domain.ReviewPublishPublished
-		case s.publisher != nil && run.Harness.SubmitsOnly() && review.LiveTest == nil:
+		case s.publisher != nil && !domain.IsLocalReview(run.PRURL) && run.Harness.SubmitsOnly() && review.LiveTest == nil:
 			publishState = domain.ReviewPublishPending
 		}
 		patch := domain.ReviewRunPatch{
@@ -1267,6 +1281,18 @@ func (s *Service) emitReviewNotification(ctx context.Context, run domain.ReviewR
 	} else {
 		intent.Type = domain.NotificationReviewCompleted
 	}
+	if domain.IsLocalReview(run.PRURL) {
+		// Automatic local reviews tell the person once, when they are done or stuck.
+		if run.TriggerSource == domain.ReviewTriggerAuto {
+			return
+		}
+		intent.PRURL = ""
+		intent.Title = firstNonEmpty(run.ReviewerName, reviewcore.DefaultReviewerName) + " reviewed " + sessionName(session)
+		intent.Body = "It approved the changes."
+		if run.Verdict == domain.VerdictChangesRequested {
+			intent.Body = "It asks for fixes."
+		}
+	}
 	prs, listErr := s.store.ListPRsBySession(ctx, run.SessionID)
 	if listErr == nil {
 		for _, pr := range prs {
@@ -1287,7 +1313,11 @@ func (s *Service) List(ctx context.Context, workerID domain.SessionID) (reviewco
 	if err != nil {
 		return state, err
 	}
-	return s.withRounds(ctx, workerID, state)
+	if state, err = s.withRounds(ctx, workerID, state); err != nil {
+		return state, err
+	}
+	state.Local, err = s.localReview(ctx, workerID, state)
+	return state, err
 }
 
 // ArchiveReviewer retires the reviewer surface while preserving its history.

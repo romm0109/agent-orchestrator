@@ -48,11 +48,23 @@ func (s *Service) submitLiveTest(ctx context.Context, workerID domain.SessionID,
 	}
 	result := SubmittedReview{RunID: runID, Verdict: report.Verdict(), Body: report.Markdown(run.TargetSHA), LiveTest: &report}
 	if run.Status == domain.ReviewRunLaunching || run.Status == domain.ReviewRunRunning {
-		if result.GithubReviewID, err = s.postLiveTest(ctx, run, report, result.Body); err != nil {
+		if domain.IsLocalReview(run.PRURL) {
+			result.Findings = liveTestFindings(report)
+		} else if result.GithubReviewID, err = s.postLiveTest(ctx, run, report, result.Body); err != nil {
 			return domain.ReviewRun{}, err
 		}
 	}
 	return s.submitOne(ctx, workerID, result)
+}
+
+func liveTestFindings(report domain.LiveTestReport) []domain.ReviewFinding {
+	var findings []domain.ReviewFinding
+	for _, finding := range report.Findings {
+		if finding.Path != "" {
+			findings = append(findings, domain.ReviewFinding{Path: finding.Path, Line: finding.Line, Side: finding.Side, Body: finding.Markdown()})
+		}
+	}
+	return findings
 }
 
 func (s *Service) failLiveTest(ctx context.Context, run domain.ReviewRun, report domain.LiveTestReport) (domain.ReviewRun, error) {

@@ -22857,6 +22857,84 @@ paths:
       summary: Archive a worker's reviewer and hide its surface while retaining history
       tags:
       - reviews
+  /api/v1/sessions/{sessionId}/reviews/local/publish:
+    post:
+      operationId: publishLocalChanges
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListReviewsResponse'
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Unprocessable Entity
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Tell a worker to publish its changes on this computer as pull requests
+      tags:
+      - reviews
+  /api/v1/sessions/{sessionId}/reviews/local/refresh:
+    post:
+      operationId: refreshLocalReview
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListReviewsResponse'
+          description: OK
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Unprocessable Entity
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Capture a worker's newest changes on this computer for its review
+      tags:
+      - reviews
   /api/v1/sessions/{sessionId}/reviews/post:
     post:
       operationId: postReview
@@ -37410,6 +37488,8 @@ components:
           items:
             $ref: '#/components/schemas/HeldFeedback'
           type: array
+        local:
+          $ref: '#/components/schemas/LocalReview'
         reviewerActivityState:
           enum:
           - active
@@ -37687,6 +37767,109 @@ components:
           type: string
       required:
       - prUrl
+      type: object
+    LocalReview:
+      properties:
+        changes:
+          items:
+            $ref: '#/components/schemas/LocalReviewedRepo'
+          type: array
+        comments:
+          items:
+            $ref: '#/components/schemas/LocalReviewComment'
+          type: array
+        limit:
+          type: integer
+        opensPullRequest:
+          type: boolean
+        publishing:
+          type: boolean
+        round:
+          type: integer
+        state:
+          enum:
+          - no_changes
+          - not_reviewed
+          - reviewing
+          - changes_requested
+          - incomplete
+          - stuck
+          - approved
+          type: string
+      required:
+      - state
+      - round
+      - limit
+      - opensPullRequest
+      - publishing
+      - changes
+      - comments
+      type: object
+    LocalReviewComment:
+      properties:
+        body:
+          type: string
+        harness:
+          type: string
+        id:
+          type: string
+        line:
+          type: integer
+        path:
+          type: string
+        review:
+          type: integer
+        reviewerName:
+          type: string
+        runId:
+          type: string
+        side:
+          enum:
+          - ""
+          - LEFT
+          - RIGHT
+          type: string
+        state:
+          enum:
+          - not_sent
+          - sent
+          - changed
+          - earlier
+          - fixed
+          type: string
+        url:
+          type: string
+      required:
+      - id
+      - runId
+      - review
+      - url
+      - harness
+      - body
+      - state
+      type: object
+    LocalReviewedRepo:
+      properties:
+        baseSha:
+          type: string
+        folder:
+          type: string
+        headSha:
+          type: string
+        pullRequestUrl:
+          type: string
+        repo:
+          type: string
+        reviewedSha:
+          type: string
+        url:
+          type: string
+      required:
+      - url
+      - folder
+      - repo
+      - headSha
+      - baseSha
       type: object
     LocalSkillResponse:
       properties:
@@ -39699,6 +39882,13 @@ components:
           type: array
         retention:
           $ref: '#/components/schemas/DomainRetentionConfig'
+        reviewLimit:
+          type: integer
+        reviewLocation:
+          enum:
+          - local
+          - pull_request
+          type: string
         reviewerRules:
           type: string
         reviewerRulesFile:
@@ -47511,6 +47701,7 @@ components:
           - checked_out
           - branch
           - pull_request
+          - local
           type: string
         name:
           description: Branch name, or the pull request's source branch.

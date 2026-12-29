@@ -115,6 +115,7 @@ func (s *Service) StartRounds(ctx context.Context, interval time.Duration) <-cha
 			if err := s.AdvanceRounds(ctx); err != nil && ctx.Err() == nil {
 				slog.Default().WarnContext(ctx, "review rounds: advance failed", "err", err)
 			}
+			s.settleLocalReviews(ctx)
 			select {
 			case <-ctx.Done():
 				return
@@ -147,6 +148,9 @@ func (s *Service) refreshRoundPRs(ctx context.Context) {
 		return
 	}
 	for _, round := range undelivered {
+		if domain.IsLocalReview(round.PRURL) {
+			continue
+		}
 		refreshCtx, cancel := context.WithTimeout(ctx, prRefreshTimeout)
 		if err := s.prRefresher.RefreshPR(refreshCtx, round.SessionID, round.PRURL); err != nil {
 			slog.Default().WarnContext(ctx, "review rounds: refresh PR failed; using stored facts", "session", round.SessionID, "err", err)
@@ -1124,6 +1128,9 @@ func (s *Service) ReleaseFeedback(ctx context.Context, workerID domain.SessionID
 	if !released {
 		return errors.Errorf("%w: no review round is holding feedback for worker %q", ErrNotFound, workerID)
 	}
+	if err := s.grantLocalReview(ctx, workerID); err != nil {
+		return err
+	}
 	if s.rounds.feedback != nil {
 		return s.rounds.feedback.DeliverRoundFeedback(ctx, workerID)
 	}
@@ -1278,11 +1285,15 @@ func (s *Service) notifyIncompleteRound(ctx context.Context, round domain.Review
 	if len(missing) == 0 {
 		return
 	}
-	if err := s.notifications.Notify(ctx, ports.NotificationIntent{
+	intent := ports.NotificationIntent{
 		Type: domain.NotificationReviewIncomplete, SessionID: worker.ID, ProjectID: worker.ProjectID, PRURL: round.PRURL,
 		SessionDisplayName: worker.DisplayName, PRNumber: pr.Number, PRTitle: pr.Title, CreatedAt: s.clock(),
 		SourceKey: "review_round:" + round.ID, Body: strings.Join(missing, ". ") + ".",
-	}); err != nil {
+	}
+	if domain.IsLocalReview(round.PRURL) {
+		intent.PRURL, intent.PRTitle, intent.Title = "", "", "A review of "+sessionName(worker)+" did not finish"
+	}
+	if err := s.notifications.Notify(ctx, intent); err != nil {
 		slog.Default().WarnContext(ctx, "review rounds: notify about missing reviews", "session", worker.ID, "round", round.ID, "err", err)
 	}
 }
@@ -1371,6 +1382,26 @@ func earlierReviewers(all []domain.ReviewRound, round domain.ReviewRound) []doma
 	return reviewers
 }
 
+// otherLocalReviewers returns the reviewers whose newest round on the commit of
+// a local review's newest round is an earlier one.
+func otherLocalReviewers(all []domain.ReviewRound, newest domain.ReviewRound) []domain.RoundReviewer {
+	others := []domain.RoundReviewer{}
+	known := func(list []domain.RoundReviewer, entry domain.RoundReviewer) bool {
+		return slices.ContainsFunc(list, func(other domain.RoundReviewer) bool { return sameReviewer(other, entry) })
+	}
+	for _, round := range slices.Backward(all) {
+		if round.ID == newest.ID || round.PRURL != newest.PRURL || round.TargetSHA != newest.TargetSHA {
+			continue
+		}
+		for _, entry := range round.Reviewers {
+			if !known(newest.Reviewers, entry) && !known(others, entry) {
+				others = append(others, entry)
+			}
+		}
+	}
+	return others
+}
+
 // visibleRounds keeps each PR's newest round and every undelivered one, with
 // the waiting reviewers' places in their project's queue.
 func (s *Service) visibleRounds(ctx context.Context, all []domain.ReviewRound) ([]domain.ReviewRound, error) {
@@ -1404,6 +1435,9 @@ func (s *Service) visibleRounds(ctx context.Context, all []domain.ReviewRound) (
 		visible[i].Reviewers = slices.Clone(visible[i].Reviewers)
 		if len(visible[i].Reviewers) == 0 {
 			visible[i].Reviewers = earlierReviewers(all, visible[i])
+		}
+		if domain.IsLocalReview(visible[i].PRURL) {
+			visible[i].Reviewers = append(otherLocalReviewers(all, visible[i]), visible[i].Reviewers...)
 		}
 		for j := range visible[i].Reviewers {
 			visible[i].Reviewers[j].QueuePosition = places[visible[i].Reviewers[j].ID]

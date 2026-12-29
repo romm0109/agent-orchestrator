@@ -1596,10 +1596,16 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	agentSvc.WarmCodexAccounts()
 	automationSvc, automationDone := startAutomations(ctx, store, sessionSvc, sessMgr, telemetrySink, log)
 	lcStack.automationDone = automationDone
-	autoReview := autoreview.New(store, reviewSvc, autoreview.Config{Logger: log})
+	autoReview := autoreview.New(reviewTargets{store}, reviewSvc, autoreview.Config{Logger: log})
 	lcStack.autoReviewDone = autoReview.Start(ctx)
 	lcStack.workerCheckDone = workercheck.New(workercheck.Deps{
-		Store: store, Unpublished: sessionSvc.UnpublishedWork, Send: lcStack.LCM.NudgeWorker, Tell: reportSvc.FileStopped, Notify: notificationWriter.Notify, Logger: log,
+		Store: store, Unpublished: func(ctx context.Context, id domain.SessionID) (domain.UnpublishedWork, error) {
+			if held, err := reviewSvc.HoldsPublishing(ctx, id); err != nil || held {
+				return domain.UnpublishedWork{}, err
+			}
+			return sessionSvc.UnpublishedWork(ctx, id)
+		},
+		Send: lcStack.LCM.NudgeWorker, Tell: reportSvc.FileStopped, Notify: notificationWriter.Notify, Logger: log,
 	}).Start(ctx)
 	lcStack.reviewDoneDone = lcStack.LCM.StartReviewDoneSweepStaggered(ctx, 0, 19*time.Second)
 	// Push-device registry: persisted phones that receive OS push notifications.

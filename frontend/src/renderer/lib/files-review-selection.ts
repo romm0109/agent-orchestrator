@@ -115,7 +115,7 @@ export function changesKey(changes: FilesChanges): string {
 
 /** A value-equality key for a branch target, ignoring the tip it was picked at. */
 export function branchKey(branch: FilesBranchTarget): string {
-	return branch.kind === "branch" ? `branch:${branch.name}` : branch.kind === "pull_request" ? `pr:${branch.url || `#${branch.number}`}` : "checked_out";
+	return branch.kind === "branch" ? `branch:${branch.name}` : branch.kind === "pull_request" ? `pr:${branch.url || `#${branch.number}`}` : branch.kind === "local" ? branch.url : "checked_out";
 }
 
 /** Every listed commit from the oldest tick to the newest, which always reads as one range. */
@@ -142,7 +142,7 @@ export function shaSetHash(shas: readonly string[]): string {
  */
 export function viewedKey(branch: FilesBranchTarget, changes: FilesChanges): string {
 	if (changes.kind !== "commits") return changes.kind;
-	const prefix = branch.kind === "branch" ? `branch:${branch.name}:` : branch.kind === "pull_request" ? `pr:${branch.number}:` : "";
+	const prefix = branch.kind === "branch" ? `branch:${branch.name}:` : branch.kind === "pull_request" ? `pr:${branch.number}:` : branch.kind === "local" ? `${branch.url}:` : "";
 	if (changes.shas.length === 0) return prefix ? `${prefix}all` : "committed";
 	if (changes.shas.length === 1) return `${prefix}commit:${changes.shas[0]}`;
 	return `${prefix}commits:${shaSetHash(changes.shas)}`;
@@ -151,6 +151,7 @@ export function viewedKey(branch: FilesBranchTarget, changes: FilesChanges): str
 /** The view a request reads, fenced to the tip and base its history listed. Undefined reads the worktree. */
 export function workspaceViewParams(branch: FilesBranchTarget, view?: WorkspaceViewInfo): WorkspaceViewParams | undefined {
 	if (branch.kind === "checked_out") return undefined;
+	if (branch.kind === "local") return { sourceUrl: branch.url, expectedTipSha: branch.tipSha, expectedBaseSha: branch.baseSha };
 	const fence = { expectedTipSha: view?.tipSha || undefined, expectedBaseSha: view?.baseSha || undefined };
 	if (branch.kind === "branch") return { branch: branch.name, ...fence };
 	return { prNumber: branch.number, sourceUrl: branch.url || undefined, ...fence };
@@ -163,7 +164,7 @@ export function workspaceViewParams(branch: FilesBranchTarget, view?: WorkspaceV
  */
 export function workspaceSelectionKey(view: WorkspaceViewParams | undefined, shas: readonly string[] = []): string {
 	const fence = `@${view?.expectedTipSha ?? ""}:${view?.expectedBaseSha ?? ""}`;
-	const viewKey = view?.prNumber ? `pr:${view.sourceUrl ?? `#${view.prNumber}`}${fence}` : view?.branch ? `branch:${view.branch}${fence}` : "";
+	const viewKey = view?.prNumber ? `pr:${view.sourceUrl ?? `#${view.prNumber}`}${fence}` : view?.branch ? `branch:${view.branch}${fence}` : view?.sourceUrl ? `${view.sourceUrl}${fence}` : "";
 	return viewKey === "" && shas.length === 0 ? "" : `${viewKey}|${shas.join(",")}`;
 }
 
@@ -279,7 +280,7 @@ export function scopeFiles(manifest: WorkspaceFilesResponse, scope: ScopeKind, l
 export function annotationSource(branch: FilesBranchTarget): string {
 	if (branch.kind === "branch") return `Branch ${branch.name}`;
 	if (branch.kind === "pull_request") return `PR #${branch.number} (${branch.url})`;
-	return "Workspace";
+	return branch.kind === "local" ? `Changes on this computer (git commit ${branch.tipSha}, on no branch)` : "Workspace";
 }
 
 /** Names the revision a comment on a snapshot's file is about, for the agent. */
@@ -309,6 +310,8 @@ export function findBranchRow(rows: readonly WorkspaceBranch[], branch: FilesBra
 	switch (branch.kind) {
 		case "checked_out":
 			return rows.find((row) => row.checkedOut);
+		case "local":
+			return undefined;
 		case "branch":
 			return rows.find((row) => (row.kind === "local" && row.name === branch.name) || (row.kind === "remote" && `refs/remotes/${row.name}` === branch.name));
 		case "pull_request": {

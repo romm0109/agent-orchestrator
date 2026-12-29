@@ -28,6 +28,10 @@ type promptProject struct {
 	WorkersRequestReview bool
 	// OpenPRWhenDone is the project's opt-in for a PR from every finished task that changed code.
 	OpenPRWhenDone bool
+	// LocalReviews means reviews read the changes on this computer, before anything is pushed.
+	LocalReviews bool
+	// AutoReview means at least one reviewer looks at the changes by itself.
+	AutoReview bool
 }
 
 type taskPromptConfig struct {
@@ -37,6 +41,8 @@ type taskPromptConfig struct {
 	IssueContext string
 	// BaseBranch is set for a task stacked on another pull request.
 	BaseBranch string
+	// LocalReviews keeps a finished task on this computer until it may be published.
+	LocalReviews bool
 }
 
 type systemPromptConfig struct {
@@ -106,16 +112,20 @@ func issueTaskPrompt(cfg taskPromptConfig) string {
 	if cfg.IssueID == "" {
 		return ""
 	}
+	finish := "When complete, push the branch. If this issue comes from GitHub, GitLab, or another provider, create or update a PR/MR when a remote/provider is configured and the change is ready, and link the issue."
+	if cfg.LocalReviews {
+		finish = "When complete, stop and report without pushing: the changes are reviewed on this computer first. When you are later asked to open a PR/MR, link the issue in it."
+	}
 	if cfg.Role == sessionPromptRoleWorker && issueContext != "" {
 		return fmt.Sprintf(`Work on issue %s.
 
-Use the issue context below as task context. It is current, so start implementing without re-fetching the issue. First inspect the relevant code and tests, then implement the smallest appropriate fix. Run focused verification. When complete, push the branch. If this issue comes from GitHub, GitLab, or another provider, create or update a PR/MR when a remote/provider is configured and the change is ready, and link the issue.
+Use the issue context below as task context. It is current, so start implementing without re-fetching the issue. First inspect the relevant code and tests, then implement the smallest appropriate fix. Run focused verification. %s
 
 %s
 
-The issue context above is current. Fetch comments or linked issues only if you need additional context beyond what is provided here.`, cfg.IssueID, issueContextSection(issueContext))
+The issue context above is current. Fetch comments or linked issues only if you need additional context beyond what is provided here.`, cfg.IssueID, finish, issueContextSection(issueContext))
 	}
-	return fmt.Sprintf("Work on issue %s.\n\nIssue details were not pre-fetched. Start by reading the issue from the tracker, then inspect the relevant code and tests. Implement the smallest appropriate fix and run focused verification. When complete, push the branch. If this issue comes from GitHub, GitLab, or another provider, create or update a PR/MR when a remote/provider is configured and the change is ready, and link the issue.", cfg.IssueID)
+	return fmt.Sprintf("Work on issue %s.\n\nIssue details were not pre-fetched. Start by reading the issue from the tracker, then inspect the relevant code and tests. Implement the smallest appropriate fix and run focused verification. %s", cfg.IssueID, finish)
 }
 
 func buildSystemPromptText(cfg systemPromptConfig) string {
@@ -161,10 +171,12 @@ func buildSystemPromptText(cfg systemPromptConfig) string {
 		if orchestratorID != "" {
 			sections = append(sections, words(orchestratorv2.OrchestratorCoordination(orchestratorID, usersOwn)))
 		}
-		if strings.TrimSpace(cfg.Project.Repo) != "" {
+		if cfg.Project.LocalReviews {
+			sections = append(sections, words(workerLocalReviewPrompt(cfg.Project, orchestratorID != "")))
+		} else if strings.TrimSpace(cfg.Project.Repo) != "" {
 			sections = append(sections, words(workerNativeReviewPrompt(cfg.Project, orchestratorID != "")))
 		}
-		if opensPR {
+		if opensPR && !(cfg.Project.LocalReviews && cfg.Project.AutoReview) {
 			sections = append(sections, words(workerOpenPRPrompt()))
 		}
 		subagents := subagentsPrompt(cfg.Chat)
@@ -181,7 +193,9 @@ func buildSystemPromptText(cfg systemPromptConfig) string {
 	if cfg.Role != sessionPromptRoleOrchestrator || !cfg.V2 {
 		sections = append(sections, userOrientationPrompt())
 	}
-	if opensPR && cfg.Role == sessionPromptRoleOrchestrator {
+	if cfg.Project.LocalReviews && cfg.Role == sessionPromptRoleOrchestrator {
+		sections = append(sections, words(orchestratorLocalReviewPrompt(cfg.Project, opensPR)))
+	} else if opensPR && cfg.Role == sessionPromptRoleOrchestrator {
 		sections = append(sections, words(orchestratorOpenPRPrompt()))
 	}
 	sections = append(sections, words(publishingScopePrompt()))
@@ -242,6 +256,54 @@ func orchestratorOpenPRPrompt() string {
 	return `## Pull Request When Done
 
 The user turned on "Open a pull request when a task is done" here. It counts as an explicitly configured rule: each worker opens a PR (an MR on GitLab) for a finished task that changed code, also a freeform one, and PullCrew reminds one that forgets. Do not tell workers to wait for approval before opening it. When the user does not want a PR for a task, say so in that worker's task. This never authorizes merging.`
+}
+
+// workerLocalReviewPrompt replaces workerNativeReviewPrompt in projects that
+// review changes on this computer before anything is pushed.
+func workerLocalReviewPrompt(project promptProject, hasOrchestrator bool) string {
+	askWho := "the user"
+	if hasOrchestrator {
+		askWho = "the user or the orchestrator"
+	}
+	publish := "Do not push, and do not open or update a PR/MR, until the user asks for it or a message from PullCrew says that you can publish."
+	if project.OpenPRWhenDone && !project.AutoReview {
+		publish = "Do not push or open a PR/MR before the task is finished. Then follow \"Pull Request When Done\" below."
+	}
+	start := "Reviewers start when " + askWho + " ask for them: before running `ao review trigger`, ask whether to start one, and run it once they agree or ask for one."
+	switch {
+	case project.AutoReview:
+		start = "Reviewers start by themselves about a minute after you stop, and look again after each fix. Do not run `ao review trigger` for that."
+	case project.WorkersRequestReview:
+		start = "You request it yourself: when you consider your changes ready and your own checks pass, run `ao review trigger`, and again after you fixed what it found."
+	}
+	return `## Reviews on This Computer
+
+Your changes are reviewed on the user's computer, before they are published. These rules take precedence over the task-source workflows and issue-task prompts above.
+
+- When your task is finished and tested, stop and report. ` + publish + ` This also applies to a task that comes from an issue. Committing in your workspace is fine but not needed.
+- PullCrew's reviewers read the changes in your workspace, files you did not commit included. No pull request is needed. ` + start + `
+- What they find arrives here as a message with files and lines. Fix it, then stop again. When you disagree with a point, say why in your answer instead of changing the code.
+- When you are told to publish, publish the code exactly as it was reviewed.
+
+A PullCrew approval is not a GitHub approval and never authorizes merging. Never spawn, or ask the orchestrator to spawn, a separate worker session to review your changes. For the review commands, read the ` + "`commands/review.md`" + ` guide.`
+}
+
+func orchestratorLocalReviewPrompt(project promptProject, opensPR bool) string {
+	publish := "Do not tell workers to push or open a PR/MR unless the user asks for one. The user opens it from PullCrew's review screen, or tells you or the worker to."
+	switch {
+	case opensPR && project.AutoReview:
+		publish = "The user also turned on \"Open a pull request when a task is done\": PullCrew tells each worker to open its PR/MR once every reviewer approved. Do not tell workers to open one before that."
+	case opensPR:
+		publish = "The user also turned on \"Open a pull request when a task is done\": each worker opens a PR/MR for a finished task that changed code. Do not tell workers to wait for approval before opening it."
+	}
+	return `## Reviews on This Computer
+
+A worker's changes are reviewed on the user's computer, before anything is published. This takes precedence over the PR/MR workflow above: a finished task normally has no PR/MR, and that is not a problem to fix.
+
+- ` + publish + `
+- ` + "`ao review trigger <worker-session-id>`" + ` reviews the changes in that worker's workspace; it needs no PR/MR. Name a custom reviewer with ` + "`--reviewer <name>`" + `. Findings go to the worker, not to a PR/MR.
+- ` + "`ao review ls <worker-session-id>`" + ` says where the reviews stand. After a worker reports done, automatic reviewers may still send it fixes. When they still ask for changes after the last allowed round, PullCrew asks the user what to do; leave that decision to them.
+- When the user does not want a PR/MR for a task, say so in that worker's task. Nothing here authorizes merging.`
 }
 
 func standaloneWorkerSystemPrompt() string {

@@ -695,7 +695,7 @@ func selectionFiles(ctx context.Context, root, before, after string) ([]Workspac
 			present = append(present, rel)
 		}
 	}
-	sizes, err := gitTreeBlobSizes(ctx, root, after, present)
+	blobs, err := gitTreeBlobs(ctx, root, after, present)
 	if err != nil {
 		return nil, false, err
 	}
@@ -703,16 +703,21 @@ func selectionFiles(ctx context.Context, root, before, after string) ([]Workspac
 	for _, rel := range paths {
 		status := statuses[rel]
 		lines, hasTextCounts := counts[rel]
-		file := WorkspaceFileSummary{Path: rel, PreviousPath: previous[rel], Status: status, Additions: lines[0], Deletions: lines[1], Size: sizes[rel], Binary: status != WorkspaceFileDeleted && !hasTextCounts}
-		file.FileFingerprint = summaryFingerprint(file)
+		file := WorkspaceFileSummary{Path: rel, PreviousPath: previous[rel], Status: status, Additions: lines[0], Deletions: lines[1], Size: blobs[rel].size, Binary: status != WorkspaceFileDeleted && !hasTextCounts}
+		file.FileFingerprint = hashWorkspaceReviewValue(summaryFingerprint(file), blobs[rel].id)
 		files = append(files, file)
 	}
 	return files, truncated, nil
 }
 
-// gitTreeBlobSizes reads the blob sizes of paths in tree, in batches.
-func gitTreeBlobSizes(ctx context.Context, root, tree string, paths []string) (map[string]int64, error) {
-	sizes := make(map[string]int64, len(paths))
+type gitTreeBlob struct {
+	id   string
+	size int64
+}
+
+// gitTreeBlobs reads the blobs of paths in tree, in batches.
+func gitTreeBlobs(ctx context.Context, root, tree string, paths []string) (map[string]gitTreeBlob, error) {
+	blobs := make(map[string]gitTreeBlob, len(paths))
 	for start := 0; start < len(paths); start += gitTreeSizeBatch {
 		end := min(start+gitTreeSizeBatch, len(paths))
 		args := append([]string{"ls-tree", "-r", "-z", "--long", "--full-tree", tree, "--"}, paths[start:end]...)
@@ -727,11 +732,11 @@ func gitTreeBlobSizes(ctx context.Context, root, tree string, paths []string) (m
 				continue
 			}
 			if size, err := strconv.ParseInt(fields[3], 10, 64); err == nil {
-				sizes[rel] = size
+				blobs[rel] = gitTreeBlob{id: fields[2], size: size}
 			}
 		}
 	}
-	return sizes, nil
+	return blobs, nil
 }
 
 // commitSelectionCache is a small LRU of resolved selections. A nil cache

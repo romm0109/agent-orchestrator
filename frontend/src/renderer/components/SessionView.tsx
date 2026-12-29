@@ -25,6 +25,8 @@ import {
 	type CSSProperties,
 	type ReactNode,
 	type RefObject,
+	lazy,
+	Suspense,
 } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -109,6 +111,7 @@ import type { ChatDraftBoundaryKind } from "../../shared/chat-draft-risk";
 import { SessionFileTab } from "./SessionFileTabs";
 import { SessionFileWorkspace } from "./SessionFileWorkspace";
 import { SessionFilesPopOut } from "./SessionFilesPopOut";
+import { useLocalReviewStore } from "../stores/local-review-store";
 import { sessionPreviewUnavailable, warmSessionArtifactPreviews } from "../lib/artifact-preview";
 import { nextArtifactRequestKey } from "../lib/artifact-requests";
 import { SessionBrowserPopOut } from "./SessionBrowserPopOut";
@@ -250,6 +253,8 @@ import {
 } from "../lib/inspector-width";
 import { workerContext } from "../lib/plugin-ui";
 import { PluginPlace } from "./plugins/PluginPlace";
+
+const LocalReviewScreen = lazy(() => import("./review/LocalReviewScreen").then((module) => ({ default: module.LocalReviewScreen })));
 
 type CenterFileOpenRequest = { path?: string; source?: FileOpenOptions["source"]; annotationRange?: FileOpenOptions["annotationRange"]; previousPath?: string; commitSha?: string; editing: boolean; key: number; line?: number; mode: FileViewMode; scope?: FileOpenOptions["scope"] };
 const EMPTY_AUXILIARY_TAB_ORDER: string[] = [];
@@ -1046,6 +1051,8 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 		phase: "docked",
 	});
 	const [filesPoppedOut, setFilesPoppedOut] = useState(false);
+	const localReviewOpen = useLocalReviewStore((state) => state.openFor === uiSessionId);
+	const closeLocalReview = useLocalReviewStore((state) => state.close);
 	const [filesSplit, setFilesSplit] = useState(() => window.localStorage.getItem("ao.files.diffStyle") === "split");
 	const [artifactRequestsBySession, setArtifactRequestsBySession] = useState<Record<string, ArtifactOpenRequest>>({});
 	const [fileTabsBySession, setFileTabsBySession] = useState<Record<string, SessionFileTabState>>({});
@@ -4579,6 +4586,14 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 								)}
 							</FilesTopbarHostContext.Provider>
 						}</SessionFilesPopOut>,
+						document.body,
+					)
+				: null}
+			{localReviewOpen && session && !session.cloud
+				? createPortal(
+						<Suspense fallback={null}>
+							<LocalReviewScreen hostId={hostId} onClose={closeLocalReview} session={session} split={filesSplit} />
+						</Suspense>,
 						document.body,
 					)
 				: null}
