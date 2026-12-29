@@ -740,6 +740,12 @@ the report. Re-running skips rows that already exist.
 | `ao preview [url]`                  | `POST /api/v1/sessions/{id}/preview`           |
 | `ao preview clear`                  | `DELETE /api/v1/sessions/{id}/preview`         |
 | `ao preview start/status/stop`      | `POST/GET/DELETE /api/v1/sessions/{id}/preview/server` |
+| `ao local ls`                       | `GET /api/v1/projects/{id}/services`     |
+| `ao local targets`                  | `GET /api/v1/projects/{id}/services/targets` |
+| `ao local add <name>`               | `POST /api/v1/projects/{id}/services`    |
+| `ao local set/rm <service>`         | `PUT/DELETE /api/v1/projects/{id}/services/{serviceId}` |
+| `ao local run/stop [service...]`    | `POST /api/v1/projects/{id}/services/run` and `.../stop` |
+| `ao local logs <service>`           | `GET /api/v1/projects/{id}/services/{serviceId}/logs` |
 | `ao docker status`                  | `GET /api/v1/docker/status`                    |
 | `ao docker clean`                   | `POST /api/v1/docker/clean`                    |
 | `ao docker worktree <session>`      | `POST /api/v1/sessions/{id}/docker-worktree`   |
@@ -777,6 +783,11 @@ paths. If `AO_SESSION_ID` is set but the session cannot be fetched, pass
 <name>` to launch a worker in an AO-managed plain directory without resolving
 or registering a project. Standalone sessions do not support orchestrator,
 branch, issue, or PR-claim options.
+
+`ao local` runs a project's services from the user's own clones; see
+[Services on this computer](../architecture.md#services-on-this-computer). A
+command that an agent added or changed waits until the user allows it once in the
+desktop app.
 
 `ao spawn --docker` runs a worker in its own container; see
 [Docker mode](../architecture.md#docker-mode). `ao project set-config <id> --docker on`

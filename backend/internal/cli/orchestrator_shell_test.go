@@ -81,6 +81,9 @@ var orchestratorSafeFlags = []string{
 	"project set-config --post-create", "project set-config --pre-remove",
 	// A command a reviewer may run: the daemon saves it from an agent only once the user approves.
 	"reviewer add --command", "reviewer set --command",
+	// What a service runs: the daemon starts it only once the user allows those commands.
+	"local add --command", "local add --folder", "local add --install-command",
+	"local set --command", "local set --folder", "local set --install-command",
 	// A review run's id and text, and the name of an agent.
 	"review submit --run", "review submit --body-json", "spawn --harness",
 }

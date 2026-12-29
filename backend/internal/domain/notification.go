@@ -42,6 +42,8 @@ const (
 	NotificationPluginQuestion NotificationType = "plugin_question"
 	// NotificationPluginFailed means a plugin failed on a worker, or was paused.
 	NotificationPluginFailed NotificationType = "plugin_failed"
+	// NotificationServiceStopped means a local service that was running stopped by itself.
+	NotificationServiceStopped NotificationType = "service_stopped"
 )
 
 // notificationTypes is every type the daemon stores and sends. A type added
@@ -50,6 +52,7 @@ var notificationTypes = []NotificationType{
 	NotificationNeedsInput, NotificationReadyToMerge, NotificationPRMerged, NotificationPRClosedUnmerged,
 	NotificationReviewCompleted, NotificationReviewChangesRequested, NotificationOrchestratorMessage,
 	NotificationTurnFinished, NotificationReviewIncomplete, NotificationDockerWaiting, NotificationPullRequestMissing, NotificationPluginQuestion, NotificationPluginFailed,
+	NotificationServiceStopped,
 }
 
 // NeedsInputBody is a needs_input notification's body when the question is not known.

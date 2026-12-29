@@ -98,6 +98,7 @@ type APIDeps struct {
 	ShellTerminals controllers.ShellTerminalService
 	RepoSetup      controllers.RepoSetupService
 	DockerSetup    controllers.DockerSetupService
+	LocalServices  controllers.LocalServiceManager
 	// ContainerURL turns an address in a Docker mode worker into this computer's; nil changes nothing.
 	ContainerURL func(ctx context.Context, session domain.SessionID, address string) string
 	Connectors   controllers.ConnectorService
@@ -264,6 +265,7 @@ type API struct {
 	shellTerms    *controllers.ShellTerminalsController
 	repoSetup     *controllers.RepoSetupController
 	docker        *controllers.DockerController
+	localServices *controllers.LocalServicesController
 	connectors    *controllers.ConnectorsController
 	conversations *controllers.ConversationsController
 	settings      *controllers.SettingsController
@@ -344,6 +346,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		notifications: &controllers.NotificationsController{Svc: deps.Notifications, Stream: deps.NotificationStream},
 		reports:       &controllers.ReportsController{Svc: deps.Reports},
 		docker:        &controllers.DockerController{Svc: deps.DockerSetup, Agents: deps.DockerAgents, SignIn: deps.DockerSignIn, HostID: deps.HostID},
+		localServices: &controllers.LocalServicesController{Svc: deps.LocalServices},
 		reviewers:     &controllers.ReviewersController{Svc: deps.Reviewers},
 		followUps:     &controllers.FollowUpsController{Svc: deps.FollowUps},
 		routines:      &controllers.RoutinesController{Svc: deps.Routines, Pauser: routinePauser(deps.Projects)},
@@ -620,6 +623,7 @@ func (a *API) Register(root chi.Router) {
 			a.reviews.Register(r)
 			a.reviewers.Register(r)
 			a.docker.Register(r)
+			a.localServices.Register(r)
 			a.notifications.Register(r)
 			a.reports.Register(r)
 			a.followUps.Register(r)

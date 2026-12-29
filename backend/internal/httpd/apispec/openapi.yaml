@@ -10857,6 +10857,631 @@ paths:
       summary: Pause or resume one of a project's orchestrator routines (V2)
       tags:
       - projects
+  /api/v1/projects/{id}/services:
+    get:
+      operationId: listLocalServices
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalServicesResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List the services the user runs on this computer, what each does, and
+        which code its folder holds
+      tags:
+      - projects
+    post:
+      operationId: addLocalService
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocalServiceConfig'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalService'
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Add a service without starting it
+      tags:
+      - projects
+  /api/v1/projects/{id}/services/{serviceId}:
+    delete:
+      operationId: removeLocalService
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      - in: path
+        name: serviceId
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Stop a service and forget it
+      tags:
+      - projects
+    put:
+      operationId: updateLocalService
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      - in: path
+        name: serviceId
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocalServiceConfig'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalService'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Replace how a service runs; a running one keeps its old settings until
+        it restarts
+      tags:
+      - projects
+  /api/v1/projects/{id}/services/{serviceId}/logs:
+    get:
+      operationId: getLocalServiceLogs
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      - in: path
+        name: serviceId
+        required: true
+        schema:
+          type: string
+      - description: Return the lines after this number.
+        in: query
+        name: after
+        schema:
+          description: Return the lines after this number.
+          format: int64
+          type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalServiceLogsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Read a service's output
+      tags:
+      - projects
+  /api/v1/projects/{id}/services/cancel:
+    post:
+      operationId: cancelLocalServices
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelLocalServicesRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalServicesResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Cancel a switch or start and go back to what ran before
+      tags:
+      - projects
+  /api/v1/projects/{id}/services/put-back:
+    post:
+      operationId: putBackLocalFiles
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PutBackLocalFilesRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalServicesResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Bring unfinished files that were put aside back into their folder
+      tags:
+      - projects
+  /api/v1/projects/{id}/services/run:
+    post:
+      operationId: runLocalServices
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunLocalServicesRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunLocalServicesResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Start services, after switching their folders to a branch or a worker's
+        task when asked; returns questions instead when the user must answer first
+      tags:
+      - projects
+  /api/v1/projects/{id}/services/stop:
+    post:
+      operationId: stopLocalServices
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StopLocalServicesRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalServicesResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Stop services
+      tags:
+      - projects
+  /api/v1/projects/{id}/services/targets:
+    get:
+      operationId: listLocalServiceTargets
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalServiceTargetsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List the workers' tasks and the branches the services can run
+      tags:
+      - projects
   /api/v1/projects/{id}/tasks/prepare:
     post:
       operationId: prepareTask
@@ -29792,6 +30417,14 @@ components:
       - harness
       - mode
       type: object
+    CancelLocalServicesRequest:
+      properties:
+        serviceIds:
+          description: Omit for all of the project's services.
+          items:
+            type: string
+          type: array
+      type: object
     CancelReviewResponse:
       properties:
         reviewerHandleId:
@@ -37895,6 +38528,496 @@ components:
       - headSha
       - baseSha
       type: object
+    LocalService:
+      properties:
+        askedBy:
+          description: The agent that wrote these commands. They run once the user
+            allows them.
+          type: string
+        command:
+          description: Shell command that starts the service and keeps running.
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        env:
+          additionalProperties:
+            type: string
+          description: Settings for this service only.
+          type: object
+        folder:
+          description: Absolute folder in the user's own clone where the commands
+            run.
+          type: string
+        id:
+          type: string
+        install:
+          description: 'When packages are installed before a start. Omit for changed:
+            only when the package files differ from what is installed.'
+          enum:
+          - changed
+          - never
+          - always
+          type: string
+        installCommand:
+          description: Omit to pick the command from the lockfile.
+          type: string
+        name:
+          type: string
+        port:
+          description: Port the service answers on. Omit when it has none.
+          type: integer
+        projectId:
+          type: string
+        readyPath:
+          description: Path that must answer before the service counts as running.
+            Omit to only wait for the port.
+          type: string
+        readySeconds:
+          description: How long to wait for the first answer. Omit for 60.
+          type: integer
+      required:
+      - id
+      - projectId
+      - name
+      - folder
+      - command
+      - createdAt
+      type: object
+    LocalServiceClone:
+      properties:
+        error:
+          type: string
+        folder:
+          type: string
+        git:
+          description: False when the folder is in no clone, so it can't switch.
+          type: boolean
+        home:
+          $ref: '#/components/schemas/LocalServiceSource'
+          description: What the user had before the first switch. Absent when that
+            is what it holds.
+        newer:
+          description: The worker has newer code than the folder.
+          type: boolean
+        now:
+          $ref: '#/components/schemas/LocalServiceSource'
+        putAside:
+          items:
+            $ref: '#/components/schemas/LocalServicePutAside'
+          type: array
+        switch:
+          $ref: '#/components/schemas/LocalServiceSwitch'
+        unfinished:
+          type: integer
+        workers:
+          description: Workers that work directly in this folder.
+          items:
+            $ref: '#/components/schemas/LocalServiceSource'
+          type: array
+      required:
+      - folder
+      - git
+      - now
+      - putAside
+      - workers
+      type: object
+    LocalServiceConfig:
+      properties:
+        command:
+          description: Shell command that starts the service and keeps running.
+          type: string
+        env:
+          additionalProperties:
+            type: string
+          description: Settings for this service only.
+          type: object
+        folder:
+          description: Absolute folder in the user's own clone where the commands
+            run.
+          type: string
+        install:
+          description: 'When packages are installed before a start. Omit for changed:
+            only when the package files differ from what is installed.'
+          enum:
+          - changed
+          - never
+          - always
+          type: string
+        installCommand:
+          description: Omit to pick the command from the lockfile.
+          type: string
+        name:
+          type: string
+        port:
+          description: Port the service answers on. Omit when it has none.
+          type: integer
+        readyPath:
+          description: Path that must answer before the service counts as running.
+            Omit to only wait for the port.
+          type: string
+        readySeconds:
+          description: How long to wait for the first answer. Omit for 60.
+          type: integer
+      required:
+      - name
+      - folder
+      - command
+      type: object
+    LocalServiceLogLine:
+      properties:
+        seq:
+          format: int64
+          type: integer
+        text:
+          type: string
+      required:
+      - seq
+      - text
+      type: object
+    LocalServiceLogsResponse:
+      properties:
+        lines:
+          items:
+            $ref: '#/components/schemas/LocalServiceLogLine'
+          type: array
+      required:
+      - lines
+      type: object
+    LocalServiceNeed:
+      properties:
+        allow:
+          description: Identifies the commands to allow.
+          type: string
+        commands:
+          description: What an agent wants this service to run, with its settings.
+          items:
+            type: string
+          type: array
+        files:
+          items:
+            type: string
+          type: array
+        folder:
+          type: string
+        kind:
+          enum:
+          - unfinished
+          - worker
+          - address
+          - allow
+          type: string
+        now:
+          $ref: '#/components/schemas/LocalServiceSource'
+        outside:
+          $ref: '#/components/schemas/LocalServiceOutside'
+        serviceId:
+          type: string
+        serviceName:
+          type: string
+        totalFiles:
+          type: integer
+        workers:
+          items:
+            $ref: '#/components/schemas/LocalServiceSource'
+          type: array
+      required:
+      - kind
+      - folder
+      - now
+      type: object
+    LocalServiceOutside:
+      properties:
+        canStop:
+          type: boolean
+        folder:
+          type: string
+        port:
+          type: integer
+        serviceId:
+          description: Set when it is another of the services.
+          type: string
+        serviceName:
+          type: string
+        source:
+          $ref: '#/components/schemas/LocalServiceSource'
+      required:
+      - port
+      - source
+      - canStop
+      type: object
+    LocalServiceProblem:
+      properties:
+        code:
+          enum:
+          - address_taken
+          - package_missing
+          - file_missing
+          - setting_missing
+          - command_missing
+          - ended
+          - start_failed
+          - not_answering
+          - install_failed
+          - switch_failed
+          - not_stopped
+          type: string
+        detail:
+          description: 'What the code is about: a package, a file, a setting, a command,
+            a port, or git''s own words.'
+          type: string
+        exitCode:
+          type: integer
+        later:
+          description: The service had been running before.
+          type: boolean
+        lines:
+          description: The last lines of output.
+          items:
+            type: string
+          type: array
+      required:
+      - code
+      - lines
+      type: object
+    LocalServicePutAside:
+      properties:
+        at:
+          format: date-time
+          type: string
+        files:
+          type: integer
+        from:
+          $ref: '#/components/schemas/LocalServiceSource'
+        id:
+          type: string
+      required:
+      - id
+      - from
+      - files
+      - at
+      type: object
+    LocalServiceSource:
+      properties:
+        branch:
+          type: string
+        commit:
+          type: string
+        committedOnly:
+          description: Only the worker's committed code could be copied.
+          type: boolean
+        database:
+          description: The task changes how the database is laid out, and the service
+            uses the user's own database.
+          type: boolean
+        files:
+          description: How many files the task changed.
+          type: integer
+        sessionId:
+          type: string
+        title:
+          type: string
+      type: object
+    LocalServiceStatus:
+      properties:
+        askedBy:
+          description: The agent that wrote these commands. They run once the user
+            allows them.
+          type: string
+        clone:
+          description: The folder that holds the code. Services with the same one
+            switch together.
+          type: string
+        command:
+          description: Shell command that starts the service and keeps running.
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        env:
+          additionalProperties:
+            type: string
+          description: Settings for this service only.
+          type: object
+        folder:
+          description: Absolute folder in the user's own clone where the commands
+            run.
+          type: string
+        id:
+          type: string
+        install:
+          description: 'When packages are installed before a start. Omit for changed:
+            only when the package files differ from what is installed.'
+          enum:
+          - changed
+          - never
+          - always
+          type: string
+        installCommand:
+          description: Omit to pick the command from the lockfile.
+          type: string
+        name:
+          type: string
+        outside:
+          $ref: '#/components/schemas/LocalServiceOutside'
+        port:
+          description: Port the service answers on. Omit when it has none.
+          type: integer
+        problem:
+          $ref: '#/components/schemas/LocalServiceProblem'
+        projectId:
+          type: string
+        readyPath:
+          description: Path that must answer before the service counts as running.
+            Omit to only wait for the port.
+          type: string
+        readySeconds:
+          description: How long to wait for the first answer. Omit for 60.
+          type: integer
+        startedAt:
+          format: date-time
+          type: string
+        state:
+          enum:
+          - stopped
+          - starting
+          - running
+          - failed
+          - not_answering
+          - outside
+          type: string
+      required:
+      - id
+      - projectId
+      - name
+      - folder
+      - command
+      - createdAt
+      - state
+      - clone
+      type: object
+    LocalServiceStep:
+      properties:
+        finishedAt:
+          format: date-time
+          type: string
+        kind:
+          enum:
+          - check
+          - stop
+          - switch
+          - install
+          - start
+          - answer
+          type: string
+        name:
+          type: string
+        serviceId:
+          type: string
+        startedAt:
+          format: date-time
+          type: string
+        state:
+          enum:
+          - waiting
+          - running
+          - done
+          - skipped
+          - failed
+          type: string
+      required:
+      - kind
+      - state
+      type: object
+    LocalServiceSwitch:
+      properties:
+        from:
+          $ref: '#/components/schemas/LocalServiceSource'
+        problem:
+          $ref: '#/components/schemas/LocalServiceProblem'
+        running:
+          type: boolean
+        serviceIds:
+          items:
+            type: string
+          type: array
+        startedAt:
+          format: date-time
+          type: string
+        steps:
+          items:
+            $ref: '#/components/schemas/LocalServiceStep'
+          type: array
+        to:
+          $ref: '#/components/schemas/LocalServiceSource'
+          description: Absent when the services only start.
+      required:
+      - steps
+      - running
+      - startedAt
+      - serviceIds
+      type: object
+    LocalServiceTarget:
+      properties:
+        at:
+          format: date-time
+          type: string
+        branch:
+          type: string
+        commit:
+          type: string
+        committedOnly:
+          description: Only the worker's committed code could be copied.
+          type: boolean
+        database:
+          description: The task changes how the database is laid out, and the service
+            uses the user's own database.
+          type: boolean
+        files:
+          description: How many files the task changed.
+          type: integer
+        folders:
+          items:
+            type: string
+          type: array
+        live:
+          type: boolean
+        sessionId:
+          type: string
+        title:
+          type: string
+      required:
+      - folders
+      - at
+      type: object
+    LocalServiceTargetsResponse:
+      properties:
+        branches:
+          items:
+            $ref: '#/components/schemas/LocalServiceTarget'
+          type: array
+        tasks:
+          items:
+            $ref: '#/components/schemas/LocalServiceTarget'
+          type: array
+      required:
+      - tasks
+      - branches
+      type: object
+    LocalServicesResponse:
+      properties:
+        clones:
+          items:
+            $ref: '#/components/schemas/LocalServiceClone'
+          type: array
+        services:
+          items:
+            $ref: '#/components/schemas/LocalServiceStatus'
+          type: array
+      required:
+      - services
+      - clones
+      type: object
     LocalSkillResponse:
       properties:
         bytes:
@@ -38624,6 +39747,7 @@ components:
           - pull_request_missing
           - plugin_question
           - plugin_failed
+          - service_stopped
           type: string
       required:
       - id
@@ -40382,6 +41506,13 @@ components:
       - createdAt
       - lastSeenAt
       type: object
+    PutBackLocalFilesRequest:
+      properties:
+        id:
+          type: string
+      required:
+      - id
+      type: object
     PutCanvasFramesRequest:
       properties:
         frames:
@@ -41996,6 +43127,68 @@ components:
       - catchUp
       - missedCount
       - paused
+      type: object
+    RunLocalServicesRequest:
+      properties:
+        allow:
+          description: The allow values of the needs whose commands the user allows.
+            Ignored from an agent.
+          items:
+            type: string
+          type: array
+        branch:
+          type: string
+        evenIfWorker:
+          description: The user agreed to switch a folder a worker works in.
+          type: boolean
+        putAside:
+          description: The user agreed to put unfinished files aside.
+          type: boolean
+        restart:
+          description: Also restart services that already run.
+          type: boolean
+        serviceIds:
+          description: Omit for all of the project's services.
+          items:
+            type: string
+          type: array
+        sessionId:
+          type: string
+        stopOther:
+          description: The user agreed to stop what uses a service's port.
+          type: boolean
+        target:
+          description: 'What to put into the folders first: a branch, a worker''s
+            task, the user''s own branch, or the worker''s newest code. Omit to keep
+            what they hold.'
+          enum:
+          - branch
+          - task
+          - home
+          - update
+          type: string
+      type: object
+    RunLocalServicesResponse:
+      properties:
+        needs:
+          items:
+            $ref: '#/components/schemas/LocalServiceNeed'
+          type: array
+        switched:
+          description: Folders that switch.
+          items:
+            type: string
+          type: array
+        unchanged:
+          description: Services whose folder keeps what it holds, because the task
+            or branch changes nothing there.
+          items:
+            type: string
+          type: array
+      required:
+      - needs
+      - switched
+      - unchanged
       type: object
     SaveMediaArtifactRequest:
       properties:
@@ -45510,6 +46703,18 @@ components:
       required:
       - outcome
       - duplicate
+      type: object
+    StopLocalServicesRequest:
+      properties:
+        outside:
+          description: The user agreed to also stop what uses their ports without
+            being started here.
+          type: boolean
+        serviceIds:
+          description: Omit for all of the project's services.
+          items:
+            type: string
+          type: array
       type: object
     StorageDeleteRequest:
       properties:

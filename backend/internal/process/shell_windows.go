@@ -1,17 +1,16 @@
 //go:build windows
 
-package sessionmanager
+package process
 
 import (
 	"context"
 	"os/exec"
 	"syscall"
-
-	aoprocess "github.com/aoagents/agent-orchestrator/backend/internal/process"
 )
 
-func workspaceStepCommand(ctx context.Context, command string) *exec.Cmd {
-	cmd := aoprocess.CommandContext(ctx, "cmd")
+// ShellCommandContext runs command the way the user's shell would read it.
+func ShellCommandContext(ctx context.Context, command string) *exec.Cmd {
+	cmd := CommandContext(ctx, "cmd")
 	if cmd.SysProcAttr == nil {
 		cmd.SysProcAttr = &syscall.SysProcAttr{}
 	}

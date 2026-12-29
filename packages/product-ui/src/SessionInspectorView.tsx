@@ -54,6 +54,7 @@ const INSPECTOR_TELEMETRY_NAMES: Record<InspectorPanel, string> = {
 	canvas: "canvas",
 	task: "background_tasks",
 	computerUse: "computer_use",
+	services: "services",
 	pr: "pr",
 	pullRequests: "pull_requests",
 	session: "session",
@@ -61,7 +62,7 @@ const INSPECTOR_TELEMETRY_NAMES: Record<InspectorPanel, string> = {
 };
 
 /** The kinds of panel the inspector can show. */
-export type InspectorPanel = "summary" | "reviews" | "browser" | "desktop" | "device" | "sideChat" | "subagents" | "files" | "artifacts" | "canvas" | "task" | "computerUse" | "pr" | "pullRequests" | "session" | "plugin";
+export type InspectorPanel = "summary" | "reviews" | "browser" | "desktop" | "device" | "sideChat" | "subagents" | "files" | "artifacts" | "canvas" | "task" | "computerUse" | "services" | "pr" | "pullRequests" | "session" | "plugin";
 /** A tab's id: a panel, one pull request's own tab (`pr:<url>`), one browser tab (`browser:<tabId>`), one side chat (`sideChat:<id>`), one worker session's chat (`session:<id>`), or a panel a plugin added (`plugin:<plugin>/<part>`). */
 export type InspectorView = Exclude<InspectorPanel, "session" | "plugin"> | `pr:${string}` | `browser:${string}` | `sideChat:${string}` | `session:${string}` | `plugin:${string}`;
 
@@ -246,6 +247,7 @@ export function SessionInspectorShellView({
 	desktopView,
 	deviceView,
 	computerUseView,
+	servicesView,
 	sideChatView,
 	subagentsView,
 	filesView,
@@ -281,6 +283,7 @@ export function SessionInspectorShellView({
 	desktopView?: ReactNode;
 	deviceView?: ReactNode;
 	computerUseView?: ReactNode;
+	servicesView?: ReactNode;
 	sideChatView?: ReactNode;
 	subagentsView?: ReactNode;
 	filesView?: ReactNode;
@@ -552,11 +555,11 @@ export function SessionInspectorShellView({
 				className={cn(
 					inspectorBodyBaseClass,
 					!isVisible && "invisible pointer-events-none",
-					activeKind !== "browser" && activeKind !== "files" && activeKind !== "sideChat" && activeKind !== "subagents" && activeKind !== "artifacts" && activeKind !== "canvas" && activeKind !== "task" && activeKind !== "desktop" && activeKind !== "device" && activeKind !== "computerUse" && activeKind !== "pr" && activeKind !== "pullRequests" && activeKind !== "session" && inspectorScrollableBodyClass,
+					activeKind !== "browser" && activeKind !== "files" && activeKind !== "sideChat" && activeKind !== "subagents" && activeKind !== "artifacts" && activeKind !== "canvas" && activeKind !== "task" && activeKind !== "desktop" && activeKind !== "device" && activeKind !== "computerUse" && activeKind !== "services" && activeKind !== "pr" && activeKind !== "pullRequests" && activeKind !== "session" && inspectorScrollableBodyClass,
 					// Read-only details opt out of the app-wide `user-select: none` so they can be copied.
 					(activeKind === "summary" || activeKind === "reviews" || activeKind === "pr") && "select-text",
 					// The PR view scrolls itself, under its own sticky tabs.
-					(activeKind === "sideChat" || activeKind === "subagents" || activeKind === "artifacts" || activeKind === "canvas" || activeKind === "task" || activeKind === "desktop" || activeKind === "device" || activeKind === "computerUse" || activeKind === "pr" || activeKind === "pullRequests" || activeKind === "session") && "p-0 overflow-hidden",
+					(activeKind === "sideChat" || activeKind === "subagents" || activeKind === "artifacts" || activeKind === "canvas" || activeKind === "task" || activeKind === "desktop" || activeKind === "device" || activeKind === "computerUse" || activeKind === "services" || activeKind === "pr" || activeKind === "pullRequests" || activeKind === "session") && "p-0 overflow-hidden",
 					activeKind === "browser" &&
 						!browserPoppedOut &&
 						"session-inspector__body--browser p-0 overflow-hidden [&>[role=tabpanel]]:border-0 [&>[role=tabpanel]]:rounded-none",
@@ -577,6 +580,7 @@ export function SessionInspectorShellView({
 				{activeView === "canvas" ? canvasView : null}
 				{activeView === "task" ? taskView : null}
 				{activeView === "computerUse" ? computerUseView : null}
+				{activeView === "services" ? servicesView : null}
 				{activeKind === "pr" ? prView : null}
 				{activeView === "pullRequests" ? pullRequestsView : null}
 				{activeKind === "session" ? sessionView : null}

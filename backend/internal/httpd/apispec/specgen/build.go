@@ -438,6 +438,27 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersProposedDockerSetup":           "ProposedDockerSetup",
 	"ControllersApprovedDockerSetup":           "ApprovedDockerSetup",
 	"ControllersDockerSetupResponse":           "DockerSetupResponse",
+	"ControllersLocalServiceSource":            "LocalServiceSource",
+	"ControllersLocalServiceProblem":           "LocalServiceProblem",
+	"ControllersLocalServiceOutside":           "LocalServiceOutside",
+	"ControllersLocalServiceResponse":          "LocalServiceStatus",
+	"ControllersLocalServiceStep":              "LocalServiceStep",
+	"ControllersLocalServiceSwitch":            "LocalServiceSwitch",
+	"ControllersLocalServicePutAside":          "LocalServicePutAside",
+	"ControllersLocalServiceClone":             "LocalServiceClone",
+	"ControllersLocalServicesResponse":         "LocalServicesResponse",
+	"ControllersRunLocalServicesRequest":       "RunLocalServicesRequest",
+	"ControllersLocalServiceNeed":              "LocalServiceNeed",
+	"ControllersRunLocalServicesResponse":      "RunLocalServicesResponse",
+	"ControllersStopLocalServicesRequest":      "StopLocalServicesRequest",
+	"ControllersCancelLocalServicesRequest":    "CancelLocalServicesRequest",
+	"ControllersPutBackLocalFilesRequest":      "PutBackLocalFilesRequest",
+	"ControllersLocalServiceTarget":            "LocalServiceTarget",
+	"ControllersLocalServiceTargetsResponse":   "LocalServiceTargetsResponse",
+	"ControllersLocalServiceLogLine":           "LocalServiceLogLine",
+	"ControllersLocalServiceLogsResponse":      "LocalServiceLogsResponse",
+	"DomainLocalService":                       "LocalService",
+	"DomainLocalServiceConfig":                 "LocalServiceConfig",
 	"ControllersPreviewServerApp":              "PreviewServerApp",
 	"DomainDockerSetup":                        "DockerSetup",
 	"DomainDockerService":                      "DockerService",
@@ -1256,6 +1277,7 @@ func operations() []operation {
 	ops = append(ops, shellTerminalOperations()...)
 	ops = append(ops, repoSetupOperations()...)
 	ops = append(ops, dockerOperations()...)
+	ops = append(ops, localServiceOperations()...)
 	ops = append(ops, connectorOperations()...)
 	ops = append(ops, systemOperations()...)
 	ops = append(ops, computerUseOperations()...)

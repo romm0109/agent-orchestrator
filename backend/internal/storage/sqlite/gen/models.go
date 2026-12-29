@@ -579,6 +579,20 @@ type LocalReviewProgress struct {
 	PublishedOn string
 }
 
+type LocalService struct {
+	ID        string
+	ProjectID string
+	Name      string
+	Config    string
+	AskedBy   string
+	CreatedAt time.Time
+}
+
+type LocalServiceFolder struct {
+	Folder string
+	State  string
+}
+
 type ManagedHarnessRelease struct {
 	Harness   string
 	Release   string
