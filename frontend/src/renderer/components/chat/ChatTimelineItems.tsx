@@ -2222,7 +2222,16 @@ export function FromCommentThreadCard({ thread, className }: { thread: NonNullab
  * A message from a worker, automation, or the daemon. Attribution comes from the
  * durable origin field, never from a prefix parsed out of the text.
  */
+function workerCheckLabel(message: ConversationMessage) {
+	if (message.origin !== "automation" || !message.text.startsWith("PullCrew check: ")) return null;
+	if (message.text.startsWith("PullCrew check: You reported this task as done")) return "chat.automation.askedForPullRequest";
+	if (message.text.startsWith("PullCrew check: You reported that you were waiting")) return "chat.automation.askedWorkerAgain";
+	return "chat.automation.askedWorker";
+}
+
 export function OriginMessage({ message, queued }: { message: ConversationMessage; queued?: boolean }) {
+	const { t } = useTranslation();
+	const workerCheck = workerCheckLabel(message);
 	const senderSessionId = message.senderSessionId?.trim();
 	const senderProjectId = message.senderProjectId?.trim();
 	const senderLabel = message.senderDisplayName?.trim() || senderSessionId;
@@ -2243,7 +2252,7 @@ export function OriginMessage({ message, queued }: { message: ConversationMessag
 		</>
 	) : (
 		<span className="font-medium text-foreground">
-			{message.senderLabel ?? (message.origin === "daemon" ? "System prompt" : "Automation update")}
+			{message.senderLabel ?? (workerCheck ? t(workerCheck) : message.origin === "daemon" ? "System prompt" : "Automation update")}
 		</span>
 	);
 
