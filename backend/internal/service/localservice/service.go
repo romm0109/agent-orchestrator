@@ -149,6 +149,9 @@ func (s *Service) checkProject(ctx context.Context, id domain.ProjectID) error {
 
 func (s *Service) services(ctx context.Context, project domain.ProjectID) ([]domain.LocalService, error) {
 	all, err := s.deps.Store.ListLocalServices(ctx)
+	for i := range all {
+		all[i].ReadyPath = domain.WebPath(all[i].ReadyPath)
+	}
 	return slices.DeleteFunc(all, func(service domain.LocalService) bool { return service.ProjectID != project }), err
 }
 

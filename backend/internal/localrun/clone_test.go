@@ -2,9 +2,12 @@ package localrun
 
 import (
 	"context"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -187,5 +190,43 @@ func TestInstallOnlyWhenPackagesChange(t *testing.T) {
 	write(t, dir, "package-lock.json", `{"x":"2"}`)
 	if install.Wants() == before {
 		t.Fatal("a changed lockfile asks for no install")
+	}
+}
+
+func TestServeHelper(t *testing.T) {
+	port := os.Getenv("SERVE_HELPER_PORT")
+	if port == "" {
+		t.Skip("only a service of TestStopEndsTheWholeService")
+	}
+	http.HandleFunc("/live", func(http.ResponseWriter, *http.Request) {})
+	t.Fatal(http.ListenAndServe("127.0.0.1:"+port, nil))
+}
+
+// The shell is the service's first process and the server its child, as with npm.
+func TestStopEndsTheWholeService(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+	log := &Log{}
+	command := `"` + os.Args[0] + `" -test.run=^TestServeHelper$ && echo ended`
+	service, err := Start("stop-test", t.TempDir(), command, map[string]string{"SERVE_HELPER_PORT": strconv.Itoa(port)}, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = service.Stop() })
+	path := domain.WebPath("C:/Program Files/Git/live")
+	for deadline := time.Now().Add(20 * time.Second); !Answers(t.Context(), port, path); time.Sleep(100 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("no answer at %s: %+v", path, log.After(0))
+		}
+	}
+	if err := service.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if service.Alive() || Answers(t.Context(), port, "") {
+		t.Fatal("the service still runs")
 	}
 }

@@ -287,6 +287,10 @@ func (s *Service) endOther(ctx context.Context, port, pid int) error {
 	defer s.forgetPorts()
 	for _, force := range []bool{false, true} {
 		if err := localrun.End(pid, force); err != nil {
+			// Windows cannot ask a program without a window to stop, only end it.
+			if !force {
+				continue
+			}
 			return apierr.Conflict("LOCAL_ADDRESS_TAKEN", "The program on port "+strconv.Itoa(port)+" could not be stopped: "+err.Error(), nil)
 		}
 		if s.freed(ctx, port, pid) {

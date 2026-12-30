@@ -184,3 +184,12 @@ func forceKillPreviewProcess(cmd *exec.Cmd, startTime string) error {
 func forceKillPreviewPID(pid int, startTime string) error {
 	return signalPreviewGroup(pid, startTime, syscall.SIGKILL)
 }
+
+func startOwned(cmd *exec.Cmd) (release func(), err error) { return func() {}, cmd.Start() }
+
+func (l *Launched) end(force bool) error {
+	if force {
+		return forceKillPreviewProcess(l.cmd, l.started)
+	}
+	return terminatePreviewProcess(l.cmd, l.started)
+}
