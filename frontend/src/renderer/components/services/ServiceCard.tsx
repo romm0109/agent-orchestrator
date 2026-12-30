@@ -9,7 +9,7 @@ import { problemReason, problemTitle, shortFolder, sourceName, stepName } from "
 import { TargetPicker, type PickedTarget } from "./TargetPicker";
 
 export type ServiceActions = {
-	busy: boolean;
+	busy: (serviceId: string) => boolean;
 	run: (request: RunLocalServices, serviceIds: string[], picked?: PickedTarget) => void;
 	stop: (service: LocalService) => void;
 	cancel: (service: LocalService) => void;
@@ -89,6 +89,7 @@ export function ServiceCard({
 	children?: React.ReactNode;
 }) {
 	const { t } = useTranslation();
+	const busy = actions.busy(service.id);
 	const job = clone?.switch?.serviceIds.includes(service.id) ? clone.switch : undefined;
 	const switching = job?.running === true;
 	const problem = switching ? undefined : (service.problem ?? job?.problem);
@@ -97,7 +98,7 @@ export function ServiceCard({
 	const now = switching && job.to ? job.to : clone?.now;
 	const address = `localhost:${service.port}`;
 	const back = clone?.home ? (
-		<Button disabled={actions.busy} size="sm" variant="secondary" onClick={() => actions.run({ target: "home" }, [service.id])}>
+		<Button disabled={busy} size="sm" variant="secondary" onClick={() => actions.run({ target: "home" }, [service.id])}>
 			{t("services.backToMine")}
 		</Button>
 	) : null;
@@ -122,11 +123,11 @@ export function ServiceCard({
 						{t("services.logs")}
 					</Button>
 					{switching ? null : live || service.state === "outside" ? (
-						<Button aria-label={t("services.stopOne", { name: service.name })} disabled={actions.busy} size="sm" variant="secondary" onClick={() => actions.stop(service)}>
+						<Button aria-label={t("services.stopOne", { name: service.name })} disabled={busy} size="sm" variant="secondary" onClick={() => actions.stop(service)}>
 							{t("services.stop")}
 						</Button>
 					) : problem ? null : (
-						<Button aria-label={t("services.startOne", { name: service.name })} disabled={actions.busy} size="sm" variant="secondary" onClick={() => actions.run({}, [service.id])}>
+						<Button aria-label={t("services.startOne", { name: service.name })} disabled={busy} size="sm" variant="secondary" onClick={() => actions.run({}, [service.id])}>
 							{t("services.start")}
 						</Button>
 					)}
@@ -136,7 +137,7 @@ export function ServiceCard({
 			<div className="flex min-w-0 items-center gap-2">
 				{clone?.git && now ? (
 					<TargetPicker
-						disabled={actions.busy || switching}
+						disabled={busy || switching}
 						folder={clone.folder}
 						home={clone.home}
 						label={t("services.pick.label", { name: service.name, target: sourceName(now, t) })}
@@ -172,7 +173,7 @@ export function ServiceCard({
 								{clone?.newer ? ` ${t("services.newer")}` : null}
 							</p>
 							{clone?.newer ? (
-								<Button disabled={actions.busy} size="sm" variant="secondary" onClick={() => actions.run({ target: "update" }, [service.id])}>
+								<Button disabled={busy} size="sm" variant="secondary" onClick={() => actions.run({ target: "update" }, [service.id])}>
 									{t("services.update")}
 								</Button>
 							) : null}
@@ -193,7 +194,7 @@ export function ServiceCard({
 								{clone.home ? ` ${t("services.putAsideReturns")}` : null}
 							</p>
 							{clone.home ? null : (
-								<Button disabled={actions.busy} size="sm" variant="secondary" onClick={() => actions.putBack(aside.id)}>
+								<Button disabled={busy} size="sm" variant="secondary" onClick={() => actions.putBack(aside.id)}>
 									{t("services.bringBack")}
 								</Button>
 							)}
@@ -220,7 +221,7 @@ export function ServiceCard({
 								<Button disabled={actions.asked.has(service.id)} size="sm" onClick={() => actions.askToFix(service, clone)}>
 									{actions.asked.has(service.id) ? t("services.askedToFix") : t("services.askToFix")}
 								</Button>
-								<Button disabled={actions.busy} size="sm" variant="secondary" onClick={() => actions.run({ restart: true }, [service.id])}>
+								<Button disabled={busy} size="sm" variant="secondary" onClick={() => actions.run({ restart: true }, [service.id])}>
 									{t("services.tryAgain")}
 								</Button>
 								{back}

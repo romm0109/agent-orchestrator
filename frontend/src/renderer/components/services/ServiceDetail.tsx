@@ -90,15 +90,15 @@ export function ServiceDetail({
 				<span className="ml-auto flex shrink-0 items-center gap-1">
 					{live ? (
 						<>
-							<Button disabled={actions.busy} size="sm" variant="secondary" onClick={() => actions.run({ restart: true }, [service.id])}>
+							<Button disabled={actions.busy(service.id)} size="sm" variant="secondary" onClick={() => actions.run({ restart: true }, [service.id])}>
 								{t("services.restart")}
 							</Button>
-							<Button disabled={actions.busy} size="sm" variant="secondary" onClick={() => actions.stop(service)}>
+							<Button disabled={actions.busy(service.id)} size="sm" variant="secondary" onClick={() => actions.stop(service)}>
 								{t("services.stop")}
 							</Button>
 						</>
 					) : service.state === "starting" ? null : (
-						<Button disabled={actions.busy} size="sm" variant="secondary" onClick={() => actions.run({}, [service.id])}>
+						<Button disabled={actions.busy(service.id)} size="sm" variant="secondary" onClick={() => actions.run({}, [service.id])}>
 							{t("services.start")}
 						</Button>
 					)}

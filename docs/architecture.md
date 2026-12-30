@@ -1526,6 +1526,10 @@ trees.
   and in a worktree at once. A worker's unfinished files are copied in from a
   snapshot commit; the worktree is only read. "Back to my branch" restores the
   branch and the files that were put aside. A clone without the target stays as it is.
+- **One folder, several services.** A start in a clone that is busy installing or
+  switching joins that work instead of being refused. Without a switch, a service
+  leaves it as soon as its command runs, so services start, answer and stop on
+  their own. Only a second switch has to wait.
 - **Questions.** `POST .../run` changes nothing until the request answers what it
   needs: unfinished files, a live worker that works in the clone or did in the last hour
   (from [`localClones`](#workers-in-your-own-folders)), a program that has the port,

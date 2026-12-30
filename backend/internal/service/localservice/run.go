@@ -206,8 +206,11 @@ func (s *Service) stopServices(ctx context.Context, services []domain.LocalServi
 		folder, _ := top(ctx, service)
 		s.mu.Lock()
 		j := s.jobs[folder]
+		if j != nil && !slices.Contains(j.services, service.ID) {
+			j = nil
+		}
 		if j != nil && !j.done() {
-			j.keep = true
+			j.keep, j.closed = true, true
 			j.cancel()
 		}
 		s.mu.Unlock()
@@ -220,7 +223,7 @@ func (s *Service) stopServices(ctx context.Context, services []domain.LocalServi
 		}
 		s.mu.Lock()
 		r := s.runs[service.ID]
-		if s.jobs[folder] == j {
+		if j != nil && s.jobs[folder] == j {
 			delete(s.jobs, folder)
 		}
 		s.mu.Unlock()
