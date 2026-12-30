@@ -1530,6 +1530,10 @@ trees.
   switching joins that work instead of being refused. Without a switch, a service
   leaves it as soon as its command runs, so services start, answer and stop on
   their own. Only a second switch has to wait.
+- **Windows.** A service runs in a kill-on-close job, so stopping it, or the daemon
+  ending, ends everything it started at once. There is no polite stop: a program
+  without a window cannot be asked. A path that Git Bash rewrote, such as `/live` into
+  `C:/Program Files/Git/live`, is turned back when it is saved and when it is read.
 - **Questions.** `POST .../run` changes nothing until the request answers what it
   needs: unfinished files, a live worker that works in the clone or did in the last hour
   (from [`localClones`](#workers-in-your-own-folders)), a program that has the port,
