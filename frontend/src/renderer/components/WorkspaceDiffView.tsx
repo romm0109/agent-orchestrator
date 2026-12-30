@@ -750,6 +750,10 @@ function ArtifactNoteComposer({ add, annotation, target }: { add: NonNullable<Fi
 	);
 }
 
+// What an open box holds right now. A remounted box renders before the old one's
+// unmount save reaches the model, so it reads its text from here.
+const typedText = new WeakMap<ActiveFileAnnotationTarget, string>();
+
 function FileFeedbackComposer({ annotation, autoFocus, target }: { annotation: FileAnnotationModel; autoFocus?: boolean; target: ActiveFileAnnotationTarget }) {
 	const { t } = useTranslation();
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -758,7 +762,7 @@ function FileFeedbackComposer({ annotation, autoFocus, target }: { annotation: F
 	// box loses focus (so a comment started elsewhere, or a send from another
 	// box, sees it), or when the box goes away (a virtualized row can unmount
 	// and remount it).
-	const [text, setText] = useState(() => annotation.draftFor(target));
+	const [text, setText] = useState(() => typedText.get(target) ?? annotation.draftFor(target));
 	const textRef = useRef(text);
 	textRef.current = text;
 	const saveDraftRef = useRef(() => annotation.setDraft(target, textRef.current));
@@ -851,6 +855,7 @@ function FileFeedbackComposer({ annotation, autoFocus, target }: { annotation: F
 					onChange={(event) => {
 						const next = event.target.value;
 						setText(next);
+						typedText.set(target, next);
 						// The review bar counts written comments, so tell the model when
 						// this box starts or stops having text, not on every keystroke.
 						if (Boolean(next.trim()) !== Boolean(text.trim())) annotation.setDraft(target, next);

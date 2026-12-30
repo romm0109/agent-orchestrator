@@ -585,13 +585,16 @@ export function WorkspaceReviewPane({
 					const side = target.side === "old" ? "deletions" : "additions";
 					annotatedLines.set(`${side}:${target.line}`, { lineNumber: target.line as number, side, metadata: "feedback" });
 				}
-				if (previous?.type === "diff" && activeTargets.length === 0 && !fileAnnotationActive && (previous.annotations == null) === (annotatedLines.size === 0) && previous.fileDiff === fileDiff && previous.version === version && previous.collapsed === collapsed) return [previous];
+				// Pierre keys rows by index: a row that stays keeps its place, so a new comment can't remount a box being typed in.
+				const places = new Map(previous?.annotations?.map((line, index) => [`${"side" in line ? line.side : ""}:${line.lineNumber}`, index]));
+				const annotations = [...annotatedLines].sort(([a], [b]) => (places.get(a) ?? places.size) - (places.get(b) ?? places.size)).map(([, line]) => line);
+				if (previous?.type === "diff" && activeTargets.length === 0 && !fileAnnotationActive && (previous.annotations == null) === (annotations.length === 0) && previous.fileDiff === fileDiff && previous.version === version && previous.collapsed === collapsed) return [previous];
 				const item: CodeViewItem<"feedback"> = {
 					id,
 					type: "diff",
 					fileDiff,
 					collapsed,
-					annotations: annotatedLines.size > 0 ? [...annotatedLines.values()] : undefined,
+					annotations: annotations.length > 0 ? annotations : undefined,
 					// CodeView only re-reads an item when its version changes: the content
 					// part lets changed or newly hydrated diffs through, the low bits carry
 					// the collapsed/annotation state.
@@ -1083,7 +1086,7 @@ export function WorkspaceReviewPane({
 							const target = annotation.targets.find((open) => open.surface !== "focused" && open.path === path && open.side !== "file" && open.line === line.lineNumber && (open.side === "old" ? "deletions" : "additions") === side);
 							const lineThreads = path ? (threadsByPath.get(path) ?? []).filter((entry) => entry.thread.line === line.lineNumber && threadSide(entry.thread) === side) : [];
 							const lineCards = path ? (cardsByPath.get(path) ?? []).filter((card) => card.line === line.lineNumber && card.side === side) : [];
-							if (lineThreads.length === 0 && lineCards.length === 0) return target ? <FileAnnotationComposer annotation={annotation} target={target} /> : null;
+							if (!target && lineThreads.length === 0 && lineCards.length === 0) return null;
 							return (
 								<>
 									{session ? lineThreads.map((entry) => {
@@ -1104,7 +1107,7 @@ export function WorkspaceReviewPane({
 										);
 									}) : null}
 									{lineCards.map((card) => <div key={card.key}>{card.content}</div>)}
-									{target ? <FileAnnotationComposer annotation={annotation} target={target} /> : null}
+									{target ? <FileAnnotationComposer annotation={annotation} key={fileAnnotationKey(target)} target={target} /> : null}
 								</>
 							);
 						}}

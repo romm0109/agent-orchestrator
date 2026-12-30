@@ -76,7 +76,7 @@ vi.mock("@pierre/diffs/react", () => ({
 				<div data-collapsed={String(Boolean(item.collapsed))} data-partial={String(item.fileDiff?.isPartial)} key={item.id}>
 					{renderCustomHeader(item)}
 					<pre data-testid="review-patch">{item.fileDiff?.additionLines?.join("\n")}</pre>
-					{item.annotations?.map((entry) => <div data-annotation-line={entry.lineNumber} data-annotation-side={entry.side} key={`${entry.side}:${entry.lineNumber}`}>{renderAnnotation?.(entry, item.fileDiff, item)}</div>)}
+					{item.annotations?.map((entry, index) => <div data-annotation-line={entry.lineNumber} data-annotation-side={entry.side} key={index /* as Pierre does */}>{renderAnnotation?.(entry, item.fileDiff, item)}</div>)}
 				</div>
 			))}
 			{renderCodeViewFooter?.()}
@@ -884,6 +884,36 @@ describe("WorkspaceReviewPane", () => {
 		rerender(pane([second]));
 		expect(screen.queryByRole("textbox", { name: /new line 3/ })).not.toBeInTheDocument();
 		expect(screen.getByRole("textbox", { name: /old line 5/ })).toBeInTheDocument();
+	});
+
+	it("keeps what is being typed when reviewers' comments arrive or leave in the same file", async () => {
+		const user = userEvent.setup();
+		const box = { path: "src/App.tsx", side: "new" as const, line: 3, surface: "review" as const };
+		const card = (line: number) => ({ key: `card-${line}`, path: "src/App.tsx", line, side: "additions" as const, content: <p>Reviewer on {line}</p> });
+		const data = committedWorkspace([{ path: "src/App.tsx", status: "modified", additions: 1, deletions: 1, size: 20, binary: false, fileFingerprint: "file-1" }]);
+		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		function Pane({ cards, open = true }: { cards: ReturnType<typeof card>[]; open?: boolean }) {
+			const [draft, setDraft] = useState("");
+			return (
+				<QueryClientProvider client={queryClient}><TooltipProvider>
+					<WorkspaceReviewPane annotation={{ ...annotation(), targets: open ? [box] : [], draftFor: () => draft, setDraft: (_target, next) => setDraft(next) }} cards={cards} target={reviewTarget(data)} filter="" onBrowseAll={vi.fn()} sessionId="sess-1" split={false} />
+				</TooltipProvider></QueryClientProvider>
+			);
+		}
+		const { rerender } = render(<Pane cards={[card(1)]} open={false} />);
+		await screen.findByText("Reviewer on 1");
+		rerender(<Pane cards={[card(1)]} />);
+		await user.type(await screen.findByRole("textbox", { name: /new line 3/ }), "Keep all of this");
+
+		rerender(<Pane cards={[]} />);
+		const textbox = screen.getByRole("textbox", { name: /new line 3/ });
+		expect(textbox).toHaveValue("Keep all of this");
+
+		await user.type(textbox, " text");
+		rerender(<Pane cards={[card(1), card(3)]} />);
+		expect(screen.getByText("Reviewer on 3")).toBeInTheDocument();
+		expect(screen.getByRole("textbox", { name: /new line 3/ })).toBe(textbox);
+		expect(textbox).toHaveValue("Keep all of this text");
 	});
 
 	it("keeps a file feedback composer mounted when that file is collapsed", async () => {
