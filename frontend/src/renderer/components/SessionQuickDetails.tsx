@@ -304,8 +304,8 @@ export const SessionQuickDetailsPanel = memo(function SessionQuickDetailsPanel({
 	const artifactCount = artifacts.length;
 	const artifactPreviews = artifacts.slice(0, artifactsExpanded ? BOARD_ARTIFACT_EXPANDED_LIMIT : BOARD_ARTIFACT_LIMIT);
 	const showReviews = !orchestrator && (Boolean(session.cloud) || prs.some((p) => p.state === "open" || p.state === "draft"));
-	const localReview = useQuery(sessionReviewsQueryOptions(session, !orchestrator && !session.cloud && !shipped && diff.files > 0, LOCAL_REVIEW_STALE_MS, hostId)).data?.local;
-	const showLocalReview = Boolean(localReview) && diff.files > 0 && !shipped;
+	const localReview = useQuery(sessionReviewsQueryOptions(session, !orchestrator && !session.cloud && !shipped && (diff.files > 0 || Boolean(session.localClones?.length)), LOCAL_REVIEW_STALE_MS, hostId)).data?.local;
+	const showLocalReview = Boolean(localReview) && (diff.files > 0 || (localReview?.changes.length ?? 0) > 0) && !shipped;
 	const showChanges = !orchestrator && (!session.needsResume || diff.files > 0);
 	const title =
 		session.workspaceId === STANDALONE_WORKSPACE_ID

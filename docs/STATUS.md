@@ -151,9 +151,10 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
   merge conflicts, findings and PR comments are held and sent as one message when
   its rounds end. `ao review skip`, `retry` and `release` change an open round.
 - Local reviews (the default, project `reviewLocation`): reviewers check a private
-  snapshot of the worker's changes before any PR exists. The review screen shows
-  it with the comments. `/sessions/{sessionId}/reviews/local/refresh` and
-  `/publish` capture it and ask the worker to open the PR; `reviewLimit` bounds
+  snapshot of the worker's changes before any PR exists. When a worker changed the
+  user's own folder and not its copy, the snapshot is of that folder, including the
+  user's uncommitted edits there. The review screen shows it with the comments.
+  `/sessions/{sessionId}/reviews/local/refresh` and `/publish` capture it and ask the worker to open the PR; `reviewLimit` bounds
   the rounds. Desktop only; mobile shows no local review screen.
 - Interactive reviewer adapters: Aider, Agy, Amp, Auggie, Autohand,
   Claude Code, Cline, Codex, GitHub Copilot, Crush, Cursor, Devin, Droid,

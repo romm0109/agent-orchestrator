@@ -458,6 +458,12 @@ func (e *Engine) tracksActivity(review domain.Review) bool {
 	return ok && reporter.ReportsActivity(review.Harness)
 }
 
+// reportedByOpenCodeV2 reports whether an OpenCode 2 terminal reviewer reported
+// activity in this run. Its hooks exist only where the worker is OpenCode 2 too.
+func reportedByOpenCodeV2(review domain.Review, run domain.ReviewRun) bool {
+	return review.Harness == domain.ReviewerOpenCodeV2 && review.InterfaceMode != domain.ReviewerInterfaceChat && run.FirstActivityAt != nil
+}
+
 // ListObservableReviewers names the reviewers the runtime reaper should probe:
 // only those serving an in-progress run. With no review in progress it is a
 // single indexed query that returns nothing. A worker whose in-progress runs
@@ -855,7 +861,7 @@ func (e *Engine) decide(ctx stdctx.Context, run domain.ReviewRun, review domain.
 		if e.elapsed(now, started) >= runTimeLimit(run, cfg) {
 			return fail(domain.ReviewFailureTimedOut, true), nil
 		}
-		if !e.tracksActivity(review) {
+		if !e.tracksActivity(review) && !reportedByOpenCodeV2(review, run) {
 			return runDecision{}, nil
 		}
 		if run.FirstActivityAt == nil {

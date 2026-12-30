@@ -54,7 +54,7 @@ export function useLocalReview(session: WorkspaceSession, hostId?: string) {
 	const refresh = useLocalReviewAction(session.id, hostId);
 	const { isPending, mutate } = refresh;
 	const refreshed = useRef<string | undefined>(undefined);
-	const version = local && manifest.data ? `${session.id}:${manifest.data.workspaceVersion ?? ""}` : undefined;
+	const version = local && manifest.data ? `${session.id}:${manifest.data.workspaceVersion ?? ""}:${session.localClones?.length ? session.activity?.lastActivityAt : ""}` : undefined;
 	const reviewing = reviews.data?.local?.state === "reviewing";
 	useEffect(() => {
 		if (usesPreviewWorkspaceData || !version || reviewing || isPending || refreshed.current === version) return;

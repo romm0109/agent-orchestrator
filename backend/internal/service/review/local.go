@@ -97,7 +97,7 @@ func (s *Service) captureLocal(ctx context.Context, id domain.SessionID) (bool, 
 	if s.local == nil {
 		return false, nil
 	}
-	_, _, local, err := reviewsLocally(ctx, s.local.Store, id)
+	worker, _, local, err := reviewsLocally(ctx, s.local.Store, id)
 	if err != nil || !local {
 		return false, err
 	}
@@ -112,6 +112,9 @@ func (s *Service) captureLocal(ctx context.Context, id domain.SessionID) (bool, 
 		return true, err
 	}
 	if slices.EqualFunc(previous, changes, func(a, b domain.LocalChange) bool {
+		if worker.Activity.LastActivityAt.After(a.CapturedAt) {
+			return false
+		}
 		a.CapturedAt = b.CapturedAt
 		return a == b
 	}) {
@@ -386,6 +389,7 @@ func publishMessage(changes []domain.LocalChange, open bool) string {
 		}
 		step += " Open one in each repository you changed: " + strings.Join(repos, ", ") + "."
 	}
+	step += " If you changed the user's own folder instead of your copy, publish only what you changed for this task and leave the user's other changes there alone."
 	if open {
 		step += " Where a pull request is already open, push to it instead and update its description if needed."
 	}
