@@ -283,6 +283,9 @@ jobs:
       - name: Test Windows subprocess commands
         run: go test -race -count=1 -run 'Cloudflared|Tunnel|Command' ./internal/mobilebridge/ ./internal/process/ ./internal/adapters/systemexec/
 
+      - name: Test Windows local services stop
+        run: go test -race -count=1 -run '^(TestStopEndsTheWholeService|TestServeHelper)$' ./internal/localrun/
+
       - name: Test Windows PowerShell installers
         run: go test -race -count=1 -v -run '^TestRunInstallScriptPowerShell' ./internal/adapters/systemexec/
 

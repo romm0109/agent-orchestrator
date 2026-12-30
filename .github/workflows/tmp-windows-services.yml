@@ -8,57 +8,38 @@ jobs:
   try:
     runs-on: windows-latest
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        code: [main, fix]
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ matrix.code == 'main' && 'main' || github.sha }}
+        with: {fetch-depth: 0}
       - uses: actions/setup-go@v5
-        with:
-          go-version-file: backend/go.mod
-          cache: false
-      - name: Real daemon from Git Bash
+        with: {go-version-file: backend/go.mod, cache: false}
+      - name: Upgrade with a saved broken path
         shell: bash
         run: |
-          set -x
-          (cd backend && go build -o /c/t/ao.exe ./cmd/ao)
+          set +e
+          (cd backend && go build -o /c/t/new.exe ./cmd/ao; git checkout -q origin/main; go build -o /c/t/old.exe ./cmd/ao; git checkout -q -)
           export AO_DATA_DIR='C:\t\data' AO_RUN_FILE='C:\t\running.json' AO_PORT=3555
-          mkdir -p /c/t/app /c/t/web && cd /c/t/app
+          mkdir -p /c/t/app; cd /c/t/app
           cat > server.js <<'JS'
           const http=require('http');http.createServer((q,r)=>{r.statusCode=q.url==='/live'?200:404;r.end()}).listen(+process.env.PORT,()=>console.log('up on '+process.env.PORT))
           JS
           echo '{"name":"app","scripts":{"start":"node server.js"}}' > package.json
-          git init -q -b main . && git add . && git -c user.name=t -c user.email=t@t commit -qm first
-          /c/t/ao.exe daemon > /c/t/daemon.log 2>&1 &
-          sleep 12
-          ao=/c/t/ao.exe
-          $ao project add --path . --id app --default-branch main
-          $ao local add db-api -p app --folder 'C:\t\app' --command "npm start" --port 8090 --env PORT=8090 --ready-path /live --ready-seconds 15
-          $ao local add client -p app --folder 'C:\t\app' --command "npm start" --port 4200 --env PORT=4200
-          $ao local ls -p app --json
-          $ao local run -p app db-api; $ao local ls -p app
-          tasklist | grep -i node
-          $ao local stop -p app db-api; echo "stop exit $?"; $ao local ls -p app
-          netstat -ano | grep LISTENING | grep -E ':(8090|4200) ' || echo "ports free"
-          $ao local run -p app; $ao local ls -p app
-          $ao local run -p app db-api --restart; echo "restart exit $?"
-          $ao local stop -p app; echo "stop all exit $?"; $ao local ls -p app
-          netstat -ano | grep LISTENING | grep -E ':(8090|4200) ' || echo "ports free"
-          (PORT=8090 node server.js &) ; sleep 2
-          $ao local ls -p app
-          $ao local run -p app db-api --stop-other; echo "stop-other exit $?"; $ao local ls -p app
-          $ao local logs -p app db-api -n 40
-          kill %1; sleep 3; netstat -ano | grep LISTENING | grep -E ':(8090|4200) ' || echo "ports free after the daemon ended"
-          taskkill //F //IM node.exe || true
-          tail -5 /c/t/daemon.log
-      - name: Tests
-        if: matrix.code == 'fix'
-        shell: bash
-        run: |
-          cd backend
-          go test -count=1 -v -run 'TestStopEndsTheWholeService|TestServeHelper' ./internal/localrun
-          go test -count=1 -run '^(TestHostExecutable|TestWindowsProviderJobReapsGrandchild)$' ./internal/adapters/chatdriver/persistenthost/
-          go test -count=1 ./internal/previewserver ./internal/localrun ./internal/service/localservice || true
+          git init -q -b main . ; git add . ; git -c user.name=t -c user.email=t@t commit -qm first
+          for v in old new; do
+            echo "##### $v"
+            /c/t/$v.exe daemon > /c/t/$v.log 2>&1 & pid=$!
+            sleep 10; ao=/c/t/$v.exe
+            if [ $v = old ]; then
+              $ao project add --path . --id app --default-branch main
+              $ao local add db-api -p app --folder 'C:\t\app' --command "npm start" --port 8090 --env PORT=8090 --ready-path /live --ready-seconds 8
+            fi
+            $ao local ls -p app --json | grep readyPath
+            $ao local run -p app
+            $ao local stop -p app; echo "stop exit $?"; $ao local ls -p app
+            netstat -ano | grep LISTENING | grep ':8090 ' || echo "port free"
+            [ $v = old ] || { $ao local run -p app; }
+            kill $pid; taskkill //F //IM $v.exe; sleep 3
+            netstat -ano | grep LISTENING | grep ':8090 ' || echo "port free after the daemon was killed"
+            taskkill //F //IM node.exe
+          done
+          exit 0
