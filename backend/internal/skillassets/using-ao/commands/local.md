@@ -30,7 +30,8 @@ Every command takes `--json` and `-p <project>`.
 Find the commands in the project's README or `package.json`, and what the user
 told you before. One service is one command that keeps running. Use the user's
 own clone (`ao project get <project>` shows the paths), not a worktree. Add
-`--ready-path /health` when the port opens before the app works.
+`--ready-path health` when the port opens before the app works. Leave out the first
+slash: Git Bash on Windows turns `/health` into a folder.
 
 The user allows what you add or change once, before it runs. Tell them to press
 **Start all**, or **Start** on that service, in the Services tab. After that you

@@ -206,8 +206,11 @@ func (s *Service) stopServices(ctx context.Context, services []domain.LocalServi
 		folder, _ := top(ctx, service)
 		s.mu.Lock()
 		j := s.jobs[folder]
+		if j != nil && !slices.Contains(j.services, service.ID) {
+			j = nil
+		}
 		if j != nil && !j.done() {
-			j.keep = true
+			j.keep, j.closed = true, true
 			j.cancel()
 		}
 		s.mu.Unlock()
@@ -220,7 +223,7 @@ func (s *Service) stopServices(ctx context.Context, services []domain.LocalServi
 		}
 		s.mu.Lock()
 		r := s.runs[service.ID]
-		if s.jobs[folder] == j {
+		if j != nil && s.jobs[folder] == j {
 			delete(s.jobs, folder)
 		}
 		s.mu.Unlock()
@@ -284,6 +287,10 @@ func (s *Service) endOther(ctx context.Context, port, pid int) error {
 	defer s.forgetPorts()
 	for _, force := range []bool{false, true} {
 		if err := localrun.End(pid, force); err != nil {
+			// Windows cannot ask a program without a window to stop, only end it.
+			if !force {
+				continue
+			}
 			return apierr.Conflict("LOCAL_ADDRESS_TAKEN", "The program on port "+strconv.Itoa(port)+" could not be stopped: "+err.Error(), nil)
 		}
 		if s.freed(ctx, port, pid) {

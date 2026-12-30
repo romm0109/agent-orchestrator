@@ -124,7 +124,7 @@ func (s *Service) Run(ctx context.Context, project domain.ProjectID, req Request
 		s.mu.Lock()
 		j := s.jobs[g.folder]
 		s.mu.Unlock()
-		if j != nil && !j.done() {
+		if j != nil && !j.done() && req.Target != "" {
 			return Result{}, apierr.Conflict("LOCAL_SERVICE_BUSY", "This folder is still switching or starting. Wait for it, or cancel it", nil)
 		}
 		if err := s.plan(ctx, project, req, g, &result); err != nil {
@@ -149,7 +149,7 @@ func (s *Service) Run(ctx context.Context, project domain.ProjectID, req Request
 		}
 	}
 	for _, g := range groups {
-		if g.move != nil || len(g.start) > 0 {
+		if g.move != nil || len(g.start) > 0 && !s.join(g) {
 			s.begin(g)
 		}
 	}
@@ -183,7 +183,11 @@ func (s *Service) plan(ctx context.Context, project domain.ProjectID, req Reques
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	j := s.jobs[g.folder]
 	for _, service := range g.services {
+		if j != nil && !j.done() && slices.Contains(j.services, service.ID) {
+			continue
+		}
 		if r := s.runs[service.ID]; !r.alive() || req.Restart || g.move != nil {
 			g.start = append(g.start, service)
 		}
@@ -415,7 +419,8 @@ type Step struct {
 }
 
 type job struct {
-	folder   string
+	folder string
+	// services are those the job still works on. Without a switch, one leaves as soon as it is started.
 	services []string
 	from, to *domain.LocalSource
 	steps    []Step
@@ -426,6 +431,12 @@ type job struct {
 	finished chan struct{}
 	// keep leaves the clone where it is when the job is cancelled.
 	keep bool
+
+	// joined are starts asked for while the job runs; wake says there is one.
+	joined []*group
+	wake   chan struct{}
+	// closed is set once the job takes no more starts.
+	closed bool
 }
 
 func (j *job) done() bool {
@@ -437,46 +448,78 @@ func (j *job) done() bool {
 	}
 }
 
+func (j *job) add(kind StepKind, service domain.LocalService) {
+	j.steps = append(j.steps, Step{Kind: kind, ServiceID: service.ID, Name: service.Name, State: "waiting"})
+}
+
+// addServices adds services with their steps. Only a switch waits for the
+// answers, because cancelling it goes back to the old code.
+func (j *job) addServices(services []domain.LocalService) {
+	for _, service := range services {
+		j.services = append(j.services, service.ID)
+		j.add(stepStart, service)
+	}
+	if j.to == nil {
+		return
+	}
+	for _, service := range services {
+		j.add(stepAnswer, service)
+	}
+}
+
+// join hands a start to the job that already works in the clone, if it still takes one.
+func (s *Service) join(g *group) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	j := s.jobs[g.folder]
+	if j == nil || j.closed || j.done() {
+		return false
+	}
+	j.addServices(g.start)
+	j.joined = append(j.joined, g)
+	select {
+	case j.wake <- struct{}{}:
+	default:
+	}
+	return true
+}
+
 func (s *Service) begin(g *group) {
 	ctx, cancel := context.WithCancel(s.ctx)
 	now := time.Now()
-	j := &job{folder: g.folder, started: now, cancel: cancel, finished: make(chan struct{})}
-	add := func(kind StepKind, service domain.LocalService) {
-		j.steps = append(j.steps, Step{Kind: kind, ServiceID: service.ID, Name: service.Name, State: "waiting"})
-	}
+	j := &job{folder: g.folder, started: now, cancel: cancel, finished: make(chan struct{}), wake: make(chan struct{}, 1)}
 	none := domain.LocalService{}
 	if g.move != nil {
 		from, to := g.now, g.move.To
 		j.from, j.to = &from, &to
-		add(stepCheck, none)
+		j.add(stepCheck, none)
 		j.steps[0].State, j.steps[0].StartedAt, j.steps[0].FinishedAt = "done", now, now
 	}
 	if len(g.stop)+len(g.others) > 0 {
-		add(stepStop, none)
+		j.add(stepStop, none)
 	}
 	if g.move != nil {
-		add(stepSwitch, none)
+		j.add(stepSwitch, none)
 	}
 	if slices.ContainsFunc(g.start, func(service domain.LocalService) bool { return service.Install != domain.LocalInstallNever }) {
-		add(stepInstall, none)
+		j.add(stepInstall, none)
 	}
-	for _, service := range g.start {
-		j.services = append(j.services, service.ID)
-		add(stepStart, service)
-	}
-	for _, service := range g.start {
-		add(stepAnswer, service)
-	}
+	j.addServices(g.start)
 	s.mu.Lock()
+	before := s.jobs[g.folder]
 	s.jobs[g.folder] = j
 	s.mu.Unlock()
 	s.work.Go(func() {
 		defer cancel()
+		if before != nil {
+			<-before.finished
+		}
 		problem := s.perform(ctx, g, j)
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		delete(s.looks, g.folder)
 		s.ports = portLook{}
+		j.closed = true
 		if j.problem = problem; problem == nil && s.jobs[g.folder] == j {
 			delete(s.jobs, g.folder)
 		}
@@ -498,47 +541,64 @@ func (s *Service) step(j *job, kind StepKind, service, state string) {
 	}
 }
 
-func (s *Service) perform(ctx context.Context, g *group, j *job) *Problem {
-	ran := make([]domain.LocalService, 0, len(g.stop))
-	for _, r := range g.stop {
-		ran = append(ran, r.service)
-	}
-	fail := func(kind StepKind, problem *Problem) *Problem {
-		s.step(j, kind, "", "failed")
-		return problem
-	}
+// clear stops what a group replaces.
+func (s *Service) clear(ctx context.Context, g *group, j *job) *Problem {
 	s.step(j, stepStop, "", "running")
 	for _, r := range g.stop {
 		if err := s.stopRun(r); err != nil {
-			return fail(stepStop, &Problem{Code: "not_stopped", Detail: r.service.Name + ": " + err.Error()})
+			s.step(j, stepStop, "", "failed")
+			return &Problem{Code: "not_stopped", Detail: r.service.Name + ": " + err.Error()}
 		}
 	}
 	for port, pid := range g.others {
 		if err := s.endOther(ctx, port, pid); err != nil {
-			return fail(stepStop, &Problem{Code: "address_taken", Detail: strconv.Itoa(port)})
+			s.step(j, stepStop, "", "failed")
+			return &Problem{Code: "address_taken", Detail: strconv.Itoa(port)}
 		}
 	}
 	s.step(j, stepStop, "", "done")
+	return nil
+}
 
-	s.rememberInstalls(ctx, g)
+func (g *group) ran() []domain.LocalService {
+	ran := make([]domain.LocalService, 0, len(g.stop))
+	for _, r := range g.stop {
+		ran = append(ran, r.service)
+	}
+	return ran
+}
+
+func (s *Service) perform(ctx context.Context, g *group, j *job) *Problem {
+	ran := g.ran()
+	if g.move == nil {
+		state, err := s.deps.Store.GetLocalFolder(context.WithoutCancel(ctx), g.folder)
+		if err != nil {
+			return &Problem{Code: "start_failed", Detail: err.Error()}
+		}
+		g.state = state
+	}
+	if problem := s.clear(ctx, g, j); problem != nil {
+		return problem
+	}
+	s.rememberInstalls(ctx, g, g.start)
 	if g.move != nil {
 		s.step(j, stepSwitch, "", "running")
 		if ctx.Err() == nil {
 			if err := s.move(context.WithoutCancel(ctx), g, *g.move); err != nil {
 				s.restart(ran, g.folder)
-				return fail(stepSwitch, &Problem{Code: "switch_failed", Detail: err.Error()})
+				s.step(j, stepSwitch, "", "failed")
+				return &Problem{Code: "switch_failed", Detail: err.Error()}
 			}
 		}
 		s.step(j, stepSwitch, "", "done")
 	}
 	if ctx.Err() == nil {
-		s.step(j, stepInstall, "", "running")
-		if problem := s.install(ctx, g, j); problem != nil && ctx.Err() == nil {
-			return fail(stepInstall, problem)
+		if problem := s.install(ctx, g, g.start, j); problem != nil && ctx.Err() == nil {
+			return problem
 		}
 	}
 	if ctx.Err() == nil {
-		s.startAll(ctx, g, j)
+		ran = append(ran, s.startAll(ctx, g, j)...)
 	}
 	if ctx.Err() != nil && s.ctx.Err() == nil {
 		s.undo(g, j, ran)
@@ -642,9 +702,9 @@ func installOf(service domain.LocalService, folder string) (localrun.Install, bo
 
 // rememberInstalls takes what the clone holds before its first switch as what
 // is installed in it.
-func (s *Service) rememberInstalls(ctx context.Context, g *group) {
+func (s *Service) rememberInstalls(ctx context.Context, g *group, services []domain.LocalService) {
 	changed := false
-	for _, service := range g.start {
+	for _, service := range services {
 		install, ok := installOf(service, g.folder)
 		if !ok || install.Missing() || g.state.Installed[install.Key()] != "" {
 			continue
@@ -665,9 +725,10 @@ func (s *Service) saveInstalls(ctx context.Context, g *group) {
 	}
 }
 
-func (s *Service) install(ctx context.Context, g *group, j *job) *Problem {
+func (s *Service) install(ctx context.Context, g *group, services []domain.LocalService, j *job) *Problem {
+	s.step(j, stepInstall, "", "running")
 	ran := map[string]bool{}
-	for _, service := range g.start {
+	for _, service := range services {
 		install, ok := installOf(service, g.folder)
 		if !ok || ran[install.Key()] {
 			continue
@@ -687,6 +748,7 @@ func (s *Service) install(ctx context.Context, g *group, j *job) *Problem {
 		s.saveInstalls(ctx, g)
 		if err := install.Run(ctx, service.ID, g.folder, service.Env, r.log); err != nil {
 			r.log.Say("Installing packages failed: " + err.Error())
+			s.step(j, stepInstall, "", "failed")
 			problem := s.explain(&run{log: r.log, from: from}, &Problem{Code: "install_failed"})
 			problem.Code, problem.Detail = "install_failed", service.Name
 			return problem
@@ -702,27 +764,100 @@ func (s *Service) install(ctx context.Context, g *group, j *job) *Problem {
 	return nil
 }
 
-func (s *Service) startAll(ctx context.Context, g *group, j *job) {
-	started := make([]*run, 0, len(g.start))
-	for _, service := range g.start {
+// startAll starts the group's services and every start that joins meanwhile.
+// It returns what joined starts replaced.
+func (s *Service) startAll(ctx context.Context, g *group, j *job) []domain.LocalService {
+	var ran []domain.LocalService
+	started := s.spawn(g, g.start, j)
+	for {
+		joined, waitFor := s.next(g, j, started)
+		for _, more := range joined {
+			ran = append(ran, more.ran()...)
+			problem := s.clear(ctx, more, j)
+			if problem == nil {
+				s.rememberInstalls(ctx, g, more.start)
+				problem = s.install(ctx, g, more.start, j)
+			}
+			if ctx.Err() != nil {
+				return ran
+			}
+			if problem != nil {
+				s.refuse(j, more, problem)
+				continue
+			}
+			g.start = append(g.start, more.start...)
+			started = append(started, s.spawn(g, more.start, j)...)
+		}
+		if len(joined) > 0 {
+			continue
+		}
+		if waitFor == nil {
+			return ran
+		}
+		select {
+		case <-waitFor.settled:
+			s.mu.Lock()
+			state := "done"
+			if waitFor.problem != nil {
+				state = "failed"
+			}
+			s.mu.Unlock()
+			s.step(j, stepAnswer, waitFor.service.ID, state)
+			started = started[1:]
+		case <-j.wake:
+		case <-ctx.Done():
+			return ran
+		}
+	}
+}
+
+// next takes the starts that joined, or the run a switch still waits for. With
+// neither, it closes the job.
+func (s *Service) next(g *group, j *job, started []*run) ([]*group, *run) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	joined := j.joined
+	j.joined = nil
+	if len(joined) > 0 {
+		return joined, nil
+	}
+	if g.move != nil && len(started) > 0 {
+		return nil, started[0]
+	}
+	j.closed = true
+	return nil, nil
+}
+
+func (s *Service) spawn(g *group, services []domain.LocalService, j *job) []*run {
+	started := make([]*run, 0, len(services))
+	for _, service := range services {
 		s.step(j, stepStart, service.ID, "running")
 		started = append(started, s.start(service, g.folder))
 		s.step(j, stepStart, service.ID, "done")
 		s.step(j, stepAnswer, service.ID, "running")
-	}
-	for _, r := range started {
-		select {
-		case <-r.settled:
-		case <-ctx.Done():
-			return
+		if g.move == nil {
+			s.leave(j, service.ID)
 		}
+	}
+	return started
+}
+
+func (s *Service) leave(j *job, id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	j.services = slices.DeleteFunc(slices.Clone(j.services), func(other string) bool { return other == id })
+}
+
+// refuse puts a problem on the services that joined a job, and not on the job's own.
+func (s *Service) refuse(j *job, g *group, problem *Problem) {
+	for _, service := range g.start {
+		r := s.runFor(service, g.folder)
 		s.mu.Lock()
-		state := "done"
-		if r.problem != nil {
-			state = "failed"
+		if !r.alive() {
+			r.problem = problem
 		}
 		s.mu.Unlock()
-		s.step(j, stepAnswer, r.service.ID, state)
+		s.leave(j, service.ID)
 	}
 }
 
@@ -734,19 +869,24 @@ func (s *Service) restart(services []domain.LocalService, folder string) {
 
 // undo takes a cancelled job back to what ran before it.
 func (s *Service) undo(g *group, j *job, ran []domain.LocalService) {
-	for _, service := range g.start {
-		s.mu.Lock()
-		r := s.runs[service.ID]
-		s.mu.Unlock()
-		if r != nil {
-			_ = s.stopRun(r)
-		}
-	}
 	s.mu.Lock()
 	keep := j.keep
+	if g.move == nil {
+		ran = slices.DeleteFunc(ran, func(service domain.LocalService) bool { return s.runs[service.ID].alive() })
+	}
 	s.mu.Unlock()
 	if keep {
 		return
+	}
+	if g.move != nil {
+		for _, service := range g.start {
+			s.mu.Lock()
+			r := s.runs[service.ID]
+			s.mu.Unlock()
+			if r != nil {
+				_ = s.stopRun(r)
+			}
+		}
 	}
 	if g.move != nil && !g.now.Same(*j.from) {
 		back, err := comeBack(s.ctx, g.folder, *j.from)
@@ -757,7 +897,7 @@ func (s *Service) undo(g *group, j *job, ran []domain.LocalService) {
 			s.deps.Logger.Warn("switch back after a cancel", "folder", g.folder, "err", err)
 			return
 		}
-		if problem := s.install(s.ctx, g, j); problem != nil {
+		if problem := s.install(s.ctx, g, g.start, j); problem != nil {
 			return
 		}
 	}
@@ -773,14 +913,23 @@ func (s *Service) Cancel(ctx context.Context, project domain.ProjectID, ids []st
 	for _, service := range services {
 		folder, _ := top(ctx, service)
 		s.mu.Lock()
-		if j := s.jobs[folder]; j != nil {
+		r := s.runs[service.ID]
+		starting := r.alive() && !r.ready && r.problem == nil
+		if j := s.jobs[folder]; j != nil && slices.Contains(j.services, service.ID) {
+			starting = false
 			if j.done() {
 				delete(s.jobs, folder)
 			} else {
+				j.closed = true
 				j.cancel()
 			}
 		}
 		s.mu.Unlock()
+		if starting {
+			if err := s.stopRun(r); err != nil {
+				return apierr.Conflict("LOCAL_SERVICE_NOT_STOPPED", service.Name+" did not stop: "+err.Error(), nil)
+			}
+		}
 	}
 	return nil
 }

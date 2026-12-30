@@ -152,3 +152,12 @@ func forceKillPreviewProcess(cmd *exec.Cmd, startTime string) error {
 	}
 	return killPreviewTree(cmd.Process.Pid, startTime, true)
 }
+
+func startOwned(cmd *exec.Cmd) (release func(), err error) { return aoprocess.StartInJob(cmd) }
+
+// end always ends the whole tree: a program without a console window cannot be
+// asked to stop, and taskkill without /F fails on it.
+func (l *Launched) end(bool) error {
+	l.release()
+	return nil
+}

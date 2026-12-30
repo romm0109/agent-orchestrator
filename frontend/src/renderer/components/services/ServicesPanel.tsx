@@ -18,6 +18,7 @@ import { TargetPicker, type PickedTarget } from "./TargetPicker";
 type Shown = { kind: "list" } | { kind: "add" } | { kind: "service"; id: string; tab: "logs" | "settings" };
 type Question = { request: RunLocalServices; needs: LocalNeed[]; target?: LocalSource };
 
+const ALL = "all";
 const isUp = (service: LocalService) => service.state === "running" || service.state === "starting" || service.state === "not_answering";
 
 /** The code every folder holds, or the one task some of them hold. */
@@ -39,15 +40,16 @@ export function ServicesPanel({ session, isActive }: { session: WorkspaceSession
 	const [stopping, setStopping] = useState<LocalService>();
 	const [note, setNote] = useState<string>();
 	const [error, setError] = useState<string>();
-	const [busy, setBusy] = useState(false);
+	const [working, setWorking] = useState<string[]>([]);
+	const busy = working.includes(ALL);
 	const [asked, setAsked] = useState<ReadonlySet<string>>(new Set());
 	const [askedToSetUp, setAskedToSetUp] = useState(false);
 
 	const services = query.data?.services ?? [];
 	const clones = query.data?.clones ?? [];
 
-	const attempt = async (action: () => Promise<unknown>) => {
-		setBusy(true);
+	const attempt = async (action: () => Promise<unknown>, on: string[] = [ALL]) => {
+		setWorking((before) => [...before, ...on]);
 		setError(undefined);
 		setNote(undefined);
 		try {
@@ -56,7 +58,11 @@ export function ServicesPanel({ session, isActive }: { session: WorkspaceSession
 			if (apiErrorCode(cause) === "CHAT_CONTROLLER_NOT_READY") setError(t("services.notRunning"));
 			else setError(cause instanceof Error ? cause.message : String(cause));
 		} finally {
-			setBusy(false);
+			setWorking((before) => {
+				const left = [...before];
+				for (const id of on) left.splice(left.indexOf(id), 1);
+				return left;
+			});
 		}
 	};
 
@@ -69,12 +75,15 @@ export function ServicesPanel({ session, isActive }: { session: WorkspaceSession
 				setShown({ kind: "list" });
 				return;
 			}
-			setQuestion(undefined);
+			setQuestion((open) => {
+				const ids = request.serviceIds;
+				return ids && open?.request.serviceIds?.every((id) => !ids.includes(id)) ? open : undefined;
+			});
 			if (target && result.unchanged.length > 0) {
 				const names = services.filter((service) => result.unchanged.includes(service.id)).map((service) => service.name);
 				setNote(t("services.keepTheirs", { names: names.join(", "), target: sourceName(target, t) }));
 			}
-		});
+		}, request.serviceIds);
 
 	const agree = () => {
 		if (!question) return;
@@ -92,13 +101,13 @@ export function ServicesPanel({ session, isActive }: { session: WorkspaceSession
 	};
 
 	const actions: ServiceActions = {
-		busy,
+		busy: (id) => busy || working.includes(id),
 		run: (request, serviceIds, picked) => void run({ ...request, serviceIds }, picked?.source),
 		stop: (service) => {
 			if (service.state === "outside") setStopping(service);
-			else void attempt(() => api.stop({ serviceIds: [service.id] }));
+			else void attempt(() => api.stop({ serviceIds: [service.id] }), [service.id]);
 		},
-		cancel: (service) => void attempt(() => api.cancel([service.id])),
+		cancel: (service) => void attempt(() => api.cancel([service.id]), [service.id]),
 		putBack: (id) => void attempt(() => api.putBack(id)),
 		askToFix: (service, clone) =>
 			void attempt(async () => {
@@ -116,7 +125,7 @@ export function ServicesPanel({ session, isActive }: { session: WorkspaceSession
 					t("services.sendFailed"),
 				);
 				setAsked((before) => new Set(before).add(service.id));
-			}),
+			}, [service.id]),
 		asked,
 		open: (service, tab) => setShown({ kind: "service", id: service.id, tab }),
 	};
@@ -239,8 +248,9 @@ export function ServicesPanel({ session, isActive }: { session: WorkspaceSession
 	const folders = new Set(question?.needs.map((need) => need.folder));
 	const askedIn = question && folders.size === 1 ? services.find((service) => service.clone === question.needs[0].folder || service.id === question.needs[0].serviceId)?.id : undefined;
 	const prompt = question ? (
-		<NeedsPrompt busy={busy} needs={question.needs} target={question.target} onAgree={agree} onDecline={() => setQuestion(undefined)} />
+		<NeedsPrompt busy={question.request.serviceIds?.some(actions.busy) ?? busy} needs={question.needs} target={question.target} onAgree={agree} onDecline={() => setQuestion(undefined)} />
 	) : null;
+	const idle = services.filter((service) => service.state === "stopped" || service.state === "failed");
 	const pickAll = (picked: PickedTarget) => void run(picked.request, picked.source);
 
 	return (
@@ -253,15 +263,16 @@ export function ServicesPanel({ session, isActive }: { session: WorkspaceSession
 						<Plus aria-hidden="true" />
 						{t("services.add")}
 					</Button>
+					{idle.length > 0 ? (
+						<Button disabled={busy} size="sm" variant="secondary" onClick={() => void run({ serviceIds: idle.map((service) => service.id) })}>
+							{t("services.startAll")}
+						</Button>
+					) : null}
 					{services.some(isUp) ? (
 						<Button disabled={busy} size="sm" variant="secondary" onClick={() => void attempt(() => api.stop({}))}>
 							{t("services.stopAll")}
 						</Button>
-					) : (
-						<Button disabled={busy} size="sm" variant="secondary" onClick={() => void run({})}>
-							{t("services.startAll")}
-						</Button>
-					)}
+					) : null}
 				</span>
 			</div>
 			{errorLine}

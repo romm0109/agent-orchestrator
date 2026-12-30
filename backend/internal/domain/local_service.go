@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -56,6 +57,23 @@ func (c LocalServiceConfig) Commands() string {
 	return fmt.Sprintf("%x", sha256.Sum256(raw))
 }
 
+var (
+	drivePath   = regexp.MustCompile(`^/?[A-Za-z]:[/\\]`)
+	gitBashPath = regexp.MustCompile(`(?i)^/?[a-z]:/(?:[^/]+/)*?(?:git|portablegit|msys2|msys64|cygwin|cygwin64)(?:/current|/\d[\w.]*)?(/.*)$`)
+)
+
+// WebPath starts path with a slash. Git Bash turns a path given to a command,
+// such as /live, into C:/Program Files/Git/live; WebPath turns it back.
+func WebPath(path string) string {
+	if match := gitBashPath.FindStringSubmatch(strings.ReplaceAll(path, `\`, "/")); match != nil {
+		return match[1]
+	}
+	if path != "" && !strings.HasPrefix(path, "/") {
+		return "/" + path
+	}
+	return path
+}
+
 // Normalized trims the config, fills in the defaults and refuses what cannot run.
 func (c LocalServiceConfig) Normalized() (LocalServiceConfig, error) {
 	c.Name, c.Folder, c.Command = strings.TrimSpace(c.Name), strings.TrimSpace(c.Folder), strings.TrimSpace(c.Command)
@@ -73,8 +91,8 @@ func (c LocalServiceConfig) Normalized() (LocalServiceConfig, error) {
 		return c, errors.New("the wait must be between 1 and 3600 seconds")
 	}
 	c.Folder = filepath.Clean(c.Folder)
-	if c.ReadyPath != "" && !strings.HasPrefix(c.ReadyPath, "/") {
-		c.ReadyPath = "/" + c.ReadyPath
+	if c.ReadyPath = WebPath(c.ReadyPath); drivePath.MatchString(c.ReadyPath) {
+		return c, errors.New("the path that must answer is a folder on this computer. Give it without the first slash, such as live, because Git Bash changes /live")
 	}
 	if c.ReadySeconds == 0 {
 		c.ReadySeconds = defaultLocalReadySeconds

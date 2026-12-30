@@ -269,6 +269,57 @@ func TestCancelGoesBackAndInstallRunsOnlyForChangedPackages(t *testing.T) {
 	}
 }
 
+func TestServicesOfOneFolderStartSideBySide(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+	f := setUp(t, domain.LocalServiceConfig{Command: serve, Port: port, Install: domain.LocalInstallAlways, InstallCommand: "echo installing; while [ ! -e ../go ]; do sleep 0.1; done"})
+	f.write(f.clone, "package.json", `{"dependencies":{"a":"1"}}`)
+	api, err := f.s.Add(context.Background(), "p", domain.LocalServiceConfig{Name: "api", Folder: f.clone, Command: serve, Install: domain.LocalInstallNever})
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := func(i int) State {
+		status, err := f.s.Get(context.Background(), "p")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return status.Services[i].State
+	}
+	f.run(Request{Services: []string{f.service.ID}})
+	f.run(Request{Services: []string{api.ID}})
+	f.run(Request{})
+	f.write(filepath.Dir(f.clone), "go", "")
+	f.wait("second service", func(ServiceStatus, Clone) bool { return state(1) == StateRunning })
+	if got := state(0); got != StateStarting {
+		t.Fatalf("the first service is %s", got)
+	}
+	if err := f.s.Stop(context.Background(), "p", []string{f.service.ID}, false); err != nil {
+		t.Fatal(err)
+	}
+	if state(0) != StateStopped || state(1) != StateRunning {
+		t.Fatalf("after stopping the first: %s, %s", state(0), state(1))
+	}
+
+	f.run(Request{Services: []string{api.ID}, Target: TargetTask, SessionID: "w-1", PutAside: true})
+	f.run(Request{Services: []string{f.service.ID}})
+	f.wait("switch", func(_ ServiceStatus, clone Clone) bool {
+		return clone.Now.SessionID == "w-1" && state(0) == StateStarting && state(1) == StateRunning
+	})
+	if err := f.s.Cancel(context.Background(), "p", nil); err != nil {
+		t.Fatal(err)
+	}
+	f.wait("cancel", func(_ ServiceStatus, clone Clone) bool {
+		return clone.Switch == nil && clone.Now.Branch == "main" && state(1) == StateRunning
+	})
+	if got := state(0); got != StateStopped {
+		t.Fatalf("the first service is %s after the cancel", got)
+	}
+}
+
 func TestStopsLaterTellsTheUser(t *testing.T) {
 	f := setUp(t, domain.LocalServiceConfig{Command: "sleep 3; echo \"Error: Cannot find module 'stripe'\"; exit 7"})
 	f.run(Request{})
