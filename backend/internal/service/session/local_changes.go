@@ -1,13 +1,17 @@
 package session
 
 import (
+	"cmp"
 	"context"
+	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
@@ -17,6 +21,7 @@ import (
 type localRepo struct {
 	unpublishedRepo
 	folder string
+	copy   string
 }
 
 // CaptureLocalChanges returns a worker's changes per repository as commits that
@@ -40,6 +45,10 @@ func (s *Service) CaptureLocalChanges(ctx context.Context, id domain.SessionID, 
 	if err != nil {
 		return nil, err
 	}
+	clones, err := s.workerClones(ctx, id)
+	if err != nil {
+		return nil, err
+	}
 	defaultBranch := defaultBranchForProject(project, true)
 	var changes []domain.LocalChange
 	for _, repo := range repos {
@@ -51,12 +60,72 @@ func (s *Service) CaptureLocalChanges(ctx context.Context, id domain.SessionID, 
 		if err != nil {
 			return nil, errors.Errorf("capture the changes in %s: %w", repo.root, err)
 		}
+		if clone, ok := cloneOf(repo, clones); !changed && ok {
+			if before.HeadSHA != "" && !rec.Activity.LastActivityAt.After(before.CapturedAt) && gitCommitExists(ctx, repo.root, before.HeadSHA) {
+				changes = append(changes, before)
+				continue
+			}
+			repo.root, repo.copy, repo.baseRef = clone.Path, repo.root, ""
+			repo.baseSHA = cloneBase(ctx, clone.Path, defaultBranch, rec.CreatedAt)
+			if change, changed, err = captureLocalRepo(ctx, repo, defaultBranch, before, prs); err != nil {
+				return nil, errors.Errorf("capture the changes in %s: %w", repo.root, err)
+			}
+		}
 		if changed {
 			change.SessionID, change.CapturedAt = id, s.now()
 			changes = append(changes, change)
 		}
 	}
 	return changes, nil
+}
+
+func (s *Service) workerClones(ctx context.Context, id domain.SessionID) ([]domain.LocalClone, error) {
+	store, ok := s.store.(localCloneStore)
+	if !ok {
+		return nil, nil
+	}
+	clones, err := store.ListSessionLocalClones(ctx)
+	return clones[id], err
+}
+
+// cloneOf finds the user's own folder of repo that the worker changed. Both
+// share one object store, so commits made in one can be read in the other.
+func cloneOf(repo localRepo, clones []domain.LocalClone) (domain.LocalClone, bool) {
+	common, _, _, _, ok := readGitHead(repo.root)
+	if !ok {
+		return domain.LocalClone{}, false
+	}
+	store, err := os.Stat(common)
+	if err != nil {
+		return domain.LocalClone{}, false
+	}
+	i := slices.IndexFunc(clones, func(clone domain.LocalClone) bool {
+		dir, _, _, _, ok := readGitHead(clone.Path)
+		if !ok {
+			return false
+		}
+		info, err := os.Stat(dir)
+		return err == nil && os.SameFile(store, info)
+	})
+	if i < 0 {
+		return domain.LocalClone{}, false
+	}
+	return clones[i], true
+}
+
+// cloneBase is what the user's folder had when the worker started, or the newest
+// published default branch commit in it when that is later.
+func cloneBase(ctx context.Context, root, defaultBranch string, started time.Time) string {
+	base, _ := mergeBaseCandidate(ctx, root, "HEAD@{"+started.UTC().Format(time.RFC3339)+"}")
+	for _, ref := range workspaceBaseRefCandidates(defaultBranch) {
+		if !strings.HasPrefix(ref, "origin/") {
+			continue
+		}
+		if sha, ok := mergeBaseCandidate(ctx, root, ref); ok && (base == "" || gitIsAncestor(ctx, root, base, sha)) {
+			return sha
+		}
+	}
+	return base
 }
 
 func (s *Service) sessionLocalRepos(ctx context.Context, rec domain.SessionRecord, project domain.ProjectRecord) ([]localRepo, error) {
@@ -133,7 +202,7 @@ func captureLocalRepo(ctx context.Context, repo localRepo, defaultBranch string,
 		change.HeadSHA = strings.TrimSpace(sha)
 	}
 	// A per-worktree ref keeps the commit from garbage collection and is never pushed.
-	_, err = gitWorkspaceOutput(ctx, repo.root, "update-ref", "refs/worktree/pullcrew/"+change.HeadSHA, change.HeadSHA)
+	_, err = gitWorkspaceOutput(ctx, cmp.Or(repo.copy, repo.root), "update-ref", "refs/worktree/pullcrew/"+change.HeadSHA, change.HeadSHA)
 	return change, err == nil, err
 }
 
@@ -160,15 +229,21 @@ func workspaceTree(ctx context.Context, root string, exclude []string) (string, 
 		}
 	}
 	env := []string{"GIT_INDEX_FILE=" + scratch}
-	add := []string{"add", "-A", "--", "."}
+	add := []string{"add", "-A", "--ignore-errors", "--", "."}
 	for _, folder := range exclude {
 		// git add refuses a pathspec that names an ignored folder, even to leave it out.
 		if _, err := gitWorkspaceOutput(ctx, root, "check-ignore", "-q", "--", folder); err != nil {
 			add = append(add, ":(exclude,top,literal)"+folder)
 		}
 	}
-	if _, err := gitWorkspaceOutputEnv(ctx, root, env, add...); err != nil {
-		return "", err
+	cmd := workspaceGitCommand(ctx, root, add...)
+	cmd.Env = append(cmd.Env, env...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || exit.ExitCode() != 1 {
+			return "", errors.Errorf("read the files in %s: %w: %s", root, err, strings.TrimSpace(string(out)))
+		}
+		slog.Default().WarnContext(ctx, "local reviews: left out files that can't be read", "root", root, "output", strings.TrimSpace(string(out)))
 	}
 	tree, err := gitWorkspaceOutputEnv(ctx, root, env, "write-tree")
 	return strings.TrimSpace(tree), err

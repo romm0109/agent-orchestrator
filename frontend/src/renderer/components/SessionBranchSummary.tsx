@@ -137,8 +137,9 @@ export function SessionBranchSummary({
 	// No worktree yet means a guaranteed 404; read it once the start publishes one.
 	const manifest = useQuery({ ...sessionWorkspaceFilesQueryOptions(session.id, undefined, hostId), enabled: localGit && sessionWorkspaceReady(session) });
 	const changed = Boolean(manifest.data?.files.some((file) => file.status !== "unmodified"));
-	const reviews = useQuery(sessionReviewsQueryOptions(session, localGit && !merged && changed, LOCAL_REVIEW_STALE_MS, hostId));
+	const reviews = useQuery(sessionReviewsQueryOptions(session, localGit && !merged && (changed || Boolean(session.localClones?.length)), LOCAL_REVIEW_STALE_MS, hostId));
 	const local = reviews.data?.local;
+	const hasLocalChanges = changed || (local?.changes.length ?? 0) > 0;
 	const publish = useLocalReviewAction(session.id, hostId);
 	const cloudFacts = useCloudBranchFacts(session, showGit && Boolean(session.cloud));
 
@@ -197,7 +198,7 @@ export function SessionBranchSummary({
 		? publish.mutate({ action: "publish" })
 		: run(kind, gitActionMessage(kind, facts.branch?.base ?? facts.base, openPRNumber, conflictFiles, target));
 
-	const reviewable = Boolean(local) && changed && !merged;
+	const reviewable = Boolean(local) && hasLocalChanges && !merged;
 	let action: ReactNode = null;
 	if (pending) {
 		action = (
@@ -205,7 +206,7 @@ export function SessionBranchSummary({
 				{plan ? primaryLabel(plan.primary, openPRNumber, behindBase, t, target) : pendingLabel(pending.kind, behindBase, t)}
 			</Button>
 		);
-	} else if (!plan && local && changed && openPRNumber === undefined) {
+	} else if (!plan && local && hasLocalChanges && openPRNumber === undefined) {
 		action = <Button className="w-full" onClick={() => send("createPR")} size="sm" type="button" variant="secondary"><GitPullRequest aria-hidden="true" className="size-icon-sm" />{t("localReview.createPR")}</Button>;
 	} else if (plan) {
 		action = (

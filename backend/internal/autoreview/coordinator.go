@@ -224,7 +224,14 @@ func (c *Coordinator) EvaluateSession(ctx context.Context, id domain.SessionID) 
 	}
 	if local, ok := c.reviews.(localChanges); ok {
 		if err := local.CaptureLocalChanges(ctx, id); err != nil {
-			return Result{}, err
+			eval, evalErr := c.evaluatePolicy(ctx, id)
+			c.recordDecision(id, eval.fingerprint, Decision{
+				Code:        "trigger_failed",
+				Reason:      "Automatic review failed to start: " + sanitizeTriggerError(err),
+				IsError:     true,
+				EvaluatedAt: c.clock(),
+			})
+			return Result{}, errors.Join(err, evalErr)
 		}
 	}
 	builtIn, err := custom.RunsBuiltInAutomatically(ctx, id)
