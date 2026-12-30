@@ -81,6 +81,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/presence"
 	"github.com/aoagents/agent-orchestrator/backend/internal/preview"
 	"github.com/aoagents/agent-orchestrator/backend/internal/previewserver"
+	aoprocess "github.com/aoagents/agent-orchestrator/backend/internal/process"
 	"github.com/aoagents/agent-orchestrator/backend/internal/providerkeys"
 	"github.com/aoagents/agent-orchestrator/backend/internal/push"
 	"github.com/aoagents/agent-orchestrator/backend/internal/runfile"
@@ -224,6 +225,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	cfg.Telemetry.IsCI, cfg.Telemetry.IsContainer = telemetryadapter.DetectExecutionEnvironment()
 	// Children inherit os.Environ(); the export settings stay in cfg only.
 	config.ScrubTelemetryEnv()
+	aoprocess.AllowLongGitPaths()
 	// A daemon started from an AO shell tab must not pass that tab's marker to
 	// the agents it launches, or none of them would name itself to the daemon.
 	// Shell tabs set it again explicitly.
