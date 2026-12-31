@@ -28,7 +28,7 @@ jobs:
         run: |
           mkdir -p /c/PullCrew && cp tmp-vm/setup-vm.mjs tmp-vm/settings.txt /c/PullCrew/
           ls /c/PullCrew/agents; du -sh /c/PullCrew/agents
-          curl -fsSLo py.zip https://api.nuget.org/v3-flatcontainer/python/3.15.3/python.3.15.3.nupkg && mkdir py && (cd py && unzip -q ../py.zip 'tools/*') && mv py/tools /c/PullCrew/python
+          curl -fsSLo py.zip https://api.nuget.org/v3-flatcontainer/python/3.15.3/python.3.15.3.nupkg && powershell -Command "Expand-Archive py.zip py; Move-Item py/tools C:/PullCrew/python"
           curl -fsSLo glab.exe https://gitlab.com/gitlab-org/cli/-/releases/v1.141.0/downloads/glab_1.141.0_Windows_x86_64_installer.exe
       - name: Install glab
         shell: pwsh

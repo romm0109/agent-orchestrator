@@ -11,4 +11,4 @@ const shim=require("cmd-shim"),fs=require("fs"),path=require("path");const out=p
 (async()=>{for(const p of ["@opencode/cli","@qwen-code/qwen-code"]){const d=path.join(out,"node_modules",p);for(const [n,f] of Object.entries(JSON.parse(fs.readFileSync(d+"/package.json")).bin))await shim(path.join(d,f),path.join(out,n))}})();
 J
 node "$work/shims.cjs" "$out"
-(cd "$out" && find . -type f | LC_ALL=C sort | xargs -d '\n' sha256sum | sha256sum)
+for d in "$out" "$out"/node_modules/* "$out"/node_modules/@*/*; do [ -d "$d" ] && (cd "$d" && echo "$(find . -type f | LC_ALL=C sort | xargs -d "\n" sha256sum | sha256sum | cut -c1-16) ${d#"$out"} $(sed -n "s/^  *\"version\": //p" package.json 2>/dev/null | head -1)"); done; sha256sum "$out"/*.cmd

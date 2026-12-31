@@ -112,7 +112,7 @@ if (windows && existsSync(pythonExe)) {
 for (const program of ["git", "glab", windows ? pythonExe : "python3"]) {
 	const result = run(program, ["--version"]);
 	if (result.good) ok(result.out.split("\n")[0]);
-	else problem(`${program} was not found. Install it, open a new terminal and run this again`);
+	else problem(`${program} did not start (${result.error || "no error message"}). If you just installed it, open a new Command Prompt and run this again`);
 }
 
 if (skip) {
