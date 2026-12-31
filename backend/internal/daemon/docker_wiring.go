@@ -68,10 +68,11 @@ func newDockerEngine(ctx context.Context, cfg config.Config, setups dockerSetups
 			record, err := setups.GetDockerSetup(ctx, id)
 			return record.Approved, err
 		},
-		ProjectEnv:  projectEnv,
-		GitHubToken: (&ghTokenSource{}).Token,
-		ACPRuntime:  claudeacp.RuntimeDir,
-		Log:         log,
+		ProjectEnv:   projectEnv,
+		GitHubToken:  (&ghTokenSource{}).Token,
+		GitLabLogins: gitLabLogins(cfg.GitLab),
+		ACPRuntime:   claudeacp.RuntimeDir,
+		Log:          log,
 	})
 }
 

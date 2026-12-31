@@ -35,7 +35,8 @@ import (
 var dockerfile []byte
 
 const (
-	ghVersion = "2.88.0"
+	ghVersion   = "2.88.0"
+	glabVersion = "1.141.0"
 
 	dataLabel  = "ao.docker.data"
 	loginLabel = "ao.docker.login"
@@ -53,13 +54,18 @@ type Options struct {
 	// AgentAuth is whether the user's own agent is signed in.
 	AgentAuth   func(context.Context, domain.AgentHarness) ports.AgentAuthStatus
 	GitHubToken func(context.Context) (string, error)
-	ACPRuntime  func(context.Context) (string, error)
+	// GitLabLogins returns a token for each GitLab host the daemon may use.
+	GitLabLogins func(context.Context) []GitLabLogin
+	ACPRuntime   func(context.Context) (string, error)
 	// Setup returns the project's approved setup, or nil.
 	Setup func(context.Context, domain.ProjectID) (*domain.DockerSetup, error)
 	// ProjectEnv returns the project's variables.
 	ProjectEnv func(context.Context, domain.ProjectID) (map[string]string, error)
 	Log        *slog.Logger
 }
+
+// GitLabLogin is a token for one GitLab host, which may include a port.
+type GitLabLogin struct{ Host, Token string }
 
 // Engine runs the containers of Docker mode sessions.
 type Engine struct {
@@ -197,7 +203,7 @@ func (e *Engine) ensure(ctx context.Context, root string) (name string, created 
 	}
 	login := ""
 	if try == nil {
-		syncLogin := e.syncGitHub
+		syncLogin := e.syncCodeHosts
 		if review {
 			syncLogin = func(context.Context) error { return e.writeReviewGitConfig(root) }
 		}
@@ -353,7 +359,7 @@ func (e *Engine) runArgs(name, root, session, image, login string, harness domai
 	if box.DockerReview(session) {
 		args = append(args, "-e", "GIT_CONFIG_SYSTEM="+reviewGitConfig(root))
 	} else {
-		args = append(args, "-e", "AO_SESSION_ID="+session, "-e", "AO_GH_TOKEN_FILE="+e.ghTokenFile(), "-e", "GIT_CONFIG_SYSTEM="+e.gitConfigFile())
+		args = append(args, "-e", "AO_SESSION_ID="+session, "-e", "AO_GH_TOKEN_FILE="+e.ghTokenFile(), "-e", "GLAB_CONFIG_DIR="+e.glabDir(), "-e", "GIT_CONFIG_SYSTEM="+e.gitConfigFile())
 	}
 	shared, err := e.agentArgs(harness, login, slices.Concat(mounts, private))
 	if err != nil {
@@ -439,7 +445,7 @@ func (e *Engine) ensureImage(ctx context.Context, harness domain.AgentHarness) (
 		node = defaultNode
 	}
 	uid, gid := strconv.Itoa(os.Getuid()), strconv.Itoa(os.Getgid())
-	image := "ao-agent-" + string(harness) + ":" + digest(string(dockerfile), install, node, uid, gid, ghVersion)
+	image := "ao-agent-" + string(harness) + ":" + digest(string(dockerfile), install, node, uid, gid, ghVersion, glabVersion)
 	defer e.lock(image)()
 	if found, err := e.docker(ctx, "images", "-q", image); err != nil {
 		return "", err
@@ -451,7 +457,7 @@ func (e *Engine) ensureImage(ctx context.Context, harness domain.AgentHarness) (
 		"--label", dataLabel+"="+e.dataKey(),
 		"--build-arg", "NODE_VERSION="+node, "--build-arg", "AGENT_INSTALL="+install,
 		"--build-arg", "AGENT_UID="+uid, "--build-arg", "AGENT_GID="+gid,
-		"--build-arg", "GH_VERSION="+ghVersion, "-")
+		"--build-arg", "GH_VERSION="+ghVersion, "--build-arg", "GLAB_VERSION="+glabVersion, "-")
 	if err != nil {
 		return "", errors.Errorf("build the agent's image: %w", err)
 	}

@@ -345,7 +345,7 @@ func (e *Engine) unusedLogins(ctx context.Context) ([]string, error) {
 	used := strings.Fields(out)
 	var paths []string
 	if len(used) == 0 {
-		paths = append(paths, e.ghTokenFile())
+		paths = append(paths, e.ghTokenFile(), e.glabConfigFile())
 	}
 	files := map[domain.AgentHarness][]string{}
 	for harness, kind := range recipes {

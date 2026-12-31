@@ -3,6 +3,7 @@ package docker
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -304,9 +305,12 @@ func seedCodex(_ string, _ bool, copied string) error {
 func (e *Engine) gitHubDir() string     { return filepath.Join(e.root(), "github") }
 func (e *Engine) ghTokenFile() string   { return filepath.Join(e.gitHubDir(), "token") }
 func (e *Engine) gitConfigFile() string { return filepath.Join(e.gitHubDir(), "gitconfig") }
+func (e *Engine) glabDir() string       { return filepath.Join(e.gitHubDir(), "glab") }
 
-// SSH keys are never copied, so git reaches GitHub over HTTPS.
-func (e *Engine) syncGitHub(ctx context.Context) error {
+func (e *Engine) glabConfigFile() string { return filepath.Join(e.glabDir(), "config.yml") }
+
+// SSH keys are never copied, so git reaches GitHub and GitLab over HTTPS.
+func (e *Engine) syncCodeHosts(ctx context.Context) error {
 	e.loginsMu.Lock()
 	defer e.loginsMu.Unlock()
 	token, err := e.opts.GitHubToken(ctx)
@@ -327,6 +331,11 @@ func (e *Engine) syncGitHub(ctx context.Context) error {
 	insteadOf = git@github.com:
 	insteadOf = ssh://git@github.com/
 `
+	gitLab, err := e.syncGitLab(ctx)
+	if err != nil {
+		return err
+	}
+	config += gitLab
 	author := ""
 	for _, key := range []string{"name", "email"} {
 		out, err := aoprocess.CommandContext(ctx, "git", "config", "--global", "--includes", "--get", "user."+key).Output()
@@ -338,4 +347,32 @@ func (e *Engine) syncGitHub(ctx context.Context) error {
 		config += "[user]\n" + author
 	}
 	return writePrivate(e.gitConfigFile(), []byte(config))
+}
+
+// syncGitLab writes glab's settings and returns the lines git needs to use them.
+func (e *Engine) syncGitLab(ctx context.Context) (string, error) {
+	var logins []GitLabLogin
+	if e.opts.GitLabLogins != nil {
+		logins = e.opts.GitLabLogins(ctx)
+	}
+	if len(logins) == 0 {
+		if err := os.Remove(e.glabConfigFile()); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", errors.Errorf("remove the GitLab login copy: %w", err)
+		}
+		return "", nil
+	}
+	var git, glab strings.Builder
+	fmt.Fprintf(&glab, "check_update: false\nhost: %q\nhosts:\n", logins[0].Host)
+	for _, login := range logins {
+		fmt.Fprintf(&glab, "  %q:\n    token: %q\n    user: oauth2\n    api_protocol: https\n    git_protocol: https\n", login.Host, login.Token)
+		name, _, _ := strings.Cut(login.Host, ":")
+		fmt.Fprintf(&git, `[credential "https://%[1]s"]
+	helper =
+	helper = !glab auth git-credential
+[url "https://%[1]s/"]
+	insteadOf = git@%[2]s:
+	insteadOf = ssh://git@%[2]s/
+`, login.Host, name)
+	}
+	return git.String(), writePrivate(e.glabConfigFile(), []byte(glab.String()))
 }

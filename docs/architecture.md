@@ -1434,7 +1434,8 @@ by default, and nothing below runs without it.
   `<data dir>/docker/logins`, shared by every container of that account. Before a
   container starts, the computer's login replaces the copy only when it changed
   and is newer. Orchestrator never writes the computer's own login. The GitHub
-  token is copied too; SSH keys never are, and git uses HTTPS. Claude Code and
+  token is copied too, and so is the token of each GitLab host the daemon may use,
+  as `glab` settings. SSH keys never are, and git uses HTTPS. Claude Code and
   Codex have one configuration folder; every other agent gets a home folder with
   only its own files (`homes.go`), mounted where the user's home is so that paths
   in settings stay valid. Containers can write to these copies, so the daemon
@@ -1470,7 +1471,7 @@ by default, and nothing below runs without it.
   worker a container of its own under a `docker-review-` id, never the worker's. It has
   its own clones: the reviewed repository at the pull request's commit, others where
   the worker has an open pull request at that commit, the rest at their default
-  branch. It gets a copy of its agent's login, but no Git or GitHub login:
+  branch. It gets a copy of its agent's login, but no Git, GitHub or GitLab login:
   `ao review gh` stands in for `gh` and hands the review to
   `POST /sessions/{id}/reviews/post`, and the daemon posts it only on the pull
   request and commit of that run. `httpd/review_container.go` refuses every other
