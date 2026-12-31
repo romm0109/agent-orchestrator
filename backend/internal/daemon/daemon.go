@@ -225,6 +225,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	cfg.Telemetry.IsCI, cfg.Telemetry.IsContainer = telemetryadapter.DetectExecutionEnvironment()
 	// Children inherit os.Environ(); the export settings stay in cfg only.
 	config.ScrubTelemetryEnv()
+	config.ScrubPostgresEnv()
 	aoprocess.AllowLongGitPaths()
 	// A daemon started from an AO shell tab must not pass that tab's marker to
 	// the agents it launches, or none of them would name itself to the daemon.
@@ -342,7 +343,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	// Open the durable store and bring up the CDC substrate: DB triggers capture
 	// changes into change_log, the poller tails it, and the broadcaster fans
 	// events out to live transports.
-	store, err := openStore(cfg, log)
+	store, postgresLost, err := openStore(context.Background(), cfg, log)
 	if err != nil {
 		return err
 	}
@@ -425,6 +426,13 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	ctx, stop, stopSignals := daemonShutdownContext()
 	defer stopSignals()
 	defer stop()
+	go func() {
+		select {
+		case <-ctx.Done():
+		case <-postgresLost:
+			stop()
+		}
+	}()
 	var usage *usageTelemetryFlusher
 	if remoteTelemetryActive && telemetryIdentity != nil {
 		usage = startUsageTelemetry(ctx, store, telemetrySink, telemetryIdentity, installMilestones(cfg), log)

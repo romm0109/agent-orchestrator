@@ -13,9 +13,10 @@ import (
 )
 
 const carryHarnessReleaseToLaunch = `-- name: CarryHarnessReleaseToLaunch :exec
-INSERT OR REPLACE INTO session_harness_releases (session_id, launch, harness, release)
+INSERT INTO session_harness_releases (session_id, launch, harness, release)
 SELECT r.session_id, ?1, r.harness, r.release FROM session_harness_releases r
 WHERE r.session_id = ?2 AND r.launch = ?3
+ON CONFLICT (session_id, launch) DO UPDATE SET harness = excluded.harness, release = excluded.release
 `
 
 type CarryHarnessReleaseToLaunchParams struct {

@@ -32,6 +32,8 @@ skopeo copy docker-archive:pullcrew.tar.gz docker://REGISTRY/PROJECT/pullcrew:VE
 3. Copy `secrets.env.example` to `secrets.env` and fill in the GitLab token and
    the LiteLLM key. Git ignores this file. The token needs the `api` and
    `write_repository` scopes.
+4. To keep PullCrew's data in your Postgres, fill in `AO_POSTGRES_URL` there too.
+   See [Keep the data in Postgres](#keep-the-data-in-postgres).
 
 ## Start it
 
@@ -62,6 +64,35 @@ code in the pod, so the shared password does not open them.
 A changed setting makes a new pod when you apply again. Only one pod may run:
 PullCrew keeps track of running work in memory. A restart stops running workers;
 their chats and files stay on the disk.
+
+## Keep the data in Postgres
+
+With `AO_POSTGRES_URL` set, projects, chats, reviews and settings live in your
+Postgres as well as on the pod's disk:
+
+- The first start copies everything the pod already has. After that, each change
+  follows within a second.
+- A pod with an empty disk builds its data from Postgres before it starts. What
+  is not in Postgres is the files on the disk: the cloned projects, work that is
+  not pushed, attachments, and the logins you made in the pod. Clone a project to
+  the same folder again to go on with it, and pair your computer again.
+- If Postgres stops answering, work goes on. The changes wait on the disk and are
+  copied when it is back. The log says so every minute.
+
+Give PullCrew a database of its own, or a schema: it makes one named `pullcrew`
+(`AO_POSTGRES_SCHEMA` in `settings.env` changes the name). If its user may not
+create a schema, an administrator makes it first and gives the user all rights on
+it. Tables have PullCrew's own names and columns, so you can read them, but do not
+change them: PullCrew does not read your changes back.
+
+Only one PullCrew uses a schema at a time. A second one waits a minute and then
+stops with an error. If the disk and Postgres disagree because another pod
+worked in between, Postgres wins, and the old file stays on the disk as
+`ao.db.before-postgres-DATE`.
+
+PullCrew does not pass the address to workers. Without
+[a pod for each worker](#limits) they run as the same user in the same pod, so a
+worker that looks for it can find it.
 
 ## What the pod does at every start
 

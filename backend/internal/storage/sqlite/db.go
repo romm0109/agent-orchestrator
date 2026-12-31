@@ -20,6 +20,7 @@ import (
 	"github.com/pressly/goose/v3"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/errors"
+	"github.com/aoagents/agent-orchestrator/backend/internal/storage/postgres"
 	sqlitestore "github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/store"
 
 	// modernc.org/sqlite is the pure-Go (CGO-free) SQLite driver — chosen so the
@@ -136,6 +137,7 @@ type timestampOpenOptions struct {
 	fenceBudget      time.Duration
 	repairDone       chan<- struct{}
 	allowNewerSchema bool
+	mirror           *postgres.Mirror
 }
 
 // Open opens (creating if absent) the SQLite database under dataDir and returns
@@ -166,6 +168,23 @@ func OpenWithSchemaPolicy(dataDir string, allowNewerSchema bool) (*Store, error)
 	return openWithTimestampOptions(dataDir, timestampOpenOptions{driver: "ao-sqlite", fenceBudget: timestampFenceTimeout, allowNewerSchema: allowNewerSchema})
 }
 
+// PostgresOptions says where OpenWithPostgres keeps its copy.
+type PostgresOptions = postgres.Options
+
+// OpenWithPostgres is OpenWithSchemaPolicy with a full copy of the database kept in Postgres: a missing
+// ao.db is built from it first, and every write is copied to it until the store closes.
+func OpenWithPostgres(ctx context.Context, dataDir string, allowNewerSchema bool, copyTo PostgresOptions) (*Store, *postgres.Mirror, error) {
+	mirror, err := postgres.Prepare(ctx, dataDir, copyTo)
+	if err != nil {
+		return nil, nil, err
+	}
+	store, err := openWithTimestampOptions(dataDir, timestampOpenOptions{driver: "ao-sqlite", fenceBudget: timestampFenceTimeout, allowNewerSchema: allowNewerSchema, mirror: mirror})
+	if err != nil {
+		return nil, nil, errors.Join(err, mirror.Close())
+	}
+	return store, mirror, nil
+}
+
 func openWithTimestampOptions(dataDir string, opts timestampOpenOptions) (*Store, error) {
 	if opts.driver == "" {
 		opts.driver = "ao-sqlite"
@@ -181,6 +200,14 @@ func openWithTimestampOptions(dataDir string, opts timestampOpenOptions) (*Store
 	writeDB, err := sql.Open(opts.driver, dsn)
 	if err != nil {
 		return nil, errors.Errorf("open sqlite writer: %w", err)
+	}
+	var watched *watchedDriver
+	if opts.mirror != nil {
+		watched, err = newWatchedDriver(context.Background(), writeDB, dsn, opts.mirror)
+		if err != nil {
+			return nil, err
+		}
+		writeDB = sql.OpenDB(watched)
 	}
 	writeDB.SetMaxOpenConns(1)
 	writeDB.SetMaxIdleConns(1)
@@ -202,6 +229,10 @@ func openWithTimestampOptions(dataDir string, opts timestampOpenOptions) (*Store
 	if err != nil {
 		_ = writeDB.Close()
 		return nil, err
+	}
+	if watched != nil {
+		_ = readDB.Close()
+		readDB = limitReaders(sql.OpenDB(watched))
 	}
 	state := newTimestampRepairState()
 	{
@@ -234,6 +265,19 @@ func openWithTimestampOptions(dataDir string, opts timestampOpenOptions) (*Store
 		_ = writeDB.Close()
 		return nil, err
 	}
+	if opts.mirror == nil {
+		err = postgres.Detach(context.Background(), writeDB)
+	} else {
+		err = watched.startMirror(context.Background(), writeDB, readDB)
+	}
+	if err != nil {
+		_ = checkpointDB.Close()
+		_ = store.Close()
+		return nil, err
+	}
+	if opts.mirror != nil {
+		store.SetBeforeClose(opts.mirror.Close)
+	}
 	store.StartCheckpoints(checkpointDB)
 	store.StartTimestampRepair(func(ctx context.Context) error {
 		if opts.repairDone != nil {
@@ -251,9 +295,13 @@ func openTimestampReaders(driverName, dsn string) (*sql.DB, error) {
 	if err != nil {
 		return nil, errors.Errorf("open sqlite reader: %w", err)
 	}
+	return limitReaders(readDB), nil
+}
+
+func limitReaders(readDB *sql.DB) *sql.DB {
 	readDB.SetMaxOpenConns(maxReaders)
 	readDB.SetMaxIdleConns(maxReaders)
-	return readDB, nil
+	return readDB
 }
 
 // withSearchIndex opens the reader pool beside an open, migrated writer, then

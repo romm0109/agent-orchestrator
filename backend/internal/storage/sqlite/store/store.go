@@ -26,6 +26,7 @@ import (
 type Store struct {
 	stopTimestampRepair   func()
 	stopCheckpoints       func() error
+	beforeClose           func() error
 	writeDB               *sql.DB
 	readDB                *sql.DB
 	qw                    *gen.Queries // bound to the single writer connection
@@ -246,14 +247,22 @@ func (s *Store) StartTimestampRepair(repair func(context.Context) error) {
 	}()
 }
 
+// SetBeforeClose installs what must finish while the pools are still open.
+func (s *Store) SetBeforeClose(finish func() error) { s.beforeClose = finish }
+
 // Close closes every pool.
 func (s *Store) Close() error {
 	if s.stopTimestampRepair != nil {
 		s.stopTimestampRepair()
 	}
 	var err error
+	if s.beforeClose != nil {
+		err = s.beforeClose()
+	}
 	if s.stopCheckpoints != nil {
-		err = s.stopCheckpoints()
+		if e := s.stopCheckpoints(); e != nil && err == nil {
+			err = e
+		}
 	}
 	if e := s.writeDB.Close(); e != nil && err == nil {
 		err = e

@@ -26,4 +26,11 @@ for tool in node npm python3 pip3 git git-lfs ssh gh glab rg jq curl ps lsof unz
 done
 page=$(in_pod chromium --headless --dump-dom 'data:text/html;charset=utf-8,<p>שלום</p>' 2>/dev/null)
 grep -q 'שלום' <<<"$page" || { echo "Chromium cannot show a page" >&2; exit 1; }
+docker kill "$pod" >/dev/null
+docker start "$pod" >/dev/null
+for _ in $(seq 60); do
+	in_pod ao remote pair >/dev/null 2>&1 && break
+	sleep 2
+done
+in_pod ao remote pair >/dev/null || { echo "PullCrew does not start again after it was killed" >&2; exit 1; }
 echo "The image starts with no network as a random user."

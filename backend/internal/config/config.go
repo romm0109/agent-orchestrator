@@ -179,6 +179,11 @@ type Config struct {
 	// both refuse such a database rather than run against a schema they do not
 	// know. It exists for developers who switch branches on a shared dev data dir.
 	AllowNewerSchema bool
+	// PostgresURL is the database that gets a full copy of ao.db (AO_POSTGRES_URL); empty keeps none.
+	// It holds a password: ScrubPostgresEnv keeps it from the daemon's children.
+	PostgresURL string
+	// PostgresSchema is the Postgres schema for that copy (AO_POSTGRES_SCHEMA, default "pullcrew").
+	PostgresSchema string
 	// Agent is the compatibility agent adapter id selected by AO_AGENT;
 	// startSession fails fast if no adapter with this id is registered.
 	Agent string
@@ -286,6 +291,8 @@ func (c Config) Addr() string {
 //	AO_INSTALLER_SHUTDOWN_TIMEOUT harness installer drain (Go duration > 0, default systeminstall.DefaultShutdownTimeout)
 //	AO_RUN_FILE          running.json path   (default ~/.ao/running.json)
 //	AO_DATA_DIR          durable state dir   (default ~/.ao/data)
+//	AO_POSTGRES_URL       Postgres database that gets a full copy of ao.db (default none)
+//	AO_POSTGRES_SCHEMA    Postgres schema for that copy (default pullcrew)
 //	AO_ALLOW_NEWER_SCHEMA open a database a newer AO migrated off|on (default off;
 //	                     developer escape hatch for switching branches)
 //	AO_AGENT             compatibility agent id (default claude-code)
@@ -563,6 +570,9 @@ func Load() (Config, error) {
 		cfg.AllowNewerSchema = v
 	}
 
+	cfg.PostgresURL = strings.TrimSpace(os.Getenv(postgresURLEnv))
+	cfg.PostgresSchema = strings.TrimSpace(os.Getenv("AO_POSTGRES_SCHEMA"))
+
 	if raw := os.Getenv("AO_CLIENT"); raw != "" {
 		cfg.Client = strings.TrimSpace(raw)
 	}
@@ -645,6 +655,11 @@ func ScrubTelemetryEnv() {
 		_ = os.Unsetenv(key)
 	}
 }
+
+const postgresURLEnv = "AO_POSTGRES_URL"
+
+// ScrubPostgresEnv removes the Postgres login from the environment that the daemon's children inherit.
+func ScrubPostgresEnv() { _ = os.Unsetenv(postgresURLEnv) }
 
 // ParseToggle parses boolean toggle strings (on/true/1/yes vs off/false/0/no).
 func ParseToggle(name, raw string) (bool, error) {

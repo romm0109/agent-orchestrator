@@ -23,5 +23,8 @@ if [ "$#" -gt 0 ]; then
 	exec "$@"
 fi
 
+# Left by a pod that was killed. Its process numbers are in use again here.
+rm -f "$HOME/.ao/running.json" "$HOME"/.ao/serve-foreground-*.attached
+
 /opt/pullcrew/open-remote.sh &
 exec ao serve --foreground
