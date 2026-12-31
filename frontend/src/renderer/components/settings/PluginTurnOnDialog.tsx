@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Plugin, pluginsApi, pluginsQueryKey } from "../../hooks/usePlugins";
-import { useWorkspaceQuery } from "../../hooks/useWorkspaceQuery";
+import { useRemoteHostWorkspacesQuery, useWorkspaceQuery } from "../../hooks/useWorkspaceQuery";
+import { labelForHost } from "../../lib/host-clients";
 import { CLOUD_PROJECT_KIND, STANDALONE_PROJECT_KIND } from "../../types/workspace";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Badge } from "../ui/badge";
@@ -22,21 +23,28 @@ export function usePluginUses(plugin: Plugin) {
 		})));
 }
 
+/** The projects on one computer that a plugin can be on for. */
+export function usePluginProjects(hostId?: string) {
+	const local = useWorkspaceQuery({ enabled: !hostId }).data;
+	const remote = useRemoteHostWorkspacesQuery(hostId ?? "").data;
+	return (hostId ? remote : local?.filter((project) => !project.hostId))?.filter((project) => project.kind !== CLOUD_PROJECT_KIND && project.kind !== STANDALONE_PROJECT_KIND) ?? [];
+}
+
 /** Turns a plugin on, approves its new code, or changes the projects it is on for. */
-export function PluginTurnOnDialog({ plugin, onClose }: { plugin: Plugin; onClose: () => void }) {
+export function PluginTurnOnDialog({ plugin, hostId, onClose }: { plugin: Plugin; hostId?: string; onClose: () => void }) {
 	const { t } = useTranslation();
 	const id = useId();
 	const queryClient = useQueryClient();
 	useEffect(() => void queryClient.invalidateQueries({ queryKey: pluginsQueryKey }), [queryClient]);
 	const uses = usePluginUses(plugin);
-	const projects = (useWorkspaceQuery().data ?? []).filter((project) => !project.hostId && project.kind !== CLOUD_PROJECT_KIND && project.kind !== STANDALONE_PROJECT_KIND);
+	const projects = usePluginProjects(hostId);
 	const [all, setAll] = useState(plugin.allProjects || plugin.projectIds.length === 0);
 	const [chosen, setChosen] = useState(plugin.projectIds);
 	const [reloadOnSave, setReloadOnSave] = useState(plugin.reloadOnSave);
 	const changed = plugin.state === "changed";
 	const editing = plugin.enabled && !changed;
 	const turnOn = useMutation({
-		mutationFn: () => pluginsApi.turnOn(plugin.id, { hash: plugin.hash, allProjects: all, projectIds: all ? [] : chosen, reloadOnSave }),
+		mutationFn: () => pluginsApi(hostId).turnOn(plugin.id, { hash: plugin.hash, allProjects: all, projectIds: all ? [] : chosen, reloadOnSave }),
 		onSuccess: onClose,
 		onSettled: () => queryClient.invalidateQueries({ queryKey: pluginsQueryKey }),
 	});
@@ -45,7 +53,7 @@ export function PluginTurnOnDialog({ plugin, onClose }: { plugin: Plugin; onClos
 			busy={turnOn.isPending}
 			confirmDisabled={!all && chosen.length === 0}
 			confirmLabel={editing ? t("plugins.save") : changed ? t("settings.plugins.approve") : t("settings.plugins.turnOn")}
-			description={editing ? null : t("settings.plugins.access")}
+			description={editing ? null : hostId ? t("settings.plugins.accessHost", { host: labelForHost(hostId) ?? hostId }) : t("settings.plugins.access")}
 			error={turnOn.error?.message}
 			initialFocus={editing ? "confirm" : "cancel"}
 			onConfirm={() => turnOn.mutate()}

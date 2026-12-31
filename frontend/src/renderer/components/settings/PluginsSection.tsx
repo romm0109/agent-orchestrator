@@ -3,11 +3,10 @@ import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Loader2, MoreHorizontal, MousePointer2, Plug, Plus, RefreshCw, ScrollText, Trash2 } from "@/components/app-icons";
 import { type Plugin, pluginLogQueryKey, pluginsApi, pluginsQueryKey, usePlugins } from "../../hooks/usePlugins";
-import { useWorkspaceQuery } from "../../hooks/useWorkspaceQuery";
-import { aoBridge } from "../../lib/bridge";
+import { useChooseFolder } from "../../hooks/useChooseFolder";
 import { isPluginSelector, pluginAnchorKey, pluginAnchorSpots, wasPluginAnchorFound, watchPluginAnchors } from "../../lib/plugin-anchors";
 import { setPluginPicking } from "../../lib/plugin-picking";
-import { usePluginParts } from "../../lib/plugin-ui";
+import { pluginKey, usePluginParts } from "../../lib/plugin-ui";
 import { cn } from "../../lib/utils";
 import { useUiStore } from "../../stores/ui-store";
 import { ConfirmDialog } from "../ConfirmDialog";
@@ -17,18 +16,21 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from "../ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Pressable } from "../ui/pressable";
 import { Switch } from "../ui/switch";
-import { PluginTurnOnDialog, usePluginUses } from "./PluginTurnOnDialog";
+import { PluginTurnOnDialog, usePluginProjects, usePluginUses } from "./PluginTurnOnDialog";
+import { SettingsHostOffline, useSettingsHost } from "./SettingsHost";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 
 const PLUGINS_PAGE = { page: "plugins" };
 
-export function PluginsSection({ titleHidden }: { titleHidden?: boolean }) {
+export function PluginsSection({ titleHidden, hostId: initialHostId }: { titleHidden?: boolean; hostId?: string }) {
 	const { t } = useTranslation();
 	const queryClient = useQueryClient();
 	const showToast = useUiStore((state) => state.showGlobalToast);
 	const closeSettings = useUiStore((state) => state.closeSettings);
-	const query = usePlugins();
+	const { hostId, isOffline, menu } = useSettingsHost(initialHostId);
+	const api = pluginsApi(hostId);
+	const query = usePlugins(hostId, !isOffline);
 	const [turningOn, setTurningOn] = useState<Plugin | null>(null);
 	const [removing, setRemoving] = useState<Plugin | null>(null);
 	const [reading, setReading] = useState<Plugin | null>(null);
@@ -44,10 +46,7 @@ export function PluginsSection({ titleHidden }: { titleHidden?: boolean }) {
 		closeSettings();
 		setPluginPicking("pick");
 	};
-	const add = async () => {
-		const path = await aoBridge.app.chooseDirectory({ title: t("settings.plugins.choose") });
-		if (path) run(undefined, () => pluginsApi.add(path));
-	};
+	const folders = useChooseFolder({ hostId, title: t("settings.plugins.choose"), onChoose: (path) => run(undefined, () => api.add(path)) });
 
 	return (
 		<>
@@ -59,13 +58,14 @@ export function PluginsSection({ titleHidden }: { titleHidden?: boolean }) {
 				grouped
 				action={(
 					<>
+						{menu}
 						{plugins.length > 0 ? <Button onClick={pickPlace} size="sm" type="button" variant="quiet"><MousePointer2 aria-hidden="true" />{t("settings.plugins.pick")}</Button> : null}
 						{plugins.some((plugin) => plugin.enabled) ? <Button onClick={() => setTurningAllOff(true)} size="sm" type="button" variant="quiet">{t("settings.plugins.turnAllOff")}</Button> : null}
-						<Button onClick={() => void add()} size="sm" type="button" variant="ghost"><Plus aria-hidden="true" />{t("settings.plugins.add")}</Button>
+						<Button disabled={isOffline} onClick={() => void folders.choose()} size="sm" type="button" variant="ghost"><Plus aria-hidden="true" />{t("settings.plugins.add")}</Button>
 					</>
 				)}
 			>
-				{query.isLoading ? (
+				{isOffline ? <SettingsHostOffline /> : query.isLoading ? (
 					<div className="settings-row-bar text-caption text-settings-muted">
 						<span className="flex items-center gap-2"><Loader2 aria-hidden="true" className="size-icon-xs animate-spin" />{t("common.loading")}</span>
 					</div>
@@ -78,12 +78,13 @@ export function PluginsSection({ titleHidden }: { titleHidden?: boolean }) {
 						{plugins.map((plugin) => (
 							<PluginRow
 								busy={act.isPending && act.variables.id === plugin.id}
+								hostId={hostId}
 								key={plugin.id}
 								onLog={() => setReading(plugin)}
-								onReload={() => run(plugin.id, () => pluginsApi.reload(plugin.id))}
-								onReloadOnSave={(reloadOnSave) => run(plugin.id, () => pluginsApi.turnOn(plugin.id, { hash: plugin.hash, allProjects: plugin.allProjects, projectIds: plugin.projectIds, reloadOnSave }))}
+								onReload={() => run(plugin.id, () => api.reload(plugin.id))}
+								onReloadOnSave={(reloadOnSave) => run(plugin.id, () => api.turnOn(plugin.id, { hash: plugin.hash, allProjects: plugin.allProjects, projectIds: plugin.projectIds, reloadOnSave }))}
 								onRemove={() => setRemoving(plugin)}
-								onTurnOff={() => run(plugin.id, () => pluginsApi.turnOff(plugin.id))}
+								onTurnOff={() => run(plugin.id, () => api.turnOff(plugin.id))}
 								onTurnOn={() => setTurningOn(plugin)}
 								plugin={plugin}
 							/>
@@ -91,14 +92,15 @@ export function PluginsSection({ titleHidden }: { titleHidden?: boolean }) {
 					</div>
 				)}
 			</SettingsSection>
-			{turningOn ? <PluginTurnOnDialog onClose={() => setTurningOn(null)} plugin={turningOn} /> : null}
-			{reading ? <PluginLogDialog onClose={() => setReading(null)} plugin={reading} /> : null}
+			{folders.picker}
+			{turningOn ? <PluginTurnOnDialog hostId={hostId} onClose={() => setTurningOn(null)} plugin={turningOn} /> : null}
+			{reading ? <PluginLogDialog hostId={hostId} onClose={() => setReading(null)} plugin={reading} /> : null}
 			<ConfirmDialog
 				busy={act.isPending}
 				confirmLabel={t("settings.plugins.remove")}
 				description={t("settings.plugins.removeDescription")}
 				destructive
-				onConfirm={() => removing && run(removing.id, () => pluginsApi.remove(removing.id), () => setRemoving(null))}
+				onConfirm={() => removing && run(removing.id, () => api.remove(removing.id), () => setRemoving(null))}
 				onOpenChange={(open) => !open && setRemoving(null)}
 				open={removing !== null}
 				title={t("settings.plugins.removeTitle", { name: removing?.name })}
@@ -107,7 +109,7 @@ export function PluginsSection({ titleHidden }: { titleHidden?: boolean }) {
 				busy={act.isPending}
 				confirmLabel={t("settings.plugins.turnAllOff")}
 				description={t("settings.plugins.turnAllOffDescription")}
-				onConfirm={() => run(undefined, pluginsApi.turnAllOff, () => setTurningAllOff(false))}
+				onConfirm={() => run(undefined, api.turnAllOff, () => setTurningAllOff(false))}
 				onOpenChange={setTurningAllOff}
 				open={turningAllOff}
 				title={t("settings.plugins.turnAllOffTitle")}
@@ -118,8 +120,9 @@ export function PluginsSection({ titleHidden }: { titleHidden?: boolean }) {
 
 const stateTones: Partial<Record<Plugin["state"], string>> = { changed: "text-warning", paused: "text-warning", needs_update: "text-warning", broken: "text-error" };
 
-function PluginRow({ plugin, busy, onTurnOn, onTurnOff, onReload, onReloadOnSave, onLog, onRemove }: {
+function PluginRow({ plugin, hostId, busy, onTurnOn, onTurnOff, onReload, onReloadOnSave, onLog, onRemove }: {
 	plugin: Plugin;
+	hostId?: string;
 	busy: boolean;
 	onTurnOn: () => void;
 	onTurnOff: () => void;
@@ -130,9 +133,10 @@ function PluginRow({ plugin, busy, onTurnOn, onTurnOff, onReload, onReloadOnSave
 }) {
 	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
-	const parts = usePluginParts("settings").filter((placed) => placed.plugin.id === plugin.id);
+	const key = pluginKey(plugin.id, hostId);
+	const parts = usePluginParts("settings").filter((placed) => placed.plugin.id === key);
 	useSyncExternalStore(watchPluginAnchors, pluginAnchorSpots);
-	const lost = usePluginParts("anywhere").filter((placed) => placed.plugin.id === plugin.id && !wasPluginAnchorFound(pluginAnchorKey(placed)));
+	const lost = usePluginParts("anywhere").filter((placed) => placed.plugin.id === key && !wasPluginAnchorFound(pluginAnchorKey(placed)));
 	const usable = plugin.state !== "broken" && plugin.state !== "needs_update";
 	return (
 		<div data-plugin-row={plugin.id} role="listitem">
@@ -177,7 +181,7 @@ function PluginRow({ plugin, busy, onTurnOn, onTurnOff, onReload, onReloadOnSave
 			</SettingsRow>
 			{open ? (
 				<div className="flex flex-col gap-3 px-(--settings-row-inset) pb-4">
-					<PluginFacts onChangeProjects={plugin.enabled && usable && plugin.state !== "changed" ? onTurnOn : undefined} plugin={plugin} />
+					<PluginFacts hostId={hostId} onChangeProjects={plugin.enabled && usable && plugin.state !== "changed" ? onTurnOn : undefined} plugin={plugin} />
 					{plugin.enabled && usable && plugin.state !== "changed" ? (
 						<label className="flex items-center justify-between gap-4">
 							<span className="min-w-0">
@@ -187,17 +191,17 @@ function PluginRow({ plugin, busy, onTurnOn, onTurnOff, onReload, onReloadOnSave
 							<Switch checked={plugin.reloadOnSave} disabled={busy} onCheckedChange={onReloadOnSave} />
 						</label>
 					) : null}
-					{parts.map(({ part }) => <PluginPartView className="border-t border-border pt-3" context={PLUGINS_PAGE} density="page" key={part.id} name={plugin.name} part={part.id} plugin={plugin.id} />)}
+					{parts.map(({ part }) => <PluginPartView className="border-t border-border pt-3" context={PLUGINS_PAGE} density="page" key={part.id} name={plugin.name} part={part.id} plugin={key} />)}
 				</div>
 			) : null}
 		</div>
 	);
 }
 
-function PluginFacts({ plugin, onChangeProjects }: { plugin: Plugin; onChangeProjects?: () => void }) {
+function PluginFacts({ plugin, hostId, onChangeProjects }: { plugin: Plugin; hostId?: string; onChangeProjects?: () => void }) {
 	const { t } = useTranslation();
 	const uses = usePluginUses(plugin);
-	const projects = useWorkspaceQuery().data ?? [];
+	const projects = usePluginProjects(hostId);
 	const names = plugin.projectIds.map((id) => projects.find((project) => project.id === id)?.name ?? id);
 	return (
 		<dl className="flex flex-col gap-1.5 text-control">
@@ -222,9 +226,9 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 	);
 }
 
-function PluginLogDialog({ plugin, onClose }: { plugin: Plugin; onClose: () => void }) {
+function PluginLogDialog({ plugin, hostId, onClose }: { plugin: Plugin; hostId?: string; onClose: () => void }) {
 	const { t } = useTranslation();
-	const query = useQuery({ queryKey: pluginLogQueryKey(plugin.id), queryFn: () => pluginsApi.log(plugin.id), refetchInterval: 3000 });
+	const query = useQuery({ queryKey: pluginLogQueryKey(plugin.id, hostId), queryFn: () => pluginsApi(hostId).log(plugin.id), refetchInterval: 3000 });
 	return (
 		<Dialog onOpenChange={(open) => !open && onClose()} open>
 			<DialogContent aria-describedby={undefined} className="max-h-11/12 max-w-3xl" showCloseButton={false}>

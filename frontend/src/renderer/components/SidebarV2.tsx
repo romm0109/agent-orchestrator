@@ -3166,7 +3166,7 @@ const SessionRow = memo(function SessionRow({
 						active && "text-foreground",
 					)}
 					data-session-row=""
-					data-plugin-worker={workerContext(session)?.workerId ?? ""}
+					data-plugin-worker={session.hostId ? "" : (workerContext(session)?.workerId ?? "")}
 				>
 					<NavRowHighlight active={active} />
 					{detailed ? (
@@ -3212,7 +3212,7 @@ const SessionRow = memo(function SessionRow({
 						active && "text-foreground",
 					)}
 					data-session-row=""
-					data-plugin-worker={workerContext(session)?.workerId ?? ""}
+					data-plugin-worker={session.hostId ? "" : (workerContext(session)?.workerId ?? "")}
 					data-dragging={reorder?.isDragging ? "true" : undefined}
 					data-preview-open={preview.open ? "" : undefined}
 					onFocusCapture={prefetchMenu}

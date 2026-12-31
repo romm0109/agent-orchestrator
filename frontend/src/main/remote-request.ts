@@ -1,5 +1,6 @@
 import { AoError } from "../../../packages/shared/telemetry/ao-error";
 import { parseDaemonProbe } from "../shared/daemon-attach";
+import { fetchFor } from "./remote-fetch";
 import { DEVICE_TOKEN_PREFIX, type RemoteEntry } from "./remotes-store";
 
 // Remote HTTP lives in the main process for two reasons: the renderer's origin
@@ -46,8 +47,8 @@ export function createLocalHostIdentity(
 
 /** This is the only remote probe allowed before a saved password is sent. */
 export async function readRemoteIdentity(
-	entry: Pick<RemoteEntry, "url">,
-	fetchImpl: FetchImpl = fetch,
+	entry: Pick<RemoteEntry, "url" | "skipCertificateCheck">,
+	fetchImpl: FetchImpl = fetchFor(entry),
 	signal: AbortSignal = AbortSignal.timeout(5_000),
 ): Promise<string> {
 	const base = (entry.url.includes("://") ? entry.url : `http://${entry.url}`).replace(/\/+$/, "");
@@ -65,7 +66,7 @@ export async function readRemoteIdentity(
 
 export async function probeRemote(
 	entry: RemoteEntry,
-	fetchImpl: FetchImpl = fetch,
+	fetchImpl: FetchImpl = fetchFor(entry),
 	timeoutMs = 5_000,
 ): Promise<RemoteHealth> {
 	try {
@@ -117,10 +118,10 @@ export type PairDeviceResult =
 /** Exchanges a pairing code or password for this device's own token. Confirm the
  * host's identity first: this sends the secret. */
 export async function pairDevice(
-	entry: Pick<RemoteEntry, "url" | "hostId">,
+	entry: Pick<RemoteEntry, "url" | "hostId" | "skipCertificateCheck">,
 	secret: string,
 	device: { name: string; platform: string },
-	fetchImpl: FetchImpl = fetch,
+	fetchImpl: FetchImpl = fetchFor(entry),
 	timeoutMs = 8_000,
 ): Promise<PairDeviceResult> {
 	try {
@@ -148,7 +149,7 @@ export async function pairDevice(
 	}
 }
 
-export async function readAuthErrorCode(entry: RemoteEntry, fetchImpl: FetchImpl = fetch, timeoutMs = 5_000): Promise<string | undefined> {
+export async function readAuthErrorCode(entry: RemoteEntry, fetchImpl: FetchImpl = fetchFor(entry), timeoutMs = 5_000): Promise<string | undefined> {
 	try {
 		const response = await fetchImpl(remoteUrl(entry, "/healthz").href, {
 			method: "GET",
@@ -178,7 +179,7 @@ function parseHostUpdate(body: unknown): HostUpdateView | null {
 	};
 }
 
-export async function readHostUpdate(entry: RemoteEntry, fetchImpl: FetchImpl = fetch, timeoutMs = 5_000): Promise<HostUpdateView | null> {
+export async function readHostUpdate(entry: RemoteEntry, fetchImpl: FetchImpl = fetchFor(entry), timeoutMs = 5_000): Promise<HostUpdateView | null> {
 	try {
 		const response = await fetchImpl(remoteUrl(entry, "/api/v1/remote-host/update").href, {
 			method: "GET",
@@ -192,7 +193,7 @@ export async function readHostUpdate(entry: RemoteEntry, fetchImpl: FetchImpl = 
 	}
 }
 
-export async function checkHostUpdate(entry: RemoteEntry, fetchImpl: FetchImpl = fetch, timeoutMs = 50_000): Promise<string> {
+export async function checkHostUpdate(entry: RemoteEntry, fetchImpl: FetchImpl = fetchFor(entry), timeoutMs = 50_000): Promise<string> {
 	const response = await fetchImpl(remoteUrl(entry, "/api/v1/remote-host/update/check").href, {
 		method: "POST",
 		redirect: "error",
@@ -204,7 +205,7 @@ export async function checkHostUpdate(entry: RemoteEntry, fetchImpl: FetchImpl =
 	throw new AoError("HOST_UPDATE_CHECK_FAILED", typeof body?.message === "string" && body.message ? body.message : "That computer didn't say which version it installs. Try again.");
 }
 
-export async function startHostUpdate(entry: RemoteEntry, version?: string, fetchImpl: FetchImpl = fetch, timeoutMs = 15_000): Promise<HostUpdateView | null> {
+export async function startHostUpdate(entry: RemoteEntry, version?: string, fetchImpl: FetchImpl = fetchFor(entry), timeoutMs = 15_000): Promise<HostUpdateView | null> {
 	const response = await fetchImpl(remoteUrl(entry, "/api/v1/remote-host/update").href, {
 		method: "POST",
 		redirect: "error",

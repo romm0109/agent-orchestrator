@@ -139,14 +139,14 @@ const globalSettingsCatalog: SettingsCatalogItem[] = [
 		id: "reviewers",
 		icon: FileSearch,
 		label: (t) => t("settings.reviewers"),
-		render: (_t, titleHidden) => <ReviewersSection titleHidden={titleHidden} />,
+		render: (_t, titleHidden, { hostId }) => <ReviewersSection hostId={hostId} titleHidden={titleHidden} />,
 	},
 	{
 		id: "plugins",
 		icon: LayoutGrid,
 		label: (t) => t("settings.plugins"),
 		pageOnly: true,
-		render: (_t, titleHidden) => <PluginsSection titleHidden={titleHidden} />,
+		render: (_t, titleHidden, { hostId }) => <PluginsSection hostId={hostId} titleHidden={titleHidden} />,
 	},
 	{
 		id: "docker",

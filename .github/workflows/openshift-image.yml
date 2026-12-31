@@ -1,0 +1,83 @@
+name: OpenShift image
+
+# The image that runs PullCrew in a pod on a network with no internet
+# (docs/openshift.md): the headless host package, the agents, Chromium and git.
+# Uploads one archive that `skopeo copy` or `podman load` can read. Pushes to no
+# registry and references no secrets.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git ref or SHA to build"
+        type: string
+        required: true
+      version:
+        description: "Version string to stamp into PullCrew"
+        type: string
+        required: true
+  pull_request:
+    paths:
+      - ".github/workflows/openshift-image.yml"
+      - "deploy/openshift/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openshift-image-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Stamp version
+        if: inputs.version != ''
+        env:
+          BUILD_VERSION: ${{ inputs.version }}
+        run: |
+          (cd frontend && npm pkg set version="${BUILD_VERSION%%+*}")
+      - name: Build the host package
+        working-directory: frontend
+        run: |
+          node ./scripts/prepare-package.mjs --host
+          npm run build:host
+      - name: Free disk space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+      - name: Build the image
+        run: docker build -f deploy/openshift/image/Dockerfile -t pullcrew .
+      - name: Start it as OpenShift does, with no network
+        run: bash deploy/openshift/smoke-test.sh pullcrew
+      - name: Save the image
+        id: save
+        env:
+          BUILD_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          archive="PullCrew-${BUILD_VERSION:-pr}-openshift-x64.tar.gz"
+          docker save pullcrew | gzip -6 > "$archive"
+          size=$(stat -c %s "$archive")
+          echo "$archive $size bytes" >> "$GITHUB_STEP_SUMMARY"
+          # GitHub refuses a release file of 2 GiB or more.
+          [ "$size" -lt 2147483648 ] || { echo "::error::$archive is $size bytes, over GitHub's release file limit" >&2; exit 1; }
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: inputs.version != ''
+        with:
+          name: openshift-image
+          path: ${{ steps.save.outputs.archive }}
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error

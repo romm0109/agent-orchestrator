@@ -107,14 +107,14 @@ export function ReviewerProposalDock({ sessionId, hostId }: { sessionId: string;
 	);
 }
 
-export function PendingReviewerRequests({ projectId }: { projectId?: string }) {
+export function PendingReviewerRequests({ projectId, hostId }: { projectId?: string; hostId?: string }) {
 	const { t } = useTranslation();
-	const proposals = (useReviewerProposals().data ?? []).filter((proposal) => !projectId || proposal.projectId === projectId);
+	const proposals = (useReviewerProposals(hostId).data ?? []).filter((proposal) => !projectId || proposal.projectId === projectId);
 	if (proposals.length === 0) return null;
 	return (
 		<SettingsSection title={t("reviewers.request.waiting")} grouped>
 			{proposals.map((proposal) => (
-				<div key={proposal.id} className="settings-content-row"><ReviewerProposalCard proposal={proposal} /></div>
+				<div key={proposal.id} className="settings-content-row"><ReviewerProposalCard hostId={hostId} proposal={proposal} /></div>
 			))}
 		</SettingsSection>
 	);

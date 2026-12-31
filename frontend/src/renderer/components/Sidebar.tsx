@@ -3386,7 +3386,7 @@ const SessionRow = memo(function SessionRow({
 					active && "text-foreground",
 				)}
 				data-session-row=""
-				data-plugin-worker={workerContext(session)?.workerId ?? ""}
+				data-plugin-worker={session.hostId ? "" : (workerContext(session)?.workerId ?? "")}
 			>
 				<NavRowHighlight active={active} />
 				<SessionStatusDot indicator={indicator} session={session} />
@@ -3430,7 +3430,7 @@ const SessionRow = memo(function SessionRow({
 				active && "text-foreground",
 			)}
 			data-session-row=""
-			data-plugin-worker={workerContext(session)?.workerId ?? ""}
+			data-plugin-worker={session.hostId ? "" : (workerContext(session)?.workerId ?? "")}
 			data-dragging={isDragging ? "true" : undefined}
 			data-preview-open={preview.open ? "" : undefined}
 			ref={preview.rowRef}

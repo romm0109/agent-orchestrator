@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { getApiBaseUrl, subscribeApiBaseUrl } from "../../lib/api-client";
+import { subscribeApiBaseUrl } from "../../lib/api-client";
+import { pluginPageUrl } from "../../lib/plugin-ui";
 import { clampRenderHeight, readRenderContentHeight, renderThemeFragment, renderThemeMessage } from "../../lib/render-frame";
 import { useRenderTheme } from "../../hooks/useRenderTheme";
 
@@ -16,11 +17,8 @@ export function PluginWebFrame({ plugin, page, title, height, data, onMessage }:
 	const theme = useRenderTheme();
 	const latest = useRef({ theme, data, onMessage });
 	latest.current = { theme, data, onMessage };
-	const baseUrl = useSyncExternalStore(subscribeApiBaseUrl, getApiBaseUrl, getApiBaseUrl);
-	const src = useMemo(
-		() => `${baseUrl}/api/v1/plugins/${encodeURIComponent(plugin)}/ui/pages/${encodeURIComponent(page)}${renderThemeFragment(latest.current.theme, "inline")}`,
-		[baseUrl, plugin, page],
-	);
+	const pageUrl = useSyncExternalStore(subscribeApiBaseUrl, () => pluginPageUrl(plugin, page));
+	const src = useMemo(() => `${pageUrl}${renderThemeFragment(latest.current.theme, "inline")}`, [pageUrl]);
 	const [contentHeight, setContentHeight] = useState<number>();
 	const post = (message: unknown) => frameRef.current?.contentWindow?.postMessage(message, "*");
 	const sentData = JSON.stringify(data ?? null);

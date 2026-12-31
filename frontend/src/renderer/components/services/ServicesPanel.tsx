@@ -4,6 +4,7 @@ import { ArrowLeft, Plus } from "@/components/app-icons";
 import { useLocalServices, useLocalServicesApi, type LocalClone, type LocalNeed, type LocalService, type LocalSource, type RunLocalServices } from "../../hooks/useLocalServices";
 import { apiErrorCode } from "../../lib/api-client";
 import { useSendToSessionWorker } from "../../hooks/useSendToSessionWorker";
+import { useSessionBrowserLink } from "../../hooks/useSessionBrowserLink";
 import type { WorkspaceSession } from "../../types/workspace";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { EmptyState } from "../EmptyState";
@@ -29,12 +30,13 @@ function shownSource(clones: LocalClone[]): LocalSource | undefined {
 	return held.length > 0 && held.every((source) => source.branch && source.branch === held[0].branch) ? held[0] : undefined;
 }
 
-export function ServicesPanel({ session, isActive }: { session: WorkspaceSession; isActive: boolean }) {
+export function ServicesPanel({ session, isActive, hostId }: { session: WorkspaceSession; isActive: boolean; hostId?: string }) {
 	const { t } = useTranslation();
 	const projectId = session.workspaceId;
-	const query = useLocalServices(projectId, isActive);
-	const api = useLocalServicesApi(projectId);
-	const send = useSendToSessionWorker(session);
+	const query = useLocalServices(projectId, isActive, hostId);
+	const api = useLocalServicesApi(projectId, hostId);
+	const send = useSendToSessionWorker(session, hostId);
+	const openInBrowserTab = useSessionBrowserLink(session);
 	const [shown, setShown] = useState<Shown>({ kind: "list" });
 	const [question, setQuestion] = useState<Question>();
 	const [stopping, setStopping] = useState<LocalService>();
@@ -166,6 +168,7 @@ export function ServicesPanel({ session, isActive }: { session: WorkspaceSession
 					<ServiceDetail
 						actions={actions}
 						api={api}
+						hostId={hostId}
 						isActive={isActive}
 						projectId={projectId}
 						service={opened}
@@ -188,7 +191,7 @@ export function ServicesPanel({ session, isActive }: { session: WorkspaceSession
 					</Button>
 					<h2 className="text-sm font-medium text-foreground">{t("services.addTitle")}</h2>
 				</div>
-				<ServiceForm api={api} onCancel={() => setShown({ kind: "list" })} onDone={() => setShown({ kind: "list" })} />
+				<ServiceForm api={api} hostId={hostId} onCancel={() => setShown({ kind: "list" })} onDone={() => setShown({ kind: "list" })} />
 			</div>
 		);
 	}
@@ -257,7 +260,7 @@ export function ServicesPanel({ session, isActive }: { session: WorkspaceSession
 		<div className="flex h-full flex-col gap-3 overflow-y-auto p-3" data-testid="services-panel">
 			<div className="flex items-center gap-2">
 				<span className="shrink-0 text-xs text-muted-foreground">{t("services.run")}</span>
-				<TargetPicker disabled={busy} label={t("services.pick.all")} placeholder={t("services.pick.choose")} projectId={projectId} value={shownSource(clones)} onPick={pickAll} />
+				<TargetPicker disabled={busy} hostId={hostId} label={t("services.pick.all")} placeholder={t("services.pick.choose")} projectId={projectId} value={shownSource(clones)} onPick={pickAll} />
 				<span className="ml-auto flex shrink-0 items-center gap-1">
 					<Button size="sm" variant="quiet" onClick={() => setShown({ kind: "add" })}>
 						<Plus aria-hidden="true" />
@@ -283,8 +286,10 @@ export function ServicesPanel({ session, isActive }: { session: WorkspaceSession
 					const clone = clones.find((candidate) => candidate.folder === service.clone);
 					return (
 						<ServiceCard
+							openAddress={hostId ? openInBrowserTab : undefined}
 							actions={actions}
 							clone={clone}
+							hostId={hostId}
 							key={service.id}
 							projectId={projectId}
 							service={service}

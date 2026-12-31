@@ -668,8 +668,8 @@ export const SessionInspector = memo(function SessionInspector({
 	const awaitingPR = sidebarPRsEnabled && prSidebarUrl(resolvedRequestedView) !== undefined && sidebarPRFor(resolvedRequestedView) === undefined && sidebarScmSummary.isPending;
 	// Simulators and emulators run on this machine: the Device tab serves
 	// local worker sessions only until remote and cloud providers exist.
-	// Services run from the user's own folders on this machine; a bot has no project of its own.
-	const servicesAvailable = orchestrator === true && session !== undefined && !session.cloud && !hostId && summaryTab === undefined;
+	// Services run from the user's own folders on the project's machine; a bot has no project of its own.
+	const servicesAvailable = orchestrator === true && session !== undefined && !session.cloud && summaryTab === undefined;
 	const deviceAvailable = session !== undefined && !session.cloud && !hostId && !orchestrator;
 	// Isolated Linux virtual desktop runs inside Cloud sandboxes only; local and remote sessions stay untouched.
 	const cloudDesktopAvailable = Boolean(session?.cloud && cloudReady && cloudBaseUrl && cloudDesktopOffered);
@@ -714,7 +714,7 @@ export const SessionInspector = memo(function SessionInspector({
 			&& (entry.id !== "task" || Boolean(taskTabs?.length))))
 		.filter((entry) => summaryShown || entry.id !== "summary");
 	const pluginContext = orchestrator ? null : workerContext(session, hostId);
-	const pluginPanels = usePluginParts("panel", pluginContext?.projectId);
+	const pluginPanels = usePluginParts("panel", pluginContext ?? undefined);
 	const pluginPanelFor = (target: InspectorView) => (pluginContext ? pluginPanels.find((placed) => pluginPanelView(placed) === target) : undefined);
 	const viewAvailable = (target: InspectorView) => {
 		if (target.startsWith("plugin:")) return pluginPanelFor(target) !== undefined;
@@ -1320,7 +1320,7 @@ export const SessionInspector = memo(function SessionInspector({
 					) : undefined
 				}
 				deviceView={session && deviceAvailable ? <DevicePanel isActive={isInspectorVisible} key={session.id} sessionId={session.id} /> : undefined}
-				servicesView={session && servicesAvailable ? <ServicesPanel isActive={isInspectorVisible === true} key={session.workspaceId} session={session} /> : undefined}
+				servicesView={session && servicesAvailable ? <ServicesPanel hostId={hostId} isActive={isInspectorVisible === true} key={session.workspaceId} session={session} /> : undefined}
 				computerUseView={dockedSet.has("computerUse") ? undefined : panelNodes.computerUse}
 				browserView={
 					session && (!hostId || browserView) ? (
@@ -1639,7 +1639,7 @@ const SummaryView = memo(function SummaryView({
 			)}
 			completion={showSessionControls && !guest ? <SessionControls hostId={hostId} policies={hasPRs} scratchpad={scratchpadSession} session={session} stopTurn={stopTurn} /> : undefined}
 			scripts={session.cloud ? <CloudScriptRunSections cloud={session.cloud} sessionId={session.id} /> : session.runsInDocker && !hostId ? <DockerInspectorSection session={session} /> : undefined}
-			workers={<>{lead}{orchestrator ? null : <PluginWorkflowsSection session={session} />}{showWorkers ? <OrchestratorChildrenSection session={session} /> : <SessionForksSection session={session} />}</>}
+			workers={<>{lead}{orchestrator ? null : <PluginWorkflowsSection hostId={hostId} session={session} />}{showWorkers ? <OrchestratorChildrenSection session={session} /> : <SessionForksSection session={session} />}</>}
 		/>
 	);
 });

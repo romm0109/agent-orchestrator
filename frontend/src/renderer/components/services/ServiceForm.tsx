@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { LocalService, LocalServiceConfig, LocalServicesApi } from "../../hooks/useLocalServices";
-import { aoBridge } from "../../lib/bridge";
+import { useChooseFolder } from "../../hooks/useChooseFolder";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -29,7 +29,7 @@ function parseEnv(text: string): Record<string, string> | undefined {
 	return env;
 }
 
-export function ServiceForm({ service, api, onDone, onCancel }: { service?: LocalService; api: LocalServicesApi; onDone: () => void; onCancel: () => void }) {
+export function ServiceForm({ service, api, hostId, onDone, onCancel }: { service?: LocalService; api: LocalServicesApi; hostId?: string; onDone: () => void; onCancel: () => void }) {
 	const { t } = useTranslation();
 	const id = useId();
 	const [name, setName] = useState(service?.name ?? "");
@@ -95,10 +95,7 @@ export function ServiceForm({ service, api, onDone, onCancel }: { service?: Loca
 		}
 	};
 
-	const chooseFolder = async () => {
-		const chosen = await aoBridge.app.chooseDirectory({ title: t("services.form.chooseFolder") });
-		if (chosen) setFolder(chosen);
-	};
+	const folders = useChooseFolder({ hostId, title: t("services.form.chooseFolder"), initialPath: folder, onChoose: setFolder });
 
 	const field = (key: string, label: string, control: ReactNode, hint?: string) => (
 		<div className="flex flex-col gap-1.5">
@@ -111,97 +108,100 @@ export function ServiceForm({ service, api, onDone, onCancel }: { service?: Loca
 	);
 
 	return (
-		<form className="flex flex-col gap-3" onSubmit={(event) => void save(event)}>
-			{field("name", t("services.form.name"), <Input autoFocus={!service} id={`${id}-name`} required value={name} onChange={(event) => setName(event.target.value)} />)}
-			{field(
-				"folder",
-				t("services.form.folder"),
-				<div className="flex items-center gap-2">
-					<Input id={`${id}-folder`} required value={folder} onChange={(event) => setFolder(event.target.value)} />
-					<Button size="default" type="button" variant="secondary" onClick={() => void chooseFolder()}>
-						{t("services.form.choose")}
-					</Button>
-				</div>,
-			)}
-			{field(
-				"command",
-				t("services.form.command"),
-				<Input id={`${id}-command`} placeholder={EXAMPLES.command} required value={command} onChange={(event) => setCommand(event.target.value)} />,
-			)}
-			{field(
-				"port",
-				t("services.form.port"),
-				<Input id={`${id}-port`} max={65535} min={1} placeholder="3000" type="number" value={port} onChange={(event) => setPort(event.target.value)} />,
-				t("services.form.portHint"),
-			)}
-			{field(
-				"install",
-				t("services.form.install"),
-				<Select value={install} onValueChange={(value) => setInstall(value as Install)}>
-					<SelectTrigger className="w-full" id={`${id}-install`}>
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="changed">{t("services.form.installChanged")}</SelectItem>
-						<SelectItem value="never">{t("services.form.installNever")}</SelectItem>
-						<SelectItem value="always">{t("services.form.installAlways")}</SelectItem>
-					</SelectContent>
-				</Select>,
-			)}
-			{install === "never"
-				? null
-				: field(
-						"installCommand",
-						t("services.form.installCommand"),
-						<Input id={`${id}-installCommand`} placeholder={t("services.form.installCommandAuto")} value={installCommand} onChange={(event) => setInstallCommand(event.target.value)} />,
+		<>
+			<form className="flex flex-col gap-3" onSubmit={(event) => void save(event)}>
+				{field("name", t("services.form.name"), <Input autoFocus={!service} id={`${id}-name`} required value={name} onChange={(event) => setName(event.target.value)} />)}
+				{field(
+					"folder",
+					t("services.form.folder"),
+					<div className="flex items-center gap-2">
+						<Input id={`${id}-folder`} required value={folder} onChange={(event) => setFolder(event.target.value)} />
+						<Button size="default" type="button" variant="secondary" onClick={() => void folders.choose()}>
+							{t("services.form.choose")}
+						</Button>
+					</div>,
+				)}
+				{field(
+					"command",
+					t("services.form.command"),
+					<Input id={`${id}-command`} placeholder={EXAMPLES.command} required value={command} onChange={(event) => setCommand(event.target.value)} />,
+				)}
+				{field(
+					"port",
+					t("services.form.port"),
+					<Input id={`${id}-port`} max={65535} min={1} placeholder="3000" type="number" value={port} onChange={(event) => setPort(event.target.value)} />,
+					t("services.form.portHint"),
+				)}
+				{field(
+					"install",
+					t("services.form.install"),
+					<Select value={install} onValueChange={(value) => setInstall(value as Install)}>
+						<SelectTrigger className="w-full" id={`${id}-install`}>
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="changed">{t("services.form.installChanged")}</SelectItem>
+							<SelectItem value="never">{t("services.form.installNever")}</SelectItem>
+							<SelectItem value="always">{t("services.form.installAlways")}</SelectItem>
+						</SelectContent>
+					</Select>,
+				)}
+				{install === "never"
+					? null
+					: field(
+							"installCommand",
+							t("services.form.installCommand"),
+							<Input id={`${id}-installCommand`} placeholder={t("services.form.installCommandAuto")} value={installCommand} onChange={(event) => setInstallCommand(event.target.value)} />,
+						)}
+				<div className="grid grid-cols-2 gap-3">
+					{field(
+						"readyPath",
+						t("services.form.readyPath"),
+						<Input id={`${id}-readyPath`} placeholder={EXAMPLES.path} value={readyPath} onChange={(event) => setReadyPath(event.target.value)} />,
 					)}
-			<div className="grid grid-cols-2 gap-3">
+					{field(
+						"readySeconds",
+						t("services.form.readySeconds"),
+						<Input id={`${id}-readySeconds`} min={1} placeholder="60" type="number" value={readySeconds} onChange={(event) => setReadySeconds(event.target.value)} />,
+					)}
+				</div>
 				{field(
-					"readyPath",
-					t("services.form.readyPath"),
-					<Input id={`${id}-readyPath`} placeholder={EXAMPLES.path} value={readyPath} onChange={(event) => setReadyPath(event.target.value)} />,
+					"env",
+					t("services.form.env"),
+					<Textarea id={`${id}-env`} placeholder={EXAMPLES.env} spellCheck={false} value={env} onChange={(event) => setEnv(event.target.value)} />,
+					t("services.form.envHint"),
 				)}
-				{field(
-					"readySeconds",
-					t("services.form.readySeconds"),
-					<Input id={`${id}-readySeconds`} min={1} placeholder="60" type="number" value={readySeconds} onChange={(event) => setReadySeconds(event.target.value)} />,
-				)}
-			</div>
-			{field(
-				"env",
-				t("services.form.env"),
-				<Textarea id={`${id}-env`} placeholder={EXAMPLES.env} spellCheck={false} value={env} onChange={(event) => setEnv(event.target.value)} />,
-				t("services.form.envHint"),
-			)}
-			{error ? (
-				<p className="text-xs text-destructive" role="alert">
-					{error}
-				</p>
-			) : null}
-			<div className="flex flex-wrap items-center gap-2 pt-1">
-				<Button loading={saving && !removing} loadingLabel={t("services.form.saving")} size="sm" type="submit">
-					{!service ? t("services.form.add") : runs ? t("services.form.saveRestart") : t("services.form.save")}
-				</Button>
-				<Button size="sm" type="button" variant="secondary" onClick={onCancel}>
-					{t("services.cancel")}
-				</Button>
-				{service ? (
-					<Button className="ml-auto" size="sm" type="button" variant="destructive-ghost" onClick={() => setRemoving(true)}>
-						{t("services.form.remove")}
-					</Button>
+				{error ? (
+					<p className="text-xs text-destructive" role="alert">
+						{error}
+					</p>
 				) : null}
-			</div>
-			<ConfirmDialog
-				busy={saving && removing}
-				confirmLabel={t("services.form.remove")}
-				description={t("services.form.removeDescription")}
-				destructive
-				initialFocus="cancel"
-				open={removing}
-				title={t("services.form.removeTitle", { name: service?.name })}
-				onConfirm={() => void remove()}
-				onOpenChange={setRemoving}
-			/>
-		</form>
+				<div className="flex flex-wrap items-center gap-2 pt-1">
+					<Button loading={saving && !removing} loadingLabel={t("services.form.saving")} size="sm" type="submit">
+						{!service ? t("services.form.add") : runs ? t("services.form.saveRestart") : t("services.form.save")}
+					</Button>
+					<Button size="sm" type="button" variant="secondary" onClick={onCancel}>
+						{t("services.cancel")}
+					</Button>
+					{service ? (
+						<Button className="ml-auto" size="sm" type="button" variant="destructive-ghost" onClick={() => setRemoving(true)}>
+							{t("services.form.remove")}
+						</Button>
+					) : null}
+				</div>
+				<ConfirmDialog
+					busy={saving && removing}
+					confirmLabel={t("services.form.remove")}
+					description={t("services.form.removeDescription")}
+					destructive
+					initialFocus="cancel"
+					open={removing}
+					title={t("services.form.removeTitle", { name: service?.name })}
+					onConfirm={() => void remove()}
+					onOpenChange={setRemoving}
+				/>
+			</form>
+			{folders.picker}
+		</>
 	);
 }

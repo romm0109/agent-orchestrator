@@ -1542,7 +1542,8 @@ trees.
 - **Commands from an agent.** A service that an agent added, or whose folder,
   command, install or settings it changed, keeps the agent's session in `asked_by`.
   It does not run until a request without a session sends the hash of exactly those
-  commands. Workers' containers and other computers cannot use these routes.
+  commands. Workers' containers cannot use these routes; another computer can only when it is
+  paired with this one.
 - **Packages.** The install runs only when the package files differ from the ones
   last installed in that clone.
 - **Failures.** A service that does not answer in time, or stops by itself, keeps the

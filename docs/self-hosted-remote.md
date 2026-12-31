@@ -1,7 +1,7 @@
 # Self-hosted remote hosts (experimental)
 
 Sessions stay on the machine that started them. Desktop and mobile are clients.
-AO account sign-in is required for desktop remote hosts; Cloud sandbox execution is separate.
+Pairing a host works without an AO account. An AO account shares paired hosts between your computers; Cloud sandbox execution is separate.
 
 ## Set up a VM
 
@@ -203,7 +203,7 @@ gh auth status
 Pairing does not copy GitHub credentials from your laptop.
 
 1. Link the VM with `ao remote on` as above. To pair by hand instead,
-   sign in to AO on one laptop and in **Settings → Remote hosts → Add host**
+   in **Settings → Remote hosts → Add host** (no account needed)
    enter the VM's name, exact `Address:` and the code from
    `ao remote pair`; or sign in on mobile
    under **Settings → Account** and pair it once under **Settings → Machines**.
@@ -252,8 +252,14 @@ sessions.
   rotates.
   `--lan` is plain HTTP, so use only a trusted LAN/VPN and never expose its
   port publicly.
-- AO sign-in gates desktop discovery, not the VM's direct pairing endpoint.
-  Pairing on one device issues a separate 256-bit host credential that AO Cloud
+- AO sign-in shares hosts between devices; it does not gate pairing. A host
+  paired while signed out stays on that computer. A host paired through an
+  account is hidden while that account is signed out.
+- **Skip the certificate check** on an `https://` host turns off TLS checks for
+  that host alone, so someone on the network path could read its credential.
+  Moving a session to such a host and lending it this Mac's screen still check
+  the certificate.
+- Pairing on one device under an account issues a separate 256-bit host credential that AO Cloud
   stores encrypted and shares only with the signed-in account's devices. The
   original VM password is not uploaded. AO Cloud and signed-in devices can use
   the scoped credential to reach the VM; removing a saved host from an account

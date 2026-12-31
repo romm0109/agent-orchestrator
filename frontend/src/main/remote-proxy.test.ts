@@ -12,6 +12,7 @@ import { constants as zlibConstants, createGzip } from "node:zlib";
 import { WebSocket, WebSocketServer } from "ws";
 import * as agentViewer from "./agent-viewer";
 import { previewCertificate } from "./preview-certificate";
+import { readRemoteIdentity } from "./remote-request";
 import { startRemoteProxy, webSocketTunnelStream, type ActiveProxy } from "./remote-proxy";
 
 // App previews are HTTPS. Trust exactly the proxy's preview certificate; its
@@ -1311,17 +1312,8 @@ describe("startRemoteProxy over HTTP/2", () => {
 
 describe("startRemoteProxy through an HTTPS host's tunnel", () => {
 	let secureUpstream: Http2SecureServer | undefined;
-	let rejectUnauthorized: string | undefined;
-
-	beforeEach(() => {
-		// The test host's certificate is self-signed.
-		rejectUnauthorized = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
-		process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
-	});
 
 	afterEach(async () => {
-		if (rejectUnauthorized === undefined) delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
-		else process.env.NODE_TLS_REJECT_UNAUTHORIZED = rejectUnauthorized;
 		await proxy?.close();
 		proxy = undefined;
 		await new Promise<void>((resolve) => (secureUpstream ? secureUpstream.close(() => resolve()) : resolve()));
@@ -1361,9 +1353,21 @@ describe("startRemoteProxy through an HTTPS host's tunnel", () => {
 		return state;
 	}
 
+	it("sends nothing to a host whose certificate is not trusted, unless the user chose to skip the check", async () => {
+		const host = await startSecureUpstream(true);
+		const entry = { hostId: "h_workbox", label: "workbox", url: `https://127.0.0.1:${host.port}`, password: "pw" };
+		await expect(readRemoteIdentity(entry)).rejects.toThrow();
+		await expect(readRemoteIdentity({ ...entry, skipCertificateCheck: true })).resolves.toBe("h_workbox");
+		host.direct.length = 0;
+		proxy = await startRemoteProxy(entry);
+		expect((await fetch(`${proxy.base}/api/v1/projects`)).ok).toBe(false);
+		expect(host.direct).toEqual([]);
+		expect(host.tunnels).toBe(0);
+	});
+
 	it("carries requests inside one WebSocket, proving the host before the credential", async () => {
 		const host = await startSecureUpstream(true);
-		proxy = await startRemoteProxy({ hostId: "h_workbox", label: "workbox", url: `https://127.0.0.1:${host.port}`, password: "pw" });
+		proxy = await startRemoteProxy({ hostId: "h_workbox", label: "workbox", url: `https://127.0.0.1:${host.port}`, password: "pw", skipCertificateCheck: true });
 		const responses = await Promise.all(Array.from({ length: 20 }, (_, i) => fetch(`${proxy!.base}/api/v1/projects?i=${i}`).then((res) => res.json())));
 		expect(responses.every((body) => body.proto === "2.0")).toBe(true);
 		expect(host.tunnels).toBe(1);
@@ -1376,7 +1380,7 @@ describe("startRemoteProxy through an HTTPS host's tunnel", () => {
 
 	it("falls back to plain HTTP/2 when the host has no tunnel", async () => {
 		const host = await startSecureUpstream(false);
-		proxy = await startRemoteProxy({ hostId: "h_workbox", label: "workbox", url: `https://127.0.0.1:${host.port}`, password: "pw" });
+		proxy = await startRemoteProxy({ hostId: "h_workbox", label: "workbox", url: `https://127.0.0.1:${host.port}`, password: "pw", skipCertificateCheck: true });
 		const body = await (await fetch(`${proxy.base}/api/v1/projects`)).json();
 		expect(body.proto).toBe("2.0");
 		expect(host.tunnels).toBe(0);
@@ -1385,7 +1389,7 @@ describe("startRemoteProxy through an HTTPS host's tunnel", () => {
 
 	it("asks for a compressed change stream only inside the tunnel, past any intermediary", async () => {
 		const tunneled = await startSecureUpstream(true, "/ao");
-		proxy = await startRemoteProxy({ hostId: "h_workbox", label: "workbox", url: `https://127.0.0.1:${tunneled.port}/ao`, password: "pw" });
+		proxy = await startRemoteProxy({ hostId: "h_workbox", label: "workbox", url: `https://127.0.0.1:${tunneled.port}/ao`, password: "pw", skipCertificateCheck: true });
 		await (await fetch(`${proxy.base}/api/v1/events?after=latest`)).text();
 		await (await fetch(`${proxy.base}/api/v1/projects`)).text();
 		expect(tunneled.compressedEvents).toEqual(["tunnel /api/v1/events?after=latest"]);
@@ -1393,7 +1397,7 @@ describe("startRemoteProxy through an HTTPS host's tunnel", () => {
 		await new Promise<void>((resolve) => secureUpstream?.close(() => resolve()));
 
 		const direct = await startSecureUpstream(false);
-		proxy = await startRemoteProxy({ hostId: "h_workbox", label: "workbox", url: `https://127.0.0.1:${direct.port}`, password: "pw" });
+		proxy = await startRemoteProxy({ hostId: "h_workbox", label: "workbox", url: `https://127.0.0.1:${direct.port}`, password: "pw", skipCertificateCheck: true });
 		await (await fetch(`${proxy.base}/api/v1/events?after=latest`)).text();
 		expect(direct.direct.at(-1)).toBe("2.0 /api/v1/events?after=latest");
 		expect(direct.compressedEvents).toEqual([]);
@@ -1401,7 +1405,7 @@ describe("startRemoteProxy through an HTTPS host's tunnel", () => {
 
 	it("keeps a host's path prefix to its reverse proxy and drops it inside the tunnel", async () => {
 		const host = await startSecureUpstream(true, "/ao");
-		proxy = await startRemoteProxy({ hostId: "h_workbox", label: "workbox", url: `https://127.0.0.1:${host.port}/ao`, password: "pw" });
+		proxy = await startRemoteProxy({ hostId: "h_workbox", label: "workbox", url: `https://127.0.0.1:${host.port}/ao`, password: "pw", skipCertificateCheck: true });
 		expect(await (await fetch(`${proxy.base}/api/v1/projects`)).json()).toEqual({ proto: "2.0" });
 		expect(host.tunnels).toBe(1);
 		expect(host.direct.map((line) => line.split(" ")[1])).toEqual(["/ao/api/v1/identity"]);
@@ -1410,7 +1414,7 @@ describe("startRemoteProxy through an HTTPS host's tunnel", () => {
 
 	it("keeps a host's path prefix over plain HTTP/2 to its reverse proxy", async () => {
 		const host = await startSecureUpstream(false, "/ao");
-		proxy = await startRemoteProxy({ hostId: "h_workbox", label: "workbox", url: `https://127.0.0.1:${host.port}/ao`, password: "pw" });
+		proxy = await startRemoteProxy({ hostId: "h_workbox", label: "workbox", url: `https://127.0.0.1:${host.port}/ao`, password: "pw", skipCertificateCheck: true });
 		expect(await (await fetch(`${proxy.base}/api/v1/projects`)).json()).toEqual({ proto: "2.0" });
 		expect(host.direct.at(-1)).toBe("2.0 /ao/api/v1/projects");
 	});

@@ -233,7 +233,7 @@ function useSettingsLayer(
 	}
 	// Orchestrator V2 moves pull request settings off General onto their own page.
 	if (asOrchestrator) projectSections.push({ id: "pullRequests", label: t("settings.project.pullRequests"), icon: GitPullRequest });
-	if (!remoteHostId && !isCloudProjectSettings) projectSections.push({ id: "reviewers", label: t("settings.reviewers"), icon: FileSearch });
+	if (!isCloudProjectSettings) projectSections.push({ id: "reviewers", label: t("settings.reviewers"), icon: FileSearch });
 	if (!remoteHostId && !isCloudProjectSettings && dockerModeOffered()) projectSections.push({ id: "docker", label: t("docker.mode"), icon: Box });
 	if (!remoteHostId) projectSections.push({ id: "scripts", label: t("settings.project.scripts"), icon: Wrench });
 	if (!remoteHostId) projectSections.push({ id: "environment", label: t("settings.project.environment"), icon: KeyRound });
@@ -480,8 +480,8 @@ function useSettingsLayer(
 					? <CloudProjectInstructionsSettings projectId={displaySettings.projectId} cloudOrgId={cloudOrgId} onSaveState={setProjectSaveState} />
 					: <ProjectInstructionsSettings projectId={displaySettings.projectId} onSaveState={setProjectSaveState} asOrchestrator={asOrchestrator} />;
 			}
-			if (displaySettings?.scope === "project" && !remoteHostId && !isCloudProjectSettings && activeProjectSection === "reviewers") {
-				return <ProjectReviewersSettings projectId={displaySettings.projectId} onSaveState={setProjectSaveState} />;
+			if (displaySettings?.scope === "project" && !isCloudProjectSettings && activeProjectSection === "reviewers") {
+				return <ProjectReviewersSettings hostId={remoteHostId} projectId={displaySettings.projectId} onSaveState={setProjectSaveState} />;
 			}
 			if (displaySettings?.scope === "project" && !remoteHostId && !isCloudProjectSettings && activeProjectSection === "docker") {
 				return <ProjectDockerSettings projectId={displaySettings.projectId} />;

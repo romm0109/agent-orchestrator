@@ -13,6 +13,7 @@ export type PickedTarget = { source: LocalSource; request: RunLocalServices };
 /** Chooses the code to run: a worker's task, a branch, or what the folder had before. */
 export function TargetPicker({
 	projectId,
+	hostId,
 	value,
 	placeholder,
 	label,
@@ -22,6 +23,7 @@ export function TargetPicker({
 	onPick,
 }: {
 	projectId: string;
+	hostId?: string;
 	value?: LocalSource;
 	placeholder?: string;
 	label: string;
@@ -34,7 +36,7 @@ export function TargetPicker({
 }) {
 	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
-	const targets = useLocalServiceTargets(projectId, open);
+	const targets = useLocalServiceTargets(projectId, open, hostId);
 	const [tasks, branches] = useMemo(() => {
 		const has = (target: LocalTarget) => folder === undefined || target.folders.includes(folder);
 		return [(targets.data?.tasks ?? []).filter(has), (targets.data?.branches ?? []).filter(has)];

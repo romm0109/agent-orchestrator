@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import type { components } from "../../api/schema";
 import { agentLabel } from "../lib/agent-options";
-import { apiClient } from "../lib/api-client";
 import { apiErrorException } from "../lib/api-error-exception";
 import { clientForSessionHost } from "../lib/host-clients";
 import { previewProjectReviewers, previewReviewerCapabilities, previewReviewers } from "../lib/mock-reviewers";
@@ -17,15 +16,15 @@ export type ProjectReviewers = components["schemas"]["ListProjectReviewersRespon
 export type ReviewerProposal = components["schemas"]["ReviewerProposal"];
 
 export const reviewersQueryRoot = ["reviewers"] as const;
-const globalReviewersKey = [...reviewersQueryRoot, "global"] as const;
+const globalReviewersKey = (hostId?: string) => [...reviewersQueryRoot, "global", hostId ?? "local"] as const;
 const projectReviewersKey = (projectId: string, hostId?: string) => [...reviewersQueryRoot, "project", hostId ?? "local", projectId] as const;
-const capabilitiesKey = [...reviewersQueryRoot, "capabilities"] as const;
+const capabilitiesKey = (hostId?: string) => [...reviewersQueryRoot, "capabilities", hostId ?? "local"] as const;
 const proposalsKey = (hostId?: string) => [...reviewersQueryRoot, "proposals", hostId ?? "local"] as const;
 
 export const reviewersApi = {
-	async listGlobal(): Promise<Reviewer[]> {
+	async listGlobal(hostId?: string): Promise<Reviewer[]> {
 		if (usesPreviewWorkspaceData) return previewReviewers;
-		const { data, error } = await apiClient.GET("/api/v1/reviewers");
+		const { data, error } = await clientForSessionHost(hostId).GET("/api/v1/reviewers");
 		if (error || !data) throw apiErrorException(error);
 		return data.reviewers ?? [];
 	},
@@ -35,26 +34,26 @@ export const reviewersApi = {
 		if (error || !data) throw apiErrorException(error);
 		return data;
 	},
-	async capabilities(): Promise<ReviewerCapabilitySupport[]> {
+	async capabilities(hostId?: string): Promise<ReviewerCapabilitySupport[]> {
 		if (usesPreviewWorkspaceData) return previewReviewerCapabilities;
-		const { data, error } = await apiClient.GET("/api/v1/reviewers/capabilities");
+		const { data, error } = await clientForSessionHost(hostId).GET("/api/v1/reviewers/capabilities");
 		if (error || !data) throw apiErrorException(error);
 		return data.reviewers ?? [];
 	},
-	async create(settings: ReviewerSettings, projectId?: string, mode?: ReviewerMode): Promise<void> {
-		const { error } = await apiClient.POST("/api/v1/reviewers", { body: { ...settings, ...(projectId ? { projectId, mode } : {}) } });
+	async create(settings: ReviewerSettings, projectId?: string, mode?: ReviewerMode, hostId?: string): Promise<void> {
+		const { error } = await clientForSessionHost(hostId).POST("/api/v1/reviewers", { body: { ...settings, ...(projectId ? { projectId, mode } : {}) } });
 		if (error) throw apiErrorException(error);
 	},
-	async update(reviewerId: string, settings: ReviewerSettings): Promise<void> {
-		const { error } = await apiClient.PUT("/api/v1/reviewers/{reviewerId}", { params: { path: { reviewerId } }, body: settings });
+	async update(reviewerId: string, settings: ReviewerSettings, hostId?: string): Promise<void> {
+		const { error } = await clientForSessionHost(hostId).PUT("/api/v1/reviewers/{reviewerId}", { params: { path: { reviewerId } }, body: settings });
 		if (error) throw apiErrorException(error);
 	},
-	async remove(reviewerId: string): Promise<void> {
-		const { error } = await apiClient.DELETE("/api/v1/reviewers/{reviewerId}", { params: { path: { reviewerId } } });
+	async remove(reviewerId: string, hostId?: string): Promise<void> {
+		const { error } = await clientForSessionHost(hostId).DELETE("/api/v1/reviewers/{reviewerId}", { params: { path: { reviewerId } } });
 		if (error) throw apiErrorException(error);
 	},
-	async setForProject(projectId: string, reviewerId: string, enabled: boolean, mode: ReviewerMode): Promise<void> {
-		const { error } = await apiClient.PUT("/api/v1/projects/{id}/reviewers/{reviewerId}", {
+	async setForProject(projectId: string, reviewerId: string, enabled: boolean, mode: ReviewerMode, hostId?: string): Promise<void> {
+		const { error } = await clientForSessionHost(hostId).PUT("/api/v1/projects/{id}/reviewers/{reviewerId}", {
 			params: { path: { id: projectId, reviewerId } },
 			body: enabled ? { enabled, mode } : { enabled },
 		});
@@ -76,16 +75,16 @@ export const reviewersApi = {
 	},
 };
 
-export function useGlobalReviewers() {
-	return useQuery({ queryKey: globalReviewersKey, queryFn: reviewersApi.listGlobal });
+export function useGlobalReviewers(hostId?: string, enabled = true) {
+	return useQuery({ queryKey: globalReviewersKey(hostId), queryFn: () => reviewersApi.listGlobal(hostId), enabled });
 }
 
 export function useProjectReviewers(projectId: string, { hostId, enabled = true }: { hostId?: string; enabled?: boolean } = {}) {
 	return useQuery({ queryKey: projectReviewersKey(projectId, hostId), queryFn: () => reviewersApi.listForProject(projectId, hostId), enabled });
 }
 
-export function useReviewerCapabilities() {
-	return useQuery({ queryKey: capabilitiesKey, queryFn: reviewersApi.capabilities });
+export function useReviewerCapabilities(hostId?: string) {
+	return useQuery({ queryKey: capabilitiesKey(hostId), queryFn: () => reviewersApi.capabilities(hostId) });
 }
 
 export function useReviewerProposals(hostId?: string) {

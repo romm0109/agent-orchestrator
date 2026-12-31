@@ -9,10 +9,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { ServiceDot, ServiceState, type ServiceActions } from "./ServiceCard";
 import { ServiceForm } from "./ServiceForm";
 
-function ServiceLogs({ projectId, service, isActive }: { projectId: string; service: LocalService; isActive: boolean }) {
+function ServiceLogs({ projectId, hostId, service, isActive }: { projectId: string; hostId?: string; service: LocalService; isActive: boolean }) {
 	const { t } = useTranslation();
 	const copy = useCopyToClipboard();
-	const logs = useLocalServiceLogs(projectId, service.id, isActive);
+	const logs = useLocalServiceLogs(projectId, service.id, isActive, hostId);
 	const [search, setSearch] = useState("");
 	const box = useRef<HTMLDivElement>(null);
 	const following = useRef(true);
@@ -58,6 +58,7 @@ export function ServiceDetail({
 	service,
 	tab,
 	projectId,
+	hostId,
 	api,
 	actions,
 	isActive,
@@ -67,6 +68,7 @@ export function ServiceDetail({
 	service: LocalService;
 	tab: "logs" | "settings";
 	projectId: string;
+	hostId?: string;
 	api: LocalServicesApi;
 	actions: ServiceActions;
 	isActive: boolean;
@@ -110,11 +112,11 @@ export function ServiceDetail({
 			</TabsList>
 			<TabsContent className="min-h-0 flex-1 data-[state=inactive]:hidden" value="logs">
 				<div className="flex h-full flex-col gap-3">
-				<ServiceLogs isActive={isActive && tab === "logs"} projectId={projectId} service={service} />
+				<ServiceLogs hostId={hostId} isActive={isActive && tab === "logs"} projectId={projectId} service={service} />
 				</div>
 			</TabsContent>
 			<TabsContent className="min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden" value="settings">
-				<ServiceForm api={api} key={service.id} service={service} onCancel={onBack} onDone={onBack} />
+				<ServiceForm api={api} hostId={hostId} key={service.id} service={service} onCancel={onBack} onDone={onBack} />
 			</TabsContent>
 			</div>
 		</Tabs>

@@ -7,12 +7,12 @@ import { ConfirmDialog } from "../ConfirmDialog";
 import { Button } from "../ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../ui/dropdown-menu";
 
-export function ReviewerActions({ reviewer, onEdit }: { reviewer: Reviewer; onEdit: () => void }) {
+export function ReviewerActions({ reviewer, hostId, onEdit }: { reviewer: Reviewer; hostId?: string; onEdit: () => void }) {
 	const { t } = useTranslation();
 	const queryClient = useQueryClient();
 	const [confirming, setConfirming] = useState(false);
 	const remove = useMutation({
-		mutationFn: () => reviewersApi.remove(reviewer.id),
+		mutationFn: () => reviewersApi.remove(reviewer.id, hostId),
 		onSuccess: () => {
 			setConfirming(false);
 			void queryClient.invalidateQueries({ queryKey: reviewersQueryRoot });

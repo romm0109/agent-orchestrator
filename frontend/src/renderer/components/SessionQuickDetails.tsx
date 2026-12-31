@@ -703,7 +703,7 @@ export const SessionQuickDetailsPanel = memo(function SessionQuickDetailsPanel({
 			{pluginContext ? (
 				<div className="flex flex-col gap-2 py-1.5 empty:hidden" data-testid="quick-details-plugins">
 					<PluginPlace className="px-2" context={pluginContext} name="worker.panel" position="inside-start" />
-					<PluginWorkflowsSection session={session} />
+					<PluginWorkflowsSection hostId={hostId} session={session} />
 					<PluginPlace className="px-2" context={pluginContext} name="worker.panel" position="inside-end" />
 				</div>
 			) : null}

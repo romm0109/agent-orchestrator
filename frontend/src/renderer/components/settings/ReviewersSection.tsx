@@ -8,30 +8,35 @@ import { PendingReviewerRequests } from "../ReviewerProposalCard";
 import { Button } from "../ui/button";
 import { ReviewerActions } from "./ReviewerActions";
 import { ReviewerDialog } from "./ReviewerDialog";
+import { SettingsHostOffline, useSettingsHost } from "./SettingsHost";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 
-export function ReviewersSection({ titleHidden }: { titleHidden?: boolean }) {
+export function ReviewersSection({ titleHidden, hostId: initialHostId }: { titleHidden?: boolean; hostId?: string }) {
 	const { t } = useTranslation();
-	const query = useGlobalReviewers();
+	const { hostId, isOffline, menu } = useSettingsHost(initialHostId);
+	const query = useGlobalReviewers(hostId, !isOffline);
 	const [editing, setEditing] = useState<Reviewer | "new" | null>(null);
 	const reviewers = query.data ?? [];
 	return (
 		<div className="flex flex-col gap-(--size-settings-section-gap)">
-			<PendingReviewerRequests />
+			{isOffline ? null : <PendingReviewerRequests hostId={hostId} />}
 			<SettingsSection
 				title={t("settings.reviewers")}
 				titleHidden={titleHidden}
 				sectionId="reviewers"
 				grouped
 				action={(
-					<Button type="button" variant="ghost" size="sm" onClick={() => setEditing("new")}>
-						<Plus aria-hidden="true" />
-						{t("reviewers.add")}
-					</Button>
+					<>
+						{menu}
+						<Button disabled={isOffline} type="button" variant="ghost" size="sm" onClick={() => setEditing("new")}>
+							<Plus aria-hidden="true" />
+							{t("reviewers.add")}
+						</Button>
+					</>
 				)}
 			>
-				{query.isLoading ? (
+				{isOffline ? <SettingsHostOffline /> : query.isLoading ? (
 					<div className="settings-row-bar text-caption text-settings-muted">
 						<span className="flex items-center gap-2"><Loader2 className="size-icon-xs animate-spin" aria-hidden="true" /> {t("reviewers.loading")}</span>
 					</div>
@@ -49,14 +54,14 @@ export function ReviewersSection({ titleHidden }: { titleHidden?: boolean }) {
 								label={reviewer.name}
 								description={reviewerSummary(t, reviewer)}
 							>
-								<ReviewerActions reviewer={reviewer} onEdit={() => setEditing(reviewer)} />
+								<ReviewerActions hostId={hostId} reviewer={reviewer} onEdit={() => setEditing(reviewer)} />
 							</SettingsRow>
 						))}
 					</div>
 				)}
 			</SettingsSection>
 			<p className="px-(--settings-row-inset) text-control leading-4 text-settings-muted">{t("reviewers.globalNote")}</p>
-			{editing ? <ReviewerDialog reviewer={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} /> : null}
+			{editing ? <ReviewerDialog hostId={hostId} reviewer={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} /> : null}
 		</div>
 	);
 }

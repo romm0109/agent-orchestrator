@@ -80,9 +80,9 @@ function RowToggle({ children, controls, onToggle, open }: { children: ReactNode
 	);
 }
 
-function Question({ sessionId, step, workflowId }: { sessionId: string; step: PluginStep; workflowId: string }) {
+function Question({ hostId, sessionId, step, workflowId }: { hostId?: string; sessionId: string; step: PluginStep; workflowId: string }) {
 	const { t } = useTranslation();
-	const answer = useAnswerPluginQuestion(sessionId);
+	const answer = useAnswerPluginQuestion(sessionId, hostId);
 	return (
 		<div aria-label={t("pluginWorkflow.question")} className="flex flex-col gap-2 border-t border-border px-2.5 py-2.5" role="group">
 			<p className="m-0 whitespace-pre-wrap break-words text-control text-foreground select-text">{step.question}</p>
@@ -153,10 +153,10 @@ function StepRow({ step }: { step: PluginStep }) {
 	);
 }
 
-function WorkflowCard({ latest, sessionId, workflow }: { latest: boolean; sessionId: string; workflow: PluginWorkflow }) {
+function WorkflowCard({ hostId, latest, sessionId, workflow }: { hostId?: string; latest: boolean; sessionId: string; workflow: PluginWorkflow }) {
 	const { t } = useTranslation();
 	const id = useId();
-	const retry = useRetryPluginWorkflow(sessionId);
+	const retry = useRetryPluginWorkflow(sessionId, hostId);
 	const [toggled, setToggled] = useState<boolean>();
 	const status = workflowStatus(workflow);
 	const question = waitingStep(workflow);
@@ -186,7 +186,7 @@ function WorkflowCard({ latest, sessionId, workflow }: { latest: boolean; sessio
 					) : null}
 				</div>
 			) : null}
-			{question ? <Question sessionId={sessionId} step={question} workflowId={workflow.id} /> : null}
+			{question ? <Question hostId={hostId} sessionId={sessionId} step={question} workflowId={workflow.id} /> : null}
 			{workflow.state === "failed" && open ? (
 				<div className="flex flex-col items-start gap-1.5 border-t border-border px-2.5 py-2">
 					<Button loading={retry.isPending} onClick={() => retry.mutate(workflow.id)} size="sm" type="button" variant="secondary">{t("notify.retry")}</Button>
@@ -198,17 +198,17 @@ function WorkflowCard({ latest, sessionId, workflow }: { latest: boolean; sessio
 }
 
 /** What plugins did for a worker: each workflow with its steps, their output and any question that waits. */
-export function PluginWorkflowsSection({ session }: { session: WorkspaceSession }) {
+export function PluginWorkflowsSection({ session, hostId = session.hostId }: { session: WorkspaceSession; hostId?: string }) {
 	const { t } = useTranslation();
 	const [all, setAll] = useState(false);
-	const workflows = usePluginWorkflows(session.id, !session.cloud && !session.hostId).data ?? [];
+	const workflows = usePluginWorkflows(session.id, !session.cloud, hostId).data ?? [];
 	if (workflows.length === 0) return null;
 	const shown = all ? workflows : workflows.filter((workflow, index) => index < SHOWN_AT_FIRST || workflow.state === "open");
 	return (
 		<InspectorSection surface={false} title={t("pluginWorkflow.title")}>
 			<div className="flex flex-col gap-1.5">
 				{shown.map((workflow) => (
-					<WorkflowCard key={workflow.id} latest={workflows.find((other) => other.pluginId === workflow.pluginId) === workflow} sessionId={session.id} workflow={workflow} />
+					<WorkflowCard hostId={hostId} key={workflow.id} latest={workflows.find((other) => other.pluginId === workflow.pluginId) === workflow} sessionId={session.id} workflow={workflow} />
 				))}
 				{shown.length < workflows.length ? (
 					<Button className="self-start" onClick={() => setAll(true)} size="sm" type="button" variant="quiet">{t("pluginWorkflow.showEarlier")}</Button>

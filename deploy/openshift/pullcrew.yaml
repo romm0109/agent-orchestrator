@@ -1,0 +1,125 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pullcrew
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pullcrew
+spec:
+  # A block disk. SQLite files do not work on a shared network folder.
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 100Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pullcrew
+  labels:
+    app: pullcrew
+spec:
+  # Only one: PullCrew keeps track of running work in memory.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: pullcrew
+  template:
+    metadata:
+      labels:
+        app: pullcrew
+    spec:
+      serviceAccountName: pullcrew
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: pullcrew
+          image: pullcrew
+          envFrom:
+            - configMapRef:
+                name: pullcrew
+            - secretRef:
+                name: pullcrew
+          ports:
+            - name: app
+              containerPort: 3011
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: "2"
+              memory: 8Gi
+            limits:
+              cpu: "8"
+              memory: 16Gi
+          startupProbe:
+            httpGet:
+              path: /api/v1/identity
+              port: app
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /api/v1/identity
+              port: app
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/v1/identity
+              port: app
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: shared-memory
+              mountPath: /dev/shm
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: pullcrew
+        - name: shared-memory
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pullcrew
+spec:
+  selector:
+    app: pullcrew
+  ports:
+    - name: app
+      port: 3011
+      targetPort: app
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: pullcrew
+  annotations:
+    # The app keeps one connection open for live updates.
+    haproxy.router.openshift.io/timeout: 1h
+    haproxy.router.openshift.io/timeout-tunnel: 24h
+spec:
+  to:
+    kind: Service
+    name: pullcrew
+  port:
+    targetPort: app
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
