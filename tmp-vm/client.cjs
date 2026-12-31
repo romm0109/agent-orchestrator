@@ -7,7 +7,7 @@ let n=0;
 (async()=>{
  let b;for(let i=0;i<90&&!b;i++){b=await chromium.connectOverCDP("http://127.0.0.1:9333").catch(()=>null);if(!b)await sleep(2000)}
  let p;for(let i=0;i<60&&!p;i++){p=b.contexts()[0].pages().find(p=>p.url().includes("5173"));if(!p)await sleep(1000)}
- const shot=async()=>{await p.screenshot({path:`shots/${++n}.png`});console.log(`-- ${n}`,(await p.locator("body").innerText()).slice(0,500).replace(/\n+/g," | "))};
+ const shot=async()=>{const b=await p.screenshot({type:"jpeg",quality:45});n++;console.log(`IMG${n} `+b.toString("base64"));console.log(`-- ${n}`,(await p.locator("body").innerText()).slice(0,500).replace(/\n+/g," | "))};
  p.setDefaultTimeout(8000);await sleep(8000);await shot();
  for(let i=0;i<5;i++){const c=p.getByRole("button",{name:/^(Continue|Skip|Get started|Done|Finish|Start|Not now)/}).last();if(!await c.count())break;await c.click().catch(()=>{});await sleep(1500)}
  const code=/code: (\S+)/.exec(ao("remote","pair"))[1];const url=`http://${ip}:3011`;console.log("pairing with",url);

@@ -86,7 +86,7 @@ jobs:
           J
           git config --global user.name t; git config --global user.email t@example.com; git config --global init.defaultBranch main
           mkdir -p /c/work/app && (cd /c/work/app && git init -q && echo hi > a.txt && git add . && git commit -qm a)
-          export SERVER_AO=$W/frontend/daemon/ao.exe SERVER_DATA=C:/srv/data SERVER_RUN=C:/srv/running.json
+          export SERVER_AO=$(ls -d $W/frontend/daemon/dev-*/ao.exe) SERVER_DATA=C:/srv/data SERVER_RUN=C:/srv/running.json
           s() { AO_DATA_DIR=$SERVER_DATA AO_RUN_FILE=$SERVER_RUN "$SERVER_AO" "$@"; }
           s serve --port 3001; s remote on --lan-only
           s project add --path C:/work/app --default-branch main --worker-agent opencode-v2 --orchestrator-agent opencode-v2
