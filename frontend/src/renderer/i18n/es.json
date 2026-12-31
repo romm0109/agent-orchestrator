@@ -5056,6 +5056,8 @@
 	"chat.draftDiscard.leave": "Salir del chat",
 	"chat.draftDiscard.persistenceFailed": "No se pudo guardar este borrador localmente. Si sales ahora, se perderán los cambios sin guardar. Copia el borrador antes de salir.",
 	"chat.draftDiscard.pendingAttachments": "Los archivos adjuntos aún se están guardando. Si sales ahora, se perderán los archivos que PullCrew no haya terminado de escribir en el espacio de trabajo. Espera a que termine.",
+	"chat.question.minimize": "Minimizar pregunta",
+	"chat.question.answer": "Responder",
 	"chat.draftDiscard.question": "¿Salir de este chat de todos modos?",
 	"chat.draftDiscard.nativeTitle": "Borrador de chat sin guardar",
 	"chat.draftDiscard.nativeMessage": "Este borrador de chat aún no está guardado de forma segura.",

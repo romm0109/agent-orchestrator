@@ -4899,6 +4899,8 @@
 	"chat.draftDiscard.leave": "离开聊天",
 	"chat.draftDiscard.persistenceFailed": "无法在本地保存此聊天草稿。现在离开将丢弃未保存的更改。请在离开前复制草稿。",
 	"chat.draftDiscard.pendingAttachments": "附件仍在保存中。现在离开将丢弃 PullCrew 尚未写入工作区的文件。请等待保存完成。",
+	"chat.question.minimize": "最小化问题",
+	"chat.question.answer": "回答",
 	"chat.draftDiscard.question": "仍要离开此聊天吗？",
 	"chat.draftDiscard.nativeTitle": "未保存的聊天草稿",
 	"chat.draftDiscard.nativeMessage": "此聊天草稿尚未安全保存。",

@@ -1,5 +1,5 @@
 import { Fragment, useContext, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowUp, ChevronDown, ChevronLeft, ExternalLink } from "@/components/app-icons";
+import { ArrowUp, ChevronLeft, ExternalLink, Minus } from "@/components/app-icons";
 import { useTranslation } from "react-i18next";
 import { aoBridge } from "../../lib/bridge";
 import { cn } from "../../lib/utils";
@@ -43,6 +43,8 @@ export function ElicitationDock({
 	const unavailable = !requestId || !onResolve;
 	const [submitting, setSubmitting] = useState(false);
 	const [error, setError] = useState<string>();
+	const [minimized, setMinimized] = useState(false);
+	const toggleMinimized = () => setMinimized((current) => !current);
 
 	async function resolve(action: InputAction, content?: Record<string, unknown>) {
 		if (!requestId || !onResolve || submitting) return;
@@ -66,9 +68,9 @@ export function ElicitationDock({
 			className="elicitation-dock animate-in fade-in-0 slide-in-from-bottom-1 duration-moderate flex max-h-[min(65vh,32rem)] flex-col overflow-hidden rounded-[var(--radius-chat-composer)] border border-border-strong bg-surface shadow-sm"
 		>
 			{activity.detail?.inputMode === "url" ? (
-				<URLRequest activity={activity} disabled={submitting || unavailable} onResolve={resolve} />
+				<URLRequest activity={activity} disabled={submitting || unavailable} onResolve={resolve} minimized={minimized} onToggleMinimized={toggleMinimized} />
 			) : (
-				<FormRequest submitting={submitting} activity={activity} harness={harness} disabled={submitting || unavailable} onResolve={resolve} />
+				<FormRequest submitting={submitting} activity={activity} harness={harness} disabled={submitting || unavailable} onResolve={resolve} minimized={minimized} onToggleMinimized={toggleMinimized} />
 			)}
 
 			{error ? (
@@ -240,15 +242,15 @@ export function answerText(property: Record<string, unknown>, value: unknown): s
 	return Array.isArray(value) ? value.map(label).join(", ") : label(value);
 }
 
-/** The full question stays visible above its answers, alongside the step count. */
+/** The full question stays visible above its answers, alongside the step count. Minimized, it is one line. */
 function DockHeader({
 	id,
 	title,
 	pager,
 	onDismiss,
 	disabled,
-	collapsed,
-	onToggleCollapsed,
+	minimized,
+	onToggleMinimized,
 }: {
 	id?: string;
 	title: string;
@@ -256,37 +258,43 @@ function DockHeader({
 	/** Cancel lives in the header as a quiet close, not as a footer pill. */
 	onDismiss?: () => void;
 	disabled?: boolean;
-	/** Folds the answers away so the transcript above can be read first. */
-	collapsed?: boolean;
-	onToggleCollapsed?: () => void;
+	/** Leaves one line of the question, so the transcript above can be read first. */
+	minimized: boolean;
+	onToggleMinimized: () => void;
 }) {
+	const { t } = useTranslation();
 	return (
-		<div className="flex shrink-0 items-start gap-2 px-4 pb-2 pt-3">
-			<div className="min-w-0 flex-1">
-				<p className="text-caption leading-snug text-muted-foreground">
+		<div className={cn("flex shrink-0 gap-2 px-4", minimized ? "items-center py-2" : "items-start pb-2 pt-3")}>
+			<div className={cn("min-w-0 flex-1", minimized && "flex items-center gap-2")}>
+				<p className="shrink-0 text-caption leading-snug text-muted-foreground">
 					Question{pager ? <span className="tabular-nums"> · {pager}</span> : null}
 				</p>
 				{/* A long question scrolls inside its own cap so the answers and actions below keep their room. */}
 				<div
 					id={id}
 					data-testid="elicitation-question"
-					className="chat-composer-scrollbar mt-0.5 max-h-[min(25vh,8rem)] overflow-y-auto overscroll-contain break-words text-sm font-medium leading-snug text-foreground"
+					className={cn(
+						"min-w-0 break-words text-sm font-medium leading-snug text-foreground",
+						minimized ? "line-clamp-1 flex-1" : "chat-composer-scrollbar mt-0.5 max-h-[min(25vh,8rem)] overflow-y-auto overscroll-contain",
+					)}
 				>
 					<DockText text={title} size="var(--text-sm)" className="text-sm font-medium leading-snug text-foreground" />
 				</div>
 			</div>
-			{onToggleCollapsed ? (
-				<Pressable
-					aria-label={collapsed ? "Expand question" : "Collapse question"}
-					aria-expanded={!collapsed}
-					title={collapsed ? "Expand" : "Collapse"}
-					onClick={onToggleCollapsed}
-					className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground"
-				>
-					<ChevronDown aria-hidden="true" className={cn("size-icon-sm transition-transform", collapsed && "-rotate-90")} />
-				</Pressable>
-			) : null}
-			{onDismiss ? (
+			{/* One button in both states, so focus stays on it. */}
+			<Button
+				type="button"
+				variant={minimized ? "secondary" : "quiet"}
+				size={minimized ? "sm" : "icon-xs"}
+				shape={minimized ? "pill" : undefined}
+				aria-label={minimized ? undefined : t("chat.question.minimize")}
+				aria-expanded={!minimized}
+				title={minimized ? undefined : t("chat.question.minimize")}
+				onClick={onToggleMinimized}
+			>
+				{minimized ? t("chat.question.answer") : <Minus aria-hidden="true" />}
+			</Button>
+			{onDismiss && !minimized ? (
 				<CloseButton
 					size="icon-xs"
 					aria-label="Cancel"
@@ -308,8 +316,12 @@ function URLRequest({
 	activity,
 	disabled,
 	onResolve,
+	minimized,
+	onToggleMinimized,
 }: {
 	activity: ConversationActivity;
+	minimized: boolean;
+	onToggleMinimized: () => void;
 	disabled: boolean;
 	onResolve: (action: InputAction, content?: Record<string, unknown>) => Promise<void>;
 }) {
@@ -336,7 +348,9 @@ function URLRequest({
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
-			<DockHeader title={activity.detail?.message || activity.summary} />
+			<DockHeader title={activity.detail?.message || activity.summary} minimized={minimized} onToggleMinimized={onToggleMinimized} />
+			{minimized ? null : (
+			<>
 			<div
 				data-testid="elicitation-scroll-body"
 				className="chat-composer-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain"
@@ -384,6 +398,8 @@ function URLRequest({
 					Open {parsed?.hostname ?? "link"}
 				</Button>
 			</DockFooter>
+			</>
+			)}
 		</div>
 	);
 }
@@ -394,8 +410,12 @@ function FormRequest({
 	harness,
 	disabled,
 	onResolve,
+	minimized,
+	onToggleMinimized,
 }: {
 	activity: ConversationActivity;
+	minimized: boolean;
+	onToggleMinimized: () => void;
 	harness?: string;
 	submitting: boolean;
 	disabled: boolean;
@@ -418,7 +438,6 @@ function FormRequest({
 		const untouched = values === opened.current.values && activeQuestion === opened.current.step;
 		keepQuestionDraft(activity.id, untouched ? { ...questionDraft(activity.id), values, step: activeQuestion } : { values, step: activeQuestion });
 	}, [activity.id, values, activeQuestion]);
-	const [collapsed, setCollapsed] = useState(false);
 	const visibleProperties = questionGroups?.[activeQuestion] ?? properties;
 	const hasPreviousQuestion = questionGroups !== undefined && activeQuestion > 0;
 	const hasNextQuestion = questionGroups !== undefined && activeQuestion < questionGroups.length - 1;
@@ -532,10 +551,10 @@ function FormRequest({
 				pager={pager}
 				disabled={disabled}
 				onDismiss={() => void onResolve("cancel")}
-				collapsed={collapsed}
-				onToggleCollapsed={questionGroups ? () => setCollapsed((current) => !current) : undefined}
+				minimized={minimized}
+				onToggleMinimized={onToggleMinimized}
 			/>
-			{collapsed ? null : (
+			{minimized ? null : (
 				<>
 				{/* A focused row's ring draws 2px outside it, and the Other row's field sits 4px
 				    inside its row. The padding keeps that ring clear at either end of the list, and
