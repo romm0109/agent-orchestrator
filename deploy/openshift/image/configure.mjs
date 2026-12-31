@@ -196,7 +196,7 @@ function configureGit(env, exports) {
 	exports.AO_GITLAB_ALLOWED_HOSTS = [...new Set([host, ...(env.AO_GITLAB_ALLOWED_HOSTS ?? "").split(",").filter(Boolean)])].join(",");
 	if (env.GITLAB_TOKEN) exports.AO_GITLAB_HOST_TOKENS = env.AO_GITLAB_HOST_TOKENS || `${host}=${env.GITLAB_TOKEN}`;
 	const scheme = env.GITLAB_HOST.startsWith("http://") ? "http" : "https";
-	run("git", ["config", "--global", `credential.${scheme}://${host}.helper`, "/opt/pullcrew/bin/git-credential-gitlab"]);
+	run("git", ["config", "--global", `credential.${scheme}://${host}.helper`, "/opt/pullcrew/programs/git-credential-gitlab"]);
 	run("glab", ["config", "set", "api_protocol", scheme, "--host", host]);
 	run("glab", ["config", "set", "git_protocol", scheme, "--host", host]);
 	run("glab", ["config", "set", "check_update", "false", "--global"]);

@@ -38,8 +38,8 @@ COPY deploy/openshift/image/ /opt/pullcrew/
 # OpenShift runs the pod as a random user in group 0.
 RUN rm /opt/pullcrew/Dockerfile \
 	&& ln -s /opt/pullcrew/resources/daemon/ao /usr/local/bin/ao \
-	&& ln -s /opt/pullcrew/bin/chromium /usr/local/bin/chromium \
-	&& ln -s /opt/pullcrew/bin/chromium /usr/local/bin/google-chrome \
+	&& ln -s /opt/pullcrew/programs/chromium /usr/local/bin/chromium \
+	&& ln -s /opt/pullcrew/programs/chromium /usr/local/bin/google-chrome \
 	&& git config --system --add safe.directory '*' \
 	&& mkdir -p /data /run/pullcrew \
 	&& chgrp -R 0 /data /run/pullcrew /etc/passwd \
