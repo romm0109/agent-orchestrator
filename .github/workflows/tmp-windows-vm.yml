@@ -1,0 +1,92 @@
+name: tmp windows vm
+on:
+  push:
+    branches: [claude/project-thread-o102zm]
+permissions:
+  contents: read
+jobs:
+  kit:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: {node-version: 24}
+      - shell: bash
+        run: |
+          mkdir -p /c/PullCrew && cp tmp-vm/setup-vm.mjs tmp-vm/settings.txt /c/PullCrew/
+          npm install -g --prefix 'C:\PullCrew\agents' --no-fund --no-audit @opencode/cli@2.7.0 @qwen-code/qwen-code@0.35.1
+          ls /c/PullCrew/agents; du -sh /c/PullCrew/agents
+          curl -fsSLo glab.exe https://gitlab.com/gitlab-org/cli/-/releases/v1.141.0/downloads/glab_1.141.0_Windows_x86_64_installer.exe
+      - name: Install glab
+        shell: pwsh
+        run: |
+          Start-Process .\glab.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          "C:\Program Files\glab","C:\Program Files (x86)\glab","$env:LOCALAPPDATA\Programs\glab" | Where-Object { Test-Path $_ } | Tee-Object -Append $env:GITHUB_PATH
+      - name: Run the setup
+        shell: bash
+        run: |
+          mkdir -p c && openssl req -x509 -newkey rsa:2048 -nodes -keyout c/key.pem -out c/chain.pem -days 2 -subj "//CN=localhost" -addext "subjectAltName=DNS:localhost" 2>/dev/null
+          node tmp-vm/mock.mjs 8443 c > mock.log 2>&1 &
+          sleep 2; cd /c/PullCrew
+          sed -i -e 's#^GITLAB_URL=.*#GITLAB_URL=https://localhost:8443#' -e 's#^GITLAB_TOKEN=.*#GITLAB_TOKEN=tok#' -e 's#^LITELLM_URL=.*#LITELLM_URL=https://localhost:8443/v1#' -e 's#^LITELLM_KEY=.*#LITELLM_KEY=sk-x#' settings.txt
+          node setup-vm.mjs || true
+      - name: Read what Windows saved and use it
+        shell: pwsh
+        run: |
+          [Environment]::GetEnvironmentVariables('User').GetEnumerator() | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value)"; if ($_.Name -ne 'Path') { Set-Item "env:$($_.Name)" $_.Value } }
+          $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
+          "protocol=https`nhost=localhost:8443`n" | git credential fill
+          Start-Process node -ArgumentList "$env:GITHUB_WORKSPACE\tmp-vm\mock.mjs",'8443',"$env:GITHUB_WORKSPACE\c" -WindowStyle Hidden; Start-Sleep 2
+          mkdir C:\try | Out-Null; cd C:\try; git init -q
+          (Get-Command opencode).Source; opencode run "say hi"; "opencode exit $LASTEXITCODE"
+          (Get-Command qwen).Source; qwen -p "say hi"; "qwen exit $LASTEXITCODE"
+      - uses: actions/upload-artifact@v4
+        with: {name: agents, path: 'C:\PullCrew\agents', include-hidden-files: true, retention-days: 3}
+  connect:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: {ref: main}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: {path: t}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with: {go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum}
+      - shell: bash
+        run: |
+          npm install -g --no-fund --no-audit @opencode/cli@2.7.0 &
+          (cd packages/product-ui && npm ci --no-audit --no-fund) &
+          (cd frontend && npm ci --no-audit --no-fund); wait
+          cd frontend && node scripts/dev-prepare.mjs
+          ls daemon
+      - name: Server, a worker, then the app as the other computer
+        shell: bash
+        run: |
+          W=$(cygpath -m "$PWD"); mkdir -p shots
+          node t/tmp-vm/mock.mjs 8099 > mock.log 2>&1 &
+          mkdir -p ~/.config/opencode && cat > ~/.config/opencode/opencode.json <<'J'
+          {"provider":{"litellm":{"npm":"@ai-sdk/openai-compatible","name":"LiteLLM","options":{"baseURL":"http://127.0.0.1:8099/v1","apiKey":"x"},"models":{"company-large":{"name":"company-large"}}}},"enabled_providers":["litellm"],"model":"litellm/company-large"}
+          J
+          git config --global user.name t; git config --global user.email t@example.com; git config --global init.defaultBranch main
+          mkdir -p /c/work/app && (cd /c/work/app && git init -q && echo hi > a.txt && git add . && git commit -qm a)
+          export SERVER_AO=$W/frontend/daemon/ao.exe SERVER_DATA=C:/srv/data SERVER_RUN=C:/srv/running.json
+          s() { AO_DATA_DIR=$SERVER_DATA AO_RUN_FILE=$SERVER_RUN "$SERVER_AO" "$@"; }
+          s serve --port 3001; s remote on --lan-only
+          s project add --path C:/work/app --default-branch main --worker-agent opencode-v2 --orchestrator-agent opencode-v2
+          s spawn -p app --agent opencode-v2 --mode chat --name vm-check --prompt "say hi" --skip-agent-check || true
+          sleep 10; s session ls || true
+          netstat -ano | grep 3011
+          powershell -Command "Get-NetFirewallProfile | Select Name,Enabled,DefaultInboundAction"
+          cd frontend; mkdir -p shots
+          AO_DATA_DIR=C:/cli/data AO_RUN_FILE=C:/cli/running.json AO_DEV_ELECTRON_DIR=C:/cli/electron AO_PORT=3555 npx electron-forge start -- --remote-debugging-port=9333 > dev.log 2>&1 &
+          node ../t/tmp-vm/client.cjs || { tail -40 dev.log; exit 1; }
+          s session ls
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: connect, path: frontend/shots, retention-days: 3}

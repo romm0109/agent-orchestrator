@@ -1,0 +1,20 @@
+# Fill this in, save it, then run: node setup-vm.mjs
+# This file holds your token and key. Delete it when the setup is done.
+
+# Your GitLab address
+GITLAB_URL=https://gitlab.example.com
+# A GitLab token with the api and write_repository scopes
+GITLAB_TOKEN=
+# Your LiteLLM address
+LITELLM_URL=https://litellm.example.com
+LITELLM_KEY=
+# The model agents start with. Empty means the first one LiteLLM lists.
+LITELLM_MODEL=
+# The name and email on commits
+GIT_NAME=
+GIT_EMAIL=
+# The company's npm and pip addresses. Empty if there are none.
+NPM_REGISTRY=
+PIP_INDEX=
+# yes turns certificate checks off for git, Node, npm and pip
+SKIP_CERTIFICATE_CHECKS=yes
