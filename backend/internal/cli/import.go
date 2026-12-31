@@ -121,7 +121,12 @@ func (c *commandContext) executeImport(ctx context.Context, cfg config.Config, o
 	}
 	defer func() { _ = lock.Release() }()
 
-	store, err := sqlite.OpenWithSchemaPolicy(cfg.DataDir, cfg.AllowNewerSchema)
+	var store *sqlite.Store
+	if cfg.PostgresURL == "" {
+		store, err = sqlite.OpenWithSchemaPolicy(cfg.DataDir, cfg.AllowNewerSchema)
+	} else {
+		store, _, err = sqlite.OpenWithPostgres(ctx, cfg.DataDir, cfg.AllowNewerSchema, sqlite.PostgresOptions{URL: cfg.PostgresURL, Schema: cfg.PostgresSchema})
+	}
 	if err != nil {
 		return legacyimport.Report{}, fmt.Errorf("open store: %w", err)
 	}

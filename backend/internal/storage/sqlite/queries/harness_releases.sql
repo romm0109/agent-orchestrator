@@ -17,9 +17,10 @@ WHERE r.harness = sqlc.arg(harness) AND s.harness = r.harness
 -- name: CarryHarnessReleaseToLaunch :exec
 -- A live reconnect keeps the old process under a new generation: it still runs
 -- the release its previous launch started from.
-INSERT OR REPLACE INTO session_harness_releases (session_id, launch, harness, release)
+INSERT INTO session_harness_releases (session_id, launch, harness, release)
 SELECT r.session_id, sqlc.arg(new_launch), r.harness, r.release FROM session_harness_releases r
-WHERE r.session_id = sqlc.arg(session_id) AND r.launch = sqlc.arg(old_launch);
+WHERE r.session_id = sqlc.arg(session_id) AND r.launch = sqlc.arg(old_launch)
+ON CONFLICT (session_id, launch) DO UPDATE SET harness = excluded.harness, release = excluded.release;
 
 -- name: CarryStaleBinaryToLaunch :execrows
 -- The reconnected process is the same one an update left on the old release.

@@ -139,6 +139,13 @@ jobs:
         with:
           name: storage-race-${{ strategy.job-index }}
 
+      - name: Start PostgreSQL for the copy tests
+        if: contains(format(' {0} ', matrix.packages), ' ./internal/storage/sqlite ')
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c "CREATE ROLE pullcrew LOGIN PASSWORD 'pullcrew'" -c 'CREATE DATABASE pullcrew OWNER pullcrew'
+          echo 'AO_TEST_POSTGRES_URL=postgres://pullcrew:pullcrew@127.0.0.1:5432/pullcrew' >> "$GITHUB_ENV"
+
       # Pre-build the immutable SQLite test snapshots once without -race into an
       # ephemeral directory shared across all parallel test processes below, then
       # run the 73 single-threaded historical migration test files (//go:build

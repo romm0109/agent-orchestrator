@@ -411,6 +411,7 @@ backend/internal/
 │   ├── scm/             # SCM (GitHub/GitLab) observer
 │   └── reaper/          # Runtime liveness observer
 ├── storage/             # SQLite persistence
+│   ├── postgres/        # Optional full copy of ao.db in Postgres
 │   └── sqlite/          # DB, migrations, queries, stores
 ├── cdc/                 # Change-log poller and broadcaster
 ├── httpd/               # HTTP API, controllers, terminal mux
@@ -863,6 +864,23 @@ nothing.
 ---
 
 ## Persistence and CDC
+
+### Copy in Postgres
+
+With `AO_POSTGRES_URL` set, `internal/storage/postgres` keeps a full copy of
+`ao.db` in Postgres. SQLite stays the database that every query uses.
+
+- Temporary triggers on each connection note changed rows in `postgres_outbox`.
+  A loop reads those rows and replaces them in Postgres, one transaction per batch.
+- Each table keeps its name and columns. A value that a Postgres column cannot
+  hold goes to `_pullcrew_exact`, so a rebuilt `ao.db` is the same, rowids included.
+- `pullcrew_meta` holds the SQLite schema, the outbox position, the epoch and the
+  owner. A new epoch starts when a disk is filled from Postgres. A disk whose
+  epoch is not Postgres's own is replaced.
+- A start whose schema differs from the saved one, as after a migration, copies
+  everything again in one transaction. Migrations stay SQLite only.
+- Triggers see only the daemon's own connections. A write to `ao.db` from anywhere
+  else is missed.
 
 ### SQLite schema
 
