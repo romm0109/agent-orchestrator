@@ -115,18 +115,22 @@ var lanControlBlockedPrefixes = []string{
 	"/api/v1/storage",
 }
 
-// isPairedOnlyPath matches the plugin and local service routes. Both run code
-// on this computer that the user wrote.
+// isPairedOnlyPath matches the plugin, local service and Docker mode routes. All
+// run code on this computer that the user wrote or approved.
 func isPairedOnlyPath(path string) bool {
-	if path == "/api/v1/plugins" || strings.HasPrefix(path, "/api/v1/plugins/") {
+	if path == "/api/v1/plugins" || strings.HasPrefix(path, "/api/v1/plugins/") || strings.HasPrefix(path, "/api/v1/docker/") {
 		return true
+	}
+	if rest, ok := strings.CutPrefix(path, "/api/v1/sessions/"); ok {
+		_, action, _ := strings.Cut(strings.TrimSuffix(rest, "/"), "/")
+		return action == "preview/server" || action == "docker-services" || action == "docker-worktree"
 	}
 	rest, ok := strings.CutPrefix(path, "/api/v1/projects/")
 	if !ok {
 		return false
 	}
 	parts := strings.Split(rest, "/")
-	return len(parts) > 1 && parts[1] == "services"
+	return len(parts) > 1 && (parts[1] == "services" || parts[1] == "docker-setup")
 }
 
 // isPaired accepts a paired device's own token and the linked account's token,
@@ -180,7 +184,7 @@ func isLANControlBlockedRequest(method, path string) bool {
 func isLANControlBlockedPath(path string) bool {
 	// A move takes a credential for another computer, so only this computer may start one.
 	trimmedPath := strings.TrimSuffix(path, "/")
-	if strings.HasPrefix(path, "/api/v1/sessions/") && (strings.HasSuffix(trimmedPath, "/preview/server") || strings.HasSuffix(trimmedPath, "/move")) {
+	if strings.HasPrefix(path, "/api/v1/sessions/") && strings.HasSuffix(trimmedPath, "/move") {
 		return true
 	}
 	if strings.HasPrefix(path, "/api/v1/projects/") && strings.HasSuffix(trimmedPath, "/move") {

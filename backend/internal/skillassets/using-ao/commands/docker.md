@@ -16,7 +16,7 @@ all of them.
 3. The user reads and approves what it proposes.
 
 In the desktop app the user does all of this in the project's settings, under
-Docker mode. Agents, their sign-in and clean-up are under Settings > Docker.
+How to run your workspace. Agents, their sign-in and clean-up are under Settings > Docker.
 
 ## Commands
 
@@ -72,7 +72,14 @@ worker starts without that setup.
   ],
   "data": ["npm run migrate", "npm run seed"],
   "apps": [{ "name": "web", "run": "npm run dev", "port": 3000 }],
-  "test": ["npm test"]
+  "test": ["npm test"],
+  "about": {
+    "db": "Database (Postgres 16)",
+    "web": "The website",
+    "prepare": "Installs the website's packages",
+    "data": "12 products and 3 test customers",
+    "test": "The website's tests"
+  }
 }
 ```
 
@@ -87,6 +94,7 @@ worker starts without that setup.
 | `data` | Commands that load the sample data. They run once per worker, after the services are ready |
 | `apps` | Each app with its `run` command and the `port` it listens on. `path` is what to open, `kind` is `app` or `api` (an `api` does not open in the browser), and `readySeconds` is how long the first start may take (default 120) |
 | `test` | Commands that run the tests, used by the try-out |
+| `about` | What `prepare`, `data`, `test` and each service and app are, one short line each. The user reads these before the commands, so always write them: plain words, true, no command names |
 
 Commands run with `bash` in the project's main folder. In a project with several
 repositories each one is a folder there, so write `cd api && npm ci`.

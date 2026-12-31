@@ -1638,7 +1638,7 @@ const SummaryView = memo(function SummaryView({
 				/>
 			)}
 			completion={showSessionControls && !guest ? <SessionControls hostId={hostId} policies={hasPRs} scratchpad={scratchpadSession} session={session} stopTurn={stopTurn} /> : undefined}
-			scripts={session.cloud ? <CloudScriptRunSections cloud={session.cloud} sessionId={session.id} /> : session.runsInDocker && !hostId ? <DockerInspectorSection session={session} /> : undefined}
+			scripts={session.cloud ? <CloudScriptRunSections cloud={session.cloud} sessionId={session.id} /> : session.runsInDocker ? <DockerInspectorSection session={session} /> : undefined}
 			workers={<>{lead}{orchestrator ? null : <PluginWorkflowsSection hostId={hostId} session={session} />}{showWorkers ? <OrchestratorChildrenSection session={session} /> : <SessionForksSection session={session} />}</>}
 		/>
 	);

@@ -764,10 +764,10 @@ export function useTaskLaunch({ projectId, hostId }: {
 			}
 		};
 	}, [hostId, prepareProjectId]);
-	const runsHere = !hostId && !isCloudProject && !isStandalone;
-	const dockerAgents = useDockerAgents({ enabled: runsHere }).data?.agents;
+	const runsOnDaemon = !isCloudProject && !isStandalone;
+	const dockerAgents = useDockerAgents({ hostId, enabled: runsOnDaemon }).data?.agents;
 	const projectPlace: TaskPlace = projectQuery.data?.config?.dockerMode ? "docker" : "worktree";
-	const offersDocker = runsHere && dockerModeOffered() && projectQuery.data?.kind !== "scratch" && (projectPlace === "docker" || Boolean(dockerAgents?.length));
+	const offersDocker = runsOnDaemon && dockerModeOffered(hostId) && projectQuery.data?.kind !== "scratch" && (projectPlace === "docker" || Boolean(dockerAgents?.length));
 	const place: TaskPlace = offersDocker ? pickedPlace ?? projectPlace : "worktree";
 	const launchPlace = offersDocker && place !== projectPlace ? place : undefined;
 	const choosePlace = (next: TaskPlace) => {
@@ -2030,6 +2030,7 @@ export function useTaskLaunch({ projectId, hostId }: {
 		}),
 		place: offersDocker ? {
 			value: place,
+			hostId,
 			onChange: choosePlace,
 			blockedAgent: place === "docker" ? dockerAgents?.find((agent) => agent.agent === selectedAgent && dockerAgentBlocked(agent)) : undefined,
 		} : undefined,

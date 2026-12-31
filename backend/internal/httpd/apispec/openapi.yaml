@@ -36811,6 +36811,12 @@ components:
       type: object
     DockerSetup:
       properties:
+        about:
+          additionalProperties:
+            type: string
+          description: What prepare, data, test, a service or an app is, in plain
+            words for the user who approves the setup.
+          type: object
         apps:
           items:
             $ref: '#/components/schemas/DockerApp'

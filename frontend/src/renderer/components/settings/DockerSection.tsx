@@ -7,6 +7,8 @@ import { type DockerAgent, type DockerRemovable, dockerApi, dockerSize, useDocke
 import type { TerminalSessionState } from "../../hooks/useTerminalSession";
 import { agentLabel } from "../../lib/agent-options";
 import { aoBridge } from "../../lib/bridge";
+import { baseUrlForHost } from "../../lib/host-clients";
+import { createTerminalMux, muxUrlFromApiBase } from "../../lib/terminal-mux";
 import { useShellMaybe } from "../../lib/shell-context";
 import { useResolvedTheme, useUiStore } from "../../stores/ui-store";
 import { AgentAvatar } from "../AgentAvatar";
@@ -19,17 +21,17 @@ import { SettingsSection } from "./SettingsSection";
 
 type SignIn = { agent: DockerAgent["agent"]; terminal: components["schemas"]["ShellTerminalResponse"] };
 
-export function DockerSection({ titleHidden }: { titleHidden?: boolean }) {
+export function DockerSection({ titleHidden, hostId }: { titleHidden?: boolean; hostId?: string }) {
 	const { t } = useTranslation();
-	const status = useDockerStatus();
+	const status = useDockerStatus(hostId);
 	const running = status.data?.running === true;
 	return (
 		<>
 			<SettingsSection title={t("settings.docker")} titleHidden={titleHidden} sectionId="docker" description={t("docker.description")} grouped>
 				<DockerState query={status} />
 			</SettingsSection>
-			{running ? <DockerAgents /> : null}
-			{running ? <DockerCleanUp removable={status.data?.removable ?? []} /> : null}
+			{running ? <DockerAgents hostId={hostId} /> : null}
+			{running ? <DockerCleanUp hostId={hostId} removable={status.data?.removable ?? []} /> : null}
 		</>
 	);
 }
@@ -76,33 +78,33 @@ const stateTones: Record<DockerAgent["state"], string> = {
 	ready: "text-success", unconfirmed: "text-settings-muted", needs_sign_in: "text-warning", failed: "text-error", not_possible: "text-settings-muted",
 };
 
-function DockerAgents() {
+function DockerAgents({ hostId }: { hostId?: string }) {
 	const { t } = useTranslation();
 	const refresh = useRefreshDocker();
 	const showToast = useUiStore((state) => state.showGlobalToast);
 	const [signIn, setSignIn] = useState<SignIn | null>(null);
-	const query = useDockerAgents({ watch: true });
+	const query = useDockerAgents({ hostId, watch: true });
 	const report = query.data;
 	const agents = report?.agents ?? [];
 	const pending = new Set(report?.pending ?? []);
 	const starting = [...pending].filter((agent) => !agents.some((known) => known.agent === agent));
 	const onError = (error: Error) => showToast(error.message, undefined, "error");
-	const sync = useMutation({ mutationFn: dockerApi.sync, onSettled: refresh, onError });
+	const sync = useMutation({ mutationFn: (agents?: DockerAgent["agent"][]) => dockerApi(hostId).sync(agents), onSettled: refresh, onError });
 	const openSignIn = useMutation({
-		mutationFn: async (agent: DockerAgent["agent"]) => ({ agent, terminal: await dockerApi.signIn(agent) }),
+		mutationFn: async (agent: DockerAgent["agent"]) => ({ agent, terminal: await dockerApi(hostId).signIn(agent) }),
 		onSuccess: setSignIn,
 		onError,
 	});
 	const openTerminal = useRef<string | undefined>(undefined);
 	openTerminal.current = signIn?.terminal.handleId;
 	useEffect(() => () => {
-		if (openTerminal.current) void closeAuthTerminal(openTerminal.current).catch(() => undefined);
-	}, []);
+		if (openTerminal.current) void closeAuthTerminal(openTerminal.current, hostId).catch(() => undefined);
+	}, [hostId]);
 	const closeSignIn = useCallback((open: SignIn) => {
 		setSignIn((current) => (current === open ? null : current));
-		void closeAuthTerminal(open.terminal.handleId).catch(() => undefined);
+		void closeAuthTerminal(open.terminal.handleId, hostId).catch(() => undefined);
 		void refresh();
-	}, [refresh]);
+	}, [hostId, refresh]);
 	return (
 		<SettingsSection
 			title={t("docker.agents")}
@@ -154,7 +156,7 @@ function DockerAgents() {
 								<Button onClick={() => sync.mutate([agent.agent])} size="sm" type="button" variant="secondary">{t("docker.tryAgain")}</Button>
 							) : null}
 						</SettingsRow>
-						{signIn?.agent === agent.agent ? <SignInTerminal key={signIn.terminal.handleId} onClose={() => closeSignIn(signIn)} signIn={signIn} /> : null}
+						{signIn?.agent === agent.agent ? <SignInTerminal hostId={hostId} key={signIn.terminal.handleId} onClose={() => closeSignIn(signIn)} signIn={signIn} /> : null}
 					</div>
 				))}
 			</div>
@@ -162,12 +164,17 @@ function DockerAgents() {
 	);
 }
 
-function SignInTerminal({ signIn, onClose }: { signIn: SignIn; onClose: () => void }) {
+function SignInTerminal({ signIn, hostId, onClose }: { signIn: SignIn; hostId?: string; onClose: () => void }) {
 	const { t } = useTranslation();
 	const theme = useResolvedTheme();
 	const shell = useShellMaybe();
 	const [state, setState] = useState<TerminalSessionState>("connecting");
 	const { terminal } = signIn;
+	const createMux = useCallback(() => {
+		const base = hostId ? baseUrlForHost(hostId) : undefined;
+		if (!base) throw new Error("Remote host disconnected");
+		return createTerminalMux(muxUrlFromApiBase(base));
+	}, [hostId]);
 	return (
 		<div className="mx-(--settings-row-inset) mb-4 overflow-hidden rounded-md border border-border bg-terminal" data-settings-inline-edit="">
 			<div className="flex min-h-10 items-center justify-between gap-3 border-b border-border px-3 py-2">
@@ -179,7 +186,8 @@ function SignInTerminal({ signIn, onClose }: { signIn: SignIn; onClose: () => vo
 			</div>
 			<div className="h-75 min-h-0">
 				<TerminalPane
-					daemonReady={shell ? shell.daemonStatus.state === "ready" : true}
+					createMux={hostId ? createMux : undefined}
+					daemonReady={hostId ? true : shell ? shell.daemonStatus.state === "ready" : true}
 					focusRequested={state === "attached"}
 					fontSize={12}
 					onTerminalStateChange={setState}
@@ -193,13 +201,13 @@ function SignInTerminal({ signIn, onClose }: { signIn: SignIn; onClose: () => vo
 
 type CleanUp = "leftovers" | "images" | "logins";
 
-function DockerCleanUp({ removable }: { removable: DockerRemovable[] }) {
+function DockerCleanUp({ removable, hostId }: { removable: DockerRemovable[]; hostId?: string }) {
 	const { t } = useTranslation();
 	const refresh = useRefreshDocker();
 	const showToast = useUiStore((state) => state.showGlobalToast);
 	const [confirming, setConfirming] = useState<CleanUp | null>(null);
 	const clean = useMutation({
-		mutationFn: (what: CleanUp) => dockerApi.clean({ images: what === "images", logins: what === "logins" }),
+		mutationFn: (what: CleanUp) => dockerApi(hostId).clean({ images: what === "images", logins: what === "logins" }),
 		onSettled: refresh,
 		onSuccess: () => setConfirming(null),
 		onError: (error) => showToast(error.message, undefined, "error"),

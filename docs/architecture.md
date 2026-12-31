@@ -1478,6 +1478,10 @@ by default, and nothing below runs without it.
   start time, so a daemon restart does not lose them. Each has a port that Docker
   picks on `127.0.0.1`; `ao container-forward` joins it to the app, also when the app
   listens on loopback only. `previewserver` hands Docker sessions to the engine.
+- **From a paired computer.** The desktop reaches these settings, the setup's approval
+  and a worker's apps on a paired host, also from Windows. The LAN listener serves
+  those routes only to a paired device (`isPairedOnlyPath`). A setup's `about` says
+  what each part is in plain words; the approval page shows it first.
 - **Reviewers.** `internal/review/container.go` gives each reviewer of a Docker
   worker a container of its own under a `docker-review-` id, never the worker's. It has
   its own clones: the reviewed repository at the pull request's commit, others where

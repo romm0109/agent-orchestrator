@@ -12416,6 +12416,10 @@ export interface components {
             step?: string;
         };
         DockerSetup: {
+            /** @description What prepare, data, test, a service or an app is, in plain words for the user who approves the setup. */
+            about?: {
+                [key: string]: string;
+            };
             apps?: components["schemas"]["DockerApp"][];
             /** @description Commands that load the sample data once the services run. */
             data?: string[];

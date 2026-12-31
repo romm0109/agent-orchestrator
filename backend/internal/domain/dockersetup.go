@@ -25,6 +25,7 @@ const (
 
 	maxDockerServices     = 10
 	maxDockerReadySeconds = 900
+	maxDockerAbout        = 200
 )
 
 // DockerSetup tells a Docker mode container how to run a project's app.
@@ -39,6 +40,7 @@ type DockerSetup struct {
 	Data     []string          `json:"data,omitempty" description:"Commands that load the sample data once the services run."`
 	Apps     []DockerApp       `json:"apps,omitempty"`
 	Test     []string          `json:"test,omitempty" description:"Commands that run the tests."`
+	About    map[string]string `json:"about,omitempty" description:"What prepare, data, test, a service or an app is, in plain words for the user who approves the setup."`
 }
 
 // DockerService runs beside a worker's container and answers at localhost.
@@ -193,6 +195,14 @@ func (s DockerSetup) Validate() error {
 			return errors.Errorf("%s and %s both use port %d", ports[app.Port], app.Name, app.Port)
 		}
 		ports[app.Port] = app.Name
+	}
+	for key, words := range s.About {
+		if key != "prepare" && key != "data" && key != "test" && !names[key] && !slices.ContainsFunc(s.Services, func(service DockerService) bool { return service.Name == key }) {
+			return errors.Errorf("about: %q is not prepare, data, test, a service or an app", key)
+		}
+		if strings.TrimSpace(words) == "" || len(words) > maxDockerAbout || strings.ContainsAny(words, "\r\n\x00") {
+			return errors.Errorf("about: %q must be one line of at most %d characters", key, maxDockerAbout)
+		}
 	}
 	return nil
 }

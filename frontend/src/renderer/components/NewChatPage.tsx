@@ -660,7 +660,7 @@ export function NewChatPage({ projectId, hostId, report, home = false }: { proje
 			{task.remoteLoadErrorAction ? <Button size="sm" variant="ghost" onClick={task.remoteLoadErrorAction.onClick}>{task.remoteLoadErrorAction.label}</Button> : null}
 		</div>
 	) : task.place?.blockedAgent ? (
-		<DockerAgentNotice agent={task.place.blockedAgent} onUseWorktree={() => task.place?.onChange("worktree")} />
+		<DockerAgentNotice hostId={task.place.hostId} agent={task.place.blockedAgent} onUseWorktree={() => task.place?.onChange("worktree")} />
 	) : typeof task.modelWarning === "string" ? (
 		<div className="flex items-center gap-2 px-1">
 			<p role="status" className="min-w-0 text-xs text-warning">{task.modelWarning}</p>
@@ -1108,7 +1108,7 @@ function NewChatPlacePicker({ value, disabled, onChange }: { value: TaskPlace; d
 	);
 }
 
-function DockerAgentNotice({ agent, onUseWorktree }: { agent: DockerAgent; onUseWorktree: () => void }) {
+function DockerAgentNotice({ agent, hostId, onUseWorktree }: { agent: DockerAgent; hostId?: string; onUseWorktree: () => void }) {
 	const { t } = useTranslation();
 	const openGlobalSettings = useUiStore((state) => state.openGlobalSettings);
 	const name = agentLabel(agent.agent);
@@ -1117,7 +1117,7 @@ function DockerAgentNotice({ agent, onUseWorktree }: { agent: DockerAgent; onUse
 			<p role="status" className="min-w-0 flex-1 text-xs text-warning">
 				{t(agent.state === "needs_sign_in" ? "docker.agentNeedsSignIn" : agent.state === "failed" ? "docker.agentFailed" : "docker.agentNotPossible", { agent: name })}
 			</p>
-			{agent.state === "not_possible" ? null : <Button className="shrink-0" onClick={() => openGlobalSettings("docker")} size="xs" type="button" variant="ghost">{t(agent.state === "needs_sign_in" ? "docker.signIn" : "docker.openSettings")}</Button>}
+			{agent.state === "not_possible" ? null : <Button className="shrink-0" onClick={() => openGlobalSettings("docker", hostId ? { hostId } : undefined)} size="xs" type="button" variant="ghost">{t(agent.state === "needs_sign_in" ? "docker.signIn" : "docker.openSettings")}</Button>}
 			<Button className="shrink-0" onClick={onUseWorktree} size="xs" type="button" variant="ghost">{t("docker.useWorktree")}</Button>
 		</div>
 	);
