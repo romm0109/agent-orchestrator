@@ -511,6 +511,9 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersMarkSessionReadRequest":                   "MarkSessionReadRequest",
 	"ControllersStartPreviewServerRequest":                "StartPreviewServerRequest",
 	"ControllersPreviewServerStatusResponse":              "PreviewServerStatusResponse",
+	"ControllersShowAppsRequest":                          "ShowAppsRequest",
+	"ControllersShownAppsResponse":                        "ShownAppsResponse",
+	"DomainShownApps":                                     "ShownApps",
 	"ControllersBrowserStatusQuery":                       "BrowserStatusQuery",
 	"ControllersBrowserRemoteCommandRequest":              "BrowserRemoteCommandRequest",
 	"ControllersBrowserRemoteCommandResponse":             "BrowserRemoteCommandResponse",
@@ -5462,7 +5465,7 @@ func sessionOperations() []operation {
 		{
 			method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/preview/server", id: "getSessionPreviewServer", tag: "sessions",
 			summary:    "Get the managed preview server status for a session",
-			pathParams: []any{controllers.SessionIDParam{}, controllers.BrowserCapabilityHeader{}, controllers.PreviewCapabilityHeader{}},
+			pathParams: []any{controllers.SessionIDParam{}, controllers.BrowserCapabilityHeader{}, controllers.PreviewCapabilityHeader{}, controllers.PreviewViewingQuery{}},
 			resps: []respUnit{
 				{http.StatusOK, controllers.PreviewServerStatusResponse{}},
 				{http.StatusForbidden, envelope.APIError{}},

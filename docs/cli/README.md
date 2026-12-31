@@ -749,6 +749,7 @@ the report. Re-running skips rows that already exist.
 | `ao mission ls [--all]`             | `GET /api/v1/projects/{id}/missions`     |
 | `ao mission suggest <title>`        | `POST /api/v1/projects/{id}/missions`    |
 | `ao mission link <mission> <session>` | `POST /api/v1/projects/{id}/missions/{missionId}/workers` |
+| `ao show <session>...`              | `POST /api/v1/sessions/{id}/shown-apps`        |
 | `ao docker status`                  | `GET /api/v1/docker/status`                    |
 | `ao docker clean`                   | `POST /api/v1/docker/clean`                    |
 | `ao docker worktree <session>`      | `POST /api/v1/sessions/{id}/docker-worktree`   |
@@ -797,6 +798,8 @@ desktop app.
 makes it the project's default, and `ao spawn --worktree` opts one worker out.
 `ao docker setup show|write|try|propose|approve|decline` handles the project's
 setup, and `ao docker services` starts a worker's services from inside it.
+`ao show` starts the apps of Docker workers and opens them beside the chat it runs
+in, side by side.
 `ao docker status` shows whether Docker runs, the workers' containers and what
 `ao docker clean` can remove. `ao docker worktree <session>` starts a worker that
 waits for its first container in a worktree instead; only the user can.

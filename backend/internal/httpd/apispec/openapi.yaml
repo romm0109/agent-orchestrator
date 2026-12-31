@@ -23006,6 +23006,14 @@ paths:
           description: Opaque preview-only capability injected into a session-scoped
             user shell.
           type: string
+      - description: True while the user looks at the app, so an idle worker's container
+          stays on.
+        in: query
+        name: viewing
+        schema:
+          description: True while the user looks at the app, so an idle worker's container
+            stays on.
+          type: boolean
       responses:
         "200":
           content:
@@ -24440,6 +24448,126 @@ paths:
           description: Not Implemented
       summary: List which share link each of one session's artifact files was published
         to
+      tags:
+      - sessions
+  /api/v1/sessions/{sessionId}/shown-apps:
+    get:
+      operationId: getShownApps
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShownAppsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Show what the workers' apps beside a session's chat are doing
+      tags:
+      - sessions
+    post:
+      operationId: showApps
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShowAppsRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShownAppsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Start the apps of Docker mode workers and open them beside a session's
+        chat
       tags:
       - sessions
   /api/v1/sessions/{sessionId}/stop-turn:
@@ -34474,6 +34602,10 @@ components:
           - mergeable
           - merged
           type: string
+        shownApps:
+          $ref: '#/components/schemas/ShownApps'
+          description: Docker mode workers whose apps the user sees beside this session's
+            chat.
         staleBinary:
           $ref: '#/components/schemas/SessionStaleBinary'
         status:
@@ -43991,6 +44123,10 @@ components:
           - mergeable
           - merged
           type: string
+        shownApps:
+          $ref: '#/components/schemas/ShownApps'
+          description: Docker mode workers whose apps the user sees beside this session's
+            chat.
         staleBinary:
           $ref: '#/components/schemas/SessionStaleBinary'
         status:
@@ -46180,6 +46316,45 @@ components:
       - workingDir
       - title
       - createdAt
+      type: object
+    ShowAppsRequest:
+      properties:
+        keepAsIs:
+          description: 'Only change what is open: do not start an app that does not
+            run.'
+          type: boolean
+        sessions:
+          description: Docker mode workers of this session's project, in the order
+            they appear. Empty closes them.
+          items:
+            type: string
+          type: array
+      required:
+      - sessions
+      type: object
+    ShownApps:
+      properties:
+        revision:
+          description: Grows with each request, so showing the same apps again opens
+            them again.
+          format: int64
+          type: integer
+        sessions:
+          items:
+            type: string
+          type: array
+      required:
+      - sessions
+      - revision
+      type: object
+    ShownAppsResponse:
+      properties:
+        apps:
+          items:
+            $ref: '#/components/schemas/PreviewServerStatusResponse'
+          type: array
+      required:
+      - apps
       type: object
     SideActivity:
       properties:

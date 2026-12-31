@@ -1333,6 +1333,12 @@ type SessionSearchOwner struct {
 	Token string
 }
 
+type SessionShownApp struct {
+	SessionID string
+	Shown     string
+	Revision  int64
+}
+
 type SessionTelemetry struct {
 	SessionID         string
 	CreatedBy         string

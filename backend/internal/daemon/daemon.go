@@ -1294,7 +1294,8 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	dockerEngine := newDockerEngine(ctx, cfg, store, sessMgr.DockerProjectEnv, log)
 	box.UseDocker(dockerEngine.Enter)
 	sessMgr.SetDocker(dockerEngine)
-	sessMgr.SetDockerHooks(sessionmanager.DockerHooks{Chat: chatSvc, Notify: notificationWriter.Notify, InUse: containerAppOpen(dockerEngine, browserBroker)})
+	viewedApps := &appViews{}
+	sessMgr.SetDockerHooks(sessionmanager.DockerHooks{Chat: chatSvc, Notify: notificationWriter.Notify, InUse: viewedApps.or(containerAppOpen(dockerEngine, browserBroker))})
 	chatSvc.SetStoppedContainerCheck(sessMgr.DockerContainerStopped)
 	projectSvc.SetDockerCheck(dockerEngine.Installed)
 	projectSvc.SetDockerTurnedOn(func() { go firstDockerSync(ctx, dockerEngine, log) })
@@ -1878,6 +1879,8 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		PRPreview:                prPreview,
 		SessionSearch:            sessionSearchSvc,
 		PreviewServer:            managedPreview,
+		ShownApps:                sessionSvc,
+		AppViewed:                viewedApps.saw,
 		Devices:                  deviceSvc,
 		Storage:                  deviceSvc,
 		Plugins:                  pluginSvc,

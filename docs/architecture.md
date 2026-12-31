@@ -1478,6 +1478,11 @@ by default, and nothing below runs without it.
   start time, so a daemon restart does not lose them. Each has a port that Docker
   picks on `127.0.0.1`; `ao container-forward` joins it to the app, also when the app
   listens on loopback only. `previewserver` hands Docker sessions to the engine.
+- **Shown beside a chat.** `ao show <worker>...` starts workers' apps and keeps their ids
+  in `session_shown_apps` for the chat it ran in; the desktop opens them there side by
+  side. Each worker's apps have the host name `<session>.localhost`, so a browser keeps
+  their logins apart. A paired computer that shows an app says so when it reads the
+  status, and the idle stop leaves that container on.
 - **From a paired computer.** The desktop reaches these settings, the setup's approval
   and a worker's apps on a paired host, also from Windows. The LAN listener serves
   those routes only to a paired device (`isPairedOnlyPath`). A setup's `about` says

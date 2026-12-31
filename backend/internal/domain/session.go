@@ -849,6 +849,8 @@ type Session struct {
 	LocalClones []LocalClone `json:"localClones,omitempty" description:"The user's own repository folders where this worker changed files or ran commands, most recent first. Every worker starts in its own copy, so this is empty until it leaves it."`
 	// Docker is set while the container of a Docker worker does not run.
 	Docker *DockerStatus `json:"docker,omitempty" description:"Set while a Docker mode worker's container does not run: why, and whether the worker starts by itself. Its agent then reads as idle, not as exited."`
+	// ShownApps are the workers whose apps are open beside this session's chat.
+	ShownApps *ShownApps `json:"shownApps,omitempty" description:"Docker mode workers whose apps the user sees beside this session's chat."`
 	// WorkerQueue is set while the project's worker limit holds this session.
 	WorkerQueue *WorkerQueueStatus `json:"workerQueue,omitempty" description:"Set while the project's worker limit makes this worker wait: for its start, or for automatic messages to an idle worker."`
 	Status      SessionStatus      `json:"status" enum:"working,pr_open,draft,ci_failed,review_pending,changes_requested,commented,approved,mergeable,merged,needs_input,exited,idle,terminated,no_signal"`

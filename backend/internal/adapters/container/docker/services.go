@@ -142,7 +142,7 @@ func (e *Engine) appURLs(ctx context.Context, name, session string) (map[string]
 	}
 	urls := map[string]string{}
 	for i, app := range setup.Apps {
-		urls["AO_APP_URL_"+strings.ToUpper(strings.ReplaceAll(app.Name, "-", "_"))] = fmt.Sprintf("http://127.0.0.1:%d", addresses[i])
+		urls["AO_APP_URL_"+strings.ToUpper(strings.ReplaceAll(app.Name, "-", "_"))] = fmt.Sprintf("http://%s:%d", appHost(session), addresses[i])
 	}
 	return urls, nil
 }

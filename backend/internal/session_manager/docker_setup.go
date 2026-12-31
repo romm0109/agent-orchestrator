@@ -117,7 +117,7 @@ func (m *Manager) dockerSetupPrompt(ctx context.Context, project domain.ProjectI
 		fmt.Fprintf(&out, "- Kept inside the container: `%s`. Empty these folders instead of removing them.\n", strings.Join(setup.Folders, "`, `"))
 	}
 	if len(setup.Apps) > 0 {
-		out.WriteString("\n`ao preview start` starts the services, loads the sample data and starts every app. Use it instead of `.ao/launch.json`. It prints the address the user and `ao browser` can open; your container's own `localhost` ports are not theirs.")
+		out.WriteString("\n`ao preview start` starts the services, loads the sample data and starts every app. Use it instead of `.ao/launch.json`. It prints the address the user and `ao browser` can open; your container's own `localhost` ports are not theirs. Run it when the user asks to see or try the feature, and it opens beside this chat. When you finish a feature with something to see, offer to show it, but do not open it unasked. If it does not start, say in plain words what is wrong and fix it.")
 	}
 	if len(setup.Services)+len(setup.Data) > 0 {
 		out.WriteString("\nThe services are not running yet. Before tests that need them, run `ao docker services`; `ao docker services --reset` loads fresh sample data.")

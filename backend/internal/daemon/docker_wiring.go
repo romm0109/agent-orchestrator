@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/registry"
@@ -74,6 +75,21 @@ func newDockerEngine(ctx context.Context, cfg config.Config, setups dockerSetups
 		ACPRuntime:   claudeacp.RuntimeDir,
 		Log:          log,
 	})
+}
+
+// appViews keeps the container on while a paired computer shows its app.
+type appViews struct{ at sync.Map }
+
+const appViewFor = time.Minute
+
+func (v *appViews) saw(id domain.SessionID) { v.at.Store(id, time.Now()) }
+
+func (v *appViews) or(open func(context.Context, domain.SessionID) bool) func(context.Context, domain.SessionID) bool {
+	return func(ctx context.Context, id domain.SessionID) bool {
+		at, _ := v.at.Load(id)
+		seen, _ := at.(time.Time)
+		return time.Since(seen) < appViewFor || open(ctx, id)
+	}
 }
 
 type sessionBrowser interface {

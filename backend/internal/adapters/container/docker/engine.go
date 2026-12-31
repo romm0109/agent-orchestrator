@@ -350,7 +350,7 @@ func (e *Engine) runArgs(name, root, session, image, login string, harness domai
 		private = append(private, mount{path: filepath.Join(data, filepath.FromSlash(own))})
 	}
 	args := []string{
-		"run", "-d", "--init", "--name", name, "--hostname", session,
+		"run", "-d", "--init", "--name", name, "--hostname", session, "--add-host", appHost(session) + ":127.0.0.1",
 		"--label", dockerreap.SessionLabel + "=" + session,
 		"--label", dataLabel + "=" + e.dataKey(), "--label", loginLabel + "=" + loginName(login),
 		"--network", e.networkName(),
