@@ -4917,6 +4917,8 @@
 	"chat.draftDiscard.leave": "チャットを離れる",
 	"chat.draftDiscard.persistenceFailed": "このチャットの下書きをローカルに保存できませんでした。今離れると未保存の変更は失われます。離れる前に下書きをコピーしてください。",
 	"chat.draftDiscard.pendingAttachments": "添付ファイルを保存中です。今離れると、PullCrew がワークスペースに書き込み終えていないファイルは失われます。保存の完了をお待ちください。",
+	"chat.question.minimize": "質問を最小化",
+	"chat.question.answer": "回答する",
 	"chat.draftDiscard.question": "このチャットを離れますか？",
 	"chat.draftDiscard.nativeTitle": "未保存のチャットの下書き",
 	"chat.draftDiscard.nativeMessage": "このチャットの下書きはまだ安全に保存されていません。",

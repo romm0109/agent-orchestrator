@@ -5056,6 +5056,8 @@
 	"chat.draftDiscard.leave": "Sair do chat",
 	"chat.draftDiscard.persistenceFailed": "Não foi possível salvar este rascunho localmente. Sair agora descartará as alterações não salvas. Copie o rascunho antes de sair.",
 	"chat.draftDiscard.pendingAttachments": "Os anexos ainda estão sendo salvos. Sair agora descartará os arquivos que o PullCrew não terminou de gravar no espaço de trabalho. Aguarde o término.",
+	"chat.question.minimize": "Minimizar pergunta",
+	"chat.question.answer": "Responder",
 	"chat.draftDiscard.question": "Sair deste chat mesmo assim?",
 	"chat.draftDiscard.nativeTitle": "Rascunho de chat não salvo",
 	"chat.draftDiscard.nativeMessage": "Este rascunho de chat ainda não foi salvo com segurança.",

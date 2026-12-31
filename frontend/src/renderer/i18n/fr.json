@@ -5056,6 +5056,8 @@
 	"chat.draftDiscard.leave": "Quitter le chat",
 	"chat.draftDiscard.persistenceFailed": "Ce brouillon n’a pas pu être enregistré localement. Partir maintenant supprimera les modifications non enregistrées. Copiez le brouillon avant de partir.",
 	"chat.draftDiscard.pendingAttachments": "Les pièces jointes sont en cours d’enregistrement. Partir maintenant supprimera les fichiers que PullCrew n’a pas fini d’écrire dans l’espace de travail. Attendez la fin de l’enregistrement.",
+	"chat.question.minimize": "Réduire la question",
+	"chat.question.answer": "Répondre",
 	"chat.draftDiscard.question": "Quitter quand même cette conversation ?",
 	"chat.draftDiscard.nativeTitle": "Brouillon de conversation non enregistré",
 	"chat.draftDiscard.nativeMessage": "Ce brouillon de conversation n’est pas encore enregistré de façon sûre.",

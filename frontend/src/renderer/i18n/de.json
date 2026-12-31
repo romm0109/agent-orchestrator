@@ -4917,6 +4917,8 @@
 	"chat.draftDiscard.leave": "Chat verlassen",
 	"chat.draftDiscard.persistenceFailed": "Dieser Chatentwurf konnte nicht lokal gespeichert werden. Beim Verlassen gehen die ungespeicherten Änderungen verloren. Kopieren Sie den Entwurf vorher.",
 	"chat.draftDiscard.pendingAttachments": "Anhänge werden noch gespeichert. Beim Verlassen gehen Dateien verloren, die PullCrew noch nicht vollständig in den Arbeitsbereich geschrieben hat. Warten Sie, bis das Speichern abgeschlossen ist.",
+	"chat.question.minimize": "Frage minimieren",
+	"chat.question.answer": "Antworten",
 	"chat.draftDiscard.question": "Diesen Chat trotzdem verlassen?",
 	"chat.draftDiscard.nativeTitle": "Ungespeicherter Chatentwurf",
 	"chat.draftDiscard.nativeMessage": "Dieser Chatentwurf ist noch nicht sicher gespeichert.",

@@ -4860,6 +4860,8 @@
 	"chat.draftDiscard.leave": "Sohbetten ayrıl",
 	"chat.draftDiscard.persistenceFailed": "Bu Sohbet taslağı yerelde kaydedilemedi. Şimdi ayrılmak kaydedilmemiş değişiklikleri atar. Ayrılmadan önce taslağı kopyalayın.",
 	"chat.draftDiscard.pendingAttachments": "Ekler hâlâ kaydediliyor. Şimdi ayrılırsanız PullCrew'un çalışma ağacına yazmayı tamamlamadığı dosyalar silinir. Kaydetmenin bitmesini bekleyin.",
+	"chat.question.minimize": "Soruyu küçült",
+	"chat.question.answer": "Yanıtla",
 	"chat.draftDiscard.question": "Yine de bu sohbetten ayrılınsın mı?",
 	"chat.draftDiscard.nativeTitle": "Kaydedilmemiş Sohbet taslağı",
 	"chat.draftDiscard.nativeMessage": "Bu Sohbet taslağı henüz güvenle kaydedilmedi.",
