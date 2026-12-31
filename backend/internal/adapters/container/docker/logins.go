@@ -364,7 +364,7 @@ func (e *Engine) syncGitLab(ctx context.Context) (string, error) {
 	var git, glab strings.Builder
 	fmt.Fprintf(&glab, "check_update: false\nhost: %q\nhosts:\n", logins[0].Host)
 	for _, login := range logins {
-		fmt.Fprintf(&glab, "  %q:\n    token: %q\n    user: oauth2\n    api_protocol: https\n    git_protocol: https\n", login.Host, login.Token)
+		fmt.Fprintf(&glab, "  %q:\n    token: %q\n    user: oauth2\n    api_protocol: https\n    git_protocol: https\n    skip_tls_verify: %t\n", login.Host, login.Token, skipsCertificateChecks())
 		name, _, _ := strings.Cut(login.Host, ":")
 		fmt.Fprintf(&git, `[credential "https://%[1]s"]
 	helper =

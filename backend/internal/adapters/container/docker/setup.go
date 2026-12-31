@@ -102,8 +102,8 @@ func setupDockerfile(base string, setup *domain.DockerSetup) (string, error) {
 	var file strings.Builder
 	fmt.Fprintf(&file, "FROM %s\nUSER 0:0\nENV HOME=/root\n", base)
 	run := func(command string) error {
-		step, err := json.Marshal([]string{"/bin/bash", "-euo", "pipefail", "-c", command})
-		fmt.Fprintf(&file, "RUN %s\n", step)
+		step, err := json.Marshal([]string{"/bin/bash", "-euo", "pipefail", "-c", useNetwork + command})
+		fmt.Fprintf(&file, "RUN %s %s\n", networkMounts, step)
 		return err
 	}
 	if len(setup.Packages) > 0 {
@@ -145,7 +145,7 @@ func (e *Engine) ensureSetupImage(ctx context.Context, root, base string, setup 
 	}
 	e.reportStep(filepath.Base(root), "building the image")
 	e.opts.Log.Info("building a project's Docker setup", "image", image)
-	if _, err := e.dockerInput(ctx, []byte(file), "build", "--tag", image, "--label", dataLabel+"="+e.dataKey(), "-"); err != nil {
+	if err := e.build(ctx, image, file, "--label", dataLabel+"="+e.dataKey()); err != nil {
 		return "", &ports.DockerSetupError{Step: "building the image", Err: err}
 	}
 	return image, nil
@@ -191,6 +191,11 @@ func (e *Engine) withSetup(ctx context.Context, args []string, name, root, sessi
 			return nil, err
 		}
 		extra = append(extra, "--mount", "type=volume,source="+volume+",target="+filepath.Join(root, folder))
+	}
+	for key, value := range setup.Env {
+		if slices.Contains(networkEnv, key) || slices.Contains(certificateEnv, key) {
+			extra = append(extra, "-e", key+"="+value)
+		}
 	}
 	for i := range setup.Apps {
 		extra = append(extra, "-p", fmt.Sprintf("127.0.0.1::%d", firstForwardPort+i))

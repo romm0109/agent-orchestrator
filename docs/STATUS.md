@@ -65,7 +65,7 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
   also with several repositories. Containers stop after 15 minutes without work, and
   workers wait and continue by themselves when Docker, the setup or the disk is the
   problem. Its reviewers and live testers each get a container of their own, without
-  the Git and GitHub login. Copied logins, the setup and reviewers are not yet tested on
+  the Git, GitHub and GitLab login. Copied logins, the setup and reviewers are not yet tested on
   macOS. The desktop has it all under Settings > Docker, a project's settings, New
   task and on the worker. See
   [architecture](architecture.md#docker-mode).

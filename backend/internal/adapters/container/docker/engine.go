@@ -3,10 +3,12 @@ package docker
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
@@ -15,7 +17,6 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -382,6 +383,11 @@ func (e *Engine) agentArgs(harness domain.AgentHarness, login string, mounts []m
 	for _, entry := range kind.env {
 		args = append(args, "-e", entry)
 	}
+	network, err := e.networkArgs()
+	if err != nil {
+		return nil, err
+	}
+	args = append(args, network...)
 	mounts = append(mounts, mount{path: e.assetsDir(), readOnly: true})
 	if login != "" {
 		mounts = append(mounts, mount{path: login})
@@ -437,31 +443,45 @@ func loginName(login string) string {
 }
 
 func (e *Engine) ensureImage(ctx context.Context, harness domain.AgentHarness) (string, error) {
-	kind := recipes[harness]
-	version := e.agentVersion(ctx, harness)
-	install := kind.steps(version)
-	node := kind.node
-	if node == "" {
-		node = defaultNode
-	}
-	uid, gid := strconv.Itoa(os.Getuid()), strconv.Itoa(os.Getgid())
-	image := "ao-agent-" + string(harness) + ":" + digest(string(dockerfile), install, node, uid, gid, ghVersion, glabVersion)
-	defer e.lock(image)()
-	if found, err := e.docker(ctx, "images", "-q", image); err != nil {
-		return "", err
-	} else if found != "" {
-		return image, nil
-	}
-	e.opts.Log.Info("building Docker mode image", "image", image, "agent", harness, "version", version)
-	_, err := e.dockerInput(ctx, dockerfile, "build", "--tag", image,
-		"--label", dataLabel+"="+e.dataKey(),
-		"--build-arg", "NODE_VERSION="+node, "--build-arg", "AGENT_INSTALL="+install,
-		"--build-arg", "AGENT_UID="+uid, "--build-arg", "AGENT_GID="+gid,
-		"--build-arg", "GH_VERSION="+ghVersion, "--build-arg", "GLAB_VERSION="+glabVersion, "-")
+	label := []string{"--label", dataLabel + "=" + e.dataKey()}
+	image, err := e.ensureAgentBase(ctx, harness, e.agentVersion(ctx, harness), label...)
 	if err != nil {
 		return "", errors.Errorf("build the agent's image: %w", err)
 	}
+	uid, gid := os.Getuid(), os.Getgid()
+	account := fmt.Sprintf("useradd -o -M -d /home/agent -s /bin/bash -u %d -g %d agent && ", uid, gid)
+	if uid == 0 {
+		account = ""
+	}
+	file := fmt.Sprintf(`FROM %[1]s
+RUN groupadd -o -g %[3]d agent && %[4]smkdir -p /home/agent/.cache /home/agent/.config && chown -R %[2]d:%[3]d /home/agent
+ENV HOME=/home/agent
+USER %[2]d:%[3]d
+`, image, uid, gid, account)
+	image = "ao-agent-" + string(harness) + ":" + digest(file)
+	if err := e.ensureBuilt(ctx, image, file, label...); err != nil {
+		return "", errors.Errorf("build the agent's image: %w", err)
+	}
 	return image, nil
+}
+
+// ensureAgentBase makes the parts of an agent's image that need the internet and
+// are the same on every computer, so that a package can bring them.
+func (e *Engine) ensureAgentBase(ctx context.Context, harness domain.AgentHarness, version string, extra ...string) (string, error) {
+	node := cmp.Or(recipes[harness].node, defaultNode)
+	system := "ao-base:" + digest(string(dockerfile), node, ghVersion, glabVersion)
+	if err := e.ensureBuilt(ctx, system, string(dockerfile), append([]string{
+		"--build-arg", "NODE_VERSION=" + node, "--build-arg", "GH_VERSION=" + ghVersion, "--build-arg", "GLAB_VERSION=" + glabVersion,
+	}, extra...)...); err != nil {
+		return "", err
+	}
+	step, err := json.Marshal([]string{"sh", "-euc", useNetwork + recipes[harness].steps(version)})
+	if err != nil {
+		return "", errors.Errorf("describe the agent's image: %w", err)
+	}
+	file := fmt.Sprintf("FROM %s\nRUN %s %s\n", system, networkMounts, step)
+	image := "ao-base-" + string(harness) + ":" + digest(file)
+	return image, e.ensureBuilt(ctx, image, file, extra...)
 }
 
 // buildFailure keeps the failed step's own output from what BuildKit prints.

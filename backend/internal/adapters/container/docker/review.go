@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/box"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -87,20 +88,13 @@ func (e *Engine) WarmReview(ctx context.Context, project domain.ProjectID, harne
 func (e *Engine) ensureBrowserImage(ctx context.Context, base string) (string, error) {
 	file := fmt.Sprintf(`FROM %s
 USER 0:0
-RUN apt-get update && apt-get install -y --no-install-recommends %s && rm -rf /var/lib/apt/lists/*
-RUN npm install -g --no-fund --no-audit agent-browser@%s
+RUN %s %sapt-get update && apt-get install -y --no-install-recommends %s && rm -rf /var/lib/apt/lists/* \
+	&& npm install -g --no-fund --no-audit agent-browser@%s
 ENV AGENT_BROWSER_EXECUTABLE_PATH=/usr/bin/chromium AGENT_BROWSER_ARGS=--no-sandbox,--disable-dev-shm-usage
 USER %d:%d
-`, base, browserPackages, agentBrowserVersion, os.Getuid(), os.Getgid())
+`, base, networkMounts, strings.ReplaceAll(useNetwork, "\n", "; "), browserPackages, agentBrowserVersion, os.Getuid(), os.Getgid())
 	image := "ao-browser:" + digest(e.dataKey(), file)
-	defer e.lock(image)()
-	if found, err := e.docker(ctx, "images", "-q", image); err != nil {
-		return "", err
-	} else if found != "" {
-		return image, nil
-	}
-	e.opts.Log.Info("building a live tester's image", "image", image)
-	if _, err := e.dockerInput(ctx, []byte(file), "build", "--tag", image, "--label", dataLabel+"="+e.dataKey(), "-"); err != nil {
+	if err := e.ensureBuilt(ctx, image, file, "--label", dataLabel+"="+e.dataKey()); err != nil {
 		return "", errors.Errorf("install the live tester's browser: %w", err)
 	}
 	return image, nil

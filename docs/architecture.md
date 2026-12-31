@@ -1430,6 +1430,17 @@ by default, and nothing below runs without it.
 - **Engine.** `internal/adapters/container/docker` builds one image per agent
   version, starts and removes containers, and copies logins. Session Manager
   reaches it through its `DockerEngine` interface.
+- **Images.** An agent's image has three layers (`ensureImage`). `ao-base` has the
+  system tools and `ao-base-<agent>` adds the agent. Both are the same on every
+  computer, and only these need the internet. The last layer adds the user's account.
+  An image that Docker already has is never built, so a computer without internet can
+  load the first two from a file.
+- **Certificates and package addresses.** `network.go` gives every container and image
+  build the certificates that a Linux computer trusts and the daemon's own proxy, npm,
+  pip, uv and Go addresses. Builds get them as BuildKit secrets, so images do not keep
+  them. A proxy on the computer's loopback is left out, because a container cannot
+  reach it. `AO_TLS_SKIP_VERIFY=1` also turns certificate checks off in containers for
+  Git, `glab`, Node and npm.
 - **Logins.** `logins.go` keeps one copy per agent account in
   `<data dir>/docker/logins`, shared by every container of that account. Before a
   container starts, the computer's login replaces the copy only when it changed
