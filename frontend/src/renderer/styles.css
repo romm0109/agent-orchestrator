@@ -8562,6 +8562,36 @@ html[data-native-browser-composition="true"]:not([data-window-translucent="true"
 	border-radius: var(--radius-lg);
 }
 
+/* Several live pages at once (ShownApps): one sheet with a hole for each. */
+html[data-native-browser-composition="true"][data-browser-hole="many"][data-browser-native-live] .app-shell-root::before {
+	inset: 0;
+	width: auto;
+	height: auto;
+	clip-path: var(--browser-holes);
+}
+
+html[data-native-browser-composition="true"][data-browser-hole="many"][data-browser-native-live]:not([data-window-translucent="true"]) .app-shell-root::before {
+	background: var(--color-bg-sidebar);
+	box-shadow: none;
+}
+
+.shown-apps {
+	display: grid;
+	height: 100%;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+	grid-auto-rows: minmax(0, 1fr);
+}
+
+.shown-apps > .browser-panel {
+	min-width: 0;
+	min-height: 0;
+	border-width: 0 1px 0 0;
+}
+
+.shown-apps > .browser-panel:last-child {
+	border-width: 0;
+}
+
 /* The first-run onboarding covers the whole window. It is a dialog for
  * assistive tech, but visually it is the window's chrome, so in a translucent
  * window it takes the chrome treatment (clear canvases, the one 70% tint) back

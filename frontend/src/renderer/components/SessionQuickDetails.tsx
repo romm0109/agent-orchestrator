@@ -558,7 +558,7 @@ export const SessionQuickDetailsPanel = memo(function SessionQuickDetailsPanel({
 			{/* Where it runs, and the move to the other place */}
 			{!orchestrator && !hostId ? <QuickMoveMenu session={session} /> : null}
 
-			{session.runsInDocker && !hostId ? (
+			{session.runsInDocker ? (
 				<div className="flex min-w-0 gap-2 px-2 py-1" data-testid="quick-details-docker">
 					<Box aria-hidden="true" className="mt-1.5 size-icon-sm shrink-0 text-muted-foreground" />
 					<DockerAppsPanel className="flex-1" session={session} />

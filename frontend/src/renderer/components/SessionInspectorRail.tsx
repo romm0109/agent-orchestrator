@@ -21,6 +21,9 @@ export type InspectorSizing = {
 };
 
 export function inspectorSizing(view: InspectorView): InspectorSizing {
+	if (view === "shown") {
+		return { chatMinWidth: 360, defaultWidth: 1000, minWidth: 400, maxPercent: 72, mode: "utility", storageKey: "ao.inspector.shownWidthPx" };
+	}
 	return {
 		chatMinWidth: 560,
 		defaultWidth: 500,

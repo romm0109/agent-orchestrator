@@ -255,26 +255,34 @@ function claimLayoutRevision(): number {
 }
 
 // The live page sits below the transparent shell. styles.css paints the chrome
-// (or the translucent window's tint) everywhere except this rect. Last visible
-// view owns the hole.
-let browserHoleOwner: string | null = null;
+// (or the translucent window's tint) everywhere except the visible views' rects.
+const browserHoles = new Map<string, BrowserRect>();
+const BROWSER_HOLE_RADIUS = 10;
 
-function publishBrowserHole(viewId: string, rect: BrowserRect | null): void {
+function browserHolesPath(): string {
+	const r = BROWSER_HOLE_RADIUS;
+	const holes = [...browserHoles.values()].map(({ x, y, width, height }) =>
+		`M${x + r} ${y}h${width - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${height - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - width}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - height}a${r} ${r} 0 0 1 ${r} ${-r}z`);
+	return `path(evenodd, "M0 0H${window.innerWidth}V${window.innerHeight}H0z${holes.join("")}")`;
+}
+
+function publishBrowserHole(viewId: string, next: BrowserRect | null): void {
 	const root = document.documentElement;
+	browserHoles.delete(viewId);
+	if (next) browserHoles.set(viewId, next);
+	const rect = [...browserHoles.values()].at(-1);
 	if (!rect) {
-		if (browserHoleOwner !== viewId) return;
-		browserHoleOwner = null;
 		delete root.dataset.browserHole;
 		return;
 	}
-	browserHoleOwner = viewId;
-	root.dataset.browserHole = "true";
+	root.dataset.browserHole = browserHoles.size > 1 ? "many" : "true";
 	// This runs on every frame of an inspector slide. The hole properties are
 	// registered non-inheriting (styles.css) and live on the shell root, whose
 	// fill pseudo-element alone reads them, so a write restyles that one element
 	// instead of the whole document, as :root custom properties did.
 	const shell = document.querySelector<HTMLElement>(".app-shell-root");
 	if (!shell) return;
+	if (browserHoles.size > 1) shell.style.setProperty("--browser-holes", browserHolesPath());
 	shell.style.setProperty("--browser-hole-x", `${rect.x}px`);
 	shell.style.setProperty("--browser-hole-y", `${rect.y}px`);
 	shell.style.setProperty("--browser-hole-w", `${rect.width}px`);

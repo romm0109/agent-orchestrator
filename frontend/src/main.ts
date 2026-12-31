@@ -351,7 +351,7 @@ import { sealSavedPasswords, setPasswordCipher, type RemoteEntry } from "./main/
 import { createLocalHostIdentity } from "./main/remote-request";
 import { RemoteRegistry } from "./main/remote-registry";
 import { startRemoteProxy } from "./main/remote-proxy";
-import { createLoopbackTunnels } from "./main/loopback-tunnel";
+import { createHostAppOpener, createLoopbackTunnels } from "./main/loopback-tunnel";
 import { captureMainError, reportDaemonFailure, ExpectedIpcError, installIpcErrorCapture, setMainErrorSink } from "./main/main-error-capture";
 
 // Every ipcMain.handle registered from here on reports unexpected throws.
@@ -3849,6 +3849,7 @@ const dictation = registerDictationIpc(
 ipcMain.handle("app:openExternal", async (_event, url: string) => {
 	await openAllowedAppExternalURL(url, shell);
 });
+ipcMain.handle("app:openHostApp", (_event, target: unknown) => openHostApp(target));
 ipcMain.handle("app:openChromeExtensions", () =>
 	openChromeExtensionsPage(process.platform, (file, args) => promisify(execFile)(file, args)),
 );
@@ -4517,6 +4518,7 @@ const remoteRegistry = new RemoteRegistry((entry, onHeard) => {
 	const devUrl = typeof MAIN_WINDOW_VITE_DEV_SERVER_URL === "undefined" ? undefined : MAIN_WINDOW_VITE_DEV_SERVER_URL;
 	return startRemoteProxy(entry, devUrl ? new URL(devUrl).origin : RENDERER_ORIGIN, undefined, onHeard);
 });
+const openHostApp = createHostAppOpener((hostId, port, host) => remoteRegistry.openLoopbackTunnel(hostId, port, host), (url) => openAllowedAppExternalURL(url, shell));
 const routeLoopback = createLoopbackTunnels((hostId, port, host) => remoteRegistry.openLoopbackTunnel(hostId, port, host));
 setPasswordCipher(() => protectedStorageAvailable() ? {
 	encrypt: (text) => safeStorage.encryptString(text).toString("base64"),

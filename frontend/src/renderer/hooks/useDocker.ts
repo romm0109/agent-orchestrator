@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "../../api/schema";
 import type { AgentId } from "../lib/agent-options";
+import { aoBridge } from "../lib/bridge";
 import { apiErrorException } from "../lib/api-error-exception";
 import { clientForSessionHost } from "../lib/host-clients";
 import { LOCAL_HOST } from "../lib/hosts";
@@ -45,6 +46,8 @@ export const dockerApi = (hostId?: string) => {
 		useWorktree: (sessionId: string) => answer(client().POST("/api/v1/sessions/{sessionId}/docker-worktree", atSession(sessionId))),
 		apps: (sessionId: string) => answer(client().GET("/api/v1/sessions/{sessionId}/preview/server", atSession(sessionId))),
 		startApps: (sessionId: string) => answer(client().POST("/api/v1/sessions/{sessionId}/preview/server", { ...atSession(sessionId), body: {} })),
+		shownApp: (sessionId: string) => answer(client().GET("/api/v1/sessions/{sessionId}/preview/server", { params: { path: { sessionId }, query: { viewing: true } } })),
+		keepShown: (sessionId: string, sessions: string[]) => answer(client().POST("/api/v1/sessions/{sessionId}/shown-apps", { ...atSession(sessionId), body: { sessions, keepAsIs: true } })),
 		stopApps: (sessionId: string) => answer(client().DELETE("/api/v1/sessions/{sessionId}/preview/server", atSession(sessionId))),
 	};
 };
@@ -77,6 +80,21 @@ export function useDockerApps(sessionId: string, enabled: boolean, hostId?: stri
 		enabled,
 		refetchInterval: (query) => (query.state.data?.state === "starting" ? 2_000 : 10_000),
 	});
+}
+
+/** An app the user looks at: reading it keeps its idle container on. */
+export function useShownApp(sessionId: string, enabled: boolean, hostId?: string) {
+	return useQuery({
+		queryKey: [...hostKey(hostId), "shown", sessionId],
+		queryFn: () => dockerApi(hostId).shownApp(sessionId),
+		enabled,
+		refetchInterval: (query) => (query.state.data?.state === "ready" ? 10_000 : 2_000),
+	});
+}
+
+/** Opens a worker's app in the user's own browser; a paired computer's ports are brought to this one first. */
+export function openAppInBrowser(url: string, ports: number[], hostId?: string): Promise<void> {
+	return hostId && hostId !== LOCAL_HOST ? aoBridge.app.openHostApp({ hostId, url, ports }) : aoBridge.app.openExternal(url);
 }
 
 export function useRefreshDocker() {

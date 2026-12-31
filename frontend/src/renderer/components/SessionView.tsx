@@ -3486,6 +3486,18 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 		revealBrowserPanel,
 	]);
 
+	const shownRevision = session?.shownApps?.sessions.length ? session.shownApps.revision : 0;
+	const shownBaselineRef = useRef({ sessionId: uiSessionId, revision: shownRevision, loaded: Boolean(session) });
+	useEffect(() => {
+		const baseline = shownBaselineRef.current;
+		shownBaselineRef.current = { sessionId: uiSessionId, revision: shownRevision, loaded: Boolean(session) };
+		if (!hasInspector || !baseline.loaded || baseline.sessionId !== uiSessionId || shownRevision <= baseline.revision) return;
+		setBrowserPopOutState({ sessionId, phase: "docked" });
+		setFilesPoppedOut(false);
+		transitionInspectorView("shown");
+		setInspectorOpenForSession(uiSessionId, true);
+	}, [hasInspector, session, sessionId, setInspectorOpenForSession, shownRevision, transitionInspectorView, uiSessionId]);
+
 	// Explicit open commands reveal once per command. A fast command's start
 	// and finish can share a React render, so either event can consume its ID.
 	// Later completion and UI changes must not override a user's close. Only a

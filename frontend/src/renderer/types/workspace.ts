@@ -300,6 +300,8 @@ export type WorkspaceSession = {
 	 * a repeated preview of the same target.
 	 */
 	previewRevision?: number;
+	/** Workers whose apps an agent opened beside this session's chat. */
+	shownApps?: { sessions: string[]; revision: number };
 	/** The session's git diff against its base, when known. */
 	changedFiles?: ChangedFile[];
 	/** Pre-filled commit subject for the Git rail, when known. */

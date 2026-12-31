@@ -38,6 +38,9 @@ export const aoBridge: AoBridge =
 			openExternal: async (url: string) => {
 				window.open(url, "_blank", "noopener,noreferrer");
 			},
+			openHostApp: async ({ url }: { hostId: string; url: string; ports: number[] }) => {
+				window.open(url, "_blank", "noopener,noreferrer");
+			},
 			showPrivacyGuide: async () => undefined,
 			updatePrivacyGuide: async () => false,
 			closePrivacyGuide: async () => undefined,

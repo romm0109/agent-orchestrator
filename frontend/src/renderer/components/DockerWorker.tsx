@@ -2,9 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { InspectorSection } from "@aoagents/product-ui";
 import { useTranslation } from "react-i18next";
 import { Box, ExternalLink, Loader2, Play, Square } from "@/components/app-icons";
-import { type DockerApps, dockerApi, useDockerApps, useRefreshDocker } from "../hooks/useDocker";
+import { type DockerApps, dockerApi, openAppInBrowser, useDockerApps, useRefreshDocker } from "../hooks/useDocker";
 import { workspaceQueryKeyForHost } from "../hooks/useWorkspaceQuery";
-import { aoBridge } from "../lib/bridge";
 import { cn } from "../lib/utils";
 import { useUiStore } from "../stores/ui-store";
 import type { WorkspaceSession } from "../types/workspace";
@@ -90,7 +89,7 @@ export function DockerAppsPanel({ session, className }: { session: WorkspaceSess
 				<div className="flex min-w-0 items-center justify-between gap-2 text-xs" key={app.name}>
 					<span className="min-w-0 truncate text-foreground">{app.name}</span>
 					{app.url && app.state === "ready" ? (
-						<Button className="min-w-0" onClick={() => void aoBridge.app.openExternal(app.url!).catch(() => undefined)} size="xs" title={app.url} type="button" variant="link">
+						<Button className="min-w-0" onClick={() => void openAppInBrowser(app.url!, apps.flatMap((other) => (other.url ? [Number(new URL(other.url).port)] : [])), session.hostId).catch(() => undefined)} size="xs" title={app.url} type="button" variant="link">
 							<span className="truncate">{app.url.replace(/^https?:\/\/|\/$/g, "")}</span><ExternalLink aria-hidden="true" />
 						</Button>
 					) : <span className={appTones[app.state]}>{t(`docker.app.${app.state}`)}</span>}

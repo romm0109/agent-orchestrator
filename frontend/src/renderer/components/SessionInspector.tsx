@@ -8,7 +8,7 @@ import { GitHubIcon } from "./GitHubIcon";
 import { artifactFileIcon } from "./artifact-file-icon";
 import { ArtifactShareMark } from "./ArtifactShareMark";
 import { useReconciledShareLinks, type ShareAccessByUrl } from "./ShareArtifactPopover";
-import { Chat, CheckWaves, Folder, Frame, List, Monitor, MousePointerClick, Package, Server, Smartphone, SquareTerminal } from "@/components/app-icons";
+import { Chat, CheckWaves, Columns2, Folder, Frame, List, Monitor, MousePointerClick, Package, Server, Smartphone, SquareTerminal } from "@/components/app-icons";
 import { CloudDesktopPanel } from "./CloudDesktopPanel";
 import { useCloudDesktopStats } from "./CloudDesktopRevealWatcher";
 import { SessionCanvasView } from "./SessionCanvasView";
@@ -180,6 +180,7 @@ import type { CloudCpAOReviewRun, CloudCpProjectRepo, CloudCpSession, CloudCpSes
 import { pullRequestDragProps } from "../lib/reference-drag";
 import { type PlacedPart, usePluginParts, workerContext } from "../lib/plugin-ui";
 import { pluginIcon } from "./plugins/plugin-icons";
+import { ShownApps } from "./ShownApps";
 import { PluginPartView, PluginPlace } from "./plugins/PluginPlace";
 
 const INSPECTOR_SURFACES: Record<InspectorPanel, UiSurface> = {
@@ -188,6 +189,7 @@ const INSPECTOR_SURFACES: Record<InspectorPanel, UiSurface> = {
 	browser: "inspector_browser",
 	desktop: "inspector_desktop",
 	device: "inspector_device",
+	shown: "inspector_shown_apps",
 	sideChat: "inspector_side_chat",
 	subagents: "inspector_subagents",
 	files: "inspector_files",
@@ -210,11 +212,11 @@ export type { InspectorView } from "@aoagents/product-ui";
 
 type ListedPanel = Exclude<InspectorPanel, "session" | "plugin">;
 // Computer use is listed only once the session has made a call (availableViewDefs).
-const LAUNCHER_ORDER: readonly ListedPanel[] = ["summary", "services", "browser", "desktop", "files", "reviews", "pullRequests", "device", "computerUse", "artifacts", "canvas", "sideChat", "subagents", "task"];
+const LAUNCHER_ORDER: readonly ListedPanel[] = ["summary", "services", "shown", "browser", "desktop", "files", "reviews", "pullRequests", "device", "computerUse", "artifacts", "canvas", "sideChat", "subagents", "task"];
 
 const VIEW_DEFS: {
 	id: ListedPanel;
-	labelKey: "inspector.summary" | "inspector.reviewTab" | "inspector.browser" | "inspector.desktop" | "inspector.device" | "inspector.computerUse" | "services.title" | "inspector.sideChat" | "inspector.subagents" | "inspector.files" | "artifacts.title" | "inspector.canvas" | "backgroundTasks.title" | "inspector.pullRequest" | "pullRequests.title";
+	labelKey: "inspector.summary" | "inspector.reviewTab" | "inspector.browser" | "inspector.desktop" | "inspector.device" | "shown.title" | "inspector.computerUse" | "services.title" | "inspector.sideChat" | "inspector.subagents" | "inspector.files" | "artifacts.title" | "inspector.canvas" | "backgroundTasks.title" | "inspector.pullRequest" | "pullRequests.title";
 	icon: ReactNode;
 }[] = [
 	{ id: "summary", labelKey: "inspector.summary", icon: <List /> },
@@ -224,6 +226,7 @@ const VIEW_DEFS: {
 	{ id: "browser", labelKey: "inspector.browser", icon: <BrowserIcon aria-hidden="true" /> },
 	{ id: "desktop", labelKey: "inspector.desktop", icon: <Monitor aria-hidden="true" /> },
 	{ id: "device", labelKey: "inspector.device", icon: <Smartphone aria-hidden="true" /> },
+	{ id: "shown", labelKey: "shown.title", icon: <Columns2 aria-hidden="true" /> },
 	{ id: "computerUse", labelKey: "inspector.computerUse", icon: <MousePointerClick aria-hidden="true" /> },
 	{ id: "sideChat", labelKey: "inspector.sideChat", icon: <Chat /> },
 	{ id: "subagents", labelKey: "inspector.subagents", icon: <SubagentIcon aria-hidden="true" /> },
@@ -670,6 +673,7 @@ export const SessionInspector = memo(function SessionInspector({
 	// local worker sessions only until remote and cloud providers exist.
 	// Services run from the user's own folders on the project's machine; a bot has no project of its own.
 	const servicesAvailable = orchestrator === true && session !== undefined && !session.cloud && summaryTab === undefined;
+	const appsShown = Boolean(session?.shownApps?.sessions.length);
 	const deviceAvailable = session !== undefined && !session.cloud && !hostId && !orchestrator;
 	// Isolated Linux virtual desktop runs inside Cloud sandboxes only; local and remote sessions stay untouched.
 	const cloudDesktopAvailable = Boolean(session?.cloud && cloudReady && cloudBaseUrl && cloudDesktopOffered);
@@ -688,6 +692,7 @@ export const SessionInspector = memo(function SessionInspector({
 	const availableViewDefs = (orchestrator ? VIEW_DEFS.filter((entry) =>
 		entry.id === "summary" || entry.id === "browser"
 		|| (entry.id === "services" && servicesAvailable)
+		|| (entry.id === "shown" && appsShown)
 		// A bot's rail brings its own Files, which its chat's Changes card opens.
 		|| (entry.id === "files" && Boolean(filesView))
 		|| (entry.id === "desktop" && cloudDesktopAvailable)
@@ -703,6 +708,7 @@ export const SessionInspector = memo(function SessionInspector({
 			&& (entry.id !== "subagents" || subagentsView !== undefined)
 			&& (entry.id !== "desktop" || cloudDesktopAvailable)
 			&& (entry.id !== "device" || deviceAvailable)
+			&& (entry.id !== "shown" || appsShown)
 			&& (entry.id !== "computerUse" || hasComputerUse)
 			&& ((entry.id !== "pr" && entry.id !== "pullRequests") || sidebarPRs.length > 0)
 			// Artifacts shows whenever the session lists files, or while an artifact
@@ -1320,6 +1326,7 @@ export const SessionInspector = memo(function SessionInspector({
 					) : undefined
 				}
 				deviceView={session && deviceAvailable ? <DevicePanel isActive={isInspectorVisible} key={session.id} sessionId={session.id} /> : undefined}
+				shownView={session && appsShown ? <ShownApps hostId={hostId} isActive={isInspectorVisible === true && view === "shown"} key={session.id} session={session} /> : undefined}
 				servicesView={session && servicesAvailable ? <ServicesPanel hostId={hostId} isActive={isInspectorVisible === true} key={session.workspaceId} session={session} /> : undefined}
 				computerUseView={dockedSet.has("computerUse") ? undefined : panelNodes.computerUse}
 				browserView={
