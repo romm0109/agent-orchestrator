@@ -1,0 +1,173 @@
+name: Fork release build for one system
+
+# Release branch only. build-artifacts.yml calls it several times in a row for
+# the Macs, because GitHub cancels a job that finds no free Mac in 15 minutes.
+
+on:
+  workflow_call:
+    inputs:
+      ref: { type: string, required: true }
+      version: { type: string, required: true }
+      os: { type: string, required: true }
+      platform: { type: string, required: true }
+
+permissions:
+  contents: read
+
+env:
+  BUILD_VERSION: ${{ inputs.version }}
+  BUILD_SHA: ${{ inputs.ref }}
+
+jobs:
+  build:
+    if: github.repository == 'romm0109/agent-orchestrator'
+    name: build ${{ inputs.platform }}
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 75
+    env:
+      PLATFORM: ${{ inputs.platform }}
+      AO_RELEASE_REPO: ${{ github.repository }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Verify source commit and version
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          [ "$sha" = "$BUILD_SHA" ] || { echo "::error::checked out $sha, expected $BUILD_SHA"; exit 1; }
+          [[ "$BUILD_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected version $BUILD_VERSION"; exit 1; }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: npm ci
+      - name: Install product UI dependencies
+        run: npm ci
+        working-directory: packages/product-ui
+      - name: Stamp version
+        run: |
+          node -e "const fs=require('fs'); const p=require('./package.json'); p.version=process.env.BUILD_VERSION; fs.writeFileSync('./package.json', JSON.stringify(p,null,'\t')+'\n');"
+
+      # VITE_WORKOS_CLIENT_ID and AO_PUBLISHED_BUILD stay unset on purpose.
+      - name: Package macOS app
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          npm run package
+          app="$(find out -maxdepth 2 -name 'PullCrew.app' | head -n1)"
+          [ -n "$app" ] || { echo "::error::no app"; ls -la out; exit 1; }
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          arch="${PLATFORM#darwin-}"
+          mkdir -p dist
+          node scripts/build-mac-dmg.mjs --app "$app" --arch "$arch" --output "dist/PullCrew-$BUILD_VERSION-mac-$arch.dmg"
+          node scripts/build-mac-dmg.mjs --check "dist/PullCrew-$BUILD_VERSION-mac-$arch.dmg"
+          echo "RESOURCES=$app/Contents/Resources" >> "$GITHUB_ENV"
+      - name: Make Windows installer
+        if: runner.os == 'Windows'
+        run: |
+          set -euo pipefail
+          npm run make
+          mkdir -p dist
+          cp "out/make/PullCrew Setup $BUILD_VERSION.exe" "dist/PullCrew-$BUILD_VERSION-windows-x64.exe"
+          dir="$(find out -maxdepth 1 -type d -name '*-win32-x64' | head -n1)"
+          echo "RESOURCES=$dir/resources" >> "$GITHUB_ENV"
+      # Same Ubuntu 22.04 container as the main workflow, for the glibc floor.
+      - name: Make Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          docker build --build-arg UID="$(id -u)" --build-arg GID="$(id -g)" --build-arg HOME="$HOME" -t ao-ubuntu-2204-desktop - <<'DOCKER'
+          FROM ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f
+          ARG UID
+          ARG GID
+          ARG HOME
+          ENV DEBIAN_FRONTEND=noninteractive
+          RUN apt-get update && apt-get install -y --no-install-recommends \
+            build-essential bison bzip2 ca-certificates clang-15 dpkg-dev fakeroot file git pkg-config python3 rpm xz-utils \
+            && rm -rf /var/lib/apt/lists/*
+          RUN groupadd -g "${GID}" -o builder && useradd -u "${UID}" -g "${GID}" -o -M -d "${HOME}" builder
+          DOCKER
+          node_root="$(dirname "$(dirname "$(command -v node)")")"
+          go_root="$(go env GOROOT)"
+          go_path="$(go env GOPATH)"
+          go_cache="$(go env GOCACHE)"
+          mkdir -p "$go_path" "$go_cache"
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -v "$HOME:$HOME" -v "$node_root:$node_root:ro" -v "$go_root:$go_root:ro" -v "$RUNNER_TEMP:$RUNNER_TEMP" \
+            -w "$GITHUB_WORKSPACE/frontend" \
+            -e HOME="$HOME" -e PATH="$node_root/bin:$go_root/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+            -e GOPATH="$go_path" -e GOCACHE="$go_cache" -e CXX=clang++-15 -e CI -e AO_RELEASE_REPO \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0="*" \
+            ao-ubuntu-2204-desktop bash -euo pipefail -c 'npm run make'
+          mkdir -p dist
+          cp "$(find out/make -maxdepth 1 -name '*.AppImage' | head -n1)" "dist/PullCrew-$BUILD_VERSION-linux-x64.AppImage"
+          cp "$(find out/make -name '*.deb' | head -n1)" "dist/PullCrew-$BUILD_VERSION-linux-x64.deb"
+          cp "$(find out/make -name '*.rpm' | head -n1)" "dist/PullCrew-$BUILD_VERSION-linux-x64.rpm"
+          dir="$(find out -maxdepth 1 -type d -name '*-linux-x64' | head -n1)"
+          echo "RESOURCES=$dir/resources" >> "$GITHUB_ENV"
+
+      - name: Check the packaged files
+        run: |
+          set -euo pipefail
+          cat "$RESOURCES/app-update.yml"
+          grep -q '^owner: romm0109' "$RESOURCES/app-update.yml"
+          ao="$RESOURCES/daemon/ao"; [ "$RUNNER_OS" = Windows ] && ao="$ao.exe"
+          out="$("$ao" --version)"; echo "$out"
+          [[ "$out" == *"$BUILD_VERSION"* && "$out" == *"${BUILD_SHA:0:12}"* ]] || { echo "::error::unexpected daemon version"; exit 1; }
+          if [ "$RUNNER_OS" = macOS ]; then
+            goarch="${PLATFORM#darwin-}"; [ "$goarch" = x64 ] && goarch=amd64
+            file "$RESOURCES/daemon/ao-linux-$goarch" | tee /dev/stderr | grep -q 'ELF 64-bit'
+          fi
+          [ -z "$(find .vite -name '*.map')" ] || { echo "::error::source maps were emitted"; exit 1; }
+
+      # Install the app the way a person would, open it, and wait for its daemon.
+      - name: Open the installed app
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          case "$RUNNER_OS" in
+            macOS)
+              hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/dmg" dist/*.dmg
+              ditto "$RUNNER_TEMP/dmg/PullCrew.app" "/Applications/PullCrew.app"
+              hdiutil detach "$RUNNER_TEMP/dmg" || true
+              codesign --verify --deep --strict "/Applications/PullCrew.app"
+              "/Applications/PullCrew.app/Contents/MacOS/agent-orchestrator" > app.log 2>&1 & ;;
+            Linux)
+              sudo apt-get update -qq && sudo apt-get install -y -qq xvfb "./dist/PullCrew-$BUILD_VERSION-linux-x64.deb"
+              xvfb-run -a agent-orchestrator > app.log 2>&1 & ;;
+            Windows)
+              "$(dirname "$RESOURCES")/agent-orchestrator.exe" > app.log 2>&1 & ;;
+          esac
+          run="$HOME/.ao/running.json"; [ "$RUNNER_OS" = Windows ] && run="$(cygpath "$USERPROFILE")/.ao/running.json"
+          for _ in $(seq 1 90); do
+            if [ -f "$run" ]; then
+              port="$(jq -r .port "$run")"
+              if curl -fsS "http://127.0.0.1:$port/readyz"; then
+                echo
+                sleep 10
+                curl -fsS "http://127.0.0.1:$port/readyz" > /dev/null
+                echo "app opened and its daemon is ready"
+                exit 0
+              fi
+            fi
+            sleep 2
+          done
+          echo "::error::the daemon never became ready"; tail -n 100 app.log; exit 1
+
+      - name: Upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist-${{ inputs.platform }}
+          path: frontend/dist/*
+          retention-days: 3
+          if-no-files-found: error
