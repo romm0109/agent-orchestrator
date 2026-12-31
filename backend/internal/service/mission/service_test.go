@@ -216,4 +216,3 @@ func TestMissionsKeepTheUsersOrder(t *testing.T) {
 	move("b", Change{State: &dismissed}, "a", "c")
 	move("b", Change{State: &todo}, "b", "a", "c")
 }
-
