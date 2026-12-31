@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "../../api/schema";
-import { apiClient } from "../lib/api-client";
 import { apiErrorException } from "../lib/api-error-exception";
+import { clientForSessionHost } from "../lib/host-clients";
 
 type Schemas = components["schemas"];
 export type LocalServices = Schemas["LocalServicesResponse"];
@@ -18,9 +18,9 @@ export type LocalLogLine = Schemas["LocalServiceLogLine"];
 
 const MAX_LOG_LINES = 5_000;
 
-const servicesKey = (projectId: string) => ["local-services", projectId] as const;
-const targetsKey = (projectId: string) => ["local-services", projectId, "targets"] as const;
-const logsKey = (projectId: string, serviceId: string) => ["local-services", projectId, "logs", serviceId] as const;
+const servicesKey = (projectId: string, hostId = "local") => ["local-services", hostId, projectId] as const;
+const targetsKey = (projectId: string, hostId?: string) => [...servicesKey(projectId, hostId), "targets"] as const;
+const logsKey = (projectId: string, serviceId: string, hostId?: string) => [...servicesKey(projectId, hostId), "logs", serviceId] as const;
 
 const atProject = (id: string) => ({ params: { path: { id } } });
 const atService = (id: string, serviceId: string) => ({ params: { path: { id, serviceId } } });
@@ -31,36 +31,36 @@ async function answer<Data>(call: Promise<{ data?: Data; error?: unknown }>): Pr
 	return data as Data;
 }
 
-export function useLocalServicesApi(projectId: string) {
+export function useLocalServicesApi(projectId: string, hostId?: string) {
 	const queryClient = useQueryClient();
-	const refresh = () => queryClient.invalidateQueries({ queryKey: servicesKey(projectId), exact: true });
-	async function change<Data>(call: Promise<{ data?: Data; error?: unknown }>): Promise<Data> {
+	const refresh = () => queryClient.invalidateQueries({ queryKey: servicesKey(projectId, hostId), exact: true });
+	async function change<Data>(call: () => Promise<{ data?: Data; error?: unknown }>): Promise<Data> {
 		try {
-			return await answer(call);
+			return await answer(call());
 		} finally {
 			void refresh();
 		}
 	}
 	return {
-		add: (config: LocalServiceConfig) => change(apiClient.POST("/api/v1/projects/{id}/services", { ...atProject(projectId), body: config })),
+		add: (config: LocalServiceConfig) => change(() => clientForSessionHost(hostId).POST("/api/v1/projects/{id}/services", { ...atProject(projectId), body: config })),
 		update: (serviceId: string, config: LocalServiceConfig) =>
-			change(apiClient.PUT("/api/v1/projects/{id}/services/{serviceId}", { ...atService(projectId, serviceId), body: config })),
-		remove: (serviceId: string) => change(apiClient.DELETE("/api/v1/projects/{id}/services/{serviceId}", atService(projectId, serviceId))),
-		run: (request: RunLocalServices) => change(apiClient.POST("/api/v1/projects/{id}/services/run", { ...atProject(projectId), body: request })),
+			change(() => clientForSessionHost(hostId).PUT("/api/v1/projects/{id}/services/{serviceId}", { ...atService(projectId, serviceId), body: config })),
+		remove: (serviceId: string) => change(() => clientForSessionHost(hostId).DELETE("/api/v1/projects/{id}/services/{serviceId}", atService(projectId, serviceId))),
+		run: (request: RunLocalServices) => change(() => clientForSessionHost(hostId).POST("/api/v1/projects/{id}/services/run", { ...atProject(projectId), body: request })),
 		stop: (request: Schemas["StopLocalServicesRequest"]) =>
-			change(apiClient.POST("/api/v1/projects/{id}/services/stop", { ...atProject(projectId), body: request })),
+			change(() => clientForSessionHost(hostId).POST("/api/v1/projects/{id}/services/stop", { ...atProject(projectId), body: request })),
 		cancel: (serviceIds: string[]) =>
-			change(apiClient.POST("/api/v1/projects/{id}/services/cancel", { ...atProject(projectId), body: { serviceIds } })),
-		putBack: (id: string) => change(apiClient.POST("/api/v1/projects/{id}/services/put-back", { ...atProject(projectId), body: { id } })),
+			change(() => clientForSessionHost(hostId).POST("/api/v1/projects/{id}/services/cancel", { ...atProject(projectId), body: { serviceIds } })),
+		putBack: (id: string) => change(() => clientForSessionHost(hostId).POST("/api/v1/projects/{id}/services/put-back", { ...atProject(projectId), body: { id } })),
 	};
 }
 
 export type LocalServicesApi = ReturnType<typeof useLocalServicesApi>;
 
-export function useLocalServices(projectId: string, isActive: boolean) {
+export function useLocalServices(projectId: string, isActive: boolean, hostId?: string) {
 	return useQuery({
-		queryKey: servicesKey(projectId),
-		queryFn: () => answer(apiClient.GET("/api/v1/projects/{id}/services", atProject(projectId))),
+		queryKey: servicesKey(projectId, hostId),
+		queryFn: async () => answer(clientForSessionHost(hostId).GET("/api/v1/projects/{id}/services", atProject(projectId))),
 		enabled: isActive,
 		refetchInterval: (query) => {
 			const data = query.state.data;
@@ -70,23 +70,23 @@ export function useLocalServices(projectId: string, isActive: boolean) {
 	});
 }
 
-export function useLocalServiceTargets(projectId: string, enabled: boolean) {
+export function useLocalServiceTargets(projectId: string, enabled: boolean, hostId?: string) {
 	return useQuery({
-		queryKey: targetsKey(projectId),
-		queryFn: () => answer(apiClient.GET("/api/v1/projects/{id}/services/targets", atProject(projectId))),
+		queryKey: targetsKey(projectId, hostId),
+		queryFn: async () => answer(clientForSessionHost(hostId).GET("/api/v1/projects/{id}/services/targets", atProject(projectId))),
 		enabled,
 	});
 }
 
-export function useLocalServiceLogs(projectId: string, serviceId: string, isActive: boolean) {
+export function useLocalServiceLogs(projectId: string, serviceId: string, isActive: boolean, hostId?: string) {
 	const queryClient = useQueryClient();
-	const queryKey = logsKey(projectId, serviceId);
+	const queryKey = logsKey(projectId, serviceId, hostId);
 	return useQuery({
 		queryKey,
 		queryFn: async () => {
 			const had = queryClient.getQueryData<LocalLogLine[]>(queryKey) ?? [];
 			const { lines } = await answer(
-				apiClient.GET("/api/v1/projects/{id}/services/{serviceId}/logs", {
+				clientForSessionHost(hostId).GET("/api/v1/projects/{id}/services/{serviceId}/logs", {
 					params: { path: { id: projectId, serviceId }, query: { after: had.at(-1)?.seq } },
 				}),
 			);

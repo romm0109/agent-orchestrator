@@ -385,7 +385,7 @@ export function SessionsBoard({ projectId, hostId, cloudScope }: SessionsBoardPr
 					</PageTopbarTitle>
 				)}
 				actions={showWelcome ? undefined : actions}
-				plugins={showWelcome || hostId || workspace?.kind === CLOUD_PROJECT_KIND ? undefined : { page: "board", projectId }}
+				plugins={showWelcome || workspace?.kind === CLOUD_PROJECT_KIND ? undefined : { page: "board", projectId, ...(hostId ? { hostId } : {}) }}
 			/>
 			{connected && remoteProjectQuery.isError ? <p role="alert" className="px-4 py-3 text-sm text-destructive">{t("shell.couldNotLoadProjects")}</p> : null}
 			{hostId && remoteProjectQuery.isSuccess && !workspace ? <p role="alert" className="px-4 py-3 text-sm text-destructive">{t("session.notFound")}</p> : null}
@@ -456,8 +456,8 @@ export function SessionsBoard({ projectId, hostId, cloudScope }: SessionsBoardPr
 						columns={columns}
 						key={scopeKey}
 						labels={boardLabels}
-						renderColumnExtra={hostId || workspace?.kind === CLOUD_PROJECT_KIND ? undefined : (column, end) => (
-							<PluginPlace context={{ projectId, column }} name="board.column" position={end === "start" ? "inside-start" : "inside-end"} />
+						renderColumnExtra={workspace?.kind === CLOUD_PROJECT_KIND ? undefined : (column, end) => (
+							<PluginPlace context={{ projectId, column, ...(hostId ? { hostId } : {}) }} name="board.column" position={end === "start" ? "inside-start" : "inside-end"} />
 						)}
 						renderSessionCard={(session) => (
 							<BoardSessionCardAdapter

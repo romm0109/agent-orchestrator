@@ -8207,6 +8207,7 @@
 	"settings.plugins.approve": "Approve",
 	"settings.plugins.approveTitle": "Approve the new code of {{name}}?",
 	"settings.plugins.access": "A plugin runs with the same access to this computer as you. Turn it on only if you trust who wrote it.",
+	"settings.plugins.accessHost": "A plugin runs with the same access to {{host}} as you. Turn it on only if you trust who wrote it.",
 	"settings.plugins.new": "New",
 	"settings.plugins.state.off": "Off",
 	"settings.plugins.state.starting": "Starting",

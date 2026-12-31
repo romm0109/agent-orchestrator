@@ -26,7 +26,7 @@ import { persistRemoteCache } from "./remote-chat-cache";
 import { idOnlySessionUpdate as isIdOnlySessionUpdate, sessionUpdateRefreshesChat } from "../../../../packages/shared/chat/conversation-refresh";
 import { reviewersQueryRoot } from "../hooks/useReviewers";
 import { pluginsQueryKey } from "../hooks/usePlugins";
-import { loadPluginUi, redrawPlugin } from "./plugin-ui";
+import { clearPluginUi, loadPluginUi, pluginKey, redrawPlugin } from "./plugin-ui";
 
 export type EventTransport = {
 	connect: () => () => void;
@@ -292,6 +292,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 					if (reconnect) forgetRemoteConversationRereads(queryClient, hostId);
 					if (reconnect) invalidate(["remote-conversation", hostId]);
 					if (reconnect) invalidate(["reviewer-conversation", hostId]);
+					if (reconnect) invalidate([...pluginWorkflowsQueryRoot, hostId]);
 					invalidate(["session-scm-summary", hostId]);
 					invalidate(["session-reviews", hostId]);
 					invalidate(["session-usage", hostId]);
@@ -338,6 +339,13 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 					if (!disposed && remoteSources.get(hostId) === connection) refreshRemote(hostId);
 				}, wait);
 			};
+			const onPluginsChanged = (event: Event, hostId?: string) => {
+				let change: { plugin?: string; redraw?: boolean; parts?: string[] };
+				try { change = JSON.parse((event as MessageEvent).data); } catch { return; }
+				if (change.redraw && change.plugin) return redrawPlugin(pluginKey(change.plugin, hostId), change.parts);
+				void loadPluginUi(hostId);
+				invalidate(pluginsQueryKey);
+			};
 			const connectRemote = (hostId: string) => {
 				if (disposed) return;
 				const base = baseUrlForHost(hostId);
@@ -349,9 +357,10 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 				connection.pollTimer = setInterval(() => pollRemote(hostId), 2_000);
 				const openStream = () => { connection.close = probeRemoteSse(
 					`${base.replace(/\/+$/, "")}/api/v1/events?after=latest`,
-					CDC_EVENT_TYPES,
+					[...CDC_EVENT_TYPES, "plugins_changed"],
 					(event) => {
 						if (disposed || remoteSources.get(hostId) !== connection) return;
+						if (event.type === "plugins_changed") return onPluginsChanged(event, hostId);
 						// The same routing as the local stream: a conversation event refreshes
 						// only that chat, and an id-only session update is rate limited.
 						let conversationOnly = false;
@@ -361,11 +370,16 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 								const decoded = JSON.parse(String((event as MessageEvent).data)) as {
 									type?: unknown;
 									sessionId?: unknown;
-									payload?: { conversationId?: unknown; reviewId?: unknown; reviewSurface?: unknown; interfaceTransitionId?: unknown; shellTerminalHandleId?: unknown; turnSettings?: unknown };
+									payload?: { conversationId?: unknown; reviewId?: unknown; reviewSurface?: unknown; interfaceTransitionId?: unknown; shellTerminalHandleId?: unknown; turnSettings?: unknown; pluginWorkflowId?: unknown; reviewerConfigChanged?: unknown };
 								};
 								const payload = typeof decoded.payload === "object" && decoded.payload !== null ? decoded.payload : undefined;
 								const sessionId = typeof decoded.sessionId === "string" && decoded.sessionId ? decoded.sessionId : undefined;
-								if (payload?.reviewSurface === true && sessionId) {
+								if (payload?.reviewerConfigChanged === true) invalidate(reviewersQueryRoot);
+								if (sessionId && typeof payload?.pluginWorkflowId === "string") {
+									invalidate(pluginWorkflowsQueryKey(sessionId, hostId));
+									invalidate(sessionReviewsQueryKey(sessionId, hostId));
+									conversationOnly = true;
+								} else if (payload?.reviewSurface === true && sessionId) {
 									invalidate(sessionReviewsQueryKey(sessionId, hostId));
 									if (typeof payload.reviewId === "string" && payload.reviewId) {
 										invalidate(["reviewer-conversation", hostId, payload.reviewId]);
@@ -401,6 +415,8 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 						if (connection.pollTimer !== undefined) clearInterval(connection.pollTimer);
 						connection.pollTimer = undefined;
 						refreshRemote(hostId, true);
+						void loadPluginUi(hostId);
+						invalidate(pluginsQueryKey);
 						// Only a live-page read clears a failed read's alert, and an idle chat
 						// has no event to prompt one.
 						refreshOpenRemoteChats(hostId);
@@ -430,6 +446,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 					if (connection.flushTimer !== undefined) clearTimeout(connection.flushTimer);
 					if (connection.reopenTimer !== undefined) clearTimeout(connection.reopenTimer);
 					remoteSources.delete(hostId);
+					if (!active.has(hostId)) clearPluginUi(hostId);
 				}
 				for (const hostId of active) connectRemote(hostId);
 			};
@@ -928,11 +945,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 					source.addEventListener("plugins_changed", (event) => {
 						if (disposed || source !== connectedSource) return;
 						sawFrame();
-						let change: { plugin?: string; redraw?: boolean; parts?: string[] };
-						try { change = JSON.parse((event as MessageEvent).data); } catch { return; }
-						if (change.redraw) return redrawPlugin(change.plugin, change.parts);
-						void loadPluginUi();
-						invalidate(pluginsQueryKey);
+						onPluginsChanged(event);
 					});
 					source.addEventListener("chat_delta", (event) => {
 						if (disposed || source !== connectedSource) return;

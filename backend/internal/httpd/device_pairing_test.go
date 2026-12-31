@@ -53,6 +53,9 @@ func newPairingHost(t *testing.T) *pairingHost {
 	router.Route("/api/v1", func(r chi.Router) {
 		(&controllers.PushController{Registry: registry, Devices: devices}).Register(r)
 	})
+	for _, path := range pairedOnlyPaths {
+		router.Get(path, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	}
 	router.Get("/api/v1/sessions", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	lan := NewMobileLAN(router, bridge.HostID, 0, nil, nil)
 	lan.UseDeviceCredentials(devices, codes)
@@ -140,6 +143,31 @@ func (h *pairingHost) rows() []map[string]any {
 		rows = append(rows, row.(map[string]any))
 	}
 	return rows
+}
+
+var pairedOnlyPaths = []string{"/api/v1/plugins", "/api/v1/plugins/me.news/on", "/api/v1/projects/web/services", "/api/v1/projects/web/services/run"}
+
+func TestOnlyAPairedComputerReachesPluginsAndServices(t *testing.T) {
+	h := newPairingHost(t)
+	_, device := h.pair(h.code(), "Laptop")
+	h.lan.SetAccountTokenHash(mobilebridge.HashPassword("account-token"))
+	for _, path := range pairedOnlyPaths {
+		for bearer, want := range map[string]int{device: http.StatusOK, "account-token": http.StatusOK, "secret12": http.StatusNotFound, h.code(): http.StatusUnauthorized, "": http.StatusUnauthorized} {
+			if status, _ := h.remote(http.MethodGet, path, bearer, nil); status != want {
+				t.Errorf("%s with %q = %d, want %d", path, bearer, status, want)
+			}
+		}
+		req, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d%s", h.port, path), nil)
+		req.AddCookie(&http.Cookie{Name: authCookieName, Value: device})
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.StatusCode == http.StatusOK {
+			t.Errorf("%s accepted a preview cookie", path)
+		}
+	}
 }
 
 func TestPairingCodePairsOneDevice(t *testing.T) {

@@ -1,7 +1,7 @@
 import { Component, type MouseEvent, type ReactNode, type SyntheticEvent, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, Plug, Settings2 } from "@/components/app-icons";
-import { type PlacedPart, type PluginContext, type PluginPlaceName, type PluginPlacePosition, turnPluginOff, usePlacedParts, usePluginDrawing, useStableContext } from "../../lib/plugin-ui";
+import { type PlacedPart, type PluginContext, type PluginPlaceName, type PluginPlacePosition, pluginAt, turnPluginOff, usePlacedParts, usePluginDrawing, useStableContext } from "../../lib/plugin-ui";
 import { PLUGIN_PICK_PLACE, pluginPlaceCode, usePluginPicking } from "../../lib/plugin-picking";
 import { cn } from "../../lib/utils";
 import { useUiStore } from "../../stores/ui-store";
@@ -10,7 +10,7 @@ import { fillsWidth, type PluginDensity, PluginNodeView, PluginPartContext } fro
 
 /**
  * A named place plugins add to. It draws nothing until a plugin uses it.
- * `context` is what the place is about; null (a worker on another computer, say) keeps plugins out.
+ * `context` is what the place is about; null (a worker on Cloud, say) keeps plugins out.
  */
 export function PluginPlace({ name, position, context, density = "inline", className }: {
 	name: PluginPlaceName;
@@ -19,7 +19,7 @@ export function PluginPlace({ name, position, context, density = "inline", class
 	density?: PluginDensity;
 	className?: string;
 }) {
-	const placed = usePlacedParts(name, position, context?.projectId);
+	const placed = usePlacedParts(name, position, context ?? undefined);
 	const picking = usePluginPicking() === "pick";
 	if (!context || (placed.length === 0 && !picking)) return null;
 	return (
@@ -104,7 +104,7 @@ export function PluginPartMenu({ plugin, name, children }: { plugin: string; nam
 			<ContextMenuTrigger asChild onContextMenu={(event: MouseEvent) => event.stopPropagation()}>{children}</ContextMenuTrigger>
 			<ContextMenuContent>
 				<ContextMenuLabel>{t("plugins.from", { name })}</ContextMenuLabel>
-				<ContextMenuItem onSelect={() => openGlobalSettings("plugins")}><Settings2 aria-hidden="true" />{t("plugins.openSettings")}</ContextMenuItem>
+				<ContextMenuItem onSelect={() => openGlobalSettings("plugins", { hostId: pluginAt(plugin).hostId })}><Settings2 aria-hidden="true" />{t("plugins.openSettings")}</ContextMenuItem>
 				<ContextMenuItem onSelect={turnOff}><Plug aria-hidden="true" />{t("plugins.turnOff")}</ContextMenuItem>
 			</ContextMenuContent>
 		</ContextMenu>

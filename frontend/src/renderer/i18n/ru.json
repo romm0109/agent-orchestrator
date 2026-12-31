@@ -8771,6 +8771,7 @@
 	"settings.plugins.approve": "Одобрить",
 	"settings.plugins.approveTitle": "Одобрить новый код {{name}}?",
 	"settings.plugins.access": "Плагин получает такой же доступ к этому компьютеру, как и вы. Включайте его, только если доверяете автору.",
+	"settings.plugins.accessHost": "Плагин получает такой же доступ к {{host}}, как и вы. Включайте его, только если доверяете автору.",
 	"settings.plugins.new": "Новое",
 	"settings.plugins.state.off": "Выключен",
 	"settings.plugins.state.starting": "Запускается",

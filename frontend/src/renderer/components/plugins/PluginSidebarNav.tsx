@@ -45,6 +45,6 @@ export function SidebarWorkerPlugins({ session }: { session: WorkspaceSession })
 }
 
 export function SidebarProjectPlugins({ project }: { project: WorkspaceSummary }) {
-	const local = !project.hostId && project.kind !== CLOUD_PROJECT_KIND && project.kind !== STANDALONE_PROJECT_KIND;
-	return <PluginPlace className="pr-2 pb-1 pl-7" context={local ? { projectId: project.id } : null} name="sidebar.project" position="inside-end" />;
+	const shown = project.kind !== CLOUD_PROJECT_KIND && project.kind !== STANDALONE_PROJECT_KIND;
+	return <PluginPlace className="pr-2 pb-1 pl-7" context={shown ? { projectId: project.id, ...(project.hostId ? { hostId: project.hostId } : {}) } : null} name="sidebar.project" position="inside-end" />;
 }

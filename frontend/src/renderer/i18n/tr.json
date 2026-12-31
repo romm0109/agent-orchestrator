@@ -8207,6 +8207,7 @@
 	"settings.plugins.approve": "Onayla",
 	"settings.plugins.approveTitle": "{{name}} eklentisinin yeni kodu onaylansın mı?",
 	"settings.plugins.access": "Bir eklenti bu bilgisayarda sizinle aynı erişime sahiptir. Yalnızca yazana güveniyorsanız açın.",
+	"settings.plugins.accessHost": "Bir eklenti {{host}} üzerinde sizinle aynı erişime sahiptir. Yalnızca yazana güveniyorsanız açın.",
 	"settings.plugins.new": "Yeni",
 	"settings.plugins.state.off": "Kapalı",
 	"settings.plugins.state.starting": "Başlıyor",

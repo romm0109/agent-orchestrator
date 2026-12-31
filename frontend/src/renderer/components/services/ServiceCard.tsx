@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Check, Circle, CircleX } from "@/components/app-icons";
+import { useLoopbackReach } from "../../hooks/useHostLoopback";
 import type { LocalClone, LocalService, LocalStep, RunLocalServices } from "../../hooks/useLocalServices";
 import { cn } from "../../lib/utils";
 import { AppLink } from "../AppLink";
@@ -77,6 +78,8 @@ export function ServiceCard({
 	clone,
 	shared,
 	projectId,
+	hostId,
+	openAddress,
 	actions,
 	children,
 }: {
@@ -85,6 +88,8 @@ export function ServiceCard({
 	/** Other services that switch with this one. */
 	shared: string[];
 	projectId: string;
+	hostId?: string;
+	openAddress?: (url: string) => void;
 	actions: ServiceActions;
 	children?: React.ReactNode;
 }) {
@@ -97,6 +102,7 @@ export function ServiceCard({
 	const live = service.state === "running" || service.state === "not_answering" || service.state === "starting";
 	const now = switching && job.to ? job.to : clone?.now;
 	const address = `localhost:${service.port}`;
+	const reach = useLoopbackReach(hostId);
 	const back = clone?.home ? (
 		<Button disabled={busy} size="sm" variant="secondary" onClick={() => actions.run({ target: "home" }, [service.id])}>
 			{t("services.backToMine")}
@@ -109,8 +115,8 @@ export function ServiceCard({
 				<ServiceDot state={service.state} />
 				<span className="min-w-0 truncate text-sm font-medium text-foreground">{service.name}</span>
 				{service.port ? (
-					service.state === "running" ? (
-						<AppLink className="shrink-0 text-muted-foreground hover:text-foreground hover:underline" href={`http://${address}`}>{address}</AppLink>
+					service.state === "running" && (!hostId || reach) ? (
+						<AppLink className="shrink-0 text-muted-foreground hover:text-foreground hover:underline" href={`http://${address}`} inAppOnly={hostId !== undefined} onBrowserOpen={openAddress}>{address}</AppLink>
 					) : (
 						<span className="shrink-0 text-muted-foreground">{address}</span>
 					)
@@ -141,6 +147,7 @@ export function ServiceCard({
 						folder={clone.folder}
 						home={clone.home}
 						label={t("services.pick.label", { name: service.name, target: sourceName(now, t) })}
+						hostId={hostId}
 						projectId={projectId}
 						value={now}
 						onPick={(picked) => actions.run(picked.request, [service.id], picked)}

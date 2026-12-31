@@ -8227,6 +8227,7 @@
 	"settings.plugins.approve": "Genehmigen",
 	"settings.plugins.approveTitle": "Neuen Code von {{name}} genehmigen?",
 	"settings.plugins.access": "Ein Plugin hat auf diesem Computer dieselben Zugriffsrechte wie du. Schalte es nur ein, wenn du dem Autor vertraust.",
+	"settings.plugins.accessHost": "Ein Plugin hat auf {{host}} dieselben Zugriffsrechte wie du. Schalte es nur ein, wenn du dem Autor vertraust.",
 	"settings.plugins.new": "Neu",
 	"settings.plugins.state.off": "Aus",
 	"settings.plugins.state.starting": "Startet",

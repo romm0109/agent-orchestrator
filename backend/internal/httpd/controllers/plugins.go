@@ -41,8 +41,8 @@ type PluginService interface {
 	PluginUIService
 }
 
-// PluginsController serves plugins to this computer only: lanControlBlock
-// refuses these routes to phones and other computers.
+// PluginsController serves plugins to this computer and to the devices paired
+// with it: pairedOnly refuses these routes to every other remote caller.
 type PluginsController struct {
 	Svc PluginService
 }

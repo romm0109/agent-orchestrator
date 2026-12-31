@@ -8227,6 +8227,7 @@
 	"settings.plugins.approve": "承認",
 	"settings.plugins.approveTitle": "{{name}} の新しいコードを承認しますか？",
 	"settings.plugins.access": "プラグインは、このコンピュータに対してあなたと同じ権限で動作します。作成者を信頼できる場合だけオンにしてください。",
+	"settings.plugins.accessHost": "プラグインは、{{host}} に対してあなたと同じ権限で動作します。作成者を信頼できる場合だけオンにしてください。",
 	"settings.plugins.new": "新規",
 	"settings.plugins.state.off": "オフ",
 	"settings.plugins.state.starting": "開始中",

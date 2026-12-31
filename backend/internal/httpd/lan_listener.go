@@ -56,7 +56,7 @@ func NewLANManager(handler http.Handler, state *authState, defaultPort int, log 
 	lock := newLockout(time.Now)
 	auth := authMiddleware(state, lock, newMobileConnectReporter(sink, time.Now))
 	m := &LANManager{
-		handler:     lanControlBlock(auth(remoteJSONCompression(handler))),
+		handler:     lanControlBlock(auth(pairedOnly(remoteJSONCompression(handler)))),
 		defaultPort: defaultPort,
 		log:         loggerOrDefault(log),
 		state:       state,
@@ -81,7 +81,7 @@ var lanHookPath = regexp.MustCompile(`^/hooks/[A-Za-z0-9_-]+$`)
 // new chat sessions at /api/v1/settings/computer-use (the user's other
 // computers drive it only through /api/v1/remote-computer-use, which refuses
 // every call until that computer's row is on; see ADR 0009), deleting devices
-// and session files under /api/v1/storage, plugins under /api/v1/plugins, and personal
+// and session files under /api/v1/storage, and personal
 // Codex account-management routes under /api/v1/agents/codex/accounts and
 // /api/v1/agents/codex/account-switches (the harmless read-only Codex model
 // routes stay reachable so mobile can pick a model). Some routes
@@ -113,7 +113,38 @@ var lanControlBlockedPrefixes = []string{
 	"/mcp/side",
 	"/api/v1/connectors/import",
 	"/api/v1/storage",
-	"/api/v1/plugins",
+}
+
+// isPairedOnlyPath matches the plugin and local service routes. Both run code
+// on this computer that the user wrote.
+func isPairedOnlyPath(path string) bool {
+	if path == "/api/v1/plugins" || strings.HasPrefix(path, "/api/v1/plugins/") {
+		return true
+	}
+	rest, ok := strings.CutPrefix(path, "/api/v1/projects/")
+	if !ok {
+		return false
+	}
+	parts := strings.Split(rest, "/")
+	return len(parts) > 1 && parts[1] == "services"
+}
+
+// isPaired accepts a paired device's own token and the linked account's token,
+// never the shared password, a pairing code or an agent token.
+func isPaired(r *http.Request) bool {
+	kind := requestscope.CredentialFrom(r.Context()).Kind
+	return authenticatedLANBearer(r) && (kind == requestscope.CredentialDevice || kind == requestscope.CredentialAccount)
+}
+
+// pairedOnly answers any other caller as if these routes were never mounted.
+func pairedOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isPairedOnlyPath(r.URL.Path) && !isPaired(r) {
+			notFoundJSON(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // lanControlBlock returns 404 for any request whose path is, or is nested
@@ -154,12 +185,6 @@ func isLANControlBlockedPath(path string) bool {
 	}
 	if strings.HasPrefix(path, "/api/v1/projects/") && strings.HasSuffix(trimmedPath, "/move") {
 		return true
-	}
-	// A local service runs any command on this computer.
-	if rest, ok := strings.CutPrefix(path, "/api/v1/projects/"); ok {
-		if parts := strings.Split(rest, "/"); len(parts) > 1 && parts[1] == "services" {
-			return true
-		}
 	}
 	for _, prefix := range lanControlBlockedPrefixes {
 		trimmed := prefix

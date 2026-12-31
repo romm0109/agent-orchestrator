@@ -50,17 +50,18 @@ function PermissionRow({ checked, disabled, hint, label, onChange, problem, chil
 	);
 }
 
-export function ReviewerDialog({ reviewer, projectId, onClose }: {
+export function ReviewerDialog({ reviewer, projectId, hostId, onClose }: {
 	reviewer?: Reviewer;
 	projectId?: string;
+	hostId?: string;
 	onClose: () => void;
 }) {
 	const { t } = useTranslation();
 	const ids = useId();
 	const queryClient = useQueryClient();
-	const agents = useAgentReadinessQuery();
-	useEnsureAgentReadiness();
-	const support = useReviewerCapabilities();
+	const agents = useAgentReadinessQuery(true, hostId);
+	useEnsureAgentReadiness({ hostId });
+	const support = useReviewerCapabilities(hostId);
 	const [name, setName] = useState(reviewer?.name ?? "");
 	const [instructions, setInstructions] = useState(reviewer?.instructions ?? "");
 	const [harness, setHarness] = useState<Harness>(reviewer?.harness ?? DEFAULT_AGENT);
@@ -114,8 +115,8 @@ export function ReviewerDialog({ reviewer, projectId, onClose }: {
 					...(chosen.has("mcp") ? { mcp: true } : {}),
 				},
 			};
-			if (reviewer) await reviewersApi.update(reviewer.id, settings);
-			else await reviewersApi.create(settings, projectId, mode);
+			if (reviewer) await reviewersApi.update(reviewer.id, settings, hostId);
+			else await reviewersApi.create(settings, projectId, mode, hostId);
 		},
 		onSuccess: () => {
 			void queryClient.invalidateQueries({ queryKey: reviewersQueryRoot });

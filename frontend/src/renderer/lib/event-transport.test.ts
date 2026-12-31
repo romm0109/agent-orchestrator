@@ -42,7 +42,7 @@ vi.mock("./api-client", () => ({
 	hasTrustedApiBaseUrl: hasTrustedApiBaseUrlMock,
 	subscribeApiBaseUrl: subscribeApiBaseUrlMock,
 }));
-vi.mock("./plugin-ui", () => ({ loadPluginUi: vi.fn(), redrawPlugin: vi.fn() }));
+vi.mock("./plugin-ui", () => ({ clearPluginUi: vi.fn(), loadPluginUi: vi.fn(), pluginKey: (id: string) => id, redrawPlugin: vi.fn() }));
 vi.mock("./host-clients", () => ({
 	connectedHosts: connectedHostsMock,
 	baseUrlForHost: baseUrlForHostMock,

@@ -54,6 +54,11 @@ route's `https://` address with the code. No account and no internet are needed.
 If your computer does not know the company's certificate, turn on **Skip the
 certificate check** for this server.
 
+Its projects then work like local ones, with their services, plugins and reviewers.
+In **Settings → Plugins** and **Settings → Reviewers**, choose the server in the
+menu at the top. Only a paired computer can use plugins and services: both run
+code in the pod, so the shared password does not open them.
+
 A changed setting makes a new pod when you apply again. Only one pod may run:
 PullCrew keeps track of running work in memory. A restart stops running workers;
 their chats and files stay on the disk.

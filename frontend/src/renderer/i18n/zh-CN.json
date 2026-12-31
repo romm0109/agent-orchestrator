@@ -8209,6 +8209,7 @@
 	"settings.plugins.approve": "批准",
 	"settings.plugins.approveTitle": "批准 {{name}} 的新代码？",
 	"settings.plugins.access": "插件对这台电脑拥有与你相同的访问权限。仅在信任其作者时才开启。",
+	"settings.plugins.accessHost": "插件对 {{host}} 拥有与你相同的访问权限。仅在信任其作者时才开启。",
 	"settings.plugins.new": "新增",
 	"settings.plugins.state.off": "已关闭",
 	"settings.plugins.state.starting": "正在启动",

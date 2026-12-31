@@ -5,9 +5,9 @@ import { Loader2, Plus } from "@/components/app-icons";
 import type { components } from "../../api/schema";
 import { useAgentReadinessQuery, useEnsureAgentReadiness } from "../hooks/useAgentReadinessQuery";
 import { reviewersApi, reviewersQueryRoot, reviewerSummary, useProjectReviewers, type Reviewer, type ReviewerMode } from "../hooks/useReviewers";
-import { workspaceQueryKey } from "../hooks/useWorkspaceQuery";
-import { apiClient } from "../lib/api-client";
+import { workspaceQueryKeyForHost } from "../hooks/useWorkspaceQuery";
 import { apiErrorException } from "../lib/api-error-exception";
+import { clientForSessionHost } from "../lib/host-clients";
 import { WORKER_DEFAULT_REVIEWERS } from "../lib/reviewer-harnesses";
 import { useUiStore } from "../stores/ui-store";
 import { AgentAvatar } from "./AgentAvatar";
@@ -36,29 +36,31 @@ const draftOf = (config: ProjectConfig | undefined): Draft => ({
 const sameDraft = (a: Draft, b: Draft) => a.maxReviewers === b.maxReviewers && a.maxWorkers === b.maxWorkers && a.liveTestInstructions.trim() === b.liveTestInstructions.trim();
 const validLimit = (text: string) => text === "" || (/^\d+$/.test(text) && Number.isSafeInteger(Number(text)) && Number(text) > 0);
 
-export async function readProject(projectId: string): Promise<Project> {
-	const { data, error } = await apiClient.GET("/api/v1/projects/{id}", { params: { path: { id: projectId } } });
+const projectKey = (projectId: string, hostId?: string) => (hostId ? ["project", hostId, projectId] : ["project", projectId]);
+
+export async function readProject(projectId: string, hostId?: string): Promise<Project> {
+	const { data, error } = await clientForSessionHost(hostId).GET("/api/v1/projects/{id}", { params: { path: { id: projectId } } });
 	if (error || data?.status !== "ok") throw apiErrorException(error);
 	return data.project as Project;
 }
 
-export async function changeConfig(projectId: string, change: (config: ProjectConfig) => ProjectConfig): Promise<void> {
-	const latest = await readProject(projectId);
-	const { error } = await apiClient.PUT("/api/v1/projects/{id}", {
+export async function changeConfig(projectId: string, change: (config: ProjectConfig) => ProjectConfig, hostId?: string): Promise<void> {
+	const latest = await readProject(projectId, hostId);
+	const { error } = await clientForSessionHost(hostId).PUT("/api/v1/projects/{id}", {
 		params: { path: { id: projectId } },
 		body: { displayName: latest.name, config: change(latest.config ?? {}) },
 	});
 	if (error) throw apiErrorException(error);
 }
 
-export function ProjectReviewersSettings({ projectId, onSaveState }: { projectId: string; onSaveState?: (state: ProjectSettingsSaveState) => void }) {
-	const project = useQuery({ queryKey: ["project", projectId], queryFn: () => readProject(projectId) });
+export function ProjectReviewersSettings({ projectId, hostId, onSaveState }: { projectId: string; hostId?: string; onSaveState?: (state: ProjectSettingsSaveState) => void }) {
+	const project = useQuery({ queryKey: projectKey(projectId, hostId), queryFn: () => readProject(projectId, hostId) });
 	return (
 		<div className="flex flex-1 flex-col gap-(--size-settings-section-gap)">
-			<PendingReviewerRequests projectId={projectId} />
-			<ProjectReviewerLists projectId={projectId} config={project.data?.config} />
+			<PendingReviewerRequests hostId={hostId} projectId={projectId} />
+			<ProjectReviewerLists hostId={hostId} projectId={projectId} config={project.data?.config} />
 			{project.data ? (
-				<ReviewLimitsForm key={projectId} projectId={projectId} initial={draftOf(project.data.config)} onSaveState={onSaveState} />
+				<ReviewLimitsForm key={projectId} hostId={hostId} projectId={projectId} initial={draftOf(project.data.config)} onSaveState={onSaveState} />
 			) : project.error ? (
 				<p role="alert" className="px-(--settings-row-inset) text-sm text-error">{project.error.message}</p>
 			) : null}
@@ -66,30 +68,30 @@ export function ProjectReviewersSettings({ projectId, onSaveState }: { projectId
 	);
 }
 
-export function useRefreshProject(projectId: string) {
+export function useRefreshProject(projectId: string, hostId?: string) {
 	const queryClient = useQueryClient();
 	return () => Promise.all([
 		queryClient.invalidateQueries({ queryKey: reviewersQueryRoot }),
-		queryClient.invalidateQueries({ queryKey: ["project", projectId] }),
-		queryClient.invalidateQueries({ queryKey: ["project-config", projectId] }),
-		queryClient.invalidateQueries({ queryKey: workspaceQueryKey }),
+		queryClient.invalidateQueries({ queryKey: projectKey(projectId, hostId) }),
+		queryClient.invalidateQueries({ queryKey: hostId ? ["project-config", hostId, projectId] : ["project-config", projectId] }),
+		queryClient.invalidateQueries({ queryKey: workspaceQueryKeyForHost(hostId) }),
 	]);
 }
 
-function ProjectReviewerLists({ projectId, config }: { projectId: string; config?: ProjectConfig }) {
+function ProjectReviewerLists({ projectId, hostId, config }: { projectId: string; hostId?: string; config?: ProjectConfig }) {
 	const { t } = useTranslation();
-	const query = useProjectReviewers(projectId);
-	const agents = useAgentReadinessQuery();
-	useEnsureAgentReadiness();
+	const query = useProjectReviewers(projectId, { hostId });
+	const agents = useAgentReadinessQuery(true, hostId);
+	useEnsureAgentReadiness({ hostId });
 	const openGlobalSettings = useUiStore((state) => state.openGlobalSettings);
-	const refresh = useRefreshProject(projectId);
+	const refresh = useRefreshProject(projectId, hostId);
 	const [editing, setEditing] = useState<Reviewer | "new" | null>(null);
 	const use = useMutation({
-		mutationFn: ({ id, enabled, mode }: { id: string; enabled: boolean; mode: ReviewerMode }) => reviewersApi.setForProject(projectId, id, enabled, mode),
+		mutationFn: ({ id, enabled, mode }: { id: string; enabled: boolean; mode: ReviewerMode }) => reviewersApi.setForProject(projectId, id, enabled, mode, hostId),
 		onSettled: refresh,
 	});
 	const builtIn = useMutation({
-		mutationFn: (change: (config: ProjectConfig) => ProjectConfig) => changeConfig(projectId, change),
+		mutationFn: (change: (config: ProjectConfig) => ProjectConfig) => changeConfig(projectId, change, hostId),
 		onSettled: refresh,
 	});
 	const error = use.error ?? builtIn.error;
@@ -133,6 +135,7 @@ function ProjectReviewerLists({ projectId, config }: { projectId: string; config
 								mode={agentConfig?.mode ?? ""}
 								effort={agentConfig?.effort ?? ""}
 								projectId={projectId}
+								hostId={hostId}
 								disabled={!config || builtIn.isPending}
 								onAgentChange={(harness) => builtIn.mutate((current) => ({
 									...current,
@@ -168,7 +171,7 @@ function ProjectReviewerLists({ projectId, config }: { projectId: string; config
 						>
 							<div className="flex items-center gap-2">
 								<ReviewerModeMenu label={t("reviewers.runsNamed", { name: reviewer.name })} disabled={use.isPending} value={mode} onChange={(next) => use.mutate({ id: reviewer.id, enabled: true, mode: next })} />
-								<ReviewerActions reviewer={reviewer} onEdit={() => setEditing(reviewer)} />
+								<ReviewerActions hostId={hostId} reviewer={reviewer} onEdit={() => setEditing(reviewer)} />
 							</div>
 						</SettingsRow>
 					))}
@@ -177,7 +180,7 @@ function ProjectReviewerLists({ projectId, config }: { projectId: string; config
 			<SettingsSection
 				title={t("reviewers.global.title")}
 				grouped
-				action={<Button type="button" variant="ghost" size="sm" onClick={() => openGlobalSettings("reviewers", { preserveProject: true })}>{t("reviewers.global.manage")}</Button>}
+				action={<Button type="button" variant="ghost" size="sm" onClick={() => openGlobalSettings("reviewers", { hostId, preserveProject: true })}>{t("reviewers.global.manage")}</Button>}
 			>
 				{global.length === 0 ? (
 					<div className="settings-row-bar text-caption text-settings-muted">{t("reviewers.emptyGlobal")}</div>
@@ -206,14 +209,14 @@ function ProjectReviewerLists({ projectId, config }: { projectId: string; config
 				)}
 			</SettingsSection>
 			{error ? <p role="alert" className="px-(--settings-row-inset) text-caption text-error">{error.message}</p> : null}
-			{editing ? <ReviewerDialog projectId={projectId} reviewer={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} /> : null}
+			{editing ? <ReviewerDialog hostId={hostId} projectId={projectId} reviewer={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} /> : null}
 		</>
 	);
 }
 
-function ReviewLimitsForm({ projectId, initial, onSaveState }: { projectId: string; initial: Draft; onSaveState?: (state: ProjectSettingsSaveState) => void }) {
+function ReviewLimitsForm({ projectId, hostId, initial, onSaveState }: { projectId: string; hostId?: string; initial: Draft; onSaveState?: (state: ProjectSettingsSaveState) => void }) {
 	const { t } = useTranslation();
-	const refresh = useRefreshProject(projectId);
+	const refresh = useRefreshProject(projectId, hostId);
 	const [draft, setDraft] = useState(initial);
 	const [saved, setSaved] = useState(initial);
 	const [savedOnce, setSavedOnce] = useState(false);
@@ -226,7 +229,7 @@ function ReviewLimitsForm({ projectId, initial, onSaveState }: { projectId: stri
 			maxReviewers: values.maxReviewers ? Number(values.maxReviewers) : undefined,
 			maxWorkers: values.maxWorkers ? Number(values.maxWorkers) : undefined,
 			liveTestInstructions: values.liveTestInstructions.trim() || undefined,
-		})),
+		}), hostId),
 		onSuccess: (_data, values) => {
 			setSaved(values);
 			setSavedOnce(true);

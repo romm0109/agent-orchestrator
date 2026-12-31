@@ -8227,6 +8227,7 @@
 	"settings.plugins.approve": "승인",
 	"settings.plugins.approveTitle": "{{name}}의 새 코드를 승인할까요?",
 	"settings.plugins.access": "플러그인은 이 컴퓨터에서 사용자와 같은 권한으로 실행됩니다. 만든 사람을 믿을 때만 켜세요.",
+	"settings.plugins.accessHost": "플러그인은 {{host}}에서 사용자와 같은 권한으로 실행됩니다. 만든 사람을 믿을 때만 켜세요.",
 	"settings.plugins.new": "새 항목",
 	"settings.plugins.state.off": "꺼짐",
 	"settings.plugins.state.starting": "시작 중",

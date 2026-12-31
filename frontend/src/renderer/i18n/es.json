@@ -8503,6 +8503,7 @@
 	"settings.plugins.approve": "Aprobar",
 	"settings.plugins.approveTitle": "¿Aprobar el código nuevo de {{name}}?",
 	"settings.plugins.access": "Un plugin tiene el mismo acceso a este ordenador que tú. Actívalo solo si confías en quien lo escribió.",
+	"settings.plugins.accessHost": "Un plugin tiene el mismo acceso a {{host}} que tú. Actívalo solo si confías en quien lo escribió.",
 	"settings.plugins.new": "Nuevo",
 	"settings.plugins.state.off": "Desactivado",
 	"settings.plugins.state.starting": "Iniciando",
