@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - pullcrew.yaml
+configMapGenerator:
+  - name: pullcrew
+    envs: [settings.env]
+secretGenerator:
+  - name: pullcrew
+    envs: [secrets.env]
+images:
+  - name: pullcrew
+    newName: registry.example.com/team/pullcrew
+    newTag: latest
