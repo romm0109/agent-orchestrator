@@ -106,8 +106,7 @@ type RefreshOptions = {
 
 /**
  * listed: hosts holds the saved list, not the empty one before the first read.
- * settled: the host-list attempt has concluded — disabled, signed out, or
- * listed. Consumers that must wait for remote workspace data (the session
+ * settled: the host-list attempt has concluded — disabled or listed. Consumers that must wait for remote workspace data (the session
  * deep-link gate) settle on this instead of restating the enable rule, so the
  * two can never drift apart.
  */
@@ -117,7 +116,7 @@ export function useRemoteHosts(): { hosts: RemoteHost[]; listed: boolean; settle
 	const accountId = session?.user.id ?? "";
 	const { settings } = useSettings();
 	const cloudBaseUrl = settings?.cloudControlPlaneUrl ?? "";
-	const enabled = remoteHostsEnabled && status === "authenticated" && Boolean(accountId);
+	const enabled = remoteHostsEnabled && status !== "loading";
 	const enabledRef = useRef(enabled);
 	enabledRef.current = enabled;
 	const accountRef = useRef(accountId);
@@ -193,7 +192,7 @@ export function useRemoteHosts(): { hosts: RemoteHost[]; listed: boolean; settle
 		const generation = ++refreshGeneration.current;
 		const current = () => enabledRef.current && accountRef.current === accountId && refreshGeneration.current === generation;
 		let saved = await listRemoteHosts();
-		if (cloudBaseUrl) {
+		if (cloudBaseUrl && accountId) {
 			try {
 				await aoBridge.remotes.syncAccountHosts(accountId);
 				saved = await listRemoteHosts();
@@ -286,10 +285,10 @@ export function useRemoteHosts(): { hosts: RemoteHost[]; listed: boolean; settle
 		return () => window.removeEventListener(HOSTS_CHANGED_EVENT, onChanged);
 	}, [enabled, refresh]);
 	useEffect(() => {
-		if (!enabled || !cloudBaseUrl) return;
+		if (!enabled || !cloudBaseUrl || !accountId) return;
 		const timer = setInterval(() => { if (!document.hidden) void refresh({ quiet: true }); }, ACCOUNT_SYNC_MS);
 		return () => clearInterval(timer);
-	}, [enabled, cloudBaseUrl, refresh]);
+	}, [enabled, cloudBaseUrl, accountId, refresh]);
 
 	const visible = enabled ? hosts : NO_HOSTS;
 	// Searching across machines reads which saved machines exist and which are
@@ -299,9 +298,7 @@ export function useRemoteHosts(): { hosts: RemoteHost[]; listed: boolean; settle
 	return {
 		hosts: visible,
 		listed: enabled && listed,
-		// Concluded, per the doc comment above. Deliberately mirrors the
-		// `enabled` computation's inputs so the two cannot drift.
-		settled: !remoteHostsEnabled || status === "unauthenticated" || listed,
+		settled: !remoteHostsEnabled || listed,
 		refresh,
 		retryNow,
 	};

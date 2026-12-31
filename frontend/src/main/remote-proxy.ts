@@ -210,9 +210,10 @@ export async function startRemoteProxy(entry: RemoteEntry, rendererOrigin = REND
 	// already accepts https:// (AddRemoteHostDialog), so this is reachable by
 	// typing a Tailscale Serve or reverse-proxy URL.
 	const upstreamRequest = secure ? httpsRequest : httpRequest;
+	const certificate = entry.skipCertificateCheck ? { rejectUnauthorized: false } : {};
 	const dialUpstream = (onReady: () => void): Socket =>
 		secure
-			? tlsConnect(upstreamPort, hostname, { servername: isIP(hostname) ? undefined : hostname }, onReady)
+			? tlsConnect(upstreamPort, hostname, { servername: isIP(hostname) ? undefined : hostname, ...certificate }, onReady)
 			: netConnect(upstreamPort, hostname, onReady);
 	// A host may be a daemon behind a reverse proxy at a path ("http://box/ao").
 	// The renderer's base is the proxy's own root, so the upstream prefix has to
@@ -350,6 +351,7 @@ export async function startRemoteProxy(entry: RemoteEntry, rendererOrigin = REND
 			// An upgrade nobody answers would hold every request waiting on this session.
 			handshakeTimeout: timing.openMs,
 			...(isIP(hostname) ? {} : { servername: hostname }),
+			...certificate,
 		});
 		// Wrap before "open": the host's first HTTP/2 frame can arrive with it.
 		const stream = webSocketTunnelStream(socket);
@@ -431,6 +433,7 @@ export async function startRemoteProxy(entry: RemoteEntry, rendererOrigin = REND
 			settings: { initialWindowSize: UPSTREAM_STREAM_WINDOW },
 			...(tunnel ? { createConnection: () => tunnel } : {}),
 			...(secure && !isIP(hostname) ? { servername: hostname } : {}),
+			...certificate,
 		});
 		if (tunnel) tunneled.add(session);
 		let deadline: ReturnType<typeof setTimeout> | undefined;
@@ -571,6 +574,7 @@ export async function startRemoteProxy(entry: RemoteEntry, rendererOrigin = REND
 			perMessageDeflate: false,
 			handshakeTimeout: timing.openMs * 3,
 			...(isIP(hostname) ? {} : { servername: hostname }),
+			...certificate,
 		});
 		const stream = webSocketTunnelStream(socket);
 		stream.on("error", () => undefined);
@@ -702,6 +706,7 @@ export async function startRemoteProxy(entry: RemoteEntry, rendererOrigin = REND
 				port: upstreamPort,
 				method: req.method,
 				path,
+				...certificate,
 				headers: askForCompressedEvents(forwardHeaders(req.headers, kind), path, kind, !secure),
 			},
 			(upstreamRes) => relayResponse(res, upstreamRes.statusCode ?? 502, upstreamRes.headers, upstreamRes, req.method, path, kind),

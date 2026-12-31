@@ -21,7 +21,7 @@ import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 import { ThisComputerAccess } from "./ThisComputerAccess";
 
-type SavedHost = { hostId: string; label: string; url: string };
+type SavedHost = { hostId: string; label: string; url: string; skipCertificateCheck?: boolean };
 
 export function RemoteHostsSettings({ titleHidden }: { titleHidden?: boolean }) {
 	const { t } = useTranslation();
@@ -33,7 +33,8 @@ export function RemoteHostsSettings({ titleHidden }: { titleHidden?: boolean }) 
 	const setSyncHarnessUpdates = useUiStore((state) => state.setSyncHarnessUpdates);
 	const { status, signIn } = useCloudSession();
 	const { settings } = useSettings();
-	const cloudBaseUrl = settings?.cloudControlPlaneUrl ?? "";
+	const signedIn = status === "authenticated";
+	const cloudBaseUrl = signedIn ? (settings?.cloudControlPlaneUrl ?? "") : "";
 	const { available: localAuthAvailable } = useCloudLocalAuth();
 	const openLocalSignIn = useLocalSignInDialogStore((state) => state.openDialog);
 	const [saved, setSaved] = useState<SavedHost[]>([]);
@@ -42,6 +43,7 @@ export function RemoteHostsSettings({ titleHidden }: { titleHidden?: boolean }) 
 	const [label, setLabel] = useState("");
 	const [url, setUrl] = useState("");
 	const [password, setPassword] = useState("");
+	const [skipCertificateCheck, setSkipCertificateCheck] = useState(false);
 	const [editing, setEditing] = useState<SavedHost | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [formError, setFormError] = useState("");
@@ -69,8 +71,7 @@ export function RemoteHostsSettings({ titleHidden }: { titleHidden?: boolean }) 
 	};
 
 	useEffect(() => {
-		if (status === "authenticated") void load();
-		else setSaved([]);
+		if (status !== "loading") void load();
 		// The bridge is fixed for the lifetime of this Settings page.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [status]);
@@ -94,6 +95,7 @@ export function RemoteHostsSettings({ titleHidden }: { titleHidden?: boolean }) 
 		setLabel("");
 		setUrl("");
 		setPassword("");
+		setSkipCertificateCheck(false);
 		setFormError("");
 	};
 
@@ -102,10 +104,11 @@ export function RemoteHostsSettings({ titleHidden }: { titleHidden?: boolean }) 
 		const nextLabel = label.trim();
 		const nextUrl = url.trim();
 		if (!nextLabel || !nextUrl || (!editing?.hostId && !password)) return;
+		const skip = skipCertificateCheck && nextUrl.startsWith("https://");
 		setBusy(true);
 		setFormError("");
 		try {
-			const onlyRenamed = editing?.hostId && cloudBaseUrl && !password && nextUrl === editing.url && nextLabel !== editing.label;
+			const onlyRenamed = editing?.hostId && cloudBaseUrl && !password && nextUrl === editing.url && skip === Boolean(editing.skipCertificateCheck) && nextLabel !== editing.label;
 			if (onlyRenamed && await aoBridge.remotes.rename(editing.url, nextLabel)) {
 				await load();
 				resetForm();
@@ -117,9 +120,10 @@ export function RemoteHostsSettings({ titleHidden }: { titleHidden?: boolean }) 
 				? await aoBridge.remotes.update(editing.url, {
 					label: nextLabel,
 					url: nextUrl,
+					...(skip === Boolean(editing.skipCertificateCheck) ? {} : { skipCertificateCheck: skip }),
 					...(password ? { password } : {}),
 				})
-				: await aoBridge.remotes.add({ label: nextLabel, url: nextUrl, password });
+				: await aoBridge.remotes.add({ label: nextLabel, url: nextUrl, password, ...(skip ? { skipCertificateCheck: true } : {}) });
 			if (health === "offline") throw new Error(t("remote.hostOffline"));
 			if (health === "unauthorized") throw new Error(t("remote.hostUnauthorized"));
 			if (health === "not-a-daemon") throw new Error(t("remote.hostNotDaemon"));
@@ -154,24 +158,21 @@ export function RemoteHostsSettings({ titleHidden }: { titleHidden?: boolean }) 
 		}
 	};
 
-	if (status !== "authenticated") return (
-		<SettingsSection title={t("settings.remoteHosts")} sectionId="remoteHosts" titleHidden={titleHidden} grouped>
-			<SettingsRow label={t("remote.aoCloud")} description={t("remote.signInDescription")}>{status === "unauthenticated" ? (
-				<Button onClick={() => localAuthAvailable ? openLocalSignIn() : signIn()} size="sm" type="button" variant="quiet">
-					{t("shell.signIn")}
-				</Button>
-			) : null}</SettingsRow>
-		</SettingsSection>
-	);
-
 	return <>
 		<SettingsSection title={t("settings.remoteHosts")} sectionId="remoteHosts" titleHidden={titleHidden} grouped>
 			<SettingsRow label={t("remote.enable")} description={t("remote.enableDescription")}>
 				<Switch aria-label={t("remote.enable")} checked={enabled} onCheckedChange={setEnabled} />
 			</SettingsRow>
+			{status === "unauthenticated" ? (
+				<SettingsRow label={t("remote.aoCloud")} description={t("remote.signInDescription")}>
+					<Button onClick={() => localAuthAvailable ? openLocalSignIn() : signIn()} size="sm" type="button" variant="quiet">
+						{t("shell.signIn")}
+					</Button>
+				</SettingsRow>
+			) : null}
 		</SettingsSection>
 
-		<ThisComputerAccess />
+		{signedIn ? <ThisComputerAccess /> : null}
 
 		<SettingsSection title={t("remote.savedHosts")} grouped>
 			{loading && saved.length === 0 ? <div className="settings-row-bar text-sm text-settings-muted" role="status">{t("remote.loadingHosts")}</div> : null}
@@ -223,6 +224,7 @@ export function RemoteHostsSettings({ titleHidden }: { titleHidden?: boolean }) 
 							setLabel(host.label);
 							setUrl(host.url);
 							setPassword("");
+							setSkipCertificateCheck(Boolean(host.skipCertificateCheck));
 							setFormError("");
 							formRef.current?.scrollIntoView?.({ block: "nearest" });
 						}} size="icon-sm" type="button" variant="quiet"><Pencil aria-hidden="true" className="size-icon-md" /></Button>
@@ -249,6 +251,11 @@ export function RemoteHostsSettings({ titleHidden }: { titleHidden?: boolean }) 
 				<SettingsRow label={t("remote.name")}><Input aria-label={t("remote.name")} className="w-80 max-w-full" disabled={busy} maxLength={64} onChange={(event) => setLabel(event.target.value)} required value={label} /></SettingsRow>
 				<SettingsRow label={t("mobile.address")}><Input aria-label={t("mobile.address")} className="w-80 max-w-full" disabled={busy} inputMode="url" onChange={(event) => setUrl(event.target.value)} placeholder={t("remote.addressPlaceholder")} required value={url} /></SettingsRow>
 				<SettingsRow label={t("remote.connectionPassword")}><Input aria-label={t("remote.connectionPassword")} autoComplete="off" className="w-80 max-w-full" disabled={busy} onChange={(event) => setPassword(event.target.value)} placeholder={editing?.hostId ? t("remote.keepPassword") : undefined} required={!editing?.hostId} type="password" value={password} /></SettingsRow>
+				{url.trim().startsWith("https://") ? (
+					<SettingsRow label={t("remote.skipCertificateCheck")} description={t("remote.skipCertificateCheckDescription")}>
+						<Switch aria-label={t("remote.skipCertificateCheck")} checked={skipCertificateCheck} disabled={busy} onCheckedChange={setSkipCertificateCheck} />
+					</SettingsRow>
+				) : null}
 				<div className="settings-content-row flex items-center justify-end gap-2">
 					{formError ? <p className="mr-auto min-w-0 text-xs text-error" role="alert">{formError}</p> : null}
 					{editing ? <Button disabled={busy} onClick={resetForm} size="sm" type="button" variant="quiet">{t("confirm.cancel")}</Button> : null}

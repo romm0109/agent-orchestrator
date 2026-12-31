@@ -19,6 +19,8 @@ export type RemoteEntry = {
 	fallbackPassword?: string;
 	/** An encrypted fallbackPassword this launch could not decrypt. */
 	sealedFallbackPassword?: string;
+	/** The user chose not to check this host's certificate. */
+	skipCertificateCheck?: boolean;
 	/** What this Mac lends the host: its browser, its screen, or where another Mac took it over. */
 	lend?: { browser?: true; screen?: true; movedTo?: { name: string; at: string }; pendingOff?: true };
 };
@@ -207,6 +209,7 @@ export function applyRemoteChanges(entry: RemoteEntry, changes: RemoteChanges): 
 		accountToken: changes.password === undefined ? entry.accountToken : undefined,
 		fallbackPassword: changes.password === undefined ? entry.fallbackPassword : changes.fallbackPassword,
 		sealedFallbackPassword: changes.password === undefined ? entry.sealedFallbackPassword : undefined,
+		skipCertificateCheck: changes.skipCertificateCheck ?? entry.skipCertificateCheck,
 		lend: changes.lend ?? entry.lend,
 	};
 }

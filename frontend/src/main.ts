@@ -5310,7 +5310,7 @@ const pendingCloudSignIn = createPendingCloudSignIn();
 ipcMain.handle("cloud:takePendingSignIn", () => pendingCloudSignIn.take());
 
 // The account this run last told the renderer about, to notice another one signing in.
-let notifiedCloudUserId: string | undefined;
+let notifiedCloudUserId: string | null | undefined;
 
 // Whether anything has bound the Cloud artifact previews to an account yet this run.
 let artifactSnapshotsBound = false;
@@ -5332,7 +5332,7 @@ function notifyRenderersOfCloudSession(
 	// out or someone else signs in. The first notice of a run has no account
 	// to compare with; the store itself never shows another account's (its
 	// file names the owner), so one who signed in since the last run never sees them.
-	if (!account || (notifiedCloudUserId !== undefined && account.user.id !== notifiedCloudUserId)) {
+	if (!account || (notifiedCloudUserId && account.user.id !== notifiedCloudUserId)) {
 		void sessionShareUrls.clear().catch(() => undefined);
 	}
 	if (!account || account.user.id !== notifiedCloudUserId) {
@@ -5340,12 +5340,13 @@ function notifyRenderersOfCloudSession(
 		void refreshLentLinks();
 		void remotesIpc.reconcileComputerUseTarget();
 	}
-	notifiedCloudUserId = account?.user.id;
+	const wasSignedOut = notifiedCloudUserId === null;
+	notifiedCloudUserId = account?.user.id ?? null;
 	// The Cloud artifact previews on disk belong to one account: another one signing in, or this one
 	// being lost (a sign-out, or a refresh that failed for good), clears them.
 	bindArtifactSnapshotsToCloudAccount(account?.user.id ?? null);
 	if (!account) {
-		void remoteRegistry.disconnectAll();
+		if (!wasSignedOut) void remoteRegistry.disconnectAll();
 		void cloudAgentProxy.close();
 		void cloudDesktopProxy.close();
 	}

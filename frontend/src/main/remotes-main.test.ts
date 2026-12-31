@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LocalIdentityUnavailableError, computerName, registerRemotesIpc, remotesFilePath, type RemotesIpcDeps } from "./remotes-main";
 import { RemoteRegistry } from "./remote-registry";
-import { setPasswordCipher } from "./remotes-store";
+import { addRemote, readRemotes, setPasswordCipher, updateRemote } from "./remotes-store";
 import { createLocalHostIdentity, IncompatibleRemoteVersionError, type RemoteHealth } from "./remote-request";
 import { ExpectedIpcError, installIpcErrorCapture, resetMainErrorCaptureForTests, setMainErrorSink } from "./main-error-capture";
 
@@ -78,7 +78,7 @@ describe("computerName", () => {
 });
 
 describe("registerRemotesIpc", () => {
-	it.each(["offline", "unauthorized", "signed-out", "account-gate", "unexpected"])("classifies %s IPC rejection without changing it", async (state) => {
+	it.each(["offline", "unauthorized", "unexpected"])("classifies %s IPC rejection without changing it", async (state) => {
 		resetMainErrorCaptureForTests();
 		try {
 			const ipc = fakeIpc();
@@ -89,8 +89,7 @@ describe("registerRemotesIpc", () => {
 			registerRemotes(ipc.ipcMain, {
 				file: await tempFile(),
 				registry: new RemoteRegistry(async () => { throw new Error("must not connect"); }),
-				requireAccount: async () => { if (state === "account-gate") throw new ExpectedIpcError("Sign in to Orchestrator Cloud to use remote hosts."); },
-				getAccountId: async () => state === "signed-out" ? "" : TEST_ACCOUNT,
+				requireAccount: signedIn,
 				identity: async () => "h_workbox",
 				probe: async () => {
 					if (state === "unexpected") throw unexpected;
@@ -102,7 +101,7 @@ describe("registerRemotesIpc", () => {
 				await expect(result).rejects.toBe(unexpected);
 				expect(capture).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ category: "ipc", reason: "handler", error: unexpected }));
 			} else {
-				await expect(result).rejects.toThrow(state === "signed-out" || state === "account-gate" ? "Sign in to Orchestrator Cloud" : `is ${state}`);
+				await expect(result).rejects.toThrow(`is ${state}`);
 				expect(capture).not.toHaveBeenCalled();
 			}
 		} finally { resetMainErrorCaptureForTests(); }
@@ -118,7 +117,8 @@ describe("registerRemotesIpc", () => {
 			registerRemotes(ipc.ipcMain, {
 				file: await tempFile(),
 				registry: new RemoteRegistry(async () => { throw new Error("must not connect"); }),
-				requireAccount: async () => { throw error; },
+				requireAccount: signedIn,
+				localIdentity: async () => { throw error; },
 			});
 			await expect(ipc.invoke("remotes:list", true)).resolves.toEqual({ code: error.code, message: error.toString() });
 			expect(capture).toHaveBeenCalledExactlyOnceWith({ category: "ipc", reason: "handler", error, detail: "channel:remotes:list" });
@@ -362,28 +362,32 @@ describe("registerRemotesIpc", () => {
 		expect(start).not.toHaveBeenCalled();
 	});
 
-	it("rejects remote-host access before sign-in without reading saved hosts", async () => {
+	it("pairs a host while signed out, hides every account's hosts, and keeps account calls behind sign-in", async () => {
 		const file = await tempFile();
-		const registry = new RemoteRegistry(async () => { throw new Error("proxy must not start"); });
+		await addRemote(file, { label: "Theirs", url: "https://theirs.example", password: "secret", hostId: "h_theirs", accountUserId: "user-a" });
 		const ipc = fakeIpc();
-		const requireAccount = vi.fn(async () => { throw new Error("Sign in to Orchestrator Cloud to use remote hosts."); });
-		registerRemotes(ipc.ipcMain, { file, registry, requireAccount });
-		await expect(ipc.invoke("remotes:list")).rejects.toThrow(/Sign in to Orchestrator Cloud/);
-		await expect(ipc.invoke("remotes:connect", "http://192.0.2.1:1")).rejects.toThrow(/Sign in to Orchestrator Cloud/);
-		await expect(ipc.invoke("remotes:previewUrl", "h_workbox", "s_1", "http://localhost:3000")).rejects.toThrow(/Sign in to Orchestrator Cloud/);
-		await expect(ipc.invoke("remotes:previewUrls", "h_workbox", [{ sessionId: "s_1", sourceUrl: "http://localhost:3000" }])).rejects.toThrow(/Sign in to Orchestrator Cloud/);
-		await expect(ipc.invoke("remotes:externalUrl", "h_workbox", "https://example.com/")).rejects.toThrow(/Sign in to Orchestrator Cloud/);
-		expect(requireAccount).toHaveBeenCalledTimes(5);
+		registerRemotes(ipc.ipcMain, {
+			file, registry: new RemoteRegistry(async () => { throw new Error("unused"); }),
+			requireAccount: async () => { throw new ExpectedIpcError("Sign in to Orchestrator Cloud to use remote hosts."); },
+			getAccountId: async () => "", localIdentity: async () => "h_self", identity: async () => "h_pod", probe: async () => "online",
+		});
+		await expect(ipc.invoke("remotes:add", { label: "Pod", url: "https://pod.example", password: "secret123", skipCertificateCheck: true })).resolves.toBe("online");
+		const listed = await ipc.invoke("remotes:list") as Array<{ hostId: string }>;
+		expect(listed).toContainEqual({ hostId: "h_pod", label: "Pod", url: "https://pod.example", skipCertificateCheck: true });
+		expect(listed.map((host) => host.hostId)).not.toContain("h_theirs");
+		expect((await readRemotes(file)).find((entry) => entry.hostId === "h_pod")?.accountUserId).toBeUndefined();
+		await expect(ipc.invoke("remotes:remove", "https://theirs.example")).rejects.toThrow(/does not belong/);
+		await expect(ipc.invoke("remotes:linkAccountHost", "https://pod.example")).rejects.toThrow(/Sign in to Orchestrator Cloud/);
+		await expect(ipc.invoke("remotes:syncAccountHosts", "user-a")).rejects.toThrow(/Sign in to Orchestrator Cloud/);
 	});
 
 	// A remote session list used to ask for each artifact's address separately.
-	it("maps a list of preview addresses in one call with one account check, in order", async () => {
+	it("maps a list of preview addresses in one call, in order", async () => {
 		const file = await tempFile();
 		const registry = new RemoteRegistry(async () => { throw new Error("unused"); });
 		const previewUrl = vi.spyOn(registry, "previewUrl").mockImplementation((_hostId, sessionId, sourceUrl) => `http://127.0.0.1:41000/${sessionId}?u=${encodeURIComponent(sourceUrl)}`);
-		const requireAccount = vi.fn(signedIn);
 		const ipc = fakeIpc();
-		registerRemotes(ipc.ipcMain, { file, registry, requireAccount, localIdentity: async () => "h_self" });
+		registerRemotes(ipc.ipcMain, { file, registry, requireAccount: signedIn, localIdentity: async () => "h_self" });
 		const requests = [
 			{ sessionId: "s_1", sourceUrl: "http://localhost:3000/a.html" },
 			{ sessionId: "s_2", sourceUrl: "http://localhost:3000/b.png" },
@@ -391,7 +395,6 @@ describe("registerRemotesIpc", () => {
 		];
 		await expect(ipc.invoke("remotes:previewUrls", "h_workbox", requests)).resolves.toEqual(requests.map(({ sessionId, sourceUrl }) => `http://127.0.0.1:41000/${sessionId}?u=${encodeURIComponent(sourceUrl)}`));
 		expect(previewUrl).toHaveBeenCalledTimes(3);
-		expect(requireAccount).toHaveBeenCalledTimes(2);
 		await expect(ipc.invoke("remotes:previewUrls", "h_workbox", [{ sessionId: "s_1" }])).rejects.toThrow(/session and a source URL/);
 		await expect(ipc.invoke("remotes:previewUrls", "h_workbox", "not a list")).rejects.toThrow(/must be a list/);
 	});
@@ -1244,9 +1247,12 @@ describe("registerRemotesIpc", () => {
 				let daemonUp = false;
 				let signedInNow = true;
 				const ipc = fakeIpc();
+				const file = await tempFile();
+				await updateRemote(file, "http://192.0.2.1:1", { accountUserId: TEST_ACCOUNT });
 				const remotes = registerRemotes(ipc.ipcMain, {
-					file: await tempFile(),
-					requireAccount: async () => { if (!signedInNow) throw new ExpectedIpcError("Sign in to Orchestrator Cloud to use remote hosts."); },
+					file,
+					requireAccount: signedIn,
+					getAccountId: async () => (signedInNow ? TEST_ACCOUNT : ""),
 					registry: new RemoteRegistry(async () => { throw new Error("must not connect"); }),
 					localDaemonBase: () => (daemonUp ? "http://127.0.0.1:3001" : null),
 					daemonFetch: daemonWithTarget(calls, "h_workbox"),
@@ -1273,7 +1279,8 @@ it.each([
 	registerRemotes(ipc.ipcMain, {
 		file: await tempFile(),
 		registry: new RemoteRegistry(async () => { throw new Error("must not connect"); }),
-		requireAccount: async () => { throw error; },
+		requireAccount: signedIn,
+		localIdentity: async () => { throw error; },
 	});
 	await expect(ipc.invoke("remotes:list", true)).resolves.toEqual({ code: error.code, message: error.toString(), expected: true });
 	await expect(ipc.invoke("remotes:list")).rejects.toBe(error);

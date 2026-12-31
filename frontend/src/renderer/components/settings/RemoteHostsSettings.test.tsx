@@ -52,16 +52,19 @@ afterEach(() => {
 	remotes.startHostUpdate.mockClear();
 });
 
-it("does not expose saved hosts or pairing controls before account sign-in", () => {
+it("pairs a host while signed out, and offers to skip only an https certificate check", async () => {
 	account.status = "unauthenticated";
-	saved.entries = [{ hostId: "box-a", label: "Box A", url: "http://box-a:3001" }];
+	account.cloud = "https://cloud.example";
 	renderSettings();
-	// The row names the requirement; the action is a short ghost "Sign in".
-	expect(screen.getByText("Orchestrator Cloud")).toBeVisible();
-	expect(screen.getByText("Sign in to connect remote hosts.")).toBeVisible();
 	expect(screen.getByRole("button", { name: "Sign in" })).toBeVisible();
-	expect(screen.queryByRole("button", { name: "Edit Box A" })).toBeNull();
-	expect(remotes.list).not.toHaveBeenCalled();
+	fireEvent.change(screen.getByRole("textbox", { name: "Address" }), { target: { value: "http://pod:3011" } });
+	expect(screen.queryByRole("switch", { name: "Skip the certificate check" })).toBeNull();
+	fireEvent.change(screen.getByRole("textbox", { name: "Address" }), { target: { value: "https://pod.example" } });
+	fireEvent.click(screen.getByRole("switch", { name: "Skip the certificate check" }));
+	fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Pod" } });
+	fireEvent.change(screen.getByLabelText("Pairing code or password"), { target: { value: "secret123" } });
+	fireEvent.click(screen.getByRole("button", { name: "Add host" }));
+	await waitFor(() => expect(remotes.add).toHaveBeenCalledWith({ label: "Pod", url: "https://pod.example", password: "secret123", skipCertificateCheck: true }));
 });
 
 it("does not connect a newly paired host after Remote hosts is turned off", async () => {

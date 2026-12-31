@@ -49,6 +49,11 @@ oc exec deploy/pullcrew -- ao remote pair
 oc get route pullcrew
 ```
 
+In the desktop app, open **Settings → Remote hosts**, turn it on, and add the
+route's `https://` address with the code. No account and no internet are needed.
+If your computer does not know the company's certificate, turn on **Skip the
+certificate check** for this server.
+
 A changed setting makes a new pod when you apply again. Only one pod may run:
 PullCrew keeps track of running work in memory. A restart stops running workers;
 their chats and files stay on the disk.

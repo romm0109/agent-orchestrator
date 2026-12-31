@@ -16,13 +16,14 @@ export type RemoteHostView = {
 	hostId: string;
 	label: string;
 	url: string;
+	skipCertificateCheck?: boolean;
 	lend?: { browser?: boolean; screen?: boolean; movedTo?: { name: string; at: string }; state?: LendState };
 };
 
 export function toHostViews(entries: RemoteEntry[], lendState: (hostId: string) => LendState | undefined = () => undefined): RemoteHostView[] {
-	return entries.map(({ hostId, label, url, lend }) => {
+	return entries.map(({ hostId, label, url, skipCertificateCheck, lend }) => {
 		const state = lend?.browser || lend?.screen ? lendState(hostId ?? "") : undefined;
-		return { hostId: hostId ?? "", label, url, ...(lend ? { lend: { ...lend, ...(state ? { state } : {}) } } : {}) };
+		return { hostId: hostId ?? "", label, url, ...(skipCertificateCheck ? { skipCertificateCheck } : {}), ...(lend ? { lend: { ...lend, ...(state ? { state } : {}) } } : {}) };
 	});
 }
 
