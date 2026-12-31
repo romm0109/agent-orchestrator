@@ -23,6 +23,8 @@ export function missionStatus(mission: Mission): { label: MessageKey; values?: R
 		case "done":
 		case "dismissed":
 			return { label: "missions.status.done", tone: "text-success" };
+		case "in_progress":
+			break;
 	}
 	if (mine) return { label: "missions.status.yours", tone: "text-status-working" };
 	switch (mission.progress) {
@@ -32,6 +34,9 @@ export function missionStatus(mission: Mission): { label: MessageKey; values?: R
 			return { label: "missions.status.needsYou", tone: "text-status-needs-you" };
 		case "stopped":
 			return { label: "missions.status.stopped", tone: "text-status-exited" };
+		case "working":
+		case undefined:
+			break;
 	}
 	const workers = mission.workers.filter((worker) => worker.state !== "ended");
 	if (workers.length < 2) return { label: "missions.status.working", tone: "text-status-working", working: true };
