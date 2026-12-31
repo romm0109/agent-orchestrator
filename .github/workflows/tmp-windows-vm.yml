@@ -17,6 +17,7 @@ jobs:
           mkdir -p /c/PullCrew && cp tmp-vm/setup-vm.mjs tmp-vm/settings.txt /c/PullCrew/
           npm install -g --prefix 'C:\PullCrew\agents' --no-fund --no-audit @opencode/cli@2.7.0 @qwen-code/qwen-code@0.35.1
           ls /c/PullCrew/agents; du -sh /c/PullCrew/agents
+          curl -fsSLo py.zip https://api.nuget.org/v3-flatcontainer/python/3.15.3/python.3.15.3.nupkg && mkdir py && (cd py && unzip -q ../py.zip 'tools/*') && mv py/tools /c/PullCrew/python
           curl -fsSLo glab.exe https://gitlab.com/gitlab-org/cli/-/releases/v1.141.0/downloads/glab_1.141.0_Windows_x86_64_installer.exe
       - name: Install glab
         shell: pwsh
@@ -39,6 +40,7 @@ jobs:
           "protocol=https`nhost=localhost:8443`n" | git credential fill
           Start-Process node -ArgumentList "$env:GITHUB_WORKSPACE\tmp-vm\mock.mjs",'8443',"$env:GITHUB_WORKSPACE\c" -WindowStyle Hidden; Start-Sleep 2
           mkdir C:\try | Out-Null; cd C:\try; git init -q
+          (Get-Command python).Source; python --version; (Get-Command pip).Source; pip --version; python3 --version; python -m venv v; "venv $LASTEXITCODE"
           (Get-Command opencode).Source; opencode run "say hi"; "opencode exit $LASTEXITCODE"
           (Get-Command qwen).Source; qwen -p "say hi"; "qwen exit $LASTEXITCODE"
       - uses: actions/upload-artifact@v4

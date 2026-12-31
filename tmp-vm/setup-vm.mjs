@@ -1,7 +1,7 @@
 // Fills in the settings PullCrew and its agents need on an offline Windows VM.
 // Run it again after changing settings.txt.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import tls from "node:tls";
@@ -93,13 +93,23 @@ function certificatesOf(url) {
 
 console.log("\nPrograms");
 const agents = join(here, "agents");
-const folders = [agents];
+const python = join(here, "python");
+const folders = [agents, python, join(python, "Scripts")];
 for (const [name, command] of [["OpenCode", "opencode"], ["Qwen Code", "qwen"]]) {
 	const result = windows ? run("cmd.exe", ["/d", "/c", join(agents, `${command}.cmd`), "--version"]) : { good: existsSync(join(agents, `${command}.cmd`)), out: "" };
 	if (result.good) ok(`${name} ${result.out.split("\n")[0].trim()}`);
 	else problem(`${name} did not start: ${result.error || "it is not in the agents folder"}`);
 }
-for (const program of ["git", "python", "glab"]) {
+const pythonExe = join(python, "python.exe");
+if (windows && existsSync(pythonExe)) {
+	copyFileSync(pythonExe, join(python, "python3.exe"));
+	if (!existsSync(join(python, "Scripts", "pip.exe"))) {
+		const wheels = join(python, "Lib", "ensurepip", "_bundled");
+		const pip = run(pythonExe, ["-m", "pip", "install", "--quiet", "--no-index", "--force-reinstall", join(wheels, readdirSync(wheels).find((name) => name.startsWith("pip-")))]);
+		if (!pip.good) problem(`pip was not set up: ${pip.error}`);
+	}
+}
+for (const program of ["git", "glab", windows ? pythonExe : "python3"]) {
 	const result = run(program, ["--version"]);
 	if (result.good) ok(result.out.split("\n")[0]);
 	else problem(`${program} was not found. Install it, open a new terminal and run this again`);
@@ -206,8 +216,7 @@ const target = windows ? "User" : "Process";
 const saved = powershell(
 	`$ErrorActionPreference = 'Stop'; $in = [Console]::In.ReadToEnd() | ConvertFrom-Json
 foreach ($p in $in.variables.PSObject.Properties) { [Environment]::SetEnvironmentVariable($p.Name, $p.Value, '${target}') }
-$path = @(([Environment]::GetEnvironmentVariable('Path', '${target}') -split ';') | Where-Object { $_ })
-foreach ($folder in $in.folders) { if ($path -notcontains $folder) { $path += $folder } }
+$path = @($in.folders) + @(([Environment]::GetEnvironmentVariable('Path', '${target}') -split ';') | Where-Object { $_ -and $in.folders -notcontains $_ })
 [Environment]::SetEnvironmentVariable('Path', ($path -join ';'), '${target}')
 $in.variables.PSObject.Properties.Name.Count`,
 	JSON.stringify({ variables, folders }).replace(/[^\x20-\x7e]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`),
