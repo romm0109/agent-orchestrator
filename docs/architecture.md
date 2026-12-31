@@ -1482,7 +1482,8 @@ by default, and nothing below runs without it.
   worker a container of its own under a `docker-review-` id, never the worker's. It has
   its own clones: the reviewed repository at the pull request's commit, others where
   the worker has an open pull request at that commit, the rest at their default
-  branch. It gets a copy of its agent's login, but no Git, GitHub or GitLab login:
+  branch. Commits nobody pushed yet come from the worker's own clone, so changes can be
+  reviewed before a pull request exists. It gets a copy of its agent's login, but no Git, GitHub or GitLab login:
   `ao review gh` stands in for `gh` and hands the review to
   `POST /sessions/{id}/reviews/post`, and the daemon posts it only on the pull
   request and commit of that run. `httpd/review_container.go` refuses every other

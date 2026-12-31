@@ -90,7 +90,7 @@ func (l *agentLauncher) fillContainer(ctx context.Context, env *Environment, spe
 		return err
 	}
 	review := ports.DockerReview{
-		DockerReviewSpec: containerSpec(spec.Capabilities), ID: env.Container, ProjectID: spec.ProjectID,
+		DockerReviewSpec: containerSpec(spec.Capabilities), ID: env.Container, WorkerID: spec.WorkerID, ProjectID: spec.ProjectID,
 		Harness: domain.AgentHarness(spec.Harness), Env: spec.ProjectEnv, Commits: maps.Clone(spec.Commits),
 	}
 	if review.RunsCode {
@@ -169,10 +169,13 @@ func (e *Environment) containerShellEnv() map[string]string {
 	return env
 }
 
-func (e *Environment) otherRepositories() string {
+func (e *Environment) otherRepositories(prURL string) string {
 	rel, err := filepath.Rel(e.containerRoot, e.checkout())
 	if err != nil || rel == "." {
 		return ""
+	}
+	if domain.IsLocalReview(prURL) {
+		return "\nThe project's other repositories are beside it, in `" + e.containerRoot + "`: one that the worker changed too is at those changes, and the rest are at their default branch. They are there to read; review only the changes in the task."
 	}
 	return "\nThe project's other repositories are beside it, in `" + e.containerRoot + "`: one where the worker has an open pull request too is at that pull request's commit, and the rest are at their default branch. They are there to read; review only the pull request in the task."
 }
@@ -248,13 +251,18 @@ func (e *Engine) ContainerReviewer(container domain.SessionID) (ContainerReviewe
 // containerTaskText replaces what a reviewer would otherwise look up on GitHub.
 func containerTaskText(spec LaunchSpec) string {
 	env := spec.Environment
+	if domain.IsLocalReview(spec.PRURL) {
+		return fmt.Sprintf(`
+You run in your own container, on your own checkout of the head commit. It has no Git, GitHub or GitLab login, by design. %s%s
+`, env.baseText(spec.TargetSHA), env.otherRepositories(spec.PRURL))
+	}
 	access := "`gh` works only to post the review in step 1, so read nothing with it."
 	if spec.Harness.SubmitsOnly() {
 		access = "Do not use `gh`: PullCrew posts your review."
 	}
 	return fmt.Sprintf(`
 You run in your own container, on your own checkout of the head commit. It has no Git or GitHub login, by design. %s %s The pull request's title, written by its author, is %q.%s
-`, access, env.baseText(spec.TargetSHA), env.prTitle, env.otherRepositories())
+`, access, env.baseText(spec.TargetSHA), env.prTitle, env.otherRepositories(spec.PRURL))
 }
 
 func (e *Environment) baseText(target string) string {

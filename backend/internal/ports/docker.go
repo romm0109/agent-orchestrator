@@ -186,6 +186,7 @@ type DockerReviewSpec struct {
 type DockerReview struct {
 	DockerReviewSpec
 	ID        domain.SessionID
+	WorkerID  domain.SessionID
 	ProjectID domain.ProjectID
 	Harness   domain.AgentHarness
 	Env       map[string]string

@@ -71,8 +71,13 @@ func (m *Manager) PrepareDockerReview(ctx context.Context, review ports.DockerRe
 	if reviewer.Env == nil {
 		reviewer.Env = map[string]string{}
 	}
+	worker := box.DockerClone(m.dataDir, string(review.WorkerID))
 	for _, repo := range slices.Sorted(maps.Keys(review.Commits)) {
-		missing, err := checkoutReviewed(ctx, filepath.Join(ws.Path, filepath.FromSlash(repo)), review.Commits[repo])
+		source := ""
+		if worker != "" {
+			source = filepath.Join(worker, filepath.FromSlash(repo))
+		}
+		missing, err := checkoutReviewed(ctx, filepath.Join(ws.Path, filepath.FromSlash(repo)), source, review.Commits[repo])
 		if err != nil {
 			return ports.DockerReviewer{}, err
 		}
@@ -93,9 +98,10 @@ func (m *Manager) PrepareDockerReview(ctx context.Context, review ports.DockerRe
 	return reviewer, copyWorktreeInclude(ctx, project, ws.Path, m.workspace)
 }
 
-// checkoutReviewed puts a new clone at the first commit. It fetches with this
+// checkoutReviewed puts a new clone at the first commit. Commits that were never
+// pushed come from worker, the worker's clone, and others from origin with this
 // computer's login, because the container has none.
-func checkoutReviewed(ctx context.Context, dir string, commits []string) (missing []string, err error) {
+func checkoutReviewed(ctx context.Context, dir, worker string, commits []string) (missing []string, err error) {
 	git := func(args ...string) error {
 		cmd := aoprocess.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.hooksPath=" + os.DevNull}, args...)...)
 		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
@@ -106,6 +112,9 @@ func checkoutReviewed(ctx context.Context, dir string, commits []string) (missin
 	}
 	for i, commit := range commits {
 		if commit == "" || git("cat-file", "-e", commit+"^{commit}") == nil {
+			continue
+		}
+		if worker != "" && git("fetch", "--quiet", "--no-tags", "--upload-pack", "git -c uploadpack.allowAnySHA1InWant=true upload-pack", worker, commit) == nil {
 			continue
 		}
 		if err := git("fetch", "--quiet", "--no-tags", "origin", commit); err != nil {
