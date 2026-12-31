@@ -44,6 +44,10 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
 - Full session lifecycle over HTTP: list, get, spawn, kill, restore, rename,
   rollback, cleanup, send, activity, PR claim/list. Orchestrator routes
   (list/spawn/get) are wired too.
+- Missions: a second view of each project's board, for planned work. The user adds
+  missions for agents or for themselves, and the orchestrator suggests more with
+  `ao mission suggest`. A suggestion waits for the user's OK, and a worker starts only
+  when the user starts the mission. See [architecture](architecture.md#missions).
 - Services on this computer: the Services tab beside a local orchestrator's chat, and
   `ao local`, run a project's services from the user's own clones, on a branch or
   on a worker's task, with logs, settings and a notification when one stops by

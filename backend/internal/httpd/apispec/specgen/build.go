@@ -457,6 +457,12 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersLocalServiceTargetsResponse":   "LocalServiceTargetsResponse",
 	"ControllersLocalServiceLogLine":           "LocalServiceLogLine",
 	"ControllersLocalServiceLogsResponse":      "LocalServiceLogsResponse",
+	"ControllersMissionWorkerResponse":         "MissionWorker",
+	"ControllersMissionResponse":               "Mission",
+	"ControllersMissionsResponse":              "MissionsResponse",
+	"ControllersAddMissionRequest":             "AddMissionRequest",
+	"ControllersUpdateMissionRequest":          "UpdateMissionRequest",
+	"ControllersAddMissionWorkerRequest":       "AddMissionWorkerRequest",
 	"DomainLocalService":                       "LocalService",
 	"DomainLocalServiceConfig":                 "LocalServiceConfig",
 	"ControllersPreviewServerApp":              "PreviewServerApp",
@@ -1278,6 +1284,7 @@ func operations() []operation {
 	ops = append(ops, repoSetupOperations()...)
 	ops = append(ops, dockerOperations()...)
 	ops = append(ops, localServiceOperations()...)
+	ops = append(ops, missionOperations()...)
 	ops = append(ops, connectorOperations()...)
 	ops = append(ops, systemOperations()...)
 	ops = append(ops, computerUseOperations()...)

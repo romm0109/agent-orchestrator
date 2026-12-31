@@ -746,6 +746,9 @@ the report. Re-running skips rows that already exist.
 | `ao local set/rm <service>`         | `PUT/DELETE /api/v1/projects/{id}/services/{serviceId}` |
 | `ao local run/stop [service...]`    | `POST /api/v1/projects/{id}/services/run` and `.../stop` |
 | `ao local logs <service>`           | `GET /api/v1/projects/{id}/services/{serviceId}/logs` |
+| `ao mission ls [--all]`             | `GET /api/v1/projects/{id}/missions`     |
+| `ao mission suggest <title>`        | `POST /api/v1/projects/{id}/missions`    |
+| `ao mission link <mission> <session>` | `POST /api/v1/projects/{id}/missions/{missionId}/workers` |
 | `ao docker status`                  | `GET /api/v1/docker/status`                    |
 | `ao docker clean`                   | `POST /api/v1/docker/clean`                    |
 | `ao docker worktree <session>`      | `POST /api/v1/sessions/{id}/docker-worktree`   |

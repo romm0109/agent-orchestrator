@@ -37,6 +37,7 @@ boundaries.
 - [Workers in your own folders](#workers-in-your-own-folders)
 - [Docker mode](#docker-mode)
 - [Services on this computer](#services-on-this-computer)
+- [Missions](#missions)
 - [Browser runtime bridge](#browser-runtime-bridge)
 
 ---
@@ -878,6 +879,7 @@ tables that carry the model above:
 | `conversations`, `conversation_turns`, `conversation_messages`, `conversation_activities` | Durable Chat history. A worker conversation belongs to its session, an orchestrator narrative to its project |
 | `pr`, `pr_checks`, `pr_comment`, `pr_reviews`, `pr_review_threads` | SCM facts, keyed by PR URL |
 | `notifications` | Durable user notifications |
+| `missions`, `mission_workers` | Work planned on a project's Missions board, and which sessions work on each mission |
 | `worker_queue` | Worker starts and automatic messages a project's worker limit holds |
 | `plugins`, `plugin_values` | What the user approved for each plugin (code hash, uses, projects), and the data plugins save. The code is in `~/.ao/plugins` |
 | `plugin_workflows`, `plugin_workflow_steps`, `plugin_seen` | One row per run of a plugin's event function and per step with its input and result, so a run continues after a restart; and what each plugin already heard about |
@@ -1551,6 +1553,26 @@ trees.
   `service_stopped` notification.
 
 ---
+
+## Missions
+
+A mission is a piece of planned work in one project, for agents or for the user.
+`internal/service/mission` owns the rules, and the Missions view of a project's board
+and `ao mission` are its clients.
+
+- **Stored:** the title, details, reason, who does it, who created it, its order and its
+  state: `suggested`, `todo`, `in_progress`, `done` or `dismissed`. `mission_workers`
+  links it to its sessions.
+- **Derived at read time:** what an in-progress mission's workers are doing (working,
+  needs you, ready to check, stopped), from their display status. It is never stored.
+- **Who may do what:** a project's own orchestrator can suggest a mission and link a
+  worker to one that is in progress. Only the user can add, edit, move, start, finish or
+  dismiss one. The service takes the caller from the request, so the CLI cannot
+  bypass this.
+- **Start** spawns one worker with the title and details as its task. A mission for the
+  user never starts a worker.
+- **Done:** a mission closes by itself when every worker that has not stopped has merged.
+  Otherwise the user marks it done.
 
 ## Browser runtime bridge
 

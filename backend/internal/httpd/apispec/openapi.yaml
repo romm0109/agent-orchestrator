@@ -10238,6 +10238,329 @@ paths:
       summary: Atomically update a project's standing worker and/or orchestrator instructions
       tags:
       - projects
+  /api/v1/projects/{id}/missions:
+    get:
+      operationId: listMissions
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      - description: Also return the missions the user dismissed.
+        in: query
+        name: dismissed
+        schema:
+          description: Also return the missions the user dismissed.
+          type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissionsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List a project's missions, and what the workers on them do
+      tags:
+      - projects
+    post:
+      operationId: addMission
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddMissionRequest'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mission'
+          description: Created
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Add a mission; one from the orchestrator waits for the user's OK
+      tags:
+      - projects
+  /api/v1/projects/{id}/missions/{missionId}:
+    patch:
+      operationId: updateMission
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      - in: path
+        name: missionId
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMissionRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mission'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Change a mission's text, move it, or dismiss it
+      tags:
+      - projects
+  /api/v1/projects/{id}/missions/{missionId}/start:
+    post:
+      operationId: startMission
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      - in: path
+        name: missionId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mission'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Start a worker on a mission
+      tags:
+      - projects
+  /api/v1/projects/{id}/missions/{missionId}/workers:
+    post:
+      operationId: addMissionWorker
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      - in: path
+        name: missionId
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddMissionWorkerRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mission'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Link another worker to a mission in progress
+      tags:
+      - projects
   /api/v1/projects/{id}/move:
     get:
       operationId: getProjectMove
@@ -28247,6 +28570,31 @@ components:
       - canvas
       - comment
       type: object
+    AddMissionRequest:
+      properties:
+        assignee:
+          description: Who does it. Omit for agents.
+          enum:
+          - agents
+          - me
+          type: string
+        details:
+          type: string
+        reason:
+          description: Why the orchestrator suggests it. Ignored from the user.
+          type: string
+        title:
+          type: string
+      required:
+      - title
+      type: object
+    AddMissionWorkerRequest:
+      properties:
+        sessionId:
+          type: string
+      required:
+      - sessionId
+      type: object
     AddPRToStackRequest:
       properties:
         prUrl:
@@ -39222,6 +39570,94 @@ components:
       - status
       - stateChangedAt
       type: object
+    Mission:
+      properties:
+        assignee:
+          enum:
+          - agents
+          - me
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        createdBy:
+          enum:
+          - user
+          - orchestrator
+          type: string
+        details:
+          type: string
+        doneAt:
+          format: date-time
+          type: string
+        id:
+          type: string
+        progress:
+          description: How far its workers are, while agents have it in progress.
+          enum:
+          - working
+          - needs_you
+          - ready
+          - stopped
+          type: string
+        reason:
+          description: Why the orchestrator suggests it.
+          type: string
+        state:
+          enum:
+          - suggested
+          - todo
+          - in_progress
+          - done
+          - dismissed
+          type: string
+        title:
+          type: string
+        workers:
+          items:
+            $ref: '#/components/schemas/MissionWorker'
+          type: array
+      required:
+      - id
+      - title
+      - assignee
+      - createdBy
+      - state
+      - workers
+      - createdAt
+      type: object
+    MissionWorker:
+      properties:
+        sessionId:
+          type: string
+        state:
+          enum:
+          - working
+          - needs_you
+          - ready
+          - merged
+          - ended
+          type: string
+        status:
+          description: The session's own status phrase.
+          type: string
+        title:
+          type: string
+      required:
+      - sessionId
+      - title
+      - status
+      - state
+      type: object
+    MissionsResponse:
+      properties:
+        missions:
+          items:
+            $ref: '#/components/schemas/Mission'
+          type: array
+      required:
+      - missions
+      type: object
     MobileDeviceResponse:
       properties:
         createdAt:
@@ -47558,6 +47994,39 @@ components:
       - path
       - content
       - expectedFileFingerprint
+      type: object
+    UpdateMissionRequest:
+      properties:
+        assignee:
+          enum:
+          - agents
+          - me
+          type:
+          - "null"
+          - string
+        beforeId:
+          description: Put the mission above this one. Empty puts it last.
+          type:
+          - "null"
+          - string
+        details:
+          type:
+          - "null"
+          - string
+        state:
+          enum:
+          - suggested
+          - todo
+          - in_progress
+          - done
+          - dismissed
+          type:
+          - "null"
+          - string
+        title:
+          type:
+          - "null"
+          - string
       type: object
     UpdateNotificationsRevampRequest:
       properties:

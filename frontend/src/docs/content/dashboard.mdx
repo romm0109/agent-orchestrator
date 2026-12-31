@@ -42,6 +42,17 @@ Open **Artifacts** to see the files agents produced as deliverables across every
 
 Projectless standalone tasks do not need a Git project. Cloud sessions appear only when the build and account enable that integration; their execution and data live remotely.
 
+## Plan work with missions
+
+**Missions**, beside **Board** at the top of a project, lists work that has not started as well as work that is running. Choose **Mission** to add one. **For agents** means a worker does it when you start it; **For me** is your own to-do, and no worker starts.
+
+- **Suggested** holds ideas from the orchestrator. Choose **Add** to move one to **To do**, or **Dismiss**. Nothing starts until you say so.
+- **To do** holds what you agreed to. Choose **Start** and a worker begins. Drag cards to change their order.
+- **In progress** shows whether the worker is working, needs you, or has something ready to check. Open a mission to go to its worker.
+- **Done** fills by itself when the worker's pull requests merge. You can also choose **Mark done**.
+
+Ask the orchestrator to suggest missions, for example after you describe a goal.
+
 ## Read session state
 
 Orchestrator does not persist a display-status label. It derives what you see from durable facts such as agent activity, termination, controller state, and current pull-request checks, reviews, and mergeability.
