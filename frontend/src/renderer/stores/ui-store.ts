@@ -238,6 +238,9 @@ export type RememberedArtifactsView = {
 	requestKey?: number;
 };
 
+/** Which of a project's two boards shows: the running sessions, or the planned missions. */
+export type BoardView = "sessions" | "missions";
+
 export type GlobalToast = {
 	title: string;
 	body?: string;
@@ -618,6 +621,8 @@ export type UiState = {
 	setProjectCreationPending: (pending: boolean) => void;
 	setOrchestratorReplacementError: (projectId: string, failure: OrchestratorReplacementFailure | null) => void;
 	setOrchestratorStartupError: (projectId: string, message: string | null, hostId?: string) => void;
+	boardView: BoardView;
+	setBoardView: (view: BoardView) => void;
 	showGlobalToast: (title: string, body?: string, style?: GlobalToast["tone"] | GlobalToast["placement"] | GlobalToastOptions) => void;
 	dismissGlobalToast: (nonce: number) => void;
 	clearGlobalToast: () => void;
@@ -650,6 +655,7 @@ export type OrchestratorReplacementFailure = {
 
 const sidebarStorageKey = "ao.sidebar.open";
 const quickDetailsStorageKey = "ao.quickDetails.open";
+const boardViewStorageKey = "ao.boardView";
 const remoteHostsStorageKey = "ao.remoteHosts";
 const autoUpdateRemoteHostsStorageKey = "ao.autoUpdateRemoteHosts";
 const syncHarnessUpdatesStorageKey = "ao.syncHarnessUpdates";
@@ -1737,6 +1743,11 @@ export const useUiStore = create<UiState>((set, get) => ({
 			}
 			return { orchestratorStartupErrors };
 		}),
+	boardView: getLocalStorage()?.getItem(boardViewStorageKey) === "missions" ? "missions" : "sessions",
+	setBoardView: (boardView) => {
+		getLocalStorage()?.setItem(boardViewStorageKey, boardView);
+		set({ boardView });
+	},
 	showGlobalToast: (title, body, style) => {
 		set((state) => {
 			const nonce = state.globalToastSequence + 1;

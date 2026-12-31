@@ -73,6 +73,8 @@ import {
 	sessionsBoardLabels,
 } from "./SessionsBoardAdapters";
 import { PluginPlace } from "./plugins/PluginPlace";
+import { BoardViewTabs } from "./missions/BoardViewTabs";
+import { MissionsBoard } from "./missions/MissionsBoard";
 
 /** Focus here keeps Cmd/Ctrl+F for itself (its own find, or plain text editing). */
 const BOARD_FIND_YIELDS_TO = "[role='dialog'], input, textarea, [contenteditable='true'], [role='textbox'], .xterm, .terminal-surface, .monaco-editor, .cm-editor, iframe, webview, [data-chat-find-scope], [data-chat-find-surface]";
@@ -176,6 +178,8 @@ export function SessionsBoard({ projectId, hostId, cloudScope }: SessionsBoardPr
 	// the owner's orchestrator: they can't start tasks or an orchestrator
 	// here, so the board offers neither and doesn't ask them to.
 	const guest = Boolean(workspace?.shared);
+	const boardView = useUiStore((state) => state.boardView);
+	const hasMissions = Boolean(workspace) && projectId !== STANDALONE_WORKSPACE_ID && workspace?.kind !== CLOUD_PROJECT_KIND && !isScratchpadWorkspace(workspace) && !guest && (!hostId || connected);
 	const leaveSupported = useLeaveShareSupported();
 	const leaveOrgId = !hostId && workspace && canLeaveSharedProject(workspace.shared) && leaveSupported ? workspace.cloudOrgId : undefined;
 	const leaveButton = leaveOrgId && workspace ? (
@@ -371,17 +375,22 @@ export function SessionsBoard({ projectId, hostId, cloudScope }: SessionsBoardPr
 		/>;
 	}
 
+	const hostName = hostLabel ? <span className="truncate text-muted-foreground">· {hostLabel}</span> : null;
+	if (projectId && hasMissions && boardView === "missions") {
+		return <MissionsBoard actions={projectActions} hostId={hostId} key={scopeKey} lead={<BoardViewTabs view="missions">{hostName}</BoardViewTabs>} projectId={projectId} searchInputRef={searchInputRef} />;
+	}
+
 	return (
 		<WorkerLabelContext.Provider value={workerLabels}>
 		<div className="relative flex h-full min-h-0 flex-col bg-background text-foreground" data-testid="board" data-telemetry-surface="board" ref={boardRef} data-host-id={hostId} data-project-id={projectId}>
 			<PageTopbar
 				data-telemetry-zone="board.topbar"
-				lead={showWelcome ? undefined : (
+				lead={showWelcome ? undefined : hasMissions ? <BoardViewTabs view="sessions">{hostName}</BoardViewTabs> : (
 					<PageTopbarTitle
 						data-testid="board-topbar-label"
 					>
 						{boardLabel}
-						{hostLabel ? <span className="truncate text-muted-foreground">· {hostLabel}</span> : null}
+						{hostName}
 					</PageTopbarTitle>
 				)}
 				actions={showWelcome ? undefined : actions}

@@ -8,8 +8,10 @@ export const Tabs = TabsPrimitive.Root;
  * `pill` is the rounded default. `segmented` is a square switch with control
  * corners, like the top bar's buttons, 28px tall: a 2px track whose segments take its
  * radius less that padding, the selected one a flat secondary fill.
+ * `title` is a page title that switches: plain heading text, the selected one in the
+ * foreground colour.
  */
-type TabsVariant = "pill" | "segmented";
+type TabsVariant = "pill" | "segmented" | "title";
 
 const TabsVariantContext = createContext<TabsVariant>("pill");
 
@@ -18,7 +20,9 @@ export function TabsList({ className, variant = "pill", ...props }: React.Compon
 		<TabsVariantContext.Provider value={variant}>
 			<TabsPrimitive.List
 				className={cn(
-					variant === "segmented"
+					variant === "title"
+						? "inline-flex w-fit items-center gap-4"
+						: variant === "segmented"
 						? "inline-flex h-7 w-fit items-center gap-0.5 rounded-(--radius-button) bg-interactive-active p-0.5 text-muted-foreground"
 						: "inline-flex h-9 w-fit items-center justify-center gap-1 rounded-full bg-muted p-1 text-muted-foreground",
 					className,
@@ -34,7 +38,9 @@ export function TabsTrigger({ className, ...props }: React.ComponentPropsWithout
 	return (
 		<TabsPrimitive.Trigger
 			className={cn(
-				variant === "segmented"
+				variant === "title"
+					? "whitespace-nowrap rounded-xs text-heading font-bold leading-7 tracking-tight-lg text-passive hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:text-foreground"
+					: variant === "segmented"
 					? "inline-flex h-6 items-center justify-center gap-1.5 whitespace-nowrap rounded-(--radius-button) px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-secondary data-[state=active]:text-foreground"
 					: "inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-transparent px-3 py-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground dark:text-muted-foreground dark:hover:text-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 dark:data-[state=active]:text-foreground",
 				className,

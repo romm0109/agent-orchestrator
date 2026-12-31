@@ -599,6 +599,27 @@ type ManagedHarnessRelease struct {
 	UpdatedAt time.Time
 }
 
+type Mission struct {
+	ID        string
+	ProjectID string
+	Title     string
+	Details   string
+	Assignee  string
+	CreatedBy string
+	Reason    string
+	State     string
+	Position  int64
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DoneAt    sql.NullTime
+}
+
+type MissionWorker struct {
+	MissionID string
+	SessionID string
+	AddedAt   time.Time
+}
+
 type ModelUsageEvent struct {
 	ID                    int64
 	BindingID             int64

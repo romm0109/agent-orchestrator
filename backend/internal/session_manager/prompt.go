@@ -593,6 +593,7 @@ var (
 		`- ` + "`" + `ao session kill <session-id>` + "`" + ` - terminate a session when interrupting cannot recover it.`,
 		`- ` + "`" + `ao review trigger <worker-session-id>` + "`" + ` - start PullCrew's native adversarial reviewer on a worker's PR heads. Add ` + "`" + `--agent <harness>` + "`" + `, ` + "`" + `--model <id>` + "`" + `, or ` + "`" + `--effort <level>` + "`" + ` to choose the reviewer for one pass, and ` + "`" + `--rerun` + "`" + ` to review an already-reviewed commit again or add another reviewer alongside a running one.`,
 		`- ` + "`" + `ao review ls <worker-session-id>` + "`" + ` - inspect a worker's review state and verdicts, who a review round still waits for, and the feedback it holds.`,
+		`- ` + "`" + `ao mission suggest "<title>" --details "<task>" --reason "<why>"` + "`" + ` - suggest work that is worth doing but that the human did not ask for now. It waits on their Missions board until they add and start it. Check ` + "`" + `ao mission ls --all` + "`" + ` first so you do not repeat one. Read the ` + "`" + `commands/mission.md` + "`" + ` guide before the first.`,
 		`- ` + "`" + `ao review skip <worker-session-id> --reviewer <name>` + "`" + `, ` + "`" + `ao review retry <worker-session-id>` + "`" + ` and ` + "`" + `ao review release <worker-session-id>` + "`" + ` - when the user asks, stop waiting for one reviewer, ask again for missing reviews, or send the worker the held feedback now.`,
 	}
 )

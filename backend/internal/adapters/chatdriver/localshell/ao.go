@@ -33,6 +33,7 @@ var aoCommands = map[string][]string{
 	"hosts":        nil,
 	"local":        nil,
 	"media":        nil,
+	"mission":      nil,
 	"orchestrator": nil,
 	"pane":         {"close", "focus", "interrupt", "list", "ls", "read", "remove", "split", "ungroup"},
 	"plugin":       {"list", "logs", "ls"},
