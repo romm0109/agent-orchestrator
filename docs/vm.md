@@ -18,9 +18,8 @@ The package brings Docker. A server that has Docker 24 or newer keeps its own.
 
 ## Install it
 
-The package is one file, `PullCrew-linux.run`, of about 2 GB. Take it from the releases on
-GitHub, or from the `vm-package` file of a **Linux server package** run there, or
-[build it](#build-the-package). Put it on the server, for example with MobaXterm or `scp`, and run:
+The package is one file, `PullCrew-linux.run`, of about 2 GB. Take it from the
+`vm-package` file of a **Linux server package** run on GitHub, or [build it](#build-the-package). Put it on the server, for example with MobaXterm or `scp`, and run:
 
 ```bash
 sudo bash PullCrew-linux.run
@@ -112,7 +111,7 @@ Then open **How to run your workspace** in the project's settings: PullCrew prop
 how each service starts, tries it in a container, and waits for your approval.
 
 Put what your services read from the environment, such as the address of a database, in the
-project's settings under **Environment variables**. You can paste a whole `.env` file. Every
+project's settings under **Environment**. You can paste a whole `.env` file. Every
 worker's container gets them, and they are never committed.
 
 ## Use it
