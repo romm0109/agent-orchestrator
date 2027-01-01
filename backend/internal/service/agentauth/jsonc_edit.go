@@ -160,3 +160,10 @@ func nestJSONValue(path []string, raw []byte) json.RawMessage {
 func nestJSONMap(path []string, raw []byte) map[string]json.RawMessage {
 	return map[string]json.RawMessage{path[0]: nestJSONValue(path[1:], raw)}
 }
+
+// PlainJSON returns JSON with comments and trailing commas as plain JSON of the
+// same length, so that an offset in it is the offset in data.
+func PlainJSON(data []byte) []byte {
+	plain, bom := jsoncPlain(data)
+	return append(bytes.Repeat([]byte{' '}, bom), plain...)
+}

@@ -145,7 +145,7 @@ func (h *pairingHost) rows() []map[string]any {
 	return rows
 }
 
-var pairedOnlyPaths = []string{"/api/v1/plugins", "/api/v1/plugins/me.news/on", "/api/v1/projects/web/services", "/api/v1/projects/web/services/run"}
+var pairedOnlyPaths = []string{"/api/v1/plugins", "/api/v1/plugins/me.news/on", "/api/v1/projects/web/services", "/api/v1/projects/web/services/run", "/api/v1/server-connections", "/api/v1/opencode-config"}
 
 func TestOnlyAPairedComputerReachesPluginsAndServices(t *testing.T) {
 	h := newPairingHost(t)

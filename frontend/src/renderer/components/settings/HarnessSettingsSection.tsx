@@ -7,10 +7,12 @@ import { labelForHost } from "../../lib/host-clients";
 import { LOCAL_HOST } from "../../lib/hosts";
 import { useHarnessAutoUpdateStore } from "../../stores/harness-auto-update-store";
 import type { HarnessDiagnosticsRequest } from "../../stores/ui-store";
+import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { CloudHarnessContent } from "./harness/CloudHarnessContent";
 import { LocalHarnessContent } from "./harness/LocalHarnessContent";
+import { OpenCodeConfigDialog } from "./OpenCodeConfigDialog";
 import { SettingsOptionMenu } from "./SettingsOptionMenu";
 import { SettingsSection } from "./SettingsSection";
 
@@ -51,6 +53,7 @@ export function HarnessSettingsSection({
 	const remoteOffline = selectedHostId !== LOCAL_HOST && !connected.includes(selectedHostId);
 	// An open harness page replaces the list, so its search and filters step aside.
 	const [detailOpen, setDetailOpen] = useState(false);
+	const [configOpen, setConfigOpen] = useState(false);
 	const showToolbar = !detailOpen;
 	// One picker for where the harnesses run: this computer, Cloud, or a
 	// connected remote machine.
@@ -83,9 +86,11 @@ export function HarnessSettingsSection({
 				onChange={pickWhere}
 				triggerClassName="w-fit max-w-60 shrink-0"
 			/> : null}
+			{!cloudView && !remoteOffline ? <Button onClick={() => setConfigOpen(true)} type="button" variant="secondary">{t("openCodeConfig.title")}</Button> : null}
 			{!cloudView && selectedHostId === LOCAL_HOST ? <HarnessAutoUpdateToggle /> : null}
 		</div>) : null}
 	>
+		{configOpen ? <OpenCodeConfigDialog {...(selectedHostId === LOCAL_HOST ? {} : { hostId: selectedHostId, label: labelForHost(selectedHostId) })} onClose={() => setConfigOpen(false)} /> : null}
 		{showToolbar && !cloudView && selectedHostId !== LOCAL_HOST && !remoteOffline ? <p className="text-xs text-muted-foreground">{t("settings.harness.remoteBrowserAuthNote")}</p> : null}
 		{cloudView ? <CloudHarnessContent focusAgentId={focusAgentId} search={search} onDetailChange={setDetailOpen} /> : remoteOffline ? <p className="text-xs text-error" role="alert">{t("remote.hostOffline")}</p> : <LocalHarnessContent key={selectedHostId} focusAgentId={focusAgentId} hostId={selectedHostId === LOCAL_HOST ? undefined : selectedHostId} search={search} onDetailChange={setDetailOpen} startLogin={startLogin && selectedHostId === (hostId ?? LOCAL_HOST)} showDiagnostics={selectedHostId === (hostId ?? LOCAL_HOST) ? showDiagnostics : undefined} />}
 	</SettingsSection>;

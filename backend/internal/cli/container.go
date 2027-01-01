@@ -72,8 +72,12 @@ func checkContainerAgent(ctx context.Context, harness domain.AgentHarness) conta
 	if checker, ok := agents[index].Agent.(ports.AgentAuthChecker); ok {
 		ctx, cancel := context.WithTimeout(ports.WithAgentAuthDataDir(ctx, os.Getenv("AO_DATA_DIR")), time.Minute)
 		defer cancel()
-		if status, err := checker.AuthStatus(ctx); err == nil {
-			result.Auth = status
+		// An agent's first start in a new image can take longer than its check waits.
+		for range 3 {
+			if status, err := checker.AuthStatus(ctx); err == nil {
+				result.Auth = status
+				break
+			}
 		}
 	}
 	return result

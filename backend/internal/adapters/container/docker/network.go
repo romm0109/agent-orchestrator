@@ -18,6 +18,8 @@ import (
 const (
 	buildNetwork      = "/run/network.sh"
 	buildCertificates = "/run/certificates.pem"
+	// buildNpmrc is in memory, so that it does not stay in the image.
+	buildNpmrc = "/dev/shm/npmrc"
 
 	// networkMounts give one build step the addresses and certificates of this
 	// computer without keeping them in the image.
@@ -25,11 +27,14 @@ const (
 	useNetwork    = "if [ -r " + buildNetwork + " ]; then . " + buildNetwork + "; fi\n"
 )
 
+// npmTokenEnv holds the token for NPM_CONFIG_REGISTRY.
+const npmTokenEnv = "AO_NPM_TOKEN" //nolint:gosec // variable name, not a credential
+
 // networkEnv says where this computer gets packages and how it reaches them.
 var networkEnv = []string{
 	"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "no_proxy", "all_proxy",
 	"NPM_CONFIG_REGISTRY", "npm_config_registry", "NPM_CONFIG_STRICT_SSL", "npm_config_strict_ssl",
-	"YARN_REGISTRY", "YARN_NPM_REGISTRY_SERVER", "COREPACK_NPM_REGISTRY",
+	"NPM_CONFIG_REPLACE_REGISTRY_HOST", npmTokenEnv, "YARN_REGISTRY", "YARN_NPM_REGISTRY_SERVER", "YARN_NPM_AUTH_TOKEN", "COREPACK_NPM_REGISTRY",
 	"PIP_INDEX_URL", "PIP_EXTRA_INDEX_URL", "PIP_TRUSTED_HOST", "UV_INDEX_URL", "UV_DEFAULT_INDEX", "UV_INSECURE_HOST",
 	"GOPROXY", "GOPRIVATE", "GONOPROXY", "GOSUMDB", "GONOSUMDB",
 	"NODE_TLS_REJECT_UNAUTHORIZED", "GIT_SSL_NO_VERIFY",
@@ -72,6 +77,25 @@ func (e *Engine) syncCertificates() (string, error) {
 	}
 	path := filepath.Join(e.certificatesDir(), "certificates.pem")
 	return path, writePrivate(path, bundle)
+}
+
+// npmTokenSetting makes npm use the registry's token, which stays in the
+// variable. It is "" without a token.
+func npmTokenSetting() string {
+	registry, err := url.Parse(os.Getenv("NPM_CONFIG_REGISTRY"))
+	if err != nil || registry.Host == "" || os.Getenv(npmTokenEnv) == "" {
+		return ""
+	}
+	return fmt.Sprintf("//%s%s/:_authToken=${%s}", registry.Host, strings.TrimRight(registry.EscapedPath(), "/"), npmTokenEnv)
+}
+
+func (e *Engine) syncNpmrc() (string, error) {
+	setting := npmTokenSetting()
+	if setting == "" {
+		return "", nil
+	}
+	path := filepath.Join(e.certificatesDir(), "npmrc")
+	return path, writePrivate(path, []byte(setting+"\n"))
 }
 
 // networkVariables are networkEnv as a container can use them.
@@ -146,11 +170,20 @@ func (e *Engine) networkArgs() ([]string, error) {
 		args = append(args, "--add-host", entry)
 	}
 	certificates, err := e.syncCertificates()
-	if err != nil || certificates == "" {
+	if err != nil {
+		return nil, err
+	}
+	npmrc, err := e.syncNpmrc()
+	if err != nil || certificates == "" && npmrc == "" {
 		return args, err
 	}
-	for _, name := range certificateEnv {
-		args = append(args, "-e", name+"="+certificates)
+	if certificates != "" {
+		for _, name := range certificateEnv {
+			args = append(args, "-e", name+"="+certificates)
+		}
+	}
+	if npmrc != "" {
+		args = append(args, "-e", "NPM_CONFIG_USERCONFIG="+npmrc)
 	}
 	return append(args, "--mount", "type=bind,source="+e.certificatesDir()+",target="+e.certificatesDir()+",readonly"), nil
 }
@@ -174,6 +207,10 @@ func (e *Engine) build(ctx context.Context, image, file string, extra ...string)
 			export(name, buildCertificates)
 		}
 		args = append(args, "--secret", "id=certificates,src="+certificates)
+	}
+	if npmrc := npmTokenSetting(); npmrc != "" {
+		fmt.Fprintf(&script, "echo '%s' > %s\n", npmrc, buildNpmrc)
+		export("NPM_CONFIG_USERCONFIG", buildNpmrc)
 	}
 	if err := os.MkdirAll(e.root(), 0o700); err != nil {
 		return errors.Errorf("prepare the build: %w", err)

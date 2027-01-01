@@ -8238,6 +8238,97 @@ paths:
       summary: Stream notification changes
       tags:
       - notifications
+  /api/v1/opencode-config:
+    get:
+      operationId: getOpenCodeConfig
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenCodeConfigResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Read this computer's OpenCode config file; refused for containers
+      tags:
+      - system
+    put:
+      operationId: saveOpenCodeConfig
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveOpenCodeConfigRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenCodeConfigResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Check and save this computer's OpenCode config file; refused for containers
+      tags:
+      - system
   /api/v1/orchestrators:
     get:
       operationId: listOrchestrators
@@ -14314,6 +14405,148 @@ paths:
         file paths
       tags:
       - sessions
+  /api/v1/server-connections:
+    get:
+      operationId: getServerConnections
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerConnectionsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Show how a PullCrew server is connected to GitLab and the AI; paired
+        computers only
+      tags:
+      - system
+    put:
+      operationId: saveServerConnections
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServerConnectionsRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerConnectionsCheckResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Check and save a server's connections, then start PullCrew again with
+        them
+      tags:
+      - system
+  /api/v1/server-connections/check:
+    post:
+      operationId: checkServerConnections
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServerConnectionsRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerConnectionsCheckResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Ask GitLab and the AI whether they accept a token and a key
+      tags:
+      - system
   /api/v1/session-import:
     get:
       operationId: scanSessionImport
@@ -40352,6 +40585,24 @@ components:
       - kind
       - sessionId
       type: object
+    OpenCodeConfigResponse:
+      properties:
+        content:
+          type: string
+        ignored:
+          description: Settings that OpenCode does not use, after a save.
+          items:
+            type: string
+          type: array
+        path:
+          type: string
+        revision:
+          type: string
+      required:
+      - path
+      - content
+      - revision
+      type: object
     OpenCodexAccountLoginTerminalResponse:
       properties:
         operation:
@@ -43785,6 +44036,17 @@ components:
       - path
       - name
       type: object
+    SaveOpenCodeConfigRequest:
+      properties:
+        content:
+          type: string
+        revision:
+          description: The revision that was read.
+          type: string
+      required:
+      - content
+      - revision
+      type: object
     SaveProviderKeyRequest:
       properties:
         device:
@@ -43938,6 +44200,102 @@ components:
       required:
       - text
       - clientMessageId
+      type: object
+    ServerConnectionsCheckResponse:
+      properties:
+        aiProblem:
+          type: string
+        gitEmail:
+          type: string
+        gitName:
+          type: string
+        gitlabProblem:
+          type: string
+        models:
+          items:
+            type: string
+          type: array
+        npmProblem:
+          type: string
+        saved:
+          description: True when the server saved them and starts again.
+          type: boolean
+      required:
+      - models
+      - saved
+      type: object
+    ServerConnectionsRequest:
+      properties:
+        aiAddress:
+          description: A LiteLLM, OpenRouter or any address with OpenAI's API.
+          type: string
+        aiKey:
+          description: Omit to keep the saved one, which only works for the same address.
+          type: string
+        gitEmail:
+          description: Omit for the email of the GitLab account.
+          type: string
+        gitName:
+          description: Omit for the name of the GitLab account.
+          type: string
+        gitlabAddress:
+          type: string
+        gitlabToken:
+          description: Omit to keep the saved one, which only works for the same address.
+          type: string
+        model:
+          description: Omit for the first one.
+          type: string
+        npmRegistry:
+          type: string
+        npmToken:
+          description: Omit to keep the saved one, which only works for the same address.
+          type: string
+        skipCertificateChecks:
+          type: boolean
+      required:
+      - gitlabAddress
+      - aiAddress
+      type: object
+    ServerConnectionsResponse:
+      properties:
+        aiAddress:
+          type: string
+        aiKeySaved:
+          type: boolean
+        gitEmail:
+          type: string
+        gitName:
+          type: string
+        gitlabAddress:
+          type: string
+        gitlabTokenSaved:
+          type: boolean
+        model:
+          description: The model agents start with.
+          type: string
+        npmRegistry:
+          description: Where packages come from. Empty means the public registry.
+          type: string
+        npmTokenSaved:
+          type: boolean
+        restarting:
+          description: True from a save until the server has started again.
+          type: boolean
+        skipCertificateChecks:
+          type: boolean
+      required:
+      - gitlabAddress
+      - gitlabTokenSaved
+      - aiAddress
+      - aiKeySaved
+      - model
+      - gitName
+      - gitEmail
+      - npmRegistry
+      - npmTokenSaved
+      - skipCertificateChecks
+      - restarting
       type: object
     Session:
       properties:

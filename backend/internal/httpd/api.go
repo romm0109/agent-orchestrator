@@ -98,8 +98,11 @@ type APIDeps struct {
 	ShellTerminals controllers.ShellTerminalService
 	RepoSetup      controllers.RepoSetupService
 	DockerSetup    controllers.DockerSetupService
-	LocalServices  controllers.LocalServiceManager
-	Missions       controllers.MissionManager
+	// ServerConnections is nil unless the daemon runs in the server image.
+	ServerConnections controllers.ServerConnectionsService
+	OpenCodeConfig    controllers.OpenCodeConfigService
+	LocalServices     controllers.LocalServiceManager
+	Missions          controllers.MissionManager
 	// ContainerURL turns an address in a Docker mode worker into this computer's; nil changes nothing.
 	ContainerURL func(ctx context.Context, session domain.SessionID, address string) string
 	Connectors   controllers.ConnectorService
@@ -269,6 +272,7 @@ type API struct {
 	shellTerms    *controllers.ShellTerminalsController
 	repoSetup     *controllers.RepoSetupController
 	docker        *controllers.DockerController
+	connections   *controllers.ConnectionsController
 	localServices *controllers.LocalServicesController
 	missions      *controllers.MissionsController
 	connectors    *controllers.ConnectorsController
@@ -353,6 +357,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		notifications: &controllers.NotificationsController{Svc: deps.Notifications, Stream: deps.NotificationStream},
 		reports:       &controllers.ReportsController{Svc: deps.Reports},
 		docker:        &controllers.DockerController{Svc: deps.DockerSetup, Agents: deps.DockerAgents, SignIn: deps.DockerSignIn, HostID: deps.HostID},
+		connections:   &controllers.ConnectionsController{Server: deps.ServerConnections, OpenCode: deps.OpenCodeConfig},
 		localServices: &controllers.LocalServicesController{Svc: deps.LocalServices},
 		missions:      &controllers.MissionsController{Svc: deps.Missions},
 		reviewers:     &controllers.ReviewersController{Svc: deps.Reviewers},
@@ -631,6 +636,7 @@ func (a *API) Register(root chi.Router) {
 			a.reviews.Register(r)
 			a.reviewers.Register(r)
 			a.docker.Register(r)
+			a.connections.Register(r)
 			a.localServices.Register(r)
 			a.missions.Register(r)
 			a.notifications.Register(r)

@@ -1,6 +1,6 @@
 import { listRemoteHosts } from "../../lib/remote-host-list";
 import { LoaderCircle, Pencil, Server, Trash2 } from "@/components/app-icons";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { aoBridge } from "../../lib/bridge";
 import { disconnectHost } from "../../lib/host-clients";
@@ -16,14 +16,36 @@ import { useLocalSignInDialogStore } from "../../stores/local-signin-dialog-stor
 import { useUiStore } from "../../stores/ui-store";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Button } from "../ui/button";
+import { useServerConnections } from "../../hooks/useServerConnections";
 import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { SettingsOptionMenu } from "./SettingsOptionMenu";
+import { OpenCodeConfigDialog } from "./OpenCodeConfigDialog";
+import { ServerConnectionsDialog } from "./ServerConnectionsDialog";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 import { ThisComputerAccess } from "./ThisComputerAccess";
 
 type SavedHost = { hostId: string; label: string; url: string; skipCertificateCheck?: boolean };
+
+function ServerButtons({ hostId, label, justAdded, onOpened }: { hostId: string; label: string; justAdded: boolean; onOpened: () => void }) {
+	const { t } = useTranslation();
+	const { data } = useServerConnections(hostId);
+	const [open, setOpen] = useState<"connections" | "config" | null>(null);
+	const empty = Boolean(data && !(data.gitlabTokenSaved && data.aiKeySaved));
+	useEffect(() => {
+		if (!justAdded || !data) return;
+		if (empty) setOpen("connections");
+		onOpened();
+	}, [data, empty, justAdded, onOpened]);
+	if (!data) return null;
+	return <>
+		<Button onClick={() => setOpen("connections")} size="sm" type="button" variant={empty ? "primary" : "quiet"}>{t("connections.button")}</Button>
+		<Button onClick={() => setOpen("config")} size="sm" type="button" variant="quiet">{t("openCodeConfig.title")}</Button>
+		{open === "connections" ? <ServerConnectionsDialog current={data} hostId={hostId} label={label} onClose={() => setOpen(null)} /> : null}
+		{open === "config" ? <OpenCodeConfigDialog hostId={hostId} label={label} onClose={() => setOpen(null)} /> : null}
+	</>;
+}
 
 export function RemoteHostsSettings({ titleHidden }: { titleHidden?: boolean }) {
 	const { t } = useTranslation();
@@ -55,6 +77,8 @@ export function RemoteHostsSettings({ titleHidden }: { titleHidden?: boolean }) 
 	const [confirmingRemoval, setConfirmingRemoval] = useState<SavedHost | null>(null);
 	const [confirmingUpdate, setConfirmingUpdate] = useState<(SavedHost & { version: string }) | null>(null);
 	const [askingUpdate, setAskingUpdate] = useState("");
+	const [justAdded, setJustAdded] = useState("");
+	const clearJustAdded = useCallback(() => setJustAdded(""), []);
 	const [removeBusy, setRemoveBusy] = useState(false);
 	const [removeError, setRemoveError] = useState("");
 	const formRef = useRef<HTMLFormElement>(null);
@@ -139,6 +163,7 @@ export function RemoteHostsSettings({ titleHidden }: { titleHidden?: boolean }) 
 			if (current?.hostId && cloudBaseUrl) await aoBridge.remotes.linkAccountHost(current.url);
 			await load();
 			resetForm();
+			if (!editing && current?.hostId) setJustAdded(current.hostId);
 			if (!enabled) setEnabled(true);
 			requestRemoteHostsRefresh();
 		} catch (cause) {
@@ -239,6 +264,7 @@ export function RemoteHostsSettings({ titleHidden }: { titleHidden?: boolean }) 
 								{update.kind === "failed" ? t("notify.retry") : t("shell.update")}
 							</Button>
 						) : null}
+						{host.hostId ? <ServerButtons hostId={host.hostId} label={host.label} justAdded={justAdded === host.hostId} onOpened={clearJustAdded} /> : null}
 						<Button aria-label={t("remote.editHost", { label: host.label })} disabled={busy || removeBusy} onClick={() => {
 							setEditing(host);
 							setLabel(host.label);

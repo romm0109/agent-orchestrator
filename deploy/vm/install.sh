@@ -1,6 +1,6 @@
 #!/bin/bash
-# Installs PullCrew on a Linux server with no internet, or updates it:
-#   sudo bash install.sh
+# Installs PullCrew on a Linux server with no internet, or updates it.
+# PullCrew-linux.run unpacks the package and runs this.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 
@@ -18,23 +18,22 @@ case ":$PATH:" in
 	*) link=1; export PATH="$PATH:/usr/local/bin" ;;
 esac
 [ "$(uname -s) $(uname -m)" = "Linux x86_64" ] || fail "this package is for Linux on x86_64, and this is $(uname -s) $(uname -m)."
-mkdir -p "$home" /etc/pullcrew
+mkdir -p "$home"
 free=$(df -Pk "$home" | awk 'NR == 2 { print int($4 / 1048576) }')
-[ "$free" -ge 25 ] || fail "$home has $free GB free. PullCrew needs 25 GB, and more for your projects."
+need=20
+[ ! -f "$settings" ] || need=10
+[ "$free" -ge "$need" ] || fail "$home has $free GB free. PullCrew needs $need GB, and more for your projects."
 
 step "Checking that the files were copied whole"
-sha256sum --quiet -c SHA256SUMS || fail "a file is damaged. Copy the folder to this server again."
+sha256sum --quiet -c SHA256SUMS || fail "a file is damaged. Copy or download PullCrew again."
 
 install_docker() {
 	command -v systemctl >/dev/null || fail "this server has no systemd, which starts Docker. Install Docker yourself and run this again."
 	if ! command -v iptables >/dev/null; then
-		echo "Docker needs the iptables program, which this server does not have. Installing it."
-		if command -v apt-get >/dev/null; then
-			apt-get update -q && apt-get install -qy iptables || true
-		elif command -v dnf >/dev/null; then
-			dnf install -qy iptables-nft || true
-		fi
-		command -v iptables >/dev/null || fail "iptables could not be installed. Install the iptables package (iptables-nft on Red Hat) and run this again."
+		mkdir -p /usr/local/lib/pullcrew-iptables
+		cp -r iptables/. /usr/local/lib/pullcrew-iptables/
+		install -m 0755 iptables/iptables /usr/local/bin/iptables
+		ln -sf iptables /usr/local/bin/ip6tables
 	fi
 	install -m 0755 docker/* /usr/local/bin/
 	getent group docker >/dev/null || groupadd --system docker
@@ -80,66 +79,11 @@ echo "Docker $version runs."
 
 step "Loading the images (a few minutes)"
 docker load -q -i images.tar.zst
-for file in images/*.tar*; do
-	[ ! -f "$file" ] || docker load -q -i "$file"
-done
-
-value() { sed -n "s/^$1=//p" "$settings" | tail -n 1; }
-store() {
-	local file
-	file=$(mktemp)
-	grep -v "^$1=" "$settings" > "$file" || true
-	printf '%s=%s\n' "$1" "$2" >> "$file"
-	cat "$file" > "$settings"
-	rm "$file"
-}
-ask() {
-	local answer
-	[ -z "$(value "$1")" ] || return 0
-	[ -t 0 ] || fail "$1 is empty in $settings. Fill it in and run this again."
-	if [ "${3:-}" = hidden ]; then
-		read -rsp "$2: " answer
-		echo
-	else
-		read -rp "$2: " answer
-	fi
-	store "$1" "$answer"
-}
-
-step "Settings"
-umask 077
-first=
-[ -f "$settings" ] || { first=1; cp settings.env "$settings"; }
-chmod 600 "$settings"
-ask GITLAB_HOST "Address of your GitLab, such as gitlab.company.com"
-ask GITLAB_TOKEN "GitLab token (api and write_repository scopes)" hidden
-ask LITELLM_BASE_URL "Address of your LiteLLM, such as https://litellm.company.com"
-ask LITELLM_API_KEY "LiteLLM key" hidden
-[ -z "$first" ] || [ ! -t 0 ] || ask LITELLM_MODEL "Model that agents start with (Enter for the first one)"
-ask GIT_USER_NAME "Your name, for commits"
-ask GIT_USER_EMAIL "Your email, for commits"
-umask 022
 
 install -m 0755 pullcrew /usr/local/bin/pullcrew
 [ -z "$link" ] || ln -sf /usr/local/bin/pullcrew /usr/bin/pullcrew
-bundle=$(/usr/local/bin/pullcrew certificates)
-for name in GITLAB_HOST LITELLM_BASE_URL; do
-	address=$(value "$name")
-	case "$address" in *://*) ;; *) address="https://$address" ;; esac
-	code=0
-	docker run --rm --network host --entrypoint curl ${bundle:+-v "$bundle:/etc/ssl/certs/ca-certificates.crt:ro"} pullcrew-vm -s -o /dev/null -m 15 "$address" || code=$?
-	case "$code" in
-		0) echo "$address answers." ;;
-		35 | 51 | 60)
-			if [ "$(value AO_TLS_SKIP_VERIFY)" != true ]; then
-				echo "This server does not trust the certificate of $address, so certificate checks are off."
-				echo "To keep them on, add the company's certificate to this server, set AO_TLS_SKIP_VERIFY=false in $settings and run: sudo pullcrew start"
-				store AO_TLS_SKIP_VERIFY true
-			fi
-			;;
-		*) echo "Warning: $address does not answer from this server (curl error $code). PullCrew starts, but cannot use it." ;;
-	esac
-done
+mkdir -p /etc/pullcrew
+[ -f "$settings" ] || install -m 0600 settings.env "$settings"
 
 step "PullCrew"
 chown 7740:0 "$home"
@@ -159,7 +103,7 @@ step "Connect the app on your computer"
 /usr/local/bin/pullcrew pair
 cat <<'TEXT'
 
-In the app, open Settings, Remote hosts, Add host. Enter one of the addresses and the code.
-Then choose New project, Import a repo, and paste the addresses of your repositories.
+In the PullCrew app, open Settings, Remote hosts, Add host. Enter an address of this server
+and the code. The app then asks for your GitLab and your AI.
 You can close this terminal. For a code for another computer: sudo pullcrew pair
 TEXT

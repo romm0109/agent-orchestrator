@@ -115,9 +115,13 @@ var lanControlBlockedPrefixes = []string{
 	"/api/v1/storage",
 }
 
-// isPairedOnlyPath matches the plugin, local service and Docker mode routes. All
-// run code on this computer that the user wrote or approved.
+// isPairedOnlyPath matches the plugin, local service and Docker mode routes,
+// which all run code on this computer that the user wrote or approved, and the
+// routes that hold a server's GitLab and AI keys.
 func isPairedOnlyPath(path string) bool {
+	if path == "/api/v1/opencode-config" || path == "/api/v1/server-connections" || path == "/api/v1/server-connections/check" {
+		return true
+	}
 	if path == "/api/v1/plugins" || strings.HasPrefix(path, "/api/v1/plugins/") || strings.HasPrefix(path, "/api/v1/docker/") {
 		return true
 	}

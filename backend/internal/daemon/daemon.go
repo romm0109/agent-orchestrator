@@ -19,9 +19,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/opencodev2"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/dockersetup"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/localservice"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/mission"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/opencodeconfig"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/reposetup"
 
 	"github.com/google/uuid"
@@ -1300,6 +1302,11 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	projectSvc.SetDockerCheck(dockerEngine.Installed)
 	projectSvc.SetDockerTurnedOn(func() { go firstDockerSync(ctx, dockerEngine, log) })
 	projectSvc.SetDockerByDefault(cfg.DockerMode)
+	openCodeConfig := opencodeconfig.New(opencodev2.New().ResolveBinary, func() {
+		if cfg.DockerMode {
+			go syncDockerAgents(ctx, dockerEngine, log)
+		}
+	})
 	if cfg.DockerMode {
 		go syncDockerAgents(ctx, dockerEngine, log)
 	}
@@ -1777,6 +1784,8 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		LocalServices:      localServices,
 		Missions:           mission.NewService(store, sessionSvc),
 		DockerSetup:        dockersetup.New(ctx, dockersetup.Deps{Store: store, Engine: dockerEngine, Runner: sessMgr, Sessions: sessionSvc, Log: log}),
+		ServerConnections:  serverConnections(cfg, openCodeConfig),
+		OpenCodeConfig:     openCodeConfig,
 		ContainerURL:       dockerEngine.HostURL,
 		Reviewers:          reviewersvc.New(store, reviewSvc.CapabilitySupport),
 		AutoReview:         autoReview,

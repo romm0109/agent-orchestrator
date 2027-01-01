@@ -1,8 +1,8 @@
 name: Linux server package
 
-# The folder that installs PullCrew on a Linux server with no internet
+# The file that installs PullCrew on a Linux server with no internet
 # (docs/vm.md): PullCrew, Docker, and the images of workers and their services.
-# Publishes nothing and references no secrets.
+# Only a pushed vm-v* tag publishes it, as a prerelease.
 
 on:
   workflow_dispatch:
@@ -11,6 +11,8 @@ on:
         description: "Version string to stamp into PullCrew"
         type: string
         required: true
+  push:
+    tags: ["vm-v*"]
   pull_request:
     paths:
       - ".github/workflows/vm-package.yml"
@@ -39,10 +41,11 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - name: Stamp version
-        if: inputs.version != ''
+        if: inputs.version != '' || github.event_name == 'push'
         env:
-          BUILD_VERSION: ${{ inputs.version }}
+          BUILD_VERSION: ${{ inputs.version || github.ref_name }}
         run: |
+          BUILD_VERSION="${BUILD_VERSION#vm-v}"
           (cd frontend && npm pkg set version="${BUILD_VERSION%%+*}")
       - name: Build the host package
         working-directory: frontend
@@ -54,17 +57,36 @@ jobs:
       - name: Build the image
         run: docker build -f deploy/openshift/image/Dockerfile --build-arg AGENTS="@opencode/cli@2.7.0" -t pullcrew .
       - name: Build the package
-        env:
-          BUILD_VERSION: ${{ inputs.version || 'pr' }}
-        run: bash deploy/vm/build.sh "$BUILD_VERSION" out
+        run: bash deploy/vm/build.sh out
       - name: Install it here
         run: |
           docker builder prune -af > /dev/null
-          sudo bash deploy/vm/smoke-test.sh out/PullCrew-*-vm-x64
+          sudo bash deploy/vm/smoke-test.sh out/PullCrew-linux.run
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: vm-package
-          path: out
+          path: out/PullCrew-linux.run
           compression-level: 0
           retention-days: 7
           if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && github.repository == 'romm0109/agent-orchestrator'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: vm-package
+          path: out
+      - name: Publish the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" out/PullCrew-linux.run --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --prerelease --latest=false --title "PullCrew for a Linux server ${TAG#vm-v}" \
+            --notes "sudo bash PullCrew-linux.run installs it. See docs/vm.md."

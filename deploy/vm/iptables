@@ -1,0 +1,5 @@
+#!/bin/sh
+# Docker's own iptables, for a server that has none. install.sh puts it in /usr/local/bin.
+folder=/usr/local/lib/pullcrew-iptables
+export XTABLES_LIBDIR="$folder/xtables"
+exec "$folder/ld-musl-x86_64.so.1" --library-path "$folder" "$folder/xtables-nft-multi" "${0##*/}" "$@"
