@@ -24,6 +24,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before choosing an issue. Then read the 
 | `integrations/grok-bot/` | Grok Bot integration. Never edit or delete anything under its `published/` folder |
 | `scripts/`, `.github/` | Installers, CI helpers and workflows |
 | `test/` | Install, smoke and e2e fixtures that live outside the packages |
+| `deploy/vm/` | Package that installs PullCrew and Docker on a Linux server with no internet ([docs/vm.md](docs/vm.md)) |
 | `deploy/openshift/` | Image and manifests that run PullCrew in a pod with no internet ([docs/openshift.md](docs/openshift.md)) |
 | `experiments/` | Prototypes that no product code uses |
 | `docs/` | Architecture, status, harness notes and decision records. Start at [docs/README.md](docs/README.md) |

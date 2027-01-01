@@ -10,19 +10,32 @@ import (
 )
 
 const listSessionShownApps = `-- name: ListSessionShownApps :many
-SELECT session_id, shown, revision FROM session_shown_apps WHERE shown <> '[]'
+SELECT viewer.session_id, viewer.revision, CAST((
+    SELECT json_group_array(live.id) FROM (
+        SELECT worker.id FROM json_each(viewer.shown) AS j
+        JOIN sessions AS worker ON worker.id = j.value AND worker.is_terminated = 0
+        ORDER BY j.key
+    ) AS live
+) AS TEXT) AS shown
+FROM session_shown_apps AS viewer WHERE viewer.shown <> '[]'
 `
 
-func (q *Queries) ListSessionShownApps(ctx context.Context) ([]SessionShownApp, error) {
+type ListSessionShownAppsRow struct {
+	SessionID string
+	Revision  int64
+	Shown     string
+}
+
+func (q *Queries) ListSessionShownApps(ctx context.Context) ([]ListSessionShownAppsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listSessionShownApps)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []SessionShownApp{}
+	items := []ListSessionShownAppsRow{}
 	for rows.Next() {
-		var i SessionShownApp
-		if err := rows.Scan(&i.SessionID, &i.Shown, &i.Revision); err != nil {
+		var i ListSessionShownAppsRow
+		if err := rows.Scan(&i.SessionID, &i.Revision, &i.Shown); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

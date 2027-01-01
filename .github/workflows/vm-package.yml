@@ -1,0 +1,70 @@
+name: Linux server package
+
+# The folder that installs PullCrew on a Linux server with no internet
+# (docs/vm.md): PullCrew, Docker, and the images of workers and their services.
+# Publishes nothing and references no secrets.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version string to stamp into PullCrew"
+        type: string
+        required: true
+  pull_request:
+    paths:
+      - ".github/workflows/vm-package.yml"
+      - "deploy/vm/**"
+      - "deploy/openshift/image/**"
+      - "backend/internal/adapters/container/docker/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vm-package-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Stamp version
+        if: inputs.version != ''
+        env:
+          BUILD_VERSION: ${{ inputs.version }}
+        run: |
+          (cd frontend && npm pkg set version="${BUILD_VERSION%%+*}")
+      - name: Build the host package
+        working-directory: frontend
+        run: |
+          node ./scripts/prepare-package.mjs --host
+          npm run build:host
+      - name: Free disk space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Build the image
+        run: docker build -f deploy/openshift/image/Dockerfile --build-arg AGENTS="@opencode/cli@2.7.0" -t pullcrew .
+      - name: Build the package
+        env:
+          BUILD_VERSION: ${{ inputs.version || 'pr' }}
+        run: bash deploy/vm/build.sh "$BUILD_VERSION" out
+      - name: Install it here
+        run: |
+          docker builder prune -af > /dev/null
+          sudo bash deploy/vm/smoke-test.sh out/PullCrew-*-vm-x64
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: vm-package
+          path: out
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
