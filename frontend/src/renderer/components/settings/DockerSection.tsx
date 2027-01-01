@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Box, ExternalLink, Loader2, RefreshCw, X } from "@/components/app-icons";
+import { AoError } from "../../../../../packages/shared/telemetry/ao-error";
 import type { components } from "../../../api/schema";
 import { type DockerAgent, type DockerRemovable, dockerApi, dockerSize, useDockerAgents, useDockerStatus, useRefreshDocker } from "../../hooks/useDocker";
 import type { TerminalSessionState } from "../../hooks/useTerminalSession";
@@ -172,7 +173,7 @@ function SignInTerminal({ signIn, hostId, onClose }: { signIn: SignIn; hostId?: 
 	const { terminal } = signIn;
 	const createMux = useCallback(() => {
 		const base = hostId ? baseUrlForHost(hostId) : undefined;
-		if (!base) throw new Error("Remote host disconnected");
+		if (!base) throw new AoError("REMOTE_HOST_DISCONNECTED", "Remote host disconnected");
 		return createTerminalMux(muxUrlFromApiBase(base));
 	}, [hostId]);
 	return (
