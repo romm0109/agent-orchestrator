@@ -8,11 +8,12 @@ The files are in [`deploy/vm/`](../deploy/vm/).
 
 ## What the server needs
 
-- Linux on x86_64 with systemd and `iptables`, and a user who can use `sudo`.
+- Linux on x86_64 with systemd, and a user who can use `sudo`. Docker needs the
+  `iptables` program. The installer adds it with `apt` or `dnf` when it is missing.
 - 25 GB of free disk, and more for your projects. Each running worker needs memory
   for its agent and its own copy of the services.
 - A way to reach your GitLab and your LiteLLM. It needs nothing from the internet.
-- Port 3011 open from your computer.
+- Port 3011 open from your computer, or SSH (see [Connect through SSH](#connect-through-ssh)).
 
 The package brings Docker. A server that has Docker 24 or newer keeps its own.
 
@@ -42,11 +43,39 @@ sudo bash install.sh
 ```
 
 It asks for the address and token of your GitLab, the address and key of your
-LiteLLM, and your name and email for commits. It ends with an address and a code.
+LiteLLM, the model to start with, and your name and email for commits. It ends with an address and a code.
 In the app on your computer, open **Settings → Remote hosts → Add host** and enter both.
 
 From then on the app runs new work on the server. **Everything on Cloud**, in the
 same settings, turns that off.
+
+### Connect through SSH
+
+A virtual machine on OpenShift often has no address that your computer can reach,
+except for SSH. Keep this running on your computer, and use `http://localhost:3011`
+as the address in the app. Chats, terminals and the pages of features all go through it:
+
+```bash
+ssh -N -L 3011:localhost:3011 USER@SERVER
+```
+
+With OpenShift's own tool, `virtctl port-forward vm/NAME 3011:3011` does the same. If
+port 3011 is taken on your computer, use `3012:localhost:3011` and `http://localhost:3012`.
+
+## Try it at home
+
+A Windows computer can be the server too, with Ubuntu in WSL 2 and 30 GB of free disk:
+
+1. In PowerShell, run `wsl --install -d Ubuntu`, restart if it asks, and open Ubuntu. If
+   you have Docker Desktop, turn off its WSL integration for Ubuntu.
+2. Go to the unpacked package, for example `cd /mnt/c/Users/NAME/Downloads/PullCrew-VERSION-vm-x64`,
+   and run `sudo bash install.sh`.
+3. In the app, use the address `http://localhost:3011`. Keep the Ubuntu window open,
+   because Windows stops Ubuntu soon after the last window closes.
+
+Any service with OpenAI's API can stand in for LiteLLM when its address ends in `/v1`. For
+OpenRouter, the address is `https://openrouter.ai/api/v1`, the key is your OpenRouter key,
+and the model is one of its names, such as `z-ai/glm-5.3-flash`.
 
 ## Add your workspace
 

@@ -28,9 +28,10 @@ certificates() {
 
 ready() { docker exec pullcrew curl -fs --noproxy '*' http://127.0.0.1:3011/api/v1/identity >/dev/null 2>&1; }
 
+# AO_PORT is not 3001, because in WSL 2 the Windows app would find this PullCrew there and take it for its own.
 start() {
 	local options=(--network host --user 7740:0 --group-add "$(stat -c %g "$socket")" --security-opt label=disable
-		--env-file "$settings" -e HOME="$home" -v "$socket:$socket" -v "$home:$home") bundle
+		-e AO_PORT=7740 --env-file "$settings" -e HOME="$home" -v "$socket:$socket" -v "$home:$home") bundle
 	bundle=$(certificates)
 	if [ -n "$bundle" ]; then
 		options+=(-v "$bundle:/etc/ssl/certs/ca-certificates.crt:ro")

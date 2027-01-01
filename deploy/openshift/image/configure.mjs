@@ -138,7 +138,7 @@ async function configureLitellm(env, home, exports) {
 			config.$schema ??= "https://opencode.ai/config.json";
 			config.provider = { ...config.provider, litellm: provider };
 			config.enabled_providers ??= ["litellm"];
-			config.model ??= `litellm/${model}`;
+			if (env.LITELLM_MODEL || !config.model) config.model = `litellm/${model}`;
 			config.autoupdate = false;
 			config.share = "disabled";
 		});

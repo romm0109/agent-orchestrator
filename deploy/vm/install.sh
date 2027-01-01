@@ -21,10 +21,22 @@ sha256sum --quiet -c SHA256SUMS || fail "a file is damaged. Copy the folder to t
 
 install_docker() {
 	command -v systemctl >/dev/null || fail "this server has no systemd, which starts Docker. Install Docker yourself and run this again."
-	command -v iptables >/dev/null || fail "Docker needs the iptables program. Install the iptables package and run this again."
+	if ! command -v iptables >/dev/null; then
+		echo "Docker needs the iptables program, which this server does not have. Installing it."
+		if command -v apt-get >/dev/null; then
+			apt-get update -q && apt-get install -qy iptables || true
+		elif command -v dnf >/dev/null; then
+			dnf install -qy iptables-nft || true
+		fi
+		command -v iptables >/dev/null || fail "iptables could not be installed. Install the iptables package (iptables-nft on Red Hat) and run this again."
+	fi
 	install -m 0755 docker/* /usr/local/bin/
 	getent group docker >/dev/null || groupadd --system docker
-	cat > /etc/systemd/system/docker.service <<'UNIT'
+	# The network of a virtual machine can carry smaller packets than Docker assumes.
+	local mtu
+	mtu=$(cat "/sys/class/net/$(awk '$2 == "00000000" { print $1; exit }' /proc/net/route)/mtu" 2>/dev/null) || mtu=1500
+	[ "$mtu" -lt 1500 ] || mtu=1500
+	sed "s/MTU/$mtu/" > /etc/systemd/system/docker.service <<'UNIT'
 [Unit]
 Description=Docker
 After=network-online.target firewalld.service
@@ -32,7 +44,7 @@ Wants=network-online.target
 
 [Service]
 Type=notify
-ExecStart=/usr/local/bin/dockerd
+ExecStart=/usr/local/bin/dockerd --mtu=MTU
 ExecReload=/bin/kill -s HUP $MAINPID
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Restart=always
@@ -90,12 +102,14 @@ ask() {
 
 step "Settings"
 umask 077
-[ -f "$settings" ] || cp settings.env "$settings"
+first=
+[ -f "$settings" ] || { first=1; cp settings.env "$settings"; }
 chmod 600 "$settings"
 ask GITLAB_HOST "Address of your GitLab, such as gitlab.company.com"
 ask GITLAB_TOKEN "GitLab token (api and write_repository scopes)" hidden
 ask LITELLM_BASE_URL "Address of your LiteLLM, such as https://litellm.company.com"
 ask LITELLM_API_KEY "LiteLLM key" hidden
+[ -z "$first" ] || [ ! -t 0 ] || ask LITELLM_MODEL "Model that agents start with (Enter for the first one)"
 ask GIT_USER_NAME "Your name, for commits"
 ask GIT_USER_EMAIL "Your email, for commits"
 umask 022

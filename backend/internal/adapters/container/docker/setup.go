@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/container/dockerreap"
@@ -90,9 +91,28 @@ func (e *Engine) ensureNetwork(ctx context.Context) error {
 	if err != nil || found != "" {
 		return err
 	}
-	_, err = e.docker(ctx, "network", "create", "--label", dataLabel+"="+e.dataKey(),
-		"-o", "com.docker.network.bridge.enable_icc=false", name)
+	args := []string{"network", "create", "--label", dataLabel + "=" + e.dataKey(), "-o", "com.docker.network.bridge.enable_icc=false"}
+	if mtu := hostMTU(); mtu > 0 && mtu < 1500 {
+		args = append(args, "-o", "com.docker.network.driver.mtu="+strconv.Itoa(mtu))
+	}
+	_, err = e.docker(ctx, append(args, name)...)
 	return err
+}
+
+// hostMTU is the packet size of this computer's default network, or 0. Docker
+// assumes 1500, and on a smaller network replies to containers get lost.
+func hostMTU() int {
+	routes, _ := os.ReadFile("/proc/net/route")
+	for line := range strings.Lines(string(routes)) {
+		fields := strings.Fields(line)
+		if len(fields) < 2 || fields[1] != "00000000" {
+			continue
+		}
+		data, _ := os.ReadFile("/sys/class/net/" + fields[0] + "/mtu")
+		mtu, _ := strconv.Atoi(strings.TrimSpace(string(data)))
+		return mtu
+	}
+	return 0
 }
 
 func setupDockerfile(base string, setup *domain.DockerSetup) (string, error) {
