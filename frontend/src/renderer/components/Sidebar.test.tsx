@@ -2442,6 +2442,30 @@ describe("Sidebar", () => {
 		expect(onCloneProject).not.toHaveBeenCalled();
 	});
 
+	it("clones several pasted Git URLs into one workspace", async () => {
+		const user = userEvent.setup();
+		const onCreateProject = vi.fn().mockResolvedValue(undefined) as CreateProjectHandler;
+		renderSidebar({ onCreateProject });
+
+		await openLocalProjectSources(user);
+		await user.click(screen.getByRole("button", { name: "Import a repo" }));
+		await user.click(await screen.findByRole("textbox", { name: "Repository URL" }));
+		await user.paste("https://gitlab.example.com/team/shop/web.git\nhttps://gitlab.example.com/team/shop/api.git");
+		expect(screen.getByRole("textbox", { name: "Workspace name" })).toHaveValue("shop");
+		await user.click(screen.getByRole("button", { name: "Continue" }));
+
+		await waitFor(() => expect(onCreateProject).toHaveBeenCalledWith(expect.objectContaining({
+			path: "~/ao/projects/shop",
+			asWorkspace: true,
+			workspaceClone: expect.objectContaining({
+				remoteUrl: "https://gitlab.example.com/team/shop/web.git",
+				workspaceRemoteUrls: ["https://gitlab.example.com/team/shop/api.git"],
+				name: "shop",
+				destinationParent: "~/ao/projects",
+			}),
+		})));
+	});
+
 	it("creates the selected local repository after backing out of a clone", async () => {
 		const user = userEvent.setup();
 		const onCloneProject = vi.fn().mockResolvedValue(undefined) as CloneProjectHandler;

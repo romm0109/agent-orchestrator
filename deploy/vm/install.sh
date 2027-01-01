@@ -139,5 +139,6 @@ step "Connect the app on your computer"
 cat <<'TEXT'
 
 In the app, open Settings, Remote hosts, Add host. Enter one of the addresses and the code.
-For another code: sudo pullcrew pair
+Then choose New project, Import a repo, and paste the addresses of your repositories.
+You can close this terminal. For a code for another computer: sudo pullcrew pair
 TEXT

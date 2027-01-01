@@ -10,8 +10,6 @@ usage() {
 	cat <<'TEXT'
 sudo pullcrew start    start PullCrew, or start it again with changed settings
 sudo pullcrew pair     show the address and a one-time code for the app on your computer
-sudo pullcrew clone FOLDER REPOSITORY...
-                       clone repositories side by side into one folder, to open as a workspace in the app
 sudo pullcrew status   show whether it runs
 sudo pullcrew logs     follow its log
 sudo pullcrew stop     stop it until the next start
@@ -59,23 +57,11 @@ start() {
 	return 1
 }
 
-clone() {
-	[ "$#" -ge 2 ] || { usage; return 2; }
-	local folder="$home/projects/$1" url
-	shift
-	docker exec pullcrew sh -c 'umask 027; mkdir -p "$1"' - "$folder"
-	for url in "$@"; do
-		docker exec -w "$folder" pullcrew sh -c 'umask 027; exec git clone "$1"' - "$url"
-	done
-	echo "In the app, choose New project, Open a workspace, and the folder $folder"
-}
-
 [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
 case "${1:-}" in
 	start) start ;;
 	certificates) certificates ;;
 	pair) docker exec pullcrew ao remote pair ;;
-	clone) clone "${@:2}" ;;
 	status) docker ps -a --filter 'name=^pullcrew$' --format '{{.Status}}' ;;
 	logs) docker logs --tail 200 -f pullcrew ;;
 	stop) docker stop pullcrew ;;

@@ -348,6 +348,10 @@ export function createProjectConfig(input: CreateProjectConfigInput, defaults: P
 	};
 }
 
+function cloneWorkspaceProject(client: typeof apiClient, { signal, ...clone }: NonNullable<CreateProjectInput["workspaceClone"]>, config: components["schemas"]["ProjectConfig"]) {
+	return client.POST("/api/v1/projects/clone", { signal, body: { ...clone, config } });
+}
+
 // Upper bound for the background orchestrator spawn after project creation.
 // Past this the board releases the provisioning gate and shows the retry
 // banner instead of staying gated forever on a hung spawn.
@@ -1003,6 +1007,7 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 			trackerIntake?: components["schemas"]["TrackerIntakeConfig"];
 			asWorkspace?: boolean;
 			clonePreparationId?: string;
+			workspaceClone?: CreateProjectInput["workspaceClone"];
 		}) => {
 			void addRendererExceptionStep("Project add requested", {
 				source: "project-add",
@@ -1018,15 +1023,16 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 				reportFailure("DAEMON_NOT_READY");
 				throw new AoError("DAEMON_NOT_READY", status.message || "Daemon is not ready.");
 			}
-			const { data, error } = await apiClient.POST("/api/v1/projects", {
+			const config = createProjectConfig(input, readProjectDefaults());
+			const { data, error } = await (input.workspaceClone ? cloneWorkspaceProject(apiClient, input.workspaceClone, config) : apiClient.POST("/api/v1/projects", {
 				body: {
 					path: input.path,
 					asWorkspace: input.asWorkspace || undefined,
 					clonePreparationId: input.clonePreparationId,
-					config: createProjectConfig(input, readProjectDefaults()),
+					config,
 				},
-			}).catch((requestError: unknown) => {
-				reportFailure("REQUEST_FAILED");
+			})).catch((requestError: unknown) => {
+				if (!input.workspaceClone?.signal.aborted) reportFailure("REQUEST_FAILED");
 				throw requestError;
 			});
 			if (error) {
@@ -1089,7 +1095,7 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 				reportFailure("NO_PROJECT");
 				throw new Error("Project creation returned no project");
 			}
-			await completeProjectCreation(data.project, input, "project_add", input.clonePreparationId ? "clone" : "local_folder");
+			await completeProjectCreation(data.project, input, "project_add", input.clonePreparationId || input.workspaceClone ? "clone" : "local_folder");
 		},
 		[completeProjectCreation, navigate, provisionOrchestrator, queryClient, setOrchestratorStartupError, setProjectProvisioning, showGlobalToast],
 	);
@@ -1169,12 +1175,13 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 		const host = remoteHosts.find((candidate) => candidate.hostId === hostId);
 		if (host?.status !== "connected") throw new Error(`Connect to ${host?.label ?? hostId} before adding a project.`);
 		const client = clientForHost(hostId);
-		const { data, error } = await client.POST("/api/v1/projects", { body: {
+		const config = createProjectConfig(input, remoteProjectDefaults(readProjectDefaults()));
+		const { data, error } = await (input.workspaceClone ? cloneWorkspaceProject(client, input.workspaceClone, config) : client.POST("/api/v1/projects", { body: {
 			path: input.path,
 			asWorkspace: input.asWorkspace || undefined,
 			clonePreparationId: input.clonePreparationId,
-			config: createProjectConfig(input, remoteProjectDefaults(readProjectDefaults())),
-		} });
+			config,
+		} }));
 		let projectId = error ? undefined : data?.project.id;
 		if (input.clonePreparationId && apiErrorCode(error) === "PATH_ALREADY_REGISTERED") {
 			const existingProjectId = apiErrorDetails(error)?.existingProjectId;

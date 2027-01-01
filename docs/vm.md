@@ -50,21 +50,21 @@ same settings, turns that off.
 
 ## Add your workspace
 
-Clone the repositories of a workspace side by side on the server:
+In the app, choose **New project → Import a repo** and paste the HTTPS addresses of
+your repositories, such as `https://gitlab.company.com/shop/web.git`. You can paste
+several at once. The server clones them side by side into one workspace with its
+GitLab token.
 
-```bash
-sudo pullcrew clone shop https://gitlab.company.com/shop/web.git https://gitlab.company.com/shop/api.git
-```
-
-In the app, choose **New project → Open a workspace** and the folder it prints. Then
-open **How to run your workspace** in the project's settings: PullCrew proposes how
-each service starts, tries it in a container, and waits for your approval.
+Then open **How to run your workspace** in the project's settings: PullCrew proposes
+how each service starts, tries it in a container, and waits for your approval.
 
 ## Use it
 
 Ask the orchestrator for features. When you want to see one, write "show me the
 checkout page" or "show me both" in the chat, and the pages open beside it. Workers
 push and open merge requests only when you say so.
+
+You need no terminal for this. The server has a few commands for its own upkeep:
 
 | Command | What it does |
 | --- | --- |
