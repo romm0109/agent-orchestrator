@@ -142,6 +142,10 @@ func firstDockerSync(ctx context.Context, agents ports.DockerAgents, log *slog.L
 	if err == nil && (report.Running || len(report.Agents) > 0) {
 		return
 	}
+	syncDockerAgents(ctx, agents, log)
+}
+
+func syncDockerAgents(ctx context.Context, agents ports.DockerAgents, log *slog.Logger) {
 	if _, err := agents.SyncAgents(ctx, nil); err != nil {
 		log.Warn("prepare the agents for Docker mode", "err", err)
 	}

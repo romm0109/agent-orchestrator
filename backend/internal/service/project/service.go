@@ -111,6 +111,7 @@ type Service struct {
 	supportsChat    func(domain.AgentHarness) bool
 	dockerInstalled func() error
 	dockerTurnedOn  func()
+	dockerByDefault bool
 	mode            func(context.Context) (domain.OrchestratorMode, error)
 	// addMu serialises the whole body of Add. Workspace registration performs
 	// filesystem mutations (git init, .gitignore writes, commits) that are not
@@ -418,6 +419,7 @@ func (m *Service) Add(ctx context.Context, in AddInput) (Project, error) {
 		}
 		projectConfig = *in.Config
 	}
+	m.applyDockerDefault(&projectConfig)
 	if err := m.routineIDsFree(ctx, string(id), projectConfig.Routines); err != nil {
 		return Project{}, err
 	}
@@ -987,6 +989,15 @@ func (m *Service) UpdateSettings(ctx context.Context, id domain.ProjectID, in Up
 
 // SetDockerCheck keeps Docker mode off on a computer without Docker.
 func (m *Service) SetDockerCheck(installed func() error) { m.dockerInstalled = installed }
+
+// SetDockerByDefault turns Docker mode on for every project added from now on.
+func (m *Service) SetDockerByDefault(on bool) { m.dockerByDefault = on }
+
+func (m *Service) applyDockerDefault(cfg *domain.ProjectConfig) {
+	if m.dockerByDefault && m.dockerInstalled != nil && m.dockerInstalled() == nil {
+		cfg.DockerMode = true
+	}
+}
 
 // SetDockerTurnedOn is called after Docker mode was turned on for a project.
 func (m *Service) SetDockerTurnedOn(turnedOn func()) { m.dockerTurnedOn = turnedOn }

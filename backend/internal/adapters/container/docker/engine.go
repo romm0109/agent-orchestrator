@@ -469,7 +469,7 @@ USER %[2]d:%[3]d
 // are the same on every computer, so that a package can bring them.
 func (e *Engine) ensureAgentBase(ctx context.Context, harness domain.AgentHarness, version string, extra ...string) (string, error) {
 	node := cmp.Or(recipes[harness].node, defaultNode)
-	system := "ao-base:" + digest(string(dockerfile), node, ghVersion, glabVersion)
+	system := systemImage(recipes[harness])
 	if err := e.ensureBuilt(ctx, system, string(dockerfile), append([]string{
 		"--build-arg", "NODE_VERSION=" + node, "--build-arg", "GH_VERSION=" + ghVersion, "--build-arg", "GLAB_VERSION=" + glabVersion,
 	}, extra...)...); err != nil {
@@ -482,6 +482,20 @@ func (e *Engine) ensureAgentBase(ctx context.Context, harness domain.AgentHarnes
 	file := fmt.Sprintf("FROM %s\nRUN %s %s\n", system, networkMounts, step)
 	image := "ao-base-" + string(harness) + ":" + digest(file)
 	return image, e.ensureBuilt(ctx, image, file, extra...)
+}
+
+// PackageImages builds what a computer with no internet needs of an agent's
+// container: both bases, the agent's with the live tester's browser in it.
+func (e *Engine) PackageImages(ctx context.Context, harness domain.AgentHarness, version string) ([]string, error) {
+	image, err := e.ensureAgentBase(ctx, harness, version)
+	if err != nil {
+		return nil, err
+	}
+	return []string{systemImage(recipes[harness]), image}, e.build(ctx, image, "FROM "+image+"\n"+browserStep()+"\n")
+}
+
+func systemImage(kind recipe) string {
+	return "ao-base:" + digest(string(dockerfile), cmp.Or(kind.node, defaultNode), ghVersion, glabVersion)
 }
 
 // buildFailure keeps the failed step's own output from what BuildKit prints.

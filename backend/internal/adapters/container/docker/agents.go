@@ -71,7 +71,7 @@ func (r recipe) steps(version string) string {
 	switch {
 	case r.npm != "":
 		// Another package manager can have a version that npm does not.
-		return r.install + fmt.Sprintf("npm install -g --no-fund --no-audit %[1]s%[2]s || npm install -g --no-fund --no-audit %[1]s\nnpm cache clean --force", r.npm, pinned("@"))
+		return r.install + fmt.Sprintf("npm install -g --no-fund --no-audit %[1]s%[2]s || npm install -g --no-fund --no-audit %[1]s\nrm -rf \"$(npm root -g)\"/@*/*/node_modules/@*/*-musl\nnpm cache clean --force", r.npm, pinned("@"))
 	case r.uv != "":
 		return `curl -fsSL "https://github.com/astral-sh/uv/releases/download/` + uvVersion + `/uv-$(uname -m)-unknown-linux-gnu.tar.gz" | tar -xz -C /usr/local/bin --strip-components=1
 export UV_TOOL_DIR=/opt/uv/tools UV_TOOL_BIN_DIR=/usr/local/bin UV_PYTHON_INSTALL_DIR=/opt/uv/python UV_NO_CACHE=1

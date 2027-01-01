@@ -85,14 +85,17 @@ func (e *Engine) WarmReview(ctx context.Context, project domain.ProjectID, harne
 	return err
 }
 
+// browserStep does nothing in an image that has the browser, such as one from a package.
+func browserStep() string {
+	return fmt.Sprintf(`RUN %s if [ ! -x /usr/bin/chromium ] || ! command -v agent-browser >/dev/null; then \
+	%sapt-get update && apt-get install -y --no-install-recommends %s && rm -rf /var/lib/apt/lists/* \
+	&& npm install -g --no-fund --no-audit agent-browser@%s; fi`,
+		networkMounts, strings.ReplaceAll(useNetwork, "\n", "; "), browserPackages, agentBrowserVersion)
+}
+
 func (e *Engine) ensureBrowserImage(ctx context.Context, base string) (string, error) {
-	file := fmt.Sprintf(`FROM %s
-USER 0:0
-RUN %s %sapt-get update && apt-get install -y --no-install-recommends %s && rm -rf /var/lib/apt/lists/* \
-	&& npm install -g --no-fund --no-audit agent-browser@%s
-ENV AGENT_BROWSER_EXECUTABLE_PATH=/usr/bin/chromium AGENT_BROWSER_ARGS=--no-sandbox,--disable-dev-shm-usage
-USER %d:%d
-`, base, networkMounts, strings.ReplaceAll(useNetwork, "\n", "; "), browserPackages, agentBrowserVersion, os.Getuid(), os.Getgid())
+	file := fmt.Sprintf("FROM %s\nUSER 0:0\n%s\nENV AGENT_BROWSER_EXECUTABLE_PATH=/usr/bin/chromium AGENT_BROWSER_ARGS=--no-sandbox,--disable-dev-shm-usage\nUSER %d:%d\n",
+		base, browserStep(), os.Getuid(), os.Getgid())
 	image := "ao-browser:" + digest(e.dataKey(), file)
 	if err := e.ensureBuilt(ctx, image, file, "--label", dataLabel+"="+e.dataKey()); err != nil {
 		return "", errors.Errorf("install the live tester's browser: %w", err)

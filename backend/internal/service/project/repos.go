@@ -207,6 +207,7 @@ func (m *Service) addOwned(ctx context.Context, in AddInput) (Project, error) {
 		}
 		cfg = *in.Config
 	}
+	m.applyDockerDefault(&cfg)
 	activeProjects, err := m.store.ListProjects(ctx)
 	if err != nil {
 		return Project{}, apierr.Internal("PROJECT_LOAD_FAILED", "Failed to load project")

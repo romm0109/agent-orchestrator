@@ -1434,7 +1434,7 @@ by default, and nothing below runs without it.
   system tools and `ao-base-<agent>` adds the agent. Both are the same on every
   computer, and only these need the internet. The last layer adds the user's account.
   An image that Docker already has is never built, so a computer without internet can
-  load the first two from a file.
+  load the first two from a file ([the VM package](vm.md) brings them).
 - **Certificates and package addresses.** `network.go` gives every container and image
   build the certificates that a Linux computer trusts and the daemon's own proxy, npm,
   pip, uv and Go addresses. Builds get them as BuildKit secrets, so images do not keep
