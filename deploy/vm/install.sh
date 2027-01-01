@@ -11,6 +11,12 @@ step() { printf '\n== %s\n' "$*"; }
 fail() { printf '\nStopped: %s\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" = 0 ] || exec sudo bash ./install.sh "$@"
+# On Red Hat's Linux, sudo does not look in /usr/local/bin.
+link=
+case ":$PATH:" in
+	*:/usr/local/bin:*) ;;
+	*) link=1; export PATH="$PATH:/usr/local/bin" ;;
+esac
 [ "$(uname -s) $(uname -m)" = "Linux x86_64" ] || fail "this package is for Linux on x86_64, and this is $(uname -s) $(uname -m)."
 mkdir -p "$home" /etc/pullcrew
 free=$(df -Pk "$home" | awk 'NR == 2 { print int($4 / 1048576) }')
@@ -115,6 +121,7 @@ ask GIT_USER_EMAIL "Your email, for commits"
 umask 022
 
 install -m 0755 pullcrew /usr/local/bin/pullcrew
+[ -z "$link" ] || ln -sf /usr/local/bin/pullcrew /usr/bin/pullcrew
 bundle=$(/usr/local/bin/pullcrew certificates)
 for name in GITLAB_HOST LITELLM_BASE_URL; do
 	address=$(value "$name")
@@ -138,7 +145,7 @@ step "PullCrew"
 chown 7740:0 "$home"
 chmod 750 "$home"
 if command -v getenforce >/dev/null && [ "$(getenforce)" = Enforcing ]; then
-	chcon -R -t container_file_t -l s0 "$home"
+	chcon -R -t container_file_t -l s0 "$home" 2>/dev/null || true
 fi
 if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
 	firewall-cmd -q --permanent --add-port=3011/tcp

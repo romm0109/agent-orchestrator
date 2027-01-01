@@ -23,5 +23,7 @@ if [ "$#" -gt 0 ]; then
 	exec "$@"
 fi
 
+# After a crash the leftover file names a process number that this start uses again.
+rm -f "${AO_RUN_FILE:-$HOME/.ao/running.json}"
 /opt/pullcrew/open-remote.sh &
 exec ao serve --foreground

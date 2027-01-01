@@ -64,6 +64,29 @@ port 3011 is taken on your computer, use `3012:localhost:3011` and `http://local
 
 ## Try it at home
 
+Any service with OpenAI's API can stand in for LiteLLM when its address ends in `/v1`. For
+OpenRouter, the address is `https://openrouter.ai/api/v1`, the key is your OpenRouter key,
+and the model is one of its names, such as `z-ai/glm-5.3-flash`.
+
+### On Red Hat's free OpenShift
+
+The [Developer Sandbox](https://developers.redhat.com/developer-sandbox) runs virtual machines
+and stops them after an hour. Start the machine again in the web page, and PullCrew is back with
+its projects and chats. Keep company code and keys out of it, because Red Hat adds its own SSH
+key to every machine there.
+
+1. Create a machine named `pullcrew` from the template `centos-stream9-server-small`, with 4 CPUs,
+   16 GiB of memory, a 60 GiB disk and your public SSH key. Red Hat's own images need a
+   subscription to install the packages below.
+2. On your computer, install `oc` and `virtctl` (`brew install openshift-cli virtctl` on a Mac),
+   and run the `oc login` command from **Copy login command** in the page's top right menu.
+3. Open the machine with `virtctl ssh -i KEY cloud-user@vm/pullcrew`, run
+   `sudo dnf install -y unzip iptables-nft`, get the package there, and install it.
+4. On your computer, keep `virtctl port-forward vm/pullcrew 3011:3011` running, and use
+   `http://localhost:3011` in the app.
+
+### On Windows
+
 A Windows computer can be the server too, with Ubuntu in WSL 2 and 30 GB of free disk:
 
 1. In PowerShell, run `wsl --install -d Ubuntu`, restart if it asks, and open Ubuntu. If
@@ -72,10 +95,6 @@ A Windows computer can be the server too, with Ubuntu in WSL 2 and 30 GB of free
    and run `sudo bash install.sh`.
 3. In the app, use the address `http://localhost:3011`. Keep the Ubuntu window open,
    because Windows stops Ubuntu soon after the last window closes.
-
-Any service with OpenAI's API can stand in for LiteLLM when its address ends in `/v1`. For
-OpenRouter, the address is `https://openrouter.ai/api/v1`, the key is your OpenRouter key,
-and the model is one of its names, such as `z-ai/glm-5.3-flash`.
 
 ## Add your workspace
 
