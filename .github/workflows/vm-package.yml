@@ -2,7 +2,7 @@ name: Linux server package
 
 # The file that installs PullCrew on a Linux server with no internet
 # (docs/vm.md): PullCrew, Docker, and the images of workers and their services.
-# Only a pushed vm-v* tag publishes it, as a prerelease.
+# It only uploads a build artifact and creates no release.
 
 on:
   workflow_dispatch:
@@ -11,8 +11,6 @@ on:
         description: "Version string to stamp into PullCrew"
         type: string
         required: true
-  push:
-    tags: ["vm-v*"]
   pull_request:
     paths:
       - ".github/workflows/vm-package.yml"
@@ -41,11 +39,10 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - name: Stamp version
-        if: inputs.version != '' || github.event_name == 'push'
+        if: inputs.version != ''
         env:
-          BUILD_VERSION: ${{ inputs.version || github.ref_name }}
+          BUILD_VERSION: ${{ inputs.version }}
         run: |
-          BUILD_VERSION="${BUILD_VERSION#vm-v}"
           (cd frontend && npm pkg set version="${BUILD_VERSION%%+*}")
       - name: Build the host package
         working-directory: frontend
@@ -69,24 +66,3 @@ jobs:
           compression-level: 0
           retention-days: 7
           if-no-files-found: error
-
-  publish:
-    if: github.event_name == 'push' && github.repository == 'romm0109/agent-orchestrator'
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: vm-package
-          path: out
-      - name: Publish the prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          gh release create "$TAG" out/PullCrew-linux.run --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --prerelease --latest=false --title "PullCrew for a Linux server ${TAG#vm-v}" \
-            --notes "sudo bash PullCrew-linux.run installs it. See docs/vm.md."
