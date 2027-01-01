@@ -34,6 +34,8 @@ type recipe struct {
 
 	settings []string
 	logins   []string
+	// loginTables hold the login of a database that also holds the agent's conversations.
+	loginTables []string
 	// Where macOS keeps a login that Linux keeps elsewhere.
 	macLogins map[string]string
 	// A login file with this text only names a Keychain item.
@@ -123,8 +125,9 @@ var recipes = map[domain.AgentHarness]recipe{
 	},
 	domain.HarnessOpenCodeV2: {
 		command: "opencode", npm: "@opencode/cli", keys: keys(), login: []string{"opencode", "auth", "login", "--standalone"},
-		settings: []string{".config/opencode", ".agents/skills"},
-		logins:   []string{".local/share/opencode-v2-home/opencode/opencode.db", ".local/share/opencode-v2-home/opencode/auth.json"},
+		settings:    []string{".config/opencode", ".agents/skills"},
+		logins:      []string{".local/share/opencode-v2-home/opencode/opencode.db", ".local/share/opencode-v2-home/opencode/auth.json"},
+		loginTables: []string{"credential", "account", "account_state", "control_account"},
 	},
 	domain.HarnessGrok: {
 		command: "grok", script: "https://x.ai/cli/install.sh", keys: []string{"XAI_API_KEY", "GROK_API_KEY"}, login: []string{"grok", "login", "--device-auth"},

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -106,7 +107,30 @@ func isLoopbackURL(value string) bool {
 	return address.Hostname() == "localhost" || ip != nil && ip.IsLoopback()
 }
 
-// networkArgs give a container this computer's package addresses and certificates.
+// companyHosts are the addresses this computer's hosts file adds to DNS. A name
+// without a dot could hide one of the project's services, so it stays out.
+func companyHosts(file string) []string {
+	var entries []string
+	for line := range strings.Lines(file) {
+		line, _, _ = strings.Cut(line, "#")
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+		address, err := netip.ParseAddr(fields[0])
+		if err != nil || !address.IsGlobalUnicast() {
+			continue
+		}
+		for _, name := range fields[1:] {
+			if strings.Contains(name, ".") {
+				entries = append(entries, name+":"+fields[0])
+			}
+		}
+	}
+	return entries
+}
+
+// networkArgs give a container this computer's package addresses, company hosts and certificates.
 func (e *Engine) networkArgs() ([]string, error) {
 	var args []string
 	for name, value := range networkVariables() {
@@ -116,6 +140,10 @@ func (e *Engine) networkArgs() ([]string, error) {
 		} else {
 			args = append(args, "-e", name+"="+value)
 		}
+	}
+	hosts, _ := os.ReadFile("/etc/hosts")
+	for _, entry := range companyHosts(string(hosts)) {
+		args = append(args, "--add-host", entry)
 	}
 	certificates, err := e.syncCertificates()
 	if err != nil || certificates == "" {

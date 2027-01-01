@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -350,6 +351,9 @@ func (e *Engine) unusedLogins(ctx context.Context) ([]string, error) {
 	files := map[domain.AgentHarness][]string{}
 	for harness, kind := range recipes {
 		for _, login := range kind.logins {
+			if len(kind.loginTables) > 0 && path.Ext(login) == ".db" {
+				continue
+			}
 			files[harness] = append(files[harness], copiedPath(login))
 		}
 	}

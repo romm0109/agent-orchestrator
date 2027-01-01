@@ -168,16 +168,28 @@ func (c *homeCopy) addFile(ctx context.Context, source, rel string, info fs.File
 		}
 	}
 	login := c.isLogin(rel)
+	shared := database && login && len(c.kind.loginTables) > 0
+	if shared {
+		var err error
+		if stamp, err = loginDigest(ctx, source, c.kind.loginTables); err != nil {
+			return errors.Errorf("read %s: %w", source, err)
+		}
+	}
 	copied, err := c.target.Lstat(rel)
 	if err == nil && c.record.Files[rel] == stamp {
 		return c.keepText(source, rel, info.Size())
 	}
 	// A container may have renewed the login since this computer did.
-	if err == nil && login && c.record.Files[rel] != "" && !info.ModTime().After(copied.ModTime()) {
+	if err == nil && login && !shared && c.record.Files[rel] != "" && !info.ModTime().After(copied.ModTime()) {
 		return nil
 	}
 	var data []byte
-	if database {
+	if err == nil && shared {
+		data, _ = c.mergeLogin(ctx, source, rel)
+	}
+	if len(data) > 0 {
+		err = nil
+	} else if database {
 		data, err = readDatabase(ctx, source)
 	} else {
 		data, err = os.ReadFile(source)
@@ -250,7 +262,7 @@ func readDatabase(ctx context.Context, source string) ([]byte, error) {
 		return nil, err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	db, err := sql.Open("sqlite", (&url.URL{Scheme: "file", Opaque: (&url.URL{Path: source}).EscapedPath(), RawQuery: "mode=ro&_pragma=busy_timeout(5000)"}).String())
+	db, err := openDatabase(source, "mode=ro&")
 	if err != nil {
 		return nil, err
 	}
@@ -260,6 +272,101 @@ func readDatabase(ctx context.Context, source string) ([]byte, error) {
 		return nil, err
 	}
 	return os.ReadFile(target)
+}
+
+func openDatabase(path, query string) (*sql.DB, error) {
+	return sql.Open("sqlite", (&url.URL{Scheme: "file", Opaque: (&url.URL{Path: path}).EscapedPath(), RawQuery: query + "_pragma=busy_timeout(5000)"}).String())
+}
+
+func loginDigest(ctx context.Context, source string, tables []string) (string, error) {
+	db, err := openDatabase(source, "mode=ro&")
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = db.Close() }()
+	var parts []string
+	for _, table := range tables {
+		rows, err := tableRows(ctx, db, table)
+		if err != nil {
+			return "", err
+		}
+		parts = append(parts, table, rows)
+	}
+	return "login " + digest(parts...), nil
+}
+
+func tableRows(ctx context.Context, db *sql.DB, table string) (string, error) {
+	var found int
+	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?", table).Scan(&found); err != nil || found == 0 {
+		return "", err
+	}
+	rows, err := db.QueryContext(ctx, "SELECT * FROM "+table+" ORDER BY 1")
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = rows.Close() }()
+	columns, err := rows.Columns()
+	if err != nil {
+		return "", err
+	}
+	values, targets := make([]any, len(columns)), make([]any, len(columns))
+	for i := range values {
+		targets[i] = &values[i]
+	}
+	var text strings.Builder
+	for rows.Next() {
+		if err := rows.Scan(targets...); err != nil {
+			return "", err
+		}
+		fmt.Fprintf(&text, "%q\n", values)
+	}
+	return text.String(), rows.Err()
+}
+
+// mergeLogin returns the copied database with this computer's login and the
+// conversations that containers wrote.
+func (c *homeCopy) mergeLogin(ctx context.Context, source, rel string) ([]byte, error) {
+	dir, err := os.MkdirTemp("", "ao-login-")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	own := filepath.Join(dir, "own")
+	for _, suffix := range []string{"", "-wal"} {
+		data, err := c.target.ReadFile(rel + suffix)
+		if errors.Is(err, fs.ErrNotExist) && suffix != "" {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(own+suffix, data, 0o600); err != nil {
+			return nil, err
+		}
+	}
+	login, err := readDatabase(ctx, source)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "login"), login, 0o600); err != nil {
+		return nil, err
+	}
+	db, err := openDatabase(own, "")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = db.Close() }()
+	db.SetMaxOpenConns(1)
+	statements := []string{"ATTACH '" + filepath.Join(dir, "login") + "' AS login"}
+	for _, table := range c.kind.loginTables {
+		statements = append(statements, "DELETE FROM main."+table, "INSERT INTO main."+table+" SELECT * FROM login."+table)
+	}
+	for _, statement := range statements {
+		if _, err := db.ExecContext(ctx, statement); err != nil {
+			return nil, err
+		}
+	}
+	return readDatabase(ctx, own)
 }
 
 // useHome points a session at the shared copy of its agent's settings and login.

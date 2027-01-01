@@ -1851,6 +1851,12 @@ type deliveryStateSender interface {
 func (s *Service) SendWithDeliveryState(ctx context.Context, id domain.SessionID, message string, attachment *ports.SpawnAttachment, options ports.MessageDeliveryOptions) (ports.MessageDeliveryState, error) {
 	if sender, ok := s.manager.(deliveryStateSender); ok {
 		state, err := sender.SendWithDeliveryState(ctx, id, message, attachment, options)
+		if errors.Is(err, chatsvc.ErrNoController) {
+			// The computer restarted since this agent last ran, or someone stopped it.
+			if _, resumeErr := s.ResumeAgentQuietly(ctx, id); resumeErr == nil {
+				state, err = sender.SendWithDeliveryState(ctx, id, message, attachment, options)
+			}
+		}
 		return state, toAPIError(err)
 	}
 	if err := s.manager.SendWithOptions(ctx, id, message, attachment, options); err != nil {

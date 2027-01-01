@@ -123,6 +123,63 @@ func TestSyncHomeStaysInTheCopy(t *testing.T) {
 	}
 }
 
+func TestSyncHomeKeepsConversationsBesideTheLogin(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_DATA_HOME", "")
+	engine := &Engine{opts: Options{DataDir: t.TempDir()}}
+	kind := recipes[domain.HarnessOpenCodeV2]
+	own := filepath.Join(home, kind.logins[0])
+	if err := os.MkdirAll(filepath.Dir(own), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	run := func(file string, statements ...string) {
+		t.Helper()
+		db, err := openDatabase(file, "_pragma=journal_mode(wal)&")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = db.Close() }()
+		for _, statement := range statements {
+			if _, err := db.Exec(statement); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	tables := []string{"CREATE TABLE session (id TEXT PRIMARY KEY)"}
+	for _, table := range kind.loginTables {
+		tables = append(tables, "CREATE TABLE "+table+" (id TEXT PRIMARY KEY, value TEXT)")
+	}
+	run(own, append(tables, "INSERT INTO credential VALUES ('a', 'first')")...)
+	if err := engine.writeLoginRecord("opencode-v2-default", loginRecord{}); err != nil {
+		t.Fatal(err)
+	}
+	var copied string
+	sync := func(want string) {
+		t.Helper()
+		dir, _, err := engine.copyHome(context.Background(), "opencode-v2-default", kind, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		copied = filepath.Join(dir, kind.logins[0])
+		db, err := openDatabase(copied, "mode=ro&")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = db.Close() }()
+		var got string
+		if err := db.QueryRow("SELECT group_concat(value) || ' ' || (SELECT count(*) FROM session) FROM credential").Scan(&got); err != nil || got != want {
+			t.Fatalf("copy has %q, %v; want %q", got, err, want)
+		}
+	}
+	sync("first 0")
+	run(copied, "INSERT INTO session VALUES ('the worker')")
+	run(own, "INSERT INTO session VALUES ('the orchestrator')", "INSERT INTO session VALUES ('another')")
+	sync("first 1")
+	run(own, "UPDATE credential SET value = 'second'")
+	sync("second 1")
+}
+
 func TestEveryAgentHasARecipe(t *testing.T) {
 	for _, harness := range domain.AllHarnesses {
 		if kind, ok := recipes[harness]; !ok || !kind.supported() && kind.why == "" {
