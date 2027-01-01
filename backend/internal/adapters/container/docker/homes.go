@@ -274,8 +274,8 @@ func readDatabase(ctx context.Context, source string) ([]byte, error) {
 	return os.ReadFile(target)
 }
 
-func openDatabase(path, query string) (*sql.DB, error) {
-	return sql.Open("sqlite", (&url.URL{Scheme: "file", Opaque: (&url.URL{Path: path}).EscapedPath(), RawQuery: query + "_pragma=busy_timeout(5000)"}).String())
+func openDatabase(file, query string) (*sql.DB, error) {
+	return sql.Open("sqlite", (&url.URL{Scheme: "file", Opaque: (&url.URL{Path: file}).EscapedPath(), RawQuery: query + "_pragma=busy_timeout(5000)"}).String())
 }
 
 func loginDigest(ctx context.Context, source string, tables []string) (string, error) {
@@ -300,7 +300,7 @@ func tableRows(ctx context.Context, db *sql.DB, table string) (string, error) {
 	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?", table).Scan(&found); err != nil || found == 0 {
 		return "", err
 	}
-	rows, err := db.QueryContext(ctx, "SELECT * FROM "+table+" ORDER BY 1")
+	rows, err := db.QueryContext(ctx, "SELECT * FROM "+table+" ORDER BY 1") //nolint:gosec // The tables are named in recipes.
 	if err != nil {
 		return "", err
 	}

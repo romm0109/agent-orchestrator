@@ -39,6 +39,7 @@ var aoCommands = map[string][]string{
 	"plugin":       {"list", "logs", "ls"},
 	"pr":           nil,
 	"preview":      nil,
+	"show":         nil,
 	"project":      nil,
 	"render":       nil,
 	"report":       nil,
