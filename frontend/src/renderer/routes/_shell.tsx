@@ -1814,6 +1814,8 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 	const stableCloneProject = useLatestCallback(cloneProject);
 	const stableCreateProject = useLatestCallback(createProject);
 	const stableInitializeProjectRepository = useLatestCallback(initializeProjectRepository);
+	const stableCreateRemoteProject = useLatestCallback(createRemoteProject);
+	const stableInitializeRemoteProject = useLatestCallback(initializeRemoteProject);
 	const stableOpenRemoteProjectSettings = useLatestCallback((hostId: string, projectId: string) => openProjectSettings(projectId, hostId));
 	const stableRemoveProject = useLatestCallback(removeProject);
 	const stableRetryRemoteHosts = useLatestCallback(retryRemoteHosts);
@@ -1825,6 +1827,8 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 			cloneProject: stableCloneProject,
 			createProject: stableCreateProject,
 			initializeProjectRepository: stableInitializeProjectRepository,
+			createRemoteProject: stableCreateRemoteProject,
+			initializeRemoteProject: stableInitializeRemoteProject,
 			openRemoteProjectSettings: stableOpenRemoteProjectSettings,
 			openProject,
 			remoteHosts,
@@ -1841,6 +1845,8 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 			stableCloneProject,
 			stableCreateProject,
 			stableInitializeProjectRepository,
+			stableCreateRemoteProject,
+			stableInitializeRemoteProject,
 			stableOpenRemoteProjectSettings,
 			stableRemoveProject,
 			stableRetryRemoteHosts,

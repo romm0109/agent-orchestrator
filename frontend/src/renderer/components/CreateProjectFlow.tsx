@@ -26,6 +26,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNod
 import { createPortal } from "react-dom";
 import type { components } from "../../api/schema";
 import type { ImportFolderScan } from "../../preload";
+import { useCloudComputer } from "../hooks/useCloudComputer";
 import { useCloudCp } from "../hooks/useCloudCp";
 import { useCloudOffering } from "../hooks/useCloudOffering";
 import { SearchablePicker } from "./SearchablePicker";
@@ -1910,7 +1911,8 @@ function ImportSourcePicker({
 		if (previous === "none" || previous === step) return;
 		bodyRef.current?.querySelector<HTMLElement>(`[data-step="${step}"] button:not(:disabled)`)?.focus({ preventScroll: true });
 	}, [step]);
-	const showBack = cloudOffered && !askPlacement;
+	const { host: cloudComputer, everythingOnCloud } = useCloudComputer();
+	const showBack = cloudOffered && !askPlacement && !(hostId && everythingOnCloud);
 	const hasRemoteHosts = remoteHosts.length > 0 && Boolean(onSelectHost);
 	// Each return to the placement step is a new showing for its events, even
 	// when the step's fading-out tiles are brought back instead of remounted.
@@ -2018,8 +2020,8 @@ function ImportSourcePicker({
 						<Select value={hostId ?? "__local__"} onValueChange={(value) => onSelectHost(value === "__local__" ? undefined : value)}>
 							<SelectTrigger id="create-project-machine" className="max-w-[65%]"><SelectValue /></SelectTrigger>
 							<SelectContent position="popper" side="bottom" align="end" sideOffset={4}>
-								<SelectItem value="__local__">{t("settings.harness.thisComputer")}</SelectItem>
-								{remoteHosts.map((host) => <SelectItem key={host.hostId} value={host.hostId} disabled={host.status !== "connected"}>{host.label}</SelectItem>)}
+								<SelectItem value="__local__" disabled={everythingOnCloud}>{t("settings.harness.thisComputer")}</SelectItem>
+								{remoteHosts.map((host) => <SelectItem key={host.hostId} value={host.hostId} disabled={host.status !== "connected"}>{host.hostId === cloudComputer?.hostId ? t("place.cloudNamed", { host: host.label }) : host.label}</SelectItem>)}
 							</SelectContent>
 						</Select>
 					</div>}

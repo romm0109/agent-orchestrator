@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import type { components } from "../../api/schema";
 import type { useDaemonStatus } from "../hooks/useDaemonStatus";
+import type { CreateProjectInput } from "../components/CreateProjectFlow";
 import type { RemoteHost } from "../hooks/useRemoteHosts";
 
 // Shared state the persistent _shell layout owns and route content reads. The
@@ -26,6 +27,8 @@ export type ShellContextValue = {
 		trackerIntake?: components["schemas"]["TrackerIntakeConfig"];
 	}) => Promise<void>;
 	initializeProjectRepository: (path: string) => Promise<void>;
+	createRemoteProject?: (hostId: string, input: CreateProjectInput) => Promise<void>;
+	initializeRemoteProject?: (hostId: string, path: string) => Promise<void>;
 	openRemoteProjectSettings: (hostId: string, projectId: string) => void;
 	remoteHosts?: RemoteHost[];
 	/** The saved host list has been read, or remote hosts are off or signed out: a host missing from remoteHosts is not saved. */

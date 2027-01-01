@@ -156,6 +156,7 @@ describe("NewOrchestratorOnboarding", () => {
 		state.settings = {};
 		state.permissionModes = undefined;
 		publishSavedRemoteHosts([]);
+		useUiStore.setState({ everythingOnCloud: false });
 		state.workspaces = [{ id: "web", name: "web-app", path: "/src/web", sessions: [], identity: { name: "PullCrew 2", color: "blue" } }];
 		create.mockResolvedValue("orchestrator-3");
 		createCloud.mockResolvedValue("cloud-orchestrator");
@@ -478,7 +479,7 @@ describe("NewOrchestratorOnboarding", () => {
 	it("makes it on the self-hosted machine picked, from that machine's repos, and opens it there", async () => {
 		boxes();
 		prepare.mockResolvedValue({ path: "/home/me/ao/projects/docs", remoteUrl: "" });
-		await toReposOn("Box B");
+		await toReposOn("Cloud (Box B)");
 		// This computer's projects give way to the machine's.
 		expect(screen.queryByRole("checkbox", { name: "web-app" })).toBeNull();
 		expect(screen.getByRole("checkbox", { name: "api" })).toBeChecked();
@@ -497,7 +498,7 @@ describe("NewOrchestratorOnboarding", () => {
 
 	it("starts over from this computer's repos when the machine is switched back", async () => {
 		boxes();
-		await toReposOn("Box B");
+		await toReposOn("Cloud (Box B)");
 		await userEvent.click(screen.getByRole("combobox", { name: "Machine" }));
 		expect(screen.getByRole("option", { name: "Box C" })).toHaveAttribute("aria-disabled", "true");
 		await userEvent.click(screen.getByRole("option", { name: "This computer" }));
@@ -509,7 +510,7 @@ describe("NewOrchestratorOnboarding", () => {
 
 	it("waits while the machine picked is offline", async () => {
 		boxes();
-		await toReposOn("Box B");
+		await toReposOn("Cloud (Box B)");
 		act(() => publishSavedRemoteHosts([{ hostId: "box-b", label: "Box B", status: "offline" }]));
 		expect(screen.getByRole("alert")).toHaveTextContent("Box B");
 		expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
@@ -618,7 +619,7 @@ describe("NewOrchestratorOnboarding", () => {
 		await next();
 		expect(picker()).toHaveAttribute("data-agent", "claude-code");
 		await userEvent.click(screen.getByRole("combobox", { name: "Machine" }));
-		await userEvent.click(screen.getByRole("option", { name: "Box B" }));
+		await userEvent.click(screen.getByRole("option", { name: "Cloud (Box B)" }));
 		expect(picker()).toHaveAttribute("data-agent", "codex");
 		expect(picker()).toHaveAttribute("data-host", "box-b");
 		expect(within(picker()).queryByRole("button", { name: "Claude Code" })).toBeNull();
@@ -627,7 +628,7 @@ describe("NewOrchestratorOnboarding", () => {
 		await userEvent.click(screen.getByRole("option", { name: "This computer" }));
 		expect(picker()).toHaveAttribute("data-agent", "claude-code");
 		await userEvent.click(screen.getByRole("combobox", { name: "Machine" }));
-		await userEvent.click(screen.getByRole("option", { name: "Box B" }));
+		await userEvent.click(screen.getByRole("option", { name: "Cloud (Box B)" }));
 		expect(picker()).toHaveAttribute("data-agent", "opencode");
 		await userEvent.click(screen.getByRole("button", { name: "Add later" }));
 		expect(machine).toHaveBeenCalledWith("create", "box-b");

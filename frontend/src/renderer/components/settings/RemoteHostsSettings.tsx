@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { aoBridge } from "../../lib/bridge";
 import { disconnectHost } from "../../lib/host-clients";
+import { useCloudComputer } from "../../hooks/useCloudComputer";
 import { requestRemoteHostsRefresh } from "../../hooks/useRemoteHosts";
 import { compareVersions, hostUpdateAction, hostUpdateError, startHostUpdate, useHostUpdateStore } from "../../hooks/useHostUpdates";
 import { useCloudLocalAuth } from "../../hooks/useCloudLocalAuth";
@@ -17,6 +18,7 @@ import { ConfirmDialog } from "../ConfirmDialog";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
+import { SettingsOptionMenu } from "./SettingsOptionMenu";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 import { ThisComputerAccess } from "./ThisComputerAccess";
@@ -27,6 +29,9 @@ export function RemoteHostsSettings({ titleHidden }: { titleHidden?: boolean }) 
 	const { t } = useTranslation();
 	const enabled = useUiStore((state) => state.remoteHosts);
 	const setEnabled = useUiStore((state) => state.setRemoteHosts);
+	const setEverythingOnCloud = useUiStore((state) => state.setEverythingOnCloud);
+	const setCloudComputerId = useUiStore((state) => state.setCloudComputerId);
+	const cloudComputer = useCloudComputer();
 	const autoUpdate = useUiStore((state) => state.autoUpdateRemoteHosts);
 	const setAutoUpdate = useUiStore((state) => state.setAutoUpdateRemoteHosts);
 	const syncHarnessUpdates = useUiStore((state) => state.syncHarnessUpdates);
@@ -163,6 +168,21 @@ export function RemoteHostsSettings({ titleHidden }: { titleHidden?: boolean }) 
 			<SettingsRow label={t("remote.enable")} description={t("remote.enableDescription")}>
 				<Switch aria-label={t("remote.enable")} checked={enabled} onCheckedChange={setEnabled} />
 			</SettingsRow>
+			{cloudComputer.host ? (
+				<SettingsRow label={t("place.everythingOnCloud")} description={t("place.everythingOnCloudDescription", { host: cloudComputer.host.label })}>
+					<Switch aria-label={t("place.everythingOnCloud")} checked={cloudComputer.everythingOnCloud} onCheckedChange={setEverythingOnCloud} />
+				</SettingsRow>
+			) : null}
+			{cloudComputer.host && saved.filter((host) => host.hostId).length > 1 ? (
+				<SettingsRow label={t("place.cloudComputer")} description={t("place.cloudComputerDescription")}>
+					<SettingsOptionMenu
+						aria-label={t("place.cloudComputer")}
+						value={cloudComputer.host.hostId}
+						options={saved.filter((host) => host.hostId).map((host) => ({ value: host.hostId, label: host.label }))}
+						onChange={setCloudComputerId}
+					/>
+				</SettingsRow>
+			) : null}
 			{status === "unauthenticated" ? (
 				<SettingsRow label={t("remote.aoCloud")} description={t("remote.signInDescription")}>
 					<Button onClick={() => localAuthAvailable ? openLocalSignIn() : signIn()} size="sm" type="button" variant="quiet">

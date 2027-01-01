@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useCloudComputer } from "../../hooks/useCloudComputer";
 import { useCloudOffering } from "../../hooks/useCloudOffering";
 import { ORCHESTRATOR_OBJECTIVE_MAX_LENGTH, useAddNewOrchestratorRepos, useCreateCloudOrchestrator, useCreateOrchestratorProject } from "../../hooks/useProjectBot";
 import { useRemoteWorkspaces, useWorkspaceQuery } from "../../hooks/useWorkspaceQuery";
@@ -170,7 +171,8 @@ export function NewOrchestratorOnboarding() {
 	const localProjects = useWorkspaceQuery().data ?? [];
 	const remoteProjects = useRemoteWorkspaces().data ?? [];
 	const projects = [...localProjects, ...remoteProjects];
-	const [repos, setRepos] = useState<RepoDraft>({ cloud: false, cloudPicked: [] });
+	const cloudComputer = useCloudComputer();
+	const [repos, setRepos] = useState<RepoDraft>(() => ({ cloud: false, hostId: cloudComputer.everythingOnCloud ? cloudComputer.host?.hostId : undefined, cloudPicked: [] }));
 	// The self-hosted machine it is made on; unset for this computer and Cloud.
 	const hostId = repos.cloud ? undefined : repos.hostId;
 	const offering = useCloudOffering();

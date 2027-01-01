@@ -4,6 +4,7 @@ import { markNavRowPending, settleNavRowPending } from "../lib/optimistic-nav-ro
 import { useTelemetrySurface } from "../lib/ui-usage-telemetry";
 import { noteAddProjectClosed } from "./onboarding/FirstTaskFunnel";
 import { useQueryClient } from "@tanstack/react-query";
+import { useCloudComputer } from "../hooks/useCloudComputer";
 import { projectAvatarKey, useProjectAvatars } from "../hooks/useProjectAvatars";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams, useRouter, useRouterState } from "@tanstack/react-router";
@@ -4010,7 +4011,14 @@ function SidebarProjectFlow({
 		state.folderDropRequest && state.folderDropRequest.nonce !== state.folderDropHandledNonce ? state.folderDropRequest : null);
 	const consumeFolderDropRequest = useUiStore((state) => state.consumeFolderDropRequest);
 	const requestNewTask = useUiStore((state) => state.requestNewTask);
-	const [hostId, setHostId] = useState<string>();
+	const [pickedHost, setPickedHost] = useState<string | null>();
+	const cloudComputer = useCloudComputer();
+	const hostId = pickedHost === undefined ? (cloudComputer.everythingOnCloud ? cloudComputer.host?.hostId : undefined) : pickedHost ?? undefined;
+	const [dropNonce, setDropNonce] = useState<number>();
+	if (folderDropRequest && folderDropRequest.nonce !== dropNonce) {
+		setDropNonce(folderDropRequest.nonce);
+		setPickedHost(null);
+	}
 	const host = remoteHosts?.find((candidate) => candidate.hostId === hostId);
 	return (
 		<CreateProjectFlow
@@ -4021,9 +4029,9 @@ function SidebarProjectFlow({
 			hostId={hostId}
 			hostLabel={host?.label ?? hostId}
 			connected={!hostId || host?.status === "connected"}
-			onSelectHost={setHostId}
+			onSelectHost={(id) => setPickedHost(id ?? null)}
 			onDismiss={() => {
-				setHostId(undefined);
+				setPickedHost(undefined);
 				// Onboarding opens this flow for a new install; closing it with no
 				// project is a signal for its funnel (FirstTaskFunnel).
 				noteAddProjectClosed();
@@ -4033,7 +4041,7 @@ function SidebarProjectFlow({
 			onCreateProject={async (input) => {
 				if (hostId) {
 					await onCreateRemoteProject(hostId, input);
-					setHostId(undefined);
+					setPickedHost(undefined);
 				} else await onCreateProject(input);
 			}}
 			onCreateStandaloneAgent={() => requestNewTask(STANDALONE_WORKSPACE_ID, hostId)}
