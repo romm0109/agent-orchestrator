@@ -50,6 +50,7 @@ describe("macOS title-bar drag regions", () => {
 		);
 		expect(punch).toBeDefined();
 		expect(punch!.selector).toContain(".workspace-topbar-actions");
+		expect(punch!.selector).toContain(".workspace-topbar-lead");
 		for (const control of ["button", "a", "input", "label", "form", '[role="tab"]', '[role="menuitem"]', "[title]"]) {
 			expect(punch!.selector).toMatch(new RegExp(`[(,\\s]${control.replace(/[[\]"=]/g, "\\$&")}[,)]`));
 		}
@@ -65,7 +66,7 @@ describe("macOS title-bar drag regions", () => {
 	it("never makes a whole header or action cluster no-drag", () => {
 		// A full-height container with no-drag kills drag and double-click in
 		// every gap between its controls (the inspector strip bug).
-		const containers = [...BAND_HEADERS, ".session-inspector__topbar", ".session-inspector__trailing", ".workspace-topbar-actions", ".panel-topbar-controls", ".session-topbar-actions"];
+		const containers = [...BAND_HEADERS, ".session-inspector__topbar", ".session-inspector__trailing", ".workspace-topbar-lead", ".workspace-topbar-actions", ".panel-topbar-controls", ".session-topbar-actions"];
 		for (const rule of appRegionRules("no-drag")) {
 			for (const selector of rule.selector.split(/,(?![^(]*\))/).map((part) => part.trim())) {
 				for (const container of containers) {
