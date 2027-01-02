@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/box"
@@ -36,16 +35,16 @@ func (e *Engine) TryStep(session domain.SessionID) string {
 
 // RunTry starts everything in the try-out's clone and runs the tests. It
 // returns the most memory the containers used.
-func (e *Engine) RunTry(ctx context.Context, root string) (int64, error) {
-	var peak atomic.Int64
+func (e *Engine) RunTry(ctx context.Context, root string) (domain.DockerMemoryUse, error) {
+	var peak domain.DockerMemoryUse
 	sampling, stop := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		for sampling.Err() == nil {
-			if used := e.memoryUse(sampling, sessionOf(root)); used > peak.Load() {
-				peak.Store(used)
-			}
+			name := e.containerName(sessionOf(root))
+			total, services := e.containersMemory(sampling, name)
+			peak.Total, peak.Services = max(peak.Total, total), max(peak.Services, services)
 			select {
 			case <-sampling.Done():
 			case <-time.After(memorySampleInterval):
@@ -55,7 +54,7 @@ func (e *Engine) RunTry(ctx context.Context, root string) (int64, error) {
 	err := e.tryAll(ctx, root)
 	stop()
 	<-done
-	return peak.Load(), err
+	return peak, err
 }
 
 func (e *Engine) tryAll(ctx context.Context, root string) error {
@@ -74,7 +73,7 @@ func (e *Engine) tryAll(ctx context.Context, root string) error {
 	if err := e.startApps(ctx, root, startOptions{servicesOnly: len(setup.Apps) == 0}); err != nil {
 		return err
 	}
-	return e.runCommands(ctx, name, session, "running the tests", setup.Test)
+	return e.explainMemory(ctx, name, func() error { return e.runCommands(ctx, name, session, "running the tests", setup.Test) })
 }
 
 // A folder kept in the container would hide the project's own files in it.
@@ -112,25 +111,26 @@ func (e *Engine) Memory(ctx context.Context) int64 {
 	return total
 }
 
-func (e *Engine) memoryUse(ctx context.Context, session string) int64 {
-	return e.containersMemory(ctx, e.containerName(session))
-}
-
-func (e *Engine) containersMemory(ctx context.Context, prefix string) int64 {
+// containersMemory returns what the containers use, and how much of it is their services'.
+func (e *Engine) containersMemory(ctx context.Context, prefix string) (total, services int64) {
 	names, err := e.docker(ctx, "ps", "-q", "--filter", "name=^/"+prefix)
 	if err != nil || names == "" {
-		return 0
+		return 0, 0
 	}
-	out, err := e.docker(ctx, append([]string{"stats", "--no-stream", "--format", "{{.MemUsage}}"}, strings.Fields(names)...)...)
+	out, err := e.docker(ctx, append([]string{"stats", "--no-stream", "--format", "{{.Name}}|{{.MemUsage}}"}, strings.Fields(names)...)...)
 	if err != nil {
-		return 0
+		return 0, 0
 	}
-	var total int64
 	for _, line := range strings.Split(out, "\n") {
-		used, _, _ := strings.Cut(line, "/")
-		total += parseSize(strings.TrimSpace(used))
+		name, usage, _ := strings.Cut(line, "|")
+		used, _, _ := strings.Cut(usage, "/")
+		bytes := parseSize(strings.TrimSpace(used))
+		total += bytes
+		if strings.Contains(name, serviceInfix) {
+			services += bytes
+		}
 	}
-	return total
+	return total, services
 }
 
 func parseSize(text string) int64 {

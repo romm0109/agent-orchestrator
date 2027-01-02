@@ -37291,6 +37291,10 @@ components:
           description: The most memory the container and its services used.
           format: int64
           type: integer
+        serviceMemoryBytes:
+          description: The most memory the services alone used.
+          format: int64
+          type: integer
         startedAt:
           format: date-time
           type: string
@@ -41819,6 +41823,10 @@ components:
           type: string
         digest:
           $ref: '#/components/schemas/DomainDigestConfig'
+        dockerCpus:
+          type: integer
+        dockerMemoryGb:
+          type: integer
         dockerMode:
           type: boolean
         doneReports:

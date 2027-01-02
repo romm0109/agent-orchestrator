@@ -1301,6 +1301,13 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	chatSvc.SetStoppedContainerCheck(sessMgr.DockerContainerStopped)
 	projectSvc.SetDockerCheck(dockerEngine.Installed)
 	projectSvc.SetDockerTurnedOn(func() { go firstDockerSync(ctx, dockerEngine, log) })
+	projectSvc.SetDockerLimitsChanged(func(id domain.ProjectID) {
+		go func() {
+			if err := dockerEngine.ApplyLimits(ctx, id); err != nil {
+				log.Warn("apply new limits to running containers", "project", id, "error", err)
+			}
+		}()
+	})
 	projectSvc.SetDockerByDefault(cfg.DockerMode)
 	openCodeConfig := opencodeconfig.New(opencodev2.New().ResolveBinary, func() {
 		if cfg.DockerMode {

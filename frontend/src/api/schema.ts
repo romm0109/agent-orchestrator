@@ -12544,6 +12544,11 @@ export interface components {
              * @description The most memory the container and its services used.
              */
             memoryBytes?: number;
+            /**
+             * Format: int64
+             * @description The most memory the services alone used.
+             */
+            serviceMemoryBytes?: number;
             /** Format: date-time */
             startedAt: string;
             /** @enum {string} */
@@ -14332,6 +14337,8 @@ export interface components {
             containerReap?: components["schemas"]["ContainerReapConfig"];
             defaultBranch?: string;
             digest?: components["schemas"]["DomainDigestConfig"];
+            dockerCpus?: number;
+            dockerMemoryGb?: number;
             dockerMode?: boolean;
             doneReports?: string;
             env?: {
