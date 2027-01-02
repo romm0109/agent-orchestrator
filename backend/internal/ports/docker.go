@@ -20,7 +20,9 @@ var (
 	// ErrDockerUnsupported refuses what Docker mode cannot do yet.
 	ErrDockerUnsupported = errors.New("Docker mode runs only workers in a Git project, and cannot fork, move or change the agent of one yet")
 	// ErrDockerNoSetup reports that the container has no approved setup to run.
-	ErrDockerNoSetup = errors.New("this worker's container has no approved setup. Write one in the project's settings, or with `ao docker setup write`; a worker that already runs gets it after a restart")
+	ErrDockerNoSetup = errors.New("this worker's container has no approved setup. The user can have one written and approve it in the project's settings, under How to run your workspace; workers that already run then get it by themselves")
+	// ErrDockerSetupLater reports a worker whose container is older than the approved setup.
+	ErrDockerSetupLater = errors.New("this worker started before the setup was approved, and it is still working. It gets the setup by itself when its turn ends; try again then")
 	// ErrDockerNoApp reports an app that the setup does not have.
 	ErrDockerNoApp = errors.New("the setup has no such app")
 	// ErrDockerSetupFailed reports that a command of the setup failed.

@@ -32,6 +32,7 @@ type DockerEngine interface {
 	UseLogin(session domain.SessionID, harness domain.AgentHarness, env map[string]string) error
 	UseHostLogin(harness domain.AgentHarness, env map[string]string) error
 	Setup(ctx context.Context, project domain.ProjectID) (*domain.DockerSetup, error)
+	MissesSetup(ctx context.Context, session domain.SessionID) (bool, error)
 	InstallPackages(ctx context.Context, root string) error
 	BeginTry(session domain.SessionID, harness domain.AgentHarness, setup domain.DockerSetup) error
 	RunTry(ctx context.Context, root string) (int64, error)

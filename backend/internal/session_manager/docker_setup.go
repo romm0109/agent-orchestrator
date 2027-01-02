@@ -96,7 +96,7 @@ func (m *Manager) dockerSetupPrompt(ctx context.Context, project domain.ProjectI
 	}
 	setup, err := m.docker.Setup(ctx, project)
 	if err != nil || setup == nil {
-		out.WriteString(" The project has no approved Docker setup, so its tools and services may be missing.")
+		out.WriteString(" The project has no approved Docker setup yet, so its tools and services may be missing and its app cannot be shown. Work without them. Once the user approves one, you get it between two of your turns; `ao docker setup show` says what it has.")
 		return out.String()
 	}
 	out.WriteString(" It has the project's approved setup:\n\n")

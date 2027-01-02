@@ -61,6 +61,8 @@ func containerError(err error) error {
 	switch {
 	case errors.Is(err, ports.ErrDockerNoSetup):
 		code = "DOCKER_NO_SETUP"
+	case errors.Is(err, ports.ErrDockerSetupLater):
+		code = "DOCKER_SETUP_LATER"
 	case errors.Is(err, ports.ErrDockerNoApp):
 		code = "PREVIEW_CONFIGURATION_NOT_FOUND"
 	case errors.Is(err, ports.ErrDockerUnavailable):

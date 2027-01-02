@@ -292,8 +292,8 @@ func writePrompt(project domain.ProjectRecord, approved, proposed bool, change s
 		out.WriteString("1. Read how the project is installed, started and tested: its README, package files, CI and any Docker or Compose files. If it has those, reuse their services, versions and variables.\n")
 	}
 	out.WriteString("2. Write the setup to `/tmp/docker-setup.json`, outside the repository. Include small sample data: enough to sign in and use the main screens. Use the project's own seed command when it has one.\n")
-	out.WriteString("3. Run `ao docker setup try /tmp/docker-setup.json`. It builds and runs everything in a throwaway copy of the default branch. Fix what fails and try again until it passes. Never make it pass by leaving out the app, its data or tests that work elsewhere. Say what each part is in `about`, in words that someone who writes no code understands.\n")
-	out.WriteString("4. Run `ao docker setup propose /tmp/docker-setup.json`, then tell the user what it installs, starts and loads, what the try-out showed, and that they can read and approve it in the project's settings, under How to run your workspace (or with `ao docker setup approve " + project.ID + "`). Only the user can.\n\n")
+	out.WriteString("3. Run `ao docker setup try /tmp/docker-setup.json`. It builds and runs everything in a throwaway copy of the default branch. Fix what fails and try again until it passes. Never make it pass by leaving out the app, its data or tests that work elsewhere. For `test`, use the project's own tests. If you add a check of your own, check only that a page or an API answers, never its words or looks, because every feature changes those. Say what each part is in `about`, in words that someone who writes no code understands.\n")
+	out.WriteString("4. Run `ao docker setup propose /tmp/docker-setup.json`, then tell the user in at most four short, plain sentences. Start with what you need from them: to read and approve it under [How to run your workspace](ao://projects/" + project.ID + "/settings/docker). Only the user can. Then say what it starts and which sample data it loads, and that it worked when you tried it. Leave out commands, file names and technical details unless they ask.\n\n")
 	out.WriteString("Do not change, commit or push project files. If the app cannot run in a container without a change to the project, say which one and stop.")
 	if project.Kind.WithDefault() == domain.ProjectKindWorkspace {
 		out.WriteString("\n\nThis project has several repositories in one folder. Write one setup for all of them: commands start in the main folder, so use `cd <repo> && ...`. Start each app that people use, such as the web app and its API, with one shared set of services.")
@@ -336,6 +336,8 @@ func startError(err error) error {
 	switch {
 	case errors.Is(err, ports.ErrDockerNoSetup):
 		return apierr.Conflict("DOCKER_NO_SETUP", err.Error(), nil)
+	case errors.Is(err, ports.ErrDockerSetupLater):
+		return apierr.Conflict("DOCKER_SETUP_LATER", err.Error(), nil)
 	case errors.Is(err, ports.ErrDockerSetupFailed):
 		return apierr.Conflict("DOCKER_SETUP_FAILED", err.Error(), nil)
 	}

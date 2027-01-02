@@ -108,7 +108,7 @@ func (e *Engine) start(ctx context.Context, root string, opts startOptions) (por
 			err := e.startApps(runCtx, root, opts)
 			e.appsMu.Lock()
 			defer e.appsMu.Unlock()
-			if start.err = err; err == nil && e.starts[session] == start {
+			if start.err = err; (err == nil || errors.Is(err, ports.ErrDockerNoSetup)) && e.starts[session] == start {
 				delete(e.starts, session)
 			}
 			close(start.done)

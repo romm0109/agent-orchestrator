@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -75,6 +76,26 @@ func newDockerEngine(ctx context.Context, cfg config.Config, setups dockerSetups
 		ACPRuntime:   claudeacp.RuntimeDir,
 		Log:          log,
 	})
+}
+
+// setupApps gives a worker that started before the approval its setup before anything starts in it.
+type setupApps struct {
+	*docker.Engine
+	take func(context.Context, domain.SessionID) error
+}
+
+func (s setupApps) StartApps(ctx context.Context, root string, apps []string) (ports.ContainerApps, error) {
+	if err := s.take(ctx, domain.SessionID(filepath.Base(root))); err != nil {
+		return ports.ContainerApps{}, err
+	}
+	return s.Engine.StartApps(ctx, root, apps)
+}
+
+func (s setupApps) StartServices(ctx context.Context, root string, reset bool) (ports.ContainerApps, error) {
+	if err := s.take(ctx, domain.SessionID(filepath.Base(root))); err != nil {
+		return ports.ContainerApps{}, err
+	}
+	return s.Engine.StartServices(ctx, root, reset)
 }
 
 // appViews keeps the container on while a paired computer shows its app.

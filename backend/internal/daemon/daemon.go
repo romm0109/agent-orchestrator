@@ -1310,7 +1310,8 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	if cfg.DockerMode {
 		go syncDockerAgents(ctx, dockerEngine, log)
 	}
-	managedPreview.SetContainers(dockerEngine, containerPreviewReady(sessionSvc, log))
+	workerApps := setupApps{Engine: dockerEngine, take: sessMgr.TakeApprovedSetup}
+	managedPreview.SetContainers(workerApps, containerPreviewReady(sessionSvc, log))
 	aoMCP := newAOMCPService(cfg, buildVersion, aoMCPDeps{
 		getSession:    store.GetSession,
 		sideByHostID:  chatSvc.SideByHostID,
@@ -1783,7 +1784,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		Reviews:            reviewSvc,
 		LocalServices:      localServices,
 		Missions:           mission.NewService(store, sessionSvc),
-		DockerSetup:        dockersetup.New(ctx, dockersetup.Deps{Store: store, Engine: dockerEngine, Runner: sessMgr, Sessions: sessionSvc, Log: log}),
+		DockerSetup:        dockersetup.New(ctx, dockersetup.Deps{Store: store, Engine: workerApps, Runner: sessMgr, Sessions: sessionSvc, Log: log}),
 		ServerConnections:  serverConnections(cfg, openCodeConfig),
 		OpenCodeConfig:     openCodeConfig,
 		ContainerURL:       dockerEngine.HostURL,

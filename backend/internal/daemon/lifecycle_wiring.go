@@ -320,6 +320,7 @@ type sessionLifecycle interface {
 	CleanDocker(ctx context.Context, clean ports.DockerClean) ([]ports.DockerRemovable, error)
 	UseWorktreeInstead(ctx context.Context, id domain.SessionID) error
 	DockerProjectEnv(ctx context.Context, id domain.ProjectID) (map[string]string, error)
+	TakeApprovedSetup(ctx context.Context, id domain.SessionID) error
 	StartDockerReview(ctx context.Context, id domain.SessionID) (ports.ContainerApps, error)
 	TryDockerSetup(ctx context.Context, project domain.ProjectID, id domain.SessionID, setup domain.DockerSetup) (int64, error)
 	SetComputerUseRemote(target func(context.Context) (hostID, label string))

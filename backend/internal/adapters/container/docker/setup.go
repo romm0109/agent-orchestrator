@@ -63,6 +63,19 @@ func (e *Engine) Setup(ctx context.Context, project domain.ProjectID) (*domain.D
 	return setup, nil
 }
 
+// MissesSetup reports a running container that was made before the project's first setup was approved.
+func (e *Engine) MissesSetup(ctx context.Context, session domain.SessionID) (bool, error) {
+	root := box.DockerClone(e.opts.DataDir, string(session))
+	if pinned, err := e.pinnedSetup(string(session)); err != nil || pinned != nil || root == "" || e.tryOf(string(session)) != nil {
+		return false, err
+	}
+	setup, err := e.setupFor(ctx, root)
+	if err != nil || setup == nil {
+		return false, err
+	}
+	return e.Running(ctx, session)
+}
+
 func pinnedSetupFile(root string) string { return filepath.Join(box.DockerState(root), "setup.json") }
 
 // pinnedSetup is the setup the session's container was made with.

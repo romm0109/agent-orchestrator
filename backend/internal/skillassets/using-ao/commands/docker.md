@@ -93,7 +93,7 @@ worker starts without that setup.
 | `services` | Databases and the like. Each runs in its own container and answers at `localhost:<port>`. `ready` is a command in the service's container that succeeds once it can be used; give `port`, `ready` or both. `command` and `data` (folders to keep) are optional |
 | `data` | Commands that load the sample data. They run once per worker, after the services are ready |
 | `apps` | Each app with its `run` command and the `port` it listens on. `path` is what to open, `kind` is `app` or `api` (an `api` does not open in the browser), and `readySeconds` is how long the first start may take (default 120) |
-| `test` | Commands that run the tests, used by the try-out |
+| `test` | Commands that run the tests, used by the try-out and by workers. Use the project's own tests. To check that the app works, check that a page answers, never its words or looks: workers change those |
 | `about` | What `prepare`, `data`, `test` and each service and app are, one short line each. The user reads these before the commands, so always write them: plain words, true, no command names |
 
 Commands run with `bash` in the project's main folder. In a project with several
@@ -115,6 +115,7 @@ containers cannot use Docker mode.
 ## Change the setup
 
 Write the changed setup to a file outside the repository, `try` it, then
-`propose` it. Running workers keep the setup they started with. A stopped one
+`propose` it. Running workers keep the setup they started with. One that started
+before there was any setup gets it as soon as it is idle, or when its app is shown. A stopped one
 takes the new version at its next start: its clone stays, and its packages are
 installed again. When the services changed, its data is loaded again too.
