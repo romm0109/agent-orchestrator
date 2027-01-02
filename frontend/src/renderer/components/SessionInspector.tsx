@@ -75,7 +75,7 @@ import { useBackgroundTasks, useReleaseTaskOutputs } from "../hooks/useBackgroun
 import { BackgroundTasksPanel } from "./BackgroundTaskPanel";
 import { supportsBackgroundTasks } from "./BackgroundTasks";
 import { projectNavigateTarget, sessionNavigateTarget } from "../lib/navigate-to-session";
-import { defaultReviewerHarness, WORKER_DEFAULT_REVIEWERS } from "../lib/reviewer-harnesses";
+import { defaultReviewerHarness, workerDefaultReviewer } from "../lib/reviewer-harnesses";
 import { cloudSessionsQueryKey, noteSessionStopRequested, workspaceQueryKeyForHost } from "../hooks/useWorkspaceQuery";
 import { captureRendererEvent } from "../lib/telemetry";
 import { formatTimeCompact } from "../lib/format-time";
@@ -2750,7 +2750,7 @@ function inheritedReviewerConfig(config: ProjectConfig | undefined, harness: str
 	const worker = config?.worker?.agent ?? "";
 	// The project's default worker reviews with its own model and effort, but only
 	// when that agent reviews as itself.
-	if (!worker || WORKER_DEFAULT_REVIEWERS[worker] !== worker || worker !== harness) return {};
+	if (!worker || workerDefaultReviewer(worker, config?.dockerMode) !== worker || worker !== harness) return {};
 	return {
 		model: config?.worker?.agentConfig?.model || config?.agentConfig?.model || undefined,
 		effort: config?.worker?.agentConfig?.effort || config?.agentConfig?.effort || undefined,
@@ -2760,7 +2760,7 @@ function inheritedReviewerConfig(config: ProjectConfig | undefined, harness: str
 function resolveDefaultReviewerHarness(config: ProjectConfig | undefined, workerHarness: WorkspaceSession["provider"]): ReviewerHarness {
 	const configuredHarness = config?.reviewers?.[0]?.harness;
 	if (configuredHarness) return configuredHarness as ReviewerHarness;
-	return WORKER_DEFAULT_REVIEWERS[workerHarness] ?? "claude-code";
+	return workerDefaultReviewer(workerHarness, config?.dockerMode) ?? "claude-code";
 }
 
 const AUTO_REVIEW_IDLE_THRESHOLD_MS = 60_000;

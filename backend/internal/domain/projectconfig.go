@@ -252,6 +252,11 @@ func (c ProjectConfig) ResolveReviewerHarness(worker AgentHarness) ReviewerHarne
 		return ReviewerCodex
 	case HarnessOpenCode:
 		return ReviewerOpenCode
+	case HarnessOpenCodeV2:
+		// Its container keeps a reviewer from changing anything else.
+		if c.DockerMode {
+			return ReviewerOpenCodeV2
+		}
 	case HarnessMuse:
 		return ReviewerMuse
 	case HarnessKimchi:
