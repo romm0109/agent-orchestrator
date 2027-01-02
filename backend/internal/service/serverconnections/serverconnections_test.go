@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync/atomic"
 	"testing"
 )
@@ -52,5 +53,42 @@ func TestSavedSecretsStayWithTheirServer(t *testing.T) {
 	}
 	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("mode %v, err %v", info.Mode(), err)
+	}
+}
+
+func TestSaveRefusesAModelThatCannotUseTools(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var asked struct {
+			Model string            `json:"model"`
+			Tools []json.RawMessage `json:"tools"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&asked)
+		if asked.Model == "talks" && len(asked.Tools) > 0 {
+			http.Error(w, `{"error":{"message":"No endpoints found that support tool use"}}`, http.StatusNotFound)
+			return
+		}
+		_, _ = w.Write([]byte(`{"name":"Dana","data":[{"id":"says-no-tools","supported_parameters":["temperature"]},{"id":"talks"},{"id":"works","supported_parameters":["tools"]}]}`))
+	}))
+	t.Cleanup(server.Close)
+	for _, name := range []string{gitlabHost, gitlabToken, aiAddress, aiKey} {
+		t.Setenv(name, "")
+	}
+	restarts := 0
+	service := New(filepath.Join(t.TempDir(), "connections.json"), func() string { return "" }, func() { restarts++ })
+	in := Input{GitLabAddress: server.URL, GitLabToken: "token", AIAddress: server.URL, AIKey: "key"}
+
+	if check := service.Check(context.Background(), in); !slices.Equal(check.Models, []string{"talks", "works"}) {
+		t.Fatalf("models %v", check.Models)
+	}
+	if _, err := service.Save(context.Background(), in); err == nil || restarts != 0 {
+		t.Fatalf("no model chosen: err %v, restarts %d", err, restarts)
+	}
+	in.Model = "talks"
+	if check, err := service.Save(context.Background(), in); err != nil || check.AIProblem != ProblemModel || restarts != 0 {
+		t.Fatalf("a model without tools: check %+v, err %v, restarts %d", check, err, restarts)
+	}
+	in.Model = "works"
+	if check, err := service.Save(context.Background(), in); err != nil || !check.OK() || restarts != 1 {
+		t.Fatalf("a model with tools: check %+v, err %v, restarts %d", check, err, restarts)
 	}
 }

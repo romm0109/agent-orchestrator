@@ -3,6 +3,7 @@
 package serverconnections
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -12,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +26,7 @@ import (
 
 const (
 	checkTimeout  = 15 * time.Second
+	modelTimeout  = 30 * time.Second
 	maxAnswerSize = 16 << 20
 
 	gitlabHost  = "GITLAB_HOST"
@@ -49,6 +52,7 @@ const (
 	ProblemUnreachable Problem = "unreachable"
 	ProblemCertificate Problem = "untrusted_certificate"
 	ProblemAnswer      Problem = "unexpected_answer"
+	ProblemModel       Problem = "model_cannot_work"
 )
 
 // Settings are the saved connections, without their secrets.
@@ -156,8 +160,15 @@ func (s *Service) Save(ctx context.Context, in Input) (Check, error) {
 	if !check.OK() {
 		return check, nil
 	}
-	if in.Model == "" && len(check.Models) > 0 {
+	if in.Model == "" {
+		if len(check.Models) != 1 {
+			return Check{}, apierr.Invalid("MODEL_NEEDED", "Choose the model that the agents use", nil)
+		}
 		in.Model = check.Models[0]
+	}
+	if !modelWorks(ctx, in) {
+		check.AIProblem = ProblemModel
+		return check, nil
 	}
 	if in.GitName == "" {
 		in.GitName = check.GitName
@@ -275,6 +286,47 @@ func checkGitLab(ctx context.Context, client *http.Client, in Input) (problem Pr
 	return problem, user.Name, user.Email
 }
 
+func aiRoot(address *url.URL) string {
+	return address.Scheme + "://" + address.Host + strings.TrimSuffix(strings.TrimRight(address.Path, "/"), "/v1")
+}
+
+// modelWorks asks the model one question as an agent would, with a tool. Only a clear refusal counts against it.
+func modelWorks(ctx context.Context, in Input) bool {
+	address, ok := parse(in.AIAddress)
+	if !ok {
+		return false
+	}
+	body, err := json.Marshal(map[string]any{
+		"model":    in.Model,
+		"messages": []map[string]string{{"role": "user", "content": "Answer with OK."}},
+		"tools": []map[string]any{{"type": "function", "function": map[string]any{
+			"name": "read_file", "description": "Read a file", "parameters": map[string]any{
+				"type": "object", "properties": map[string]any{"path": map[string]string{"type": "string"}}, "required": []string{"path"},
+			},
+		}}},
+	})
+	if err != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, modelTimeout)
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, aiRoot(address)+"/v1/chat/completions", bytes.NewReader(body))
+	if err != nil {
+		return false
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Authorization", "Bearer "+in.AIKey)
+	client, closeIdle := client(in.SkipCertificateChecks)
+	defer closeIdle()
+	client.Timeout = modelTimeout
+	response, err := client.Do(request)
+	if err != nil {
+		return true
+	}
+	defer func() { _ = response.Body.Close() }()
+	return !slices.Contains([]int{http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound, http.StatusUnprocessableEntity}, response.StatusCode)
+}
+
 func checkAI(ctx context.Context, client *http.Client, in Input) (Problem, []string) {
 	address, ok := parse(in.AIAddress)
 	if !ok {
@@ -283,7 +335,7 @@ func checkAI(ctx context.Context, client *http.Client, in Input) (Problem, []str
 	if in.AIKey == "" {
 		return ProblemKeyNeeded, nil
 	}
-	root := address.Scheme + "://" + address.Host + strings.TrimSuffix(strings.TrimRight(address.Path, "/"), "/v1")
+	root := aiRoot(address)
 	if strings.EqualFold(address.Hostname(), "openrouter.ai") {
 		// OpenRouter lists its models for any key.
 		var key struct{}
@@ -293,7 +345,8 @@ func checkAI(ctx context.Context, client *http.Client, in Input) (Problem, []str
 	}
 	var list struct {
 		Data []struct {
-			ID string `json:"id"`
+			ID         string   `json:"id"`
+			Parameters []string `json:"supported_parameters"`
 		} `json:"data"`
 	}
 	if problem := ask(ctx, client, root+"/v1/models", "Authorization", "Bearer "+in.AIKey, &list); problem != "" {
@@ -301,7 +354,7 @@ func checkAI(ctx context.Context, client *http.Client, in Input) (Problem, []str
 	}
 	models := make([]string, 0, len(list.Data))
 	for _, model := range list.Data {
-		if model.ID != "" {
+		if model.ID != "" && (len(model.Parameters) == 0 || slices.Contains(model.Parameters, "tools")) {
 			models = append(models, model.ID)
 		}
 	}

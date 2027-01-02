@@ -115,7 +115,7 @@ async function listModels(root, key) {
 	});
 	if (!response.ok) throw new Error(`HTTP ${response.status}`);
 	const { data } = await response.json();
-	return data.map(({ id }) => id);
+	return data.filter((model) => !model.supported_parameters?.length || model.supported_parameters.includes("tools")).map(({ id }) => id);
 }
 
 async function configureLitellm(env, home, exports) {

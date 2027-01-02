@@ -18,6 +18,7 @@ const problems: Record<string, MessageKey> = {
 	unreachable: "connections.problem.unreachable",
 	untrusted_certificate: "connections.problem.certificate",
 	unexpected_answer: "connections.problem.answer",
+	model_cannot_work: "connections.problem.model",
 };
 
 function Group({ title, hint, problem, children }: { title: string; hint?: string; problem?: string; children: ReactNode }) {
@@ -56,7 +57,8 @@ export function ServerConnectionsDialog({ hostId, label, current, onClose }: { h
 	});
 	const [choice, setChoice] = useState({ model: current.model, gitName: current.gitName, gitEmail: current.gitEmail });
 	const [checked, setChecked] = useState<ServerConnectionsCheck | null>(null);
-	const works = checked !== null && !checked.gitlabProblem && !checked.aiProblem && !checked.npmProblem;
+	const modelFails = checked?.aiProblem === "model_cannot_work";
+	const works = checked !== null && !checked.gitlabProblem && (modelFails || !checked.aiProblem) && !checked.npmProblem;
 	const certificate = [checked?.gitlabProblem, checked?.aiProblem, checked?.npmProblem].includes("untrusted_certificate");
 
 	const rest = useRef<HTMLDivElement>(null);
@@ -73,7 +75,7 @@ export function ServerConnectionsDialog({ hostId, label, current, onClose }: { h
 		onSuccess: (result) => {
 			setChecked(result);
 			setChoice((before) => ({
-				model: result.models.includes(before.model) ? before.model : (result.models[0] ?? before.model),
+				model: result.models.includes(before.model) ? before.model : result.models.length === 1 ? result.models[0] : "",
 				gitName: before.gitName || result.gitName || "",
 				gitEmail: before.gitEmail || result.gitEmail || "",
 			}));
@@ -131,7 +133,7 @@ export function ServerConnectionsDialog({ hostId, label, current, onClose }: { h
 							{text("gitlabAddress", t("connections.address"), "gitlab.com")}
 							{secret("gitlabToken", t("connections.token"), current.gitlabTokenSaved)}
 						</Group>
-						<Group title={t("connections.ai")} hint={t("connections.aiHint")} problem={checked?.aiProblem}>
+						<Group title={t("connections.ai")} hint={t("connections.aiHint")} problem={modelFails ? undefined : checked?.aiProblem}>
 							{text("aiAddress", t("connections.address"), "https://openrouter.ai/api/v1")}
 							{secret("aiKey", t("connections.key"), current.aiKeySaved)}
 						</Group>
@@ -156,11 +158,18 @@ export function ServerConnectionsDialog({ hostId, label, current, onClose }: { h
 										aria-label={t("connections.model")}
 										disabled={busy}
 										value={choice.model}
+										placeholder={t("connections.chooseModel")}
+										aria-invalid={modelFails}
 										options={checked.models.map((model) => ({ value: model, label: model }))}
-										onChange={(model) => setChoice({ ...choice, model })}
+										onChange={(model) => {
+											setChoice({ ...choice, model });
+											setChecked({ ...checked, aiProblem: undefined });
+										}}
 										searchable={checked.models.length > 8}
 									/>
 								</div>
+								{modelFails ? <p role="alert" className="text-caption leading-4 text-error">{t("connections.problem.model")}</p> : null}
+								<p className="text-caption leading-4 text-settings-muted">{t("connections.modelHint")}</p>
 								<div className="flex flex-col gap-1.5">
 									<Label htmlFor={`${ids}-name`}>{t("connections.gitName")}</Label>
 									<Input id={`${ids}-name`} disabled={busy} value={choice.gitName} onChange={(event) => setChoice({ ...choice, gitName: event.target.value })} />
@@ -175,7 +184,7 @@ export function ServerConnectionsDialog({ hostId, label, current, onClose }: { h
 					</div>
 					<div className="flex justify-end gap-2">
 						<Button type="button" variant="secondary" disabled={busy} onClick={onClose}>{t("confirm.cancel")}</Button>
-						<Button type="submit" variant="primary" loading={busy} loadingLabel={t(save.isPending ? "connections.restarting" : "connections.checking")} disabled={works && (!choice.gitName.trim() || !choice.gitEmail.trim())}>
+						<Button type="submit" variant="primary" loading={busy} loadingLabel={t(save.isPending ? "connections.restarting" : "connections.checking")} disabled={works && (modelFails || !choice.model || !choice.gitName.trim() || !choice.gitEmail.trim())}>
 							{t(works ? "connections.save" : "connections.check")}
 						</Button>
 					</div>
