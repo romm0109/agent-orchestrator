@@ -24,6 +24,7 @@ import (
 
 type dockerSetups interface {
 	GetDockerSetup(ctx context.Context, id domain.ProjectID) (domain.DockerSetupRecord, error)
+	GetProject(ctx context.Context, id string) (domain.ProjectRecord, bool, error)
 }
 
 // containerPreviewReady opens the app of a Docker mode worker once it answers.
@@ -70,7 +71,11 @@ func newDockerEngine(ctx context.Context, cfg config.Config, setups dockerSetups
 			record, err := setups.GetDockerSetup(ctx, id)
 			return record.Approved, err
 		},
-		ProjectEnv:   projectEnv,
+		ProjectEnv: projectEnv,
+		Limits: func(ctx context.Context, id domain.ProjectID) (domain.DockerLimits, error) {
+			project, _, err := setups.GetProject(ctx, string(id))
+			return project.Config.DockerLimits(), err
+		},
 		GitHubToken:  (&ghTokenSource{}).Token,
 		GitLabLogins: gitLabLogins(cfg.GitLab),
 		ACPRuntime:   claudeacp.RuntimeDir,

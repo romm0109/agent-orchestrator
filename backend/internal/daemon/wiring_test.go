@@ -1164,8 +1164,8 @@ func (*fakeSessionLifecycle) StartDockerReview(context.Context, domain.SessionID
 	return ports.ContainerApps{}, nil
 }
 
-func (*fakeSessionLifecycle) TryDockerSetup(context.Context, domain.ProjectID, domain.SessionID, domain.DockerSetup) (int64, error) {
-	return 0, nil
+func (*fakeSessionLifecycle) TryDockerSetup(context.Context, domain.ProjectID, domain.SessionID, domain.DockerSetup) (domain.DockerMemoryUse, error) {
+	return domain.DockerMemoryUse{}, nil
 }
 
 func (*fakeSessionLifecycle) SetAOMCP(func(string, string) (ports.ChatMCPServerConfig, bool)) {

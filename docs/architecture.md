@@ -1501,6 +1501,14 @@ by default, and nothing below runs without it.
   with the review. The conversation is in the agent's login folder, so the reviewer's
   next review continues it. These reviewers run in a terminal, not as chats, and
   each reviews one pull request at a time. While Docker is stopped a review waits.
+- **Limits.** `dockerMemoryGb` and `dockerCpus` in a project's config bound each
+  container: the worker's, each of its services', a reviewer's and a try-out's. They
+  are not one total, because Docker has no portable way to share a limit between
+  containers. Without them a container has no limit. `limits.go` sets them when a
+  container is made, again before it starts, and in running ones when the config
+  changes, except for less memory, which would stop programs. A memory limit allows
+  no swap. The suggested worker limit then counts the memory limit plus what the
+  services used in the last try-out.
 - **When containers run.** `session_manager/docker_wait.go` holds these rules, and
   `RunDockerWatch` applies them every few seconds. A worker's container starts
   with its agent. After 15 minutes without work it stops the agent, then the

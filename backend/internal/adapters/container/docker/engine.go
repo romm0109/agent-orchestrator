@@ -62,7 +62,9 @@ type Options struct {
 	Setup func(context.Context, domain.ProjectID) (*domain.DockerSetup, error)
 	// ProjectEnv returns the project's variables.
 	ProjectEnv func(context.Context, domain.ProjectID) (map[string]string, error)
-	Log        *slog.Logger
+	// Limits returns what each container of the project may use.
+	Limits func(context.Context, domain.ProjectID) (domain.DockerLimits, error)
+	Log    *slog.Logger
 }
 
 // GitLabLogin is a token for one GitLab host, which may include a port.
@@ -263,6 +265,11 @@ func (e *Engine) ensure(ctx context.Context, root string) (name string, created 
 		if err != nil {
 			return "", false, err
 		}
+		limits, err := e.limitArgs(ctx, projectOf(root))
+		if err != nil {
+			return "", false, err
+		}
+		args = slices.Insert(args, len(args)-3, limits...)
 		if _, err := e.docker(ctx, args...); err != nil {
 			_, _ = e.docker(context.WithoutCancel(ctx), "rm", "-f", name)
 			return "", false, err
@@ -277,6 +284,9 @@ func (e *Engine) ensure(ctx context.Context, root string) (name string, created 
 			return "", false, err
 		}
 	default:
+		if err := e.applyLimits(ctx, name, projectOf(root)); err != nil {
+			return "", false, err
+		}
 		if _, err := e.docker(ctx, "start", name); err != nil {
 			return "", false, err
 		}

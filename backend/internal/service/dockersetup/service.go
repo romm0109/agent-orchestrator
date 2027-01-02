@@ -48,7 +48,7 @@ type tryRunner interface {
 	CleanDocker(ctx context.Context, clean ports.DockerClean) ([]ports.DockerRemovable, error)
 	UseWorktreeInstead(ctx context.Context, id domain.SessionID) error
 	StartDockerReview(ctx context.Context, id domain.SessionID) (ports.ContainerApps, error)
-	TryDockerSetup(ctx context.Context, project domain.ProjectID, id domain.SessionID, setup domain.DockerSetup) (int64, error)
+	TryDockerSetup(ctx context.Context, project domain.ProjectID, id domain.SessionID, setup domain.DockerSetup) (domain.DockerMemoryUse, error)
 }
 
 type sessions interface {
@@ -87,7 +87,7 @@ func New(ctx context.Context, deps Deps) *Service {
 type Status struct {
 	domain.DockerSetupRecord
 	Enabled bool
-	// SuggestedWorkers is how many workers fit in Docker's memory; 0 is unknown or already limited.
+	// SuggestedWorkers is how many workers fit in Docker's memory; 0 is unknown or that the project has a limit that fits.
 	SuggestedWorkers int
 }
 
@@ -121,12 +121,40 @@ func (s *Service) Get(ctx context.Context, id domain.ProjectID) (Status, error) 
 		status.Try = &run.try
 		return status, nil
 	}
-	if try := record.Try; try != nil && try.State == domain.DockerTryPassed && try.MemoryBytes > 0 && project.Config.MaxWorkers == 0 {
+	limited := project.Config.DockerMemoryGB > 0
+	if each := workerMemory(project.Config, record); each > 0 && (limited || project.Config.MaxWorkers == 0) {
 		if total := s.deps.Engine.Memory(ctx); total > 0 {
-			status.SuggestedWorkers = max(1, int((total-memoryReserve)/(try.MemoryBytes+agentMemory)))
+			fit := max(1, int((total-memoryReserve)/each))
+			if project.Config.MaxWorkers == 0 || project.Config.MaxWorkers > fit {
+				status.SuggestedWorkers = fit
+			}
 		}
 	}
 	return status, nil
+}
+
+// workerMemory is the memory to plan for each worker, or 0 when it is not known.
+func workerMemory(config domain.ProjectConfig, record domain.DockerSetupRecord) int64 {
+	var used, services int64
+	if try := record.Try; try != nil && try.State == domain.DockerTryPassed {
+		used, services = try.MemoryBytes, try.ServiceBytes
+	}
+	limit := config.DockerLimits().MemoryBytes()
+	switch {
+	case limit == 0 && used == 0:
+		return 0
+	case limit == 0:
+		return used + agentMemory
+	case record.Approved == nil || len(record.Approved.Services) == 0:
+		return limit
+	case services == 0:
+		// A try-out from before the services were measured on their own.
+		services = used
+	}
+	if services == 0 {
+		return 0
+	}
+	return limit + services
 }
 
 // Usage reports what Docker mode uses on this computer.
@@ -192,7 +220,7 @@ func (s *Service) runTry(id domain.ProjectID, run running, setup domain.DockerSe
 	defer cancel()
 	used, err := s.deps.Runner.TryDockerSetup(ctx, id, run.session, setup)
 	try := run.try
-	try.State, try.MemoryBytes, try.FinishedAt = domain.DockerTryPassed, used, time.Now().UTC()
+	try.State, try.MemoryBytes, try.ServiceBytes, try.FinishedAt = domain.DockerTryPassed, used.Total, used.Services, time.Now().UTC()
 	if err != nil {
 		try.State, try.Error = domain.DockerTryFailed, err.Error()
 		var failed *ports.DockerSetupError

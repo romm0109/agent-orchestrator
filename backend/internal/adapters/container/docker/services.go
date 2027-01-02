@@ -175,7 +175,7 @@ func (e *Engine) InstallPackages(ctx context.Context, root string) error {
 	}
 	session := sessionOf(root)
 	defer e.lock("setup " + session)()
-	return e.prepare(ctx, name, session)
+	return e.explainMemory(ctx, name, func() error { return e.prepare(ctx, name, session) })
 }
 
 func (e *Engine) prepare(ctx context.Context, name, session string) error {
@@ -198,7 +198,9 @@ func dataKeyOf(setup *domain.DockerSetup) string {
 	return digest(string(data))
 }
 
-func serviceContainer(name, service string) string { return name + "-svc-" + service }
+const serviceInfix = "-svc-"
+
+func serviceContainer(name, service string) string { return name + serviceInfix + service }
 
 // startServices starts the setup's services and loads the sample data once.
 func (e *Engine) startServices(ctx context.Context, name, session string, setup *domain.DockerSetup) error {
@@ -207,13 +209,17 @@ func (e *Engine) startServices(ctx context.Context, name, session string, setup 
 		return err
 	}
 	workerID, workerStarted, _ := strings.Cut(worker, " ")
+	clone, err := e.clone(ctx, name)
+	if err != nil {
+		return err
+	}
 	generation := name + "-data-" + dataKeyOf(setup)
 	if err := e.dropOldData(ctx, session, generation); err != nil {
 		return err
 	}
 	for _, service := range setup.Services {
 		e.reportStep(session, "starting "+service.Name)
-		if err := e.startService(ctx, service, name, session, generation, workerID, workerStarted); err != nil {
+		if err := e.startService(ctx, service, projectOf(clone), name, session, generation, workerID, workerStarted); err != nil {
 			return &ports.DockerSetupError{Step: "starting " + service.Name, Err: err}
 		}
 	}
@@ -246,7 +252,7 @@ func (e *Engine) dataVolume(ctx context.Context, name, session, generation strin
 	return err
 }
 
-func (e *Engine) startService(ctx context.Context, service domain.DockerService, name, session, generation, workerID, workerStarted string) error {
+func (e *Engine) startService(ctx context.Context, service domain.DockerService, project domain.ProjectID, name, session, generation, workerID, workerStarted string) error {
 	container := serviceContainer(name, service.Name)
 	network := "container:" + workerID
 	state, err := e.docker(ctx, "ps", "-a", "--no-trunc", "--filter", "name=^/"+container+"$", "--format", "{{.ID}}")
@@ -264,6 +270,9 @@ func (e *Engine) startService(ctx context.Context, service domain.DockerService,
 			since, _ := time.Parse(time.RFC3339Nano, workerStarted)
 			switch {
 			case fields[1] != "true":
+				if err := e.applyLimits(ctx, container, project); err != nil {
+					return err
+				}
 				_, err = e.docker(ctx, "start", container)
 			case started.Before(since):
 				// It is still on the network of the worker's last run.
@@ -302,6 +311,11 @@ func (e *Engine) startService(ctx context.Context, service domain.DockerService,
 		"--label", dockerreap.SessionLabel + "=" + session, "--label", roleLabel + "=" + roleData,
 		"--label", generationLabel + "=" + generation,
 	}, e.ownLabels(session)...)
+	limits, err := e.limitArgs(ctx, project)
+	if err != nil {
+		return err
+	}
+	args = append(args, limits...)
 	for _, folder := range folders {
 		volume := generation + "-" + digest(service.Name, folder)
 		if err := e.dataVolume(ctx, volume, session, generation); err != nil {

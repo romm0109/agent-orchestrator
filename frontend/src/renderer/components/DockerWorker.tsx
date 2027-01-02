@@ -50,7 +50,7 @@ export function DockerNotice({ session }: { session?: WorkspaceSession }) {
 			{docker.state === "waiting" && session.workspacePublished === false ? (
 				<Button loading={toWorktree.isPending} onClick={() => toWorktree.mutate(session.id)} size="sm" type="button" variant="ghost">{t("docker.useWorktree")}</Button>
 			) : null}
-			{reason === "setup" ? <Button onClick={() => openProjectSettings(session.workspaceId, { section: "docker", ...onHost })} size="sm" type="button" variant="secondary">{t("docker.wait.openSetup")}</Button> : null}
+			{reason === "setup" || reason === "memory" ? <Button onClick={() => openProjectSettings(session.workspaceId, { section: "docker", ...onHost })} size="sm" type="button" variant="secondary">{t(reason === "setup" ? "docker.wait.openSetup" : "docker.wait.openLimits")}</Button> : null}
 			{reason === "disk" || reason === "docker" ? <Button onClick={() => openGlobalSettings("docker", onHost)} size="sm" type="button" variant="secondary">{t(reason === "disk" ? "docker.wait.cleanUp" : "docker.openSettings")}</Button> : null}
 		</div>
 	);

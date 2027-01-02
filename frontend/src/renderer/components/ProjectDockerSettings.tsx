@@ -16,6 +16,7 @@ import { SettingsSection } from "./settings/SettingsSection";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Label } from "./ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Switch } from "./ui/switch";
 import { Textarea } from "./ui/textarea";
 
@@ -60,7 +61,8 @@ export function ProjectDockerSettings({ projectId, hostId }: { projectId: string
 					</div>
 				</SettingsSection>
 			) : null}
-			<DockerSwitch hostId={hostId} projectId={projectId} suggestedWorkers={setup.data?.suggestedWorkers} />
+			<DockerSwitch hostId={hostId} projectId={projectId} />
+			<DockerLimits hostId={hostId} projectId={projectId} suggestedWorkers={setup.data?.suggestedWorkers} />
 			{setup.data ? (
 				<SettingsSection
 					title={t("docker.setup.approved")}
@@ -91,16 +93,58 @@ export function ProjectDockerSettings({ projectId, hostId }: { projectId: string
 	);
 }
 
-function DockerSwitch({ projectId, hostId, suggestedWorkers }: { projectId: string; hostId?: string; suggestedWorkers?: number }) {
-	const { t } = useTranslation();
+type DockerChange = { dockerMode?: boolean; maxWorkers?: number; dockerMemoryGb?: number; dockerCpus?: number };
+
+function useDockerConfig(projectId: string, hostId?: string) {
 	const refreshProject = useRefreshProject(projectId, hostId);
 	const refreshDocker = useRefreshDocker();
-	const openGlobalSettings = useUiStore((state) => state.openGlobalSettings);
 	const project = useQuery({ queryKey: projectQueryKey(projectId, hostId), queryFn: () => readProject(projectId, hostId) });
 	const save = useMutation({
-		mutationFn: (change: { dockerMode?: boolean; maxWorkers?: number }) => changeConfig(projectId, (config) => ({ ...config, ...change }), hostId),
+		mutationFn: (change: DockerChange) => changeConfig(projectId, (config) => ({ ...config, ...change }), hostId),
 		onSettled: () => Promise.all([refreshProject(), refreshDocker()]),
 	});
+	return { project, save };
+}
+
+const memoryChoices = [2, 3, 4, 6, 8, 12, 16, 24, 32];
+const cpuChoices = [1, 2, 3, 4, 6, 8, 12, 16];
+
+function DockerLimits({ projectId, hostId, suggestedWorkers }: { projectId: string; hostId?: string; suggestedWorkers?: number }) {
+	const { t } = useTranslation();
+	const { project, save } = useDockerConfig(projectId, hostId);
+	const limit = (field: "dockerMemoryGb" | "dockerCpus", choices: number[], name: (value: number) => string, label: string, description: string) => {
+		const saved = project.data?.config?.[field] ?? 0;
+		const value = save.isPending && save.variables && field in save.variables ? save.variables[field] ?? 0 : saved;
+		return (
+			<SettingsRow label={label} description={description}>
+				<Select disabled={!project.data || save.isPending} value={String(value)} onValueChange={(next) => save.mutate({ [field]: Number(next) || undefined })}>
+					<SelectTrigger size="sm" className="w-32" aria-label={label}><SelectValue /></SelectTrigger>
+					<SelectContent align="end">
+						<SelectItem value="0">{t("reviewers.limits.unlimited")}</SelectItem>
+						{[...new Set([...choices, value])].filter((choice) => choice > 0).sort((a, b) => a - b).map((choice) => <SelectItem key={choice} value={String(choice)}>{name(choice)}</SelectItem>)}
+					</SelectContent>
+				</Select>
+			</SettingsRow>
+		);
+	};
+	return (
+		<SettingsSection title={t("docker.limits.title")} description={t("docker.limits.description")} grouped>
+			{limit("dockerMemoryGb", memoryChoices, (size) => t("docker.limits.size", { size }), t("docker.limits.memory"), t("docker.limits.memoryHint"))}
+			{limit("dockerCpus", cpuChoices, String, t("docker.limits.cpu"), t("docker.limits.cpuHint"))}
+			{suggestedWorkers ? (
+				<SettingsRow label={t("docker.limit", { limit: suggestedWorkers })} description={t("docker.limitHint")}>
+					<Button disabled={save.isPending} onClick={() => save.mutate({ maxWorkers: suggestedWorkers })} size="sm" type="button" variant="secondary">{t("docker.limitUse")}</Button>
+				</SettingsRow>
+			) : null}
+			{save.error ? <p role="alert" className="px-(--settings-row-inset) py-3 text-control text-error">{save.error.message}</p> : null}
+		</SettingsSection>
+	);
+}
+
+function DockerSwitch({ projectId, hostId }: { projectId: string; hostId?: string }) {
+	const { t } = useTranslation();
+	const openGlobalSettings = useUiStore((state) => state.openGlobalSettings);
+	const { project, save } = useDockerConfig(projectId, hostId);
 	const saved = project.data?.config?.dockerMode === true;
 	const checked = save.isPending && save.variables.dockerMode !== undefined ? save.variables.dockerMode : saved;
 	const cause = save.error?.cause;
@@ -119,11 +163,6 @@ function DockerSwitch({ projectId, hostId, suggestedWorkers }: { projectId: stri
 					<p role="alert" className="min-w-0 flex-1 text-control text-error">{installUrl ? t("docker.notInstalledHint") : save.error.message}</p>
 					{typeof installUrl === "string" ? <Button onClick={() => void aoBridge.app.openExternal(installUrl)} size="sm" type="button" variant="secondary"><ExternalLink aria-hidden="true" />{t("docker.install")}</Button> : null}
 				</div>
-			) : null}
-			{suggestedWorkers ? (
-				<SettingsRow label={t("docker.limit", { limit: suggestedWorkers })} description={t("docker.limitHint")}>
-					<Button disabled={save.isPending} onClick={() => save.mutate({ maxWorkers: suggestedWorkers })} size="sm" type="button" variant="secondary">{t("docker.limitUse")}</Button>
-				</SettingsRow>
 			) : null}
 			<SettingsRow label={t("docker.agents")} description={t("docker.agentsHint")}>
 				<Button onClick={() => openGlobalSettings("docker", { preserveProject: true, ...(hostId ? { hostId } : {}) })} size="sm" type="button" variant="secondary">{t("docker.openSettings")}</Button>

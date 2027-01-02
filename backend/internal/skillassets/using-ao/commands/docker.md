@@ -52,6 +52,22 @@ container ran out of memory: its files are kept, and a message continues it.
 `ao docker setup write` works while the approved setup is broken, because its own
 worker starts without that setup.
 
+## Memory and CPU limits
+
+`ao project set-config <project> --docker-memory 4 --docker-cpus 2` limits each
+container of the project's workers, reviewers and try-outs. Each service runs in a
+container of its own, so it may use as much again. `unlimited` turns a limit off.
+Both are off by default. Change them only when the user asks.
+
+At the CPU limit a container only gets slower. At the memory limit a program in it
+is stopped: a command ends with `Killed` and exit code 137, and a try-out names the
+limit. Run the command again with fewer parallel jobs, because tools see all the
+cores and memory of the computer. If it still does not fit, tell the user.
+
+Running containers get a higher limit at once. Less memory waits until a container
+next starts, because it would stop what runs. With a memory limit, the suggested
+worker limit counts that limit plus what the services used in the last try-out.
+
 ## The setup
 
 ```json

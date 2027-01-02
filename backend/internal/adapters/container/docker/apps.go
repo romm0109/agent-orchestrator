@@ -144,18 +144,20 @@ func (e *Engine) startApps(ctx context.Context, root string, opts startOptions) 
 	if err != nil {
 		return err
 	}
-	if err := e.prepare(ctx, name, session); err != nil {
-		return err
-	}
-	if opts.reset {
-		if err := e.dropData(ctx, session); err != nil {
+	return e.explainMemory(ctx, name, func() error {
+		if err := e.prepare(ctx, name, session); err != nil {
 			return err
 		}
-	}
-	if err := e.startServices(ctx, name, session, setup); err != nil {
-		return err
-	}
-	return e.launchApps(ctx, name, session, root, setup, apps)
+		if opts.reset {
+			if err := e.dropData(ctx, session); err != nil {
+				return err
+			}
+		}
+		if err := e.startServices(ctx, name, session, setup); err != nil {
+			return err
+		}
+		return e.launchApps(ctx, name, session, root, setup, apps)
+	})
 }
 
 func chooseApps(setup *domain.DockerSetup, opts startOptions) ([]int, error) {

@@ -3,6 +3,7 @@ package sessionmanager
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -572,6 +573,9 @@ func (m *Manager) settleLostWorker(ctx context.Context, worker lostWorker, probe
 			}
 		}
 		wait.Detail = "The container ran out of memory, so its agent stopped. Its files are kept. Send a message to continue, or give Docker more memory first"
+		if project, err := m.loadProject(ctx, worker.rec.ProjectID); err == nil && project.Config.DockerMemoryGB > 0 {
+			wait.Detail = fmt.Sprintf("The container reached the project's memory limit of %d GB, so its agent stopped. Its files are kept. Send a message to continue, or raise the limit first in the project's settings, under How to run your workspace", project.Config.DockerMemoryGB)
+		}
 		return m.holdDocker(ctx, wait)
 	}
 	if worker.alive {

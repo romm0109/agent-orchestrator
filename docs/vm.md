@@ -10,7 +10,8 @@ The files are in [`deploy/vm/`](../deploy/vm/).
 
 - Linux on x86_64 with systemd, and a user who can use `sudo`.
 - 20 GB of free disk, and more for your projects. Each running worker needs memory
-  for its agent and its own copy of the services.
+  for its agent and its own copy of the services. To keep one from slowing down the
+  others, set **Limits for each worker** in the project's settings, under **Your workspace**.
 - A way to reach your GitLab and your AI. It needs nothing from the internet.
 - Port 3011 open from your computer, or one of [the other ways to connect](#connect-the-app).
 

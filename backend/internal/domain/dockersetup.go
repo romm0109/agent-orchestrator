@@ -76,15 +76,19 @@ const (
 
 // DockerTry is one try-out of a setup in a throwaway container.
 type DockerTry struct {
-	Digest      string         `json:"digest"`
-	State       DockerTryState `json:"state" enum:"running,passed,failed"`
-	Step        string         `json:"step,omitempty" description:"What it is doing, or where it failed."`
-	Error       string         `json:"error,omitempty"`
-	Log         string         `json:"log,omitempty"`
-	MemoryBytes int64          `json:"memoryBytes,omitempty" description:"The most memory the container and its services used."`
-	StartedAt   time.Time      `json:"startedAt"`
-	FinishedAt  time.Time      `json:"finishedAt,omitzero"`
+	Digest       string         `json:"digest"`
+	State        DockerTryState `json:"state" enum:"running,passed,failed"`
+	Step         string         `json:"step,omitempty" description:"What it is doing, or where it failed."`
+	Error        string         `json:"error,omitempty"`
+	Log          string         `json:"log,omitempty"`
+	MemoryBytes  int64          `json:"memoryBytes,omitempty" description:"The most memory the container and its services used."`
+	ServiceBytes int64          `json:"serviceMemoryBytes,omitempty" description:"The most memory the services alone used."`
+	StartedAt    time.Time      `json:"startedAt"`
+	FinishedAt   time.Time      `json:"finishedAt,omitzero"`
 }
+
+// DockerMemoryUse is the most memory a try-out used.
+type DockerMemoryUse struct{ Total, Services int64 }
 
 // DockerSetupRecord is what a project's Docker mode runs and what waits for the user.
 type DockerSetupRecord struct {

@@ -35,7 +35,7 @@ type DockerEngine interface {
 	MissesSetup(ctx context.Context, session domain.SessionID) (bool, error)
 	InstallPackages(ctx context.Context, root string) error
 	BeginTry(session domain.SessionID, harness domain.AgentHarness, setup domain.DockerSetup) error
-	RunTry(ctx context.Context, root string) (int64, error)
+	RunTry(ctx context.Context, root string) (domain.DockerMemoryUse, error)
 	EndTry(ctx context.Context, session domain.SessionID) error
 	WarmReview(ctx context.Context, project domain.ProjectID, harness domain.AgentHarness, spec ports.DockerReviewSpec) error
 	BeginReview(session domain.SessionID, harness domain.AgentHarness, spec ports.DockerReviewSpec) error
