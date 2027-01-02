@@ -21,6 +21,7 @@ grep -Eq '^opencode-v2 +ready ' <<<"$agents" || { docker logs --tail 60 pullcrew
 base=$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -m1 '^ao-base-opencode-v2:')
 docker run --rm --network none --entrypoint sh "$base" -c 'command -v chromium && command -v agent-browser && command -v git && command -v glab'
 bash "$1"
+docker exec pullcrew sh -c 'mkdir -p "$HOME/.ao/data/chat-hosts/old" && echo 7 > "$HOME/.ao/data/chat-hosts/old/host.lock"'
 docker kill pullcrew >/dev/null
 docker start pullcrew >/dev/null
 for _ in $(seq 60); do
@@ -28,5 +29,6 @@ for _ in $(seq 60); do
 	sleep 2
 done
 curl -fsS http://127.0.0.1:3011/api/v1/identity >/dev/null || { docker logs --tail 20 pullcrew >&2; exit 1; }
+! docker exec pullcrew sh -c 'test -e "$HOME/.ao/data/chat-hosts/old/host.lock"' || { echo "A restart kept the process record of an old chat." >&2; exit 1; }
 [ "$(docker ps --filter 'name=^pullcrew$' --format x)" = x ]
 echo "The package installs, updates, comes back after a crash, and its agent works in a container."

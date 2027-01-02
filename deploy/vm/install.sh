@@ -24,6 +24,12 @@ need=20
 [ ! -f "$settings" ] || need=10
 [ "$free" -ge "$need" ] || fail "$home has $free GB free. PullCrew needs $need GB, and more for your projects."
 
+# Docker's network messages would cover this output on the server's own screen.
+if [ "$(cut -f1 /proc/sys/kernel/printk)" -gt 4 ]; then
+	echo 'kernel.printk = 4 4 1 7' > /etc/sysctl.d/90-pullcrew.conf
+	echo '4 4 1 7' 2>/dev/null > /proc/sys/kernel/printk || true
+fi
+
 step "Checking that the files were copied whole"
 sha256sum --quiet -c SHA256SUMS || fail "a file is damaged. Copy or download PullCrew again."
 
@@ -103,7 +109,6 @@ step "Connect the app on your computer"
 /usr/local/bin/pullcrew pair
 cat <<'TEXT'
 
-In the PullCrew app, open Settings, Remote hosts, Add host. Enter an address of this server
-and the code. The app then asks for your GitLab and your AI.
-You can close this terminal. For a code for another computer: sudo pullcrew pair
+In the PullCrew app, open Settings, Remote hosts, Add host. Enter the address and the code.
+The app then asks for your GitLab and your AI. You can close this terminal.
 TEXT

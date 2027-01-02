@@ -29,6 +29,22 @@ certificates() {
 
 ready() { docker exec pullcrew curl -fs --noproxy '*' http://127.0.0.1:3011/api/v1/identity >/dev/null 2>&1; }
 
+pair() {
+	local answer unreachable
+	answer=$(docker exec pullcrew ao remote pair --json)
+	# OpenShift gives every virtual machine the address 10.0.2.2, which nothing outside it can reach.
+	unreachable="10.0.2.2 $(docker network ls -q | xargs docker network inspect --format '{{range .IPAM.Config}}{{.Gateway}} {{end}}' | tr '\n' ' ')"
+	docker exec -i -e UNREACHABLE="$unreachable" pullcrew node -e '
+		const { code, expiresAt, endpoints } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+		const unreachable = process.env.UNREACHABLE.split(" ");
+		const reachable = (endpoints ?? []).filter((e) => !unreachable.includes(e.host))
+			.map((e) => `${e.secure ? "https" : "http"}://${e.host}:${e.port}`);
+		const minutes = Math.max(1, Math.round((Date.parse(expiresAt) - Date.now()) / 60000));
+		if (reachable.length) console.log(`Address: ${reachable.join("\n     or: ")}`);
+		else console.log("Address: on OpenShift, the https address of this machine in the web page, under Networking, Routes\n         (the steps are in docs/vm.md in PullCrew\x27s repository). Elsewhere, http://SERVER:3011.");
+		console.log(`Code:    ${code}\n\nThe code works for one computer, for ${minutes} minutes. For a new one: sudo pullcrew pair`);' <<<"$answer"
+}
+
 # AO_PORT is not 3001, because in WSL 2 the Windows app would find this PullCrew there and take it for its own.
 start() {
 	local options=(--network host --user 7740:0 --group-add "$(stat -c %g "$socket")" --security-opt label=disable
@@ -63,7 +79,7 @@ start() {
 case "${1:-}" in
 	start) start ;;
 	certificates) certificates ;;
-	pair) docker exec pullcrew ao remote pair ;;
+	pair) pair ;;
 	status) docker ps -a --filter 'name=^pullcrew$' --format '{{.Status}}' ;;
 	logs) docker logs --tail 200 -f pullcrew ;;
 	stop) docker stop pullcrew ;;

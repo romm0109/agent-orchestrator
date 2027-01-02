@@ -138,6 +138,8 @@ continues its conversation when you open it or the orchestrator writes to it.
   keys. Keep it on a local disk.
 - `/etc/pullcrew/settings.env` can hold the same connections and a few more settings, for someone who
   prepares servers for others. What is saved in the app wins. After a change, run `sudo pullcrew start`.
+- `/etc/sysctl.d/90-pullcrew.conf` keeps Docker's network messages off the server's own screen. They
+  stay in `dmesg`.
 - Workers get the server's certificates, and the names with a dot in its `/etc/hosts`.
 
 ## Limits
