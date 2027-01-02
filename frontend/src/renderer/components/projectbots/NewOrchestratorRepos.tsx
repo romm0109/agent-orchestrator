@@ -220,7 +220,7 @@ export function NewOrchestratorRepos({ draft, onDraft, name, look, creating, mad
 		if (before.settingsModal?.scope === "global" && !state.settingsModal) void queryClient.invalidateQueries({ queryKey: providerConnectionsQueryKey });
 	}), []);
 	const hosts = useSyncExternalStore(subscribeSavedRemoteHosts, savedRemoteHosts, savedRemoteHosts);
-	const { host: cloudComputer, everythingOnCloud } = useCloudComputer();
+	const { host: cloudComputer } = useCloudComputer();
 	const hostId = draft.hostId;
 	const host = hosts.find((item) => item.hostId === hostId);
 	const hostLabel = host?.label ?? hostId ?? "";
@@ -706,7 +706,7 @@ export function NewOrchestratorRepos({ draft, onDraft, name, look, creating, mad
 					<Select value={hostId ?? LOCAL_HOST} disabled={busy || Boolean(made) || Boolean(toSetUp)} onValueChange={pickMachine}>
 						<SelectTrigger id="new-orchestrator-machine" className="max-w-[65%]"><SelectValue /></SelectTrigger>
 						<SelectContent position="popper" side="bottom" align="end" sideOffset={4}>
-							<SelectItem value={LOCAL_HOST} disabled={everythingOnCloud}>{t("settings.harness.thisComputer")}</SelectItem>
+							<SelectItem value={LOCAL_HOST}>{t("settings.harness.thisComputer")}</SelectItem>
 							{hosts.map((item) => <SelectItem key={item.hostId} value={item.hostId} disabled={item.status !== "connected"}>{item.hostId === cloudComputer?.hostId ? t("place.cloudNamed", { host: item.label }) : item.label}</SelectItem>)}
 						</SelectContent>
 					</Select>

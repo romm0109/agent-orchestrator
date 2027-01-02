@@ -17,6 +17,7 @@ import { CLOUD_STANDALONE_WORKSPACE_ID, STANDALONE_WORKSPACE_ID } from "../types
 
 const h = vi.hoisted(() => ({
 	navigate: vi.fn(),
+	historyState: {} as { choseThisComputer?: boolean },
 	launch: vi.fn(),
 	launchFallback: vi.fn(),
 	chooseTurnSettings: vi.fn(),
@@ -46,7 +47,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", () => ({
 	useNavigate: () => h.navigate,
-	useRouter: () => ({ preloadRoute: async () => undefined, history: { canGoBack: () => false, back: vi.fn() } }),
+	useRouter: () => ({ preloadRoute: async () => undefined, history: { canGoBack: () => false, back: vi.fn(), location: { state: h.historyState } } }),
 }));
 // In-app link navigation is tested on its own (app-links, chat-app-links e2e).
 vi.mock("../lib/use-session-link-navigation", () => ({ useSessionLinkNavigation: () => () => true }));
@@ -180,8 +181,14 @@ describe("NewChatPage", () => {
 		page.showProject(STANDALONE_WORKSPACE_ID);
 		expect(h.navigate).not.toHaveBeenCalled();
 		act(() => useUiStore.setState({ everythingOnCloud: true }));
-		expect(h.navigate).toHaveBeenLastCalledWith({ to: "/new", search: { project: STANDALONE_WORKSPACE_ID, host: "vm" }, replace: true });
+		expect(h.navigate).toHaveBeenLastCalledWith({ to: "/new", search: { project: STANDALONE_WORKSPACE_ID, host: "vm" }, replace: true, state: { choseThisComputer: false } });
 		expect(readChatSessionDraft("new-chat:vm").composer.text).toBe("Fix the build");
+		h.navigate.mockClear();
+		h.historyState = { choseThisComputer: true };
+		page.remount();
+		page.showProject(STANDALONE_WORKSPACE_ID);
+		expect(h.navigate).not.toHaveBeenCalled();
+		h.historyState = {};
 		act(() => publishSavedRemoteHosts([]));
 	});
 

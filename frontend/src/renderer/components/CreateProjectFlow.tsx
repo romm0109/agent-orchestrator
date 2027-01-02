@@ -2058,7 +2058,7 @@ function ImportSourcePicker({
 						<Select value={hostId ?? "__local__"} onValueChange={(value) => onSelectHost(value === "__local__" ? undefined : value)}>
 							<SelectTrigger id="create-project-machine" className="max-w-[65%]"><SelectValue /></SelectTrigger>
 							<SelectContent position="popper" side="bottom" align="end" sideOffset={4}>
-								<SelectItem value="__local__" disabled={everythingOnCloud}>{t("settings.harness.thisComputer")}</SelectItem>
+								<SelectItem value="__local__">{t("settings.harness.thisComputer")}</SelectItem>
 								{remoteHosts.map((host) => <SelectItem key={host.hostId} value={host.hostId} disabled={host.status !== "connected"}>{host.hostId === cloudComputer?.hostId ? t("place.cloudNamed", { host: host.label }) : host.label}</SelectItem>)}
 							</SelectContent>
 						</Select>

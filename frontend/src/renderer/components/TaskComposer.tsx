@@ -325,6 +325,7 @@ function base64Bytes(data: string): number {
 declare module "@tanstack/history" {
 	interface HistoryState {
 		usageRequest?: number;
+		choseThisComputer?: boolean;
 	}
 }
 

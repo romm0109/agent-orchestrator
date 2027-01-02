@@ -46,8 +46,9 @@ connection, and changes it again only when you change the AI's address or model 
 checked with OpenCode first. What PullCrew sets for each session wins over the file: its own agent and
 instructions, the model and the permissions chosen in the app, and no automatic updates.
 
-From then on the app runs new work on the server. **Everything on Cloud**, in the
-same settings, turns that off.
+From then on the app runs new work on the server. You can
+still choose this computer for each one. **Everything on Cloud**, in the same settings, decides
+which of the two is selected first.
 
 ### Encryption
 

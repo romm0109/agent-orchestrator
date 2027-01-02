@@ -136,7 +136,7 @@ export function NewChatPage({ projectId, hostId, report, home = false }: { proje
 			return;
 		}
 		if (attachments.length > 0) showGlobalToast(t("newTask.attachmentsStay", { count: attachments.length }));
-		void navigate({ to: pagePath, search: { project: nextProject, host: nextHost }, replace: true });
+		void navigate({ to: pagePath, search: { project: nextProject, host: nextHost }, replace: true, state: { choseThisComputer: !nextHost } });
 	};
 	const [echo, setEcho] = useState<ConversationLocalEcho>();
 	// A follow-up typed while the session is created goes on to the session's composer.
@@ -612,7 +612,7 @@ export function NewChatPage({ projectId, hostId, report, home = false }: { proje
 	const showCloudPicker = Boolean(cloudComputer) && !task.isCloudProject && !report && (!hostId || hostId === cloudComputer?.hostId);
 	const cloudProject = useProjectOn(cloudComputer?.hostId, projectId, hostId);
 	const moveToCloud = everythingOnCloud && showCloudPicker && !hostId && !frozen && cloudProject !== undefined;
-	const moved = useRef(false);
+	const moved = useRef(router.history.location.state.choseThisComputer === true);
 	useEffect(() => {
 		if (!moveToCloud || !cloudComputer || !cloudProject || moved.current) return;
 		moved.current = true;
@@ -1072,7 +1072,7 @@ function useProjectOn(target: string | undefined, projectId: string, hostId?: st
 /** Picks whether the task runs on the paired Cloud computer or on this one. */
 function NewChatCloudPicker({ projectId, hostId, disabled, onChange }: { projectId: string; hostId?: string; disabled?: boolean; onChange: (hostId: string | undefined, projectId: string) => void }) {
 	const { t } = useTranslation();
-	const { host, everythingOnCloud } = useCloudComputer();
+	const { host } = useCloudComputer();
 	const requestCloneElsewhere = useUiStore((state) => state.requestCloneElsewhere);
 	const repo = (useWorkspaceQuery().data ?? []).find((workspace) => workspace.id === projectId)?.repo;
 	const cloudProject = useProjectOn(host?.hostId, projectId, hostId);
@@ -1083,7 +1083,7 @@ function NewChatCloudPicker({ projectId, hostId, disabled, onChange }: { project
 	const labels = { cloud: t("place.cloud"), local: t("place.local") };
 	const hints = {
 		cloud: hostId || cloudProject ? t("place.cloudHint", { host: host.label }) : t(canAdd ? "place.cloudAddProject" : "place.notOnCloud", { host: host.label }),
-		local: everythingOnCloud ? t("place.localOff") : localProject || !hostId ? t("place.localHint") : t("place.notOnLocal"),
+		local: localProject || !hostId ? t("place.localHint") : t("place.notOnLocal"),
 	};
 	const icon = (place: "cloud" | "local") => place === "cloud" ? <Cloud aria-hidden="true" className="size-icon-sm shrink-0" /> : <Laptop aria-hidden="true" className="size-icon-sm shrink-0" />;
 	return (
@@ -1092,7 +1092,7 @@ function NewChatCloudPicker({ projectId, hostId, disabled, onChange }: { project
 			value={value}
 			options={[
 				{ value: "cloud", label: labels.cloud, disabled: !hostId && !cloudProject && !canAdd },
-				{ value: "local", label: labels.local, disabled: Boolean(hostId) && (everythingOnCloud || !localProject) },
+				{ value: "local", label: labels.local, disabled: Boolean(hostId) && !localProject },
 			]}
 			onChange={(next) => {
 				if (next === value) return;
