@@ -20,6 +20,16 @@ grep -Eq '^opencode-v2 +ready ' <<<"$agents" || { docker logs --tail 60 pullcrew
 
 base=$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -m1 '^ao-base-opencode-v2:')
 docker run --rm --network none --entrypoint sh "$base" -c 'command -v chromium && command -v agent-browser && command -v git && command -v glab'
+
+docker exec pullcrew sh -ec '
+	git init -qb main "$HOME/limits" && git -C "$HOME/limits" commit -q --allow-empty -m first
+	ao project add --path "$HOME/limits" --id limits --worker-agent opencode-v2 --orchestrator-agent opencode-v2 --default-branch main
+	ao project set-config limits --docker-memory 1
+	echo "{\"version\":1,\"test\":[\"tail /dev/zero\"]}" > /tmp/limits.json'
+echo "Memory limit, with cgroup v$(docker info --format '{{.CgroupVersion}}'):"
+tried=$(docker exec pullcrew ao docker setup try /tmp/limits.json --project limits 2>&1) && { echo "A try-out passed its memory limit: $tried" >&2; exit 1; }
+echo "$tried"
+grep -q 'its container reached its memory limit' <<<"$tried"
 bash "$1"
 docker exec pullcrew sh -c 'mkdir -p "$HOME/.ao/data/chat-hosts/old" && echo 7 > "$HOME/.ao/data/chat-hosts/old/host.lock"'
 docker kill pullcrew >/dev/null
@@ -31,4 +41,4 @@ done
 curl -fsS http://127.0.0.1:3011/api/v1/identity >/dev/null || { docker logs --tail 20 pullcrew >&2; exit 1; }
 ! docker exec pullcrew sh -c 'test -e "$HOME/.ao/data/chat-hosts/old/host.lock"' || { echo "A restart kept the process record of an old chat." >&2; exit 1; }
 [ "$(docker ps --filter 'name=^pullcrew$' --format x)" = x ]
-echo "The package installs, updates, comes back after a crash, and its agent works in a container."
+echo "The package installs, updates, comes back after a crash, limits memory, and its agent works in a container."
