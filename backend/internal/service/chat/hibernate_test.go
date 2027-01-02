@@ -1166,7 +1166,7 @@ func backgroundWakeHarness(t *testing.T, attempt func(ctx context.Context, n int
 		if err := attempt(ctx, n); err != nil {
 			return err
 		}
-		_, err = wakeService.Start(ctx, chatsvc.StartConfig{
+		_, err = wakeService.Start(storeCtx, chatsvc.StartConfig{
 			SessionID: id, ProjectID: testProject, Harness: domain.HarnessCodex,
 			WorkspacePath: t.TempDir(), ProviderConversationID: old.ProviderConversationID(),
 		})
