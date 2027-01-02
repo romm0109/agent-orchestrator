@@ -21,6 +21,8 @@ var (
 	listensTo  = regexp.MustCompile("\\bao\\.on\\(\\s*[\"'`]([^\"'`]+)[\"'`]")
 	addsNear   = regexp.MustCompile("\\bnear:\\s*[\"'`]([^\"'`]+)[\"'`]")
 	addsWhole  = regexp.MustCompile(`\bao\.ui\.(page|panel|settings|floating)\(`)
+	replaces   = regexp.MustCompile("\\bao\\.replace\\(\\s*[\"'`]([^\"'`]+)[\"'`]")
+	styles     = regexp.MustCompile(`\bao\.(style)\(`)
 	addsBeside = regexp.MustCompile(`\b(nearElement):`)
 )
 
@@ -49,10 +51,15 @@ func Check(ctx context.Context, node, hostDir, dir string, folder Folder) ([]Pro
 				problems = append(problems, Problem{File: file.Name, Message: fmt.Sprintf("listens to %q, which is not in uses.events", name)})
 			}
 		}
-		for _, match := range slices.Concat(addsNear.FindAllSubmatch(file.Data, -1), addsWhole.FindAllSubmatch(file.Data, -1), addsBeside.FindAllSubmatch(file.Data, -1)) {
+		for _, match := range slices.Concat(addsNear.FindAllSubmatch(file.Data, -1), addsWhole.FindAllSubmatch(file.Data, -1), addsBeside.FindAllSubmatch(file.Data, -1), replaces.FindAllSubmatch(file.Data, -1), styles.FindAllSubmatch(file.Data, -1)) {
 			name := string(match[1])
-			if name == "nearElement" {
+			switch {
+			case name == "nearElement":
 				name = "anywhere"
+			case name == "style":
+				name = PlaceLook
+			case strings.HasPrefix(string(match[0]), "ao.replace("):
+				name = "replace." + name
 			}
 			if _, known := Place(name); !known {
 				problems = append(problems, Problem{File: file.Name, Message: fmt.Sprintf("adds to %q, but there is no such place", name)})

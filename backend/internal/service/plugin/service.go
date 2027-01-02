@@ -62,6 +62,9 @@ type Workers interface {
 	Sent(ctx context.Context, worker domain.SessionRecord, deliveryID string) (sent, repeatable bool, err error)
 	// Start starts one worker for a request id, however often it is called.
 	Start(ctx context.Context, in pluginhost.StartWorkerInput, requestID string) (domain.SessionID, error)
+	// Running counts the workers started for request ids with a prefix that are
+	// starting, queued or working.
+	Running(ctx context.Context, requestPrefix string) (int, error)
 	Projects(ctx context.Context) ([]pluginhost.Project, error)
 	// List returns the open workers of a project, or of all with "".
 	List(ctx context.Context, project domain.ProjectID) ([]pluginhost.Worker, error)
@@ -136,6 +139,8 @@ type Service struct {
 	mu       sync.Mutex
 	running  map[domain.PluginID]*instance
 	closed   bool
+	// startMu counts and starts one plugin worker at a time.
+	startMu sync.Mutex
 
 	// flowMu guards flows. Take mu first when both are needed.
 	flowMu      sync.Mutex

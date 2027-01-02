@@ -1558,6 +1558,38 @@ func (q *Queries) ListRunningHarnesses(ctx context.Context) ([]domain.AgentHarne
 	return items, nil
 }
 
+const listSessionsByClientRequestPrefix = `-- name: ListSessionsByClientRequestPrefix :many
+SELECT id FROM sessions WHERE client_request_id >= ?1 AND client_request_id < CAST(?2 AS TEXT) AND is_terminated = 0
+`
+
+type ListSessionsByClientRequestPrefixParams struct {
+	Prefix    string
+	PrefixEnd string
+}
+
+func (q *Queries) ListSessionsByClientRequestPrefix(ctx context.Context, arg ListSessionsByClientRequestPrefixParams) ([]domain.SessionID, error) {
+	rows, err := q.db.QueryContext(ctx, listSessionsByClientRequestPrefix, arg.Prefix, arg.PrefixEnd)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []domain.SessionID{}
+	for rows.Next() {
+		var id domain.SessionID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSessionsByProject = `-- name: ListSessionsByProject :many
 SELECT id, project_id, num, issue_id, kind, harness,
     activity_state, activity_last_at, is_terminated, branch, workspace_path,

@@ -22,6 +22,11 @@ export const aoBridge: AoBridge =
 			pushes: false,
 			onState: () => () => undefined,
 		},
+		pluginGuard: {
+			hold: async () => null,
+			release: async () => undefined,
+			enter: () => undefined,
+		},
 		dictation: {
 			start: async () => false,
 			stop: async () => undefined,

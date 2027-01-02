@@ -120,6 +120,11 @@ type StartWorkerInput struct {
 	Prompt    string           `json:"prompt"`
 	Name      string           `json:"name,omitempty"`
 	Agent     string           `json:"agent,omitempty"`
+	Model     string           `json:"model,omitempty"`
+	Effort    string           `json:"effort,omitempty"`
+	Branch    string           `json:"branch,omitempty"`
+	// BaseBranch is the branch the worker starts from.
+	BaseBranch string `json:"baseBranch,omitempty"`
 }
 
 // StartWorkerResult is the result of the startWorker action.

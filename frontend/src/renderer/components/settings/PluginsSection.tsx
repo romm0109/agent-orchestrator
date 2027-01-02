@@ -6,6 +6,7 @@ import { type Plugin, pluginLogQueryKey, pluginsApi, pluginsQueryKey, usePlugins
 import { useChooseFolder } from "../../hooks/useChooseFolder";
 import { isPluginSelector, pluginAnchorKey, pluginAnchorSpots, wasPluginAnchorFound, watchPluginAnchors } from "../../lib/plugin-anchors";
 import { setPluginPicking } from "../../lib/plugin-picking";
+import { usePluginScreenProblems } from "../../lib/plugin-screens";
 import { pluginKey, usePluginParts } from "../../lib/plugin-ui";
 import { cn } from "../../lib/utils";
 import { useUiStore } from "../../stores/ui-store";
@@ -138,6 +139,7 @@ function PluginRow({ plugin, hostId, busy, onTurnOn, onTurnOff, onReload, onRelo
 	useSyncExternalStore(watchPluginAnchors, pluginAnchorSpots);
 	const lost = usePluginParts("anywhere").filter((placed) => placed.plugin.id === key && !wasPluginAnchorFound(pluginAnchorKey(placed)));
 	const usable = plugin.state !== "broken" && plugin.state !== "needs_update";
+	const problem = usePluginScreenProblems().find(({ id }) => id === key);
 	return (
 		<div data-plugin-row={plugin.id} role="listitem">
 			<SettingsRow
@@ -153,6 +155,7 @@ function PluginRow({ plugin, hostId, busy, onTurnOn, onTurnOff, onReload, onRelo
 						{plugin.version ? ` · ${plugin.version}` : null}
 						{plugin.description ? ` · ${plugin.description}` : null}
 						{plugin.reason && plugin.state !== "changed" ? <span className="block">{plugin.reason}</span> : null}
+						{problem ? <span className="block text-error">{t("settings.plugins.screenProblem", { message: problem.message })}</span> : null}
 						{lost.map(({ part }) => (
 							<span className="block" key={part.id}>
 								<span className="text-warning">{t("settings.plugins.lost")}</span>

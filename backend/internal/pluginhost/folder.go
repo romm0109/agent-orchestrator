@@ -35,14 +35,16 @@ const (
 
 // Manifest is a plugin.json.
 type Manifest struct {
-	ID            domain.PluginID   `json:"id"`
-	Name          string            `json:"name"`
-	Description   string            `json:"description,omitempty"`
-	Version       string            `json:"version"`
-	MinAppVersion string            `json:"minAppVersion,omitempty"`
-	API           int               `json:"api"`
-	Main          string            `json:"main"`
-	Uses          domain.PluginUses `json:"uses"`
+	ID            domain.PluginID `json:"id"`
+	Name          string          `json:"name"`
+	Description   string          `json:"description,omitempty"`
+	Version       string          `json:"version"`
+	MinAppVersion string          `json:"minAppVersion,omitempty"`
+	API           int             `json:"api"`
+	Main          string          `json:"main"`
+	// Screen is code that runs in the app's own window.
+	Screen string            `json:"screen,omitempty"`
+	Uses   domain.PluginUses `json:"uses"`
 }
 
 // Problem is one thing that stops a plugin from working.
@@ -184,6 +186,22 @@ func (f Folder) Write(dir string) error {
 	return nil
 }
 
+// ScreenFile returns a file the app's window may load: the plugin's screen code
+// or something beside it. Only a plugin that has screen code has any.
+func (f Folder) ScreenFile(name string) (data []byte, contentType string, ok bool) {
+	contentType, ok = screenTypes[path.Ext(name)]
+	if !ok || f.Manifest.Screen == "" {
+		return nil, "", false
+	}
+	data, ok = f.file(name)
+	return data, contentType, ok
+}
+
+var screenTypes = map[string]string{
+	".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
+	".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2",
+}
+
 func (f Folder) file(name string) ([]byte, bool) {
 	i := slices.IndexFunc(f.Files, func(file File) bool { return file.Name == name })
 	if i < 0 {
@@ -233,6 +251,16 @@ func parseManifest(folder Folder) (Manifest, []Problem) {
 	} else if _, ok := folder.file(m.Main); !ok {
 		add("main names %q, which is not in the folder", m.Main)
 	}
+	if m.Screen != "" {
+		if extension := path.Ext(m.Screen); extension != ".js" && extension != ".mjs" {
+			add("screen must name a .js file")
+		} else if _, ok := folder.file(m.Screen); !ok {
+			add("screen names %q, which is not in the folder", m.Screen)
+		}
+		if !slices.ContainsFunc(m.Uses.UI, func(name string) bool { return slices.Contains(ScreenPlaces, name) }) {
+			add("screen code needs at least one of %s in uses.ui", strings.Join(ScreenPlaces, ", "))
+		}
+	}
 	for _, name := range m.Uses.Events {
 		if _, ok := Event(name); !ok {
 			add("this version of PullCrew has no event %q", name)
@@ -246,6 +274,8 @@ func parseManifest(folder Folder) (Manifest, []Problem) {
 	for _, name := range m.Uses.UI {
 		if _, ok := Place(name); !ok {
 			add("this version of PullCrew has no place %q", name)
+		} else if slices.Contains(ScreenPlaces, name) && m.Screen == "" {
+			add("%q needs screen code; name its file in \"screen\"", name)
 		}
 	}
 	return m, problems

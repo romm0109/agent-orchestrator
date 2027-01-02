@@ -282,7 +282,7 @@ func (s *Service) actOnce(ctx context.Context, caller *instance, action string, 
 		if !caller.rec.OnFor(in.ProjectID) {
 			return nil, &pluginhost.CallError{Code: "PROJECT_NOT_FOUND", Message: fmt.Sprintf("this plugin is not on for a project %q", in.ProjectID)}
 		}
-		worker, err := s.deps.Workers.Start(context.WithoutCancel(ctx), in, id)
+		worker, err := s.startWorker(context.WithoutCancel(ctx), caller, in, id, resumed)
 		if err != nil {
 			return nil, err
 		}
@@ -303,6 +303,36 @@ func (s *Service) actOnce(ctx context.Context, caller *instance, action string, 
 	default:
 		return nil, unknownAction(action)
 	}
+}
+
+// maxUnasked is how many workers a plugin can have working at once that no
+// click of the user started.
+const maxUnasked = 3
+
+func (s *Service) startWorker(ctx context.Context, caller *instance, in pluginhost.StartWorkerInput, id string, resumed bool) (domain.SessionID, error) {
+	s.startMu.Lock()
+	defer s.startMu.Unlock()
+	prefix := "plugin-worker:" + string(caller.rec.ID) + ":"
+	if !resumed && !s.takeClick(caller) {
+		running, err := s.deps.Workers.Running(ctx, prefix)
+		if err != nil {
+			return "", err
+		}
+		if running >= maxUnasked {
+			return "", &pluginhost.CallError{Code: "TOO_MANY_WORKERS", Message: fmt.Sprintf("%d workers this plugin started are still working; start the next one when one is done, or from the user's click", running)}
+		}
+	}
+	return s.deps.Workers.Start(ctx, in, prefix+id)
+}
+
+func (s *Service) takeClick(caller *instance) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if caller.clicks == 0 {
+		return false
+	}
+	caller.clicks--
+	return true
 }
 
 func unknownAction(name string) error {

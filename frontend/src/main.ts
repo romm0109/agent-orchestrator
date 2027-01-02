@@ -292,6 +292,8 @@ import { registerBrowserVaultIpc } from "./main/browser-vault-ipc";
 import { VaultStore } from "./main/browser-vault-store";
 import { vaultPlatformSupported } from "./main/browser-vault";
 import { createWindowComposition, type WindowComposition } from "./main/window-composition";
+import { createPluginGuard } from "./main/plugin-guard";
+import { PLUGIN_SCREEN_PATH } from "./shared/plugin-guard";
 import {
 	captureWindowState,
 	readWindowState,
@@ -813,6 +815,15 @@ function getShellWebContents(): WebContents | null {
 	return windowComposition?.shellWebContents ?? null;
 }
 
+const pluginGuard = createPluginGuard({
+	file: path.join(app.getPath("userData"), "plugin-hold.json"),
+	ipcMain,
+	shell: getShellWebContents,
+	isMac: process.platform === "darwin",
+	log: (event, details) => lifecycleLog(event, details),
+});
+app.on("web-contents-created", (_event, contents) => pluginGuard.attachKeys(contents));
+
 // Renderer-resolved sidebar colour. The shell root is transparent while a live
 // browser page shows, so the native window background must match it or the
 // gutters around the panels render in the fallback colour.
@@ -998,6 +1009,11 @@ function registerRendererProtocol(): void {
 		const url = new URL(request.url);
 		if (url.host !== RENDERER_HOST) {
 			return new Response("Not found", { status: 404 });
+		}
+		if (url.pathname.startsWith(PLUGIN_SCREEN_PATH)) {
+			const daemon = daemonStatus.state === "ready" ? daemonStatus.port : undefined;
+			if (!daemon) return new Response("Not found", { status: 404 });
+			return fetch(`http://127.0.0.1:${daemon}/api/v1/plugins/${url.pathname.slice(PLUGIN_SCREEN_PATH.length)}`).catch(() => new Response("Not found", { status: 404 }));
 		}
 		const resolved = path.resolve(path.join(distRoot, decodeURIComponent(url.pathname)));
 		if (resolved !== distRoot && !resolved.startsWith(distRoot + path.sep)) {
@@ -1488,6 +1504,7 @@ async function createWindowInternal(): Promise<void> {
 	const shellWebContents = getShellWebContents();
 	if (!shellWebContents) throw new Error("PullCrew shell WebContents was not created");
 	trustedShellWebContents.set(shellWebContents.id, shellWebContents);
+	pluginGuard.attachShell(shellWebContents);
 	shellLaunchStarts.set(
 		shellWebContents.id,
 		shellWindowsCreated++ === 0

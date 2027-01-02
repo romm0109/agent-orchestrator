@@ -24,10 +24,11 @@ on a schedule, and a normal change to the repository for the user's own code.
 | Action | `ask` | Shows the user a question with up to 6 buttons (60 characters each, no typed answer), on the worker and in their notifications, and waits for the answer |
 | Action | `sendBack` | Sends the worker back to work with a message and ends the workflow |
 | Action | `message` | Sends a message to a worker or an orchestrator. It is sent at once, not left as a draft |
-| Action | `startWorker` | Starts a worker with a prompt, and returns before it is ready. You can't choose its model, effort or branch |
+| Action | `startWorker` | Starts a worker with a prompt, and returns before it is ready. You can choose its agent, model, effort and branches. At most 3 it started can work at once, apart from ones a click started |
 | Action | `notify` | Shows the user a notification that opens the worker. It always needs a `workerId`; an orchestrator's works too |
 | Always there | - | `ao.projects()`, `ao.workers()` and `ao.worker(id)` read the projects the plugin is on for, their workers, pull requests and reviews |
 | Screen | `page`, `panel`, `settings` or a named place | `ao.ui` adds to the desktop app. See [What it shows](#what-it-shows) |
+| Screen | `replace.board`, `replace.chat.message`, `look` | A second file, `screen.js`, replaces PullCrew's board or how a chat message looks, or restyles the app. See [Screen code](#screen-code) |
 | Always there | - | `ao.storage` saves up to 5 MB of JSON, `ao.log` writes to the plugin's log |
 
 Every event is about one worker and has `workerId`, `workerName` and
@@ -49,7 +50,7 @@ the exact types. If the user wants something that is not on it, say so before
 you write anything. Never invent an event, action or place, and don't call `ao`, the
 daemon's API or its database from a plugin to get around the list.
 
-A plugin can't:
+A plugin can't (screen code can do what its own section says):
 
 - write in the message box from code, or read messages
 - take a drop, or let the user drag something out of a `ui.web`
@@ -78,7 +79,7 @@ internet. Do that only when the task needs it, and tell the user.
    runs the tests, asks a reviewer named Security, then asks the user. Put the
    project's own test command and a reviewer from `ao reviewer ls` in it.
 
-2. Edit `plugin.json` and `index.ts` in that folder. Write a `description` that
+2. Edit `plugin.json` and `index.ts` (and `screen.js`, for screen code) in that folder. Write a `description` that
    tells the user in plain words what it does: they read it before they turn it on.
 
 3. Find mistakes. This does not run the plugin. Fix everything it prints:
@@ -148,7 +149,7 @@ new code runs without that, but not when `uses` lists more than before.
 
 - `uses` lists every event, action and place (`"ui": ["page", "board.card"]`) the code uses. Anything else is refused
   while it runs, and `check` reports it. List nothing you don't use.
-- `api` is 1. `minAppVersion` is optional. Any other field is an error.
+- `api` is 1. `minAppVersion` and `screen` ([screen code](#screen-code)) are optional. Any other field is an error.
 - The folder can have up to 20 MB and 1,000 files, and no links.
 
 ## index.ts
@@ -277,10 +278,10 @@ export default (ao: Ao) => {
 ## What it shows
 
 `ao.ui` adds to the desktop app. It never changes, hides or reads what is
-already there. The app draws every part itself, so it follows the user's theme:
+already there; [screen code](#screen-code) can. The app draws every part itself, so it follows the user's theme:
 describe what to show, never colors or sizes. A plugin shows in standalone chats
 only when it is on for all projects. It shows on the computer that runs
-PullCrew, not on the phone, and not for Cloud workers or other computers.
+PullCrew and in apps connected to it, not on the phone, and not for Cloud workers.
 
 | In `uses.ui` | Made with | Where it is | Worker or orchestrator |
 |---|---|---|---|
@@ -412,6 +413,49 @@ button.onclick = () => {
   document.execCommand("copy")
 }
 ```
+
+### Screen code
+
+`ao.ui` can't replace what PullCrew draws. Screen code can: a second file, named in
+`"screen"` in plugin.json, that runs as React inside the app's own window. Use it
+only when the user wants something of PullCrew's own changed or replaced.
+
+| In `uses.ui` | Made with | What it does |
+|---|---|---|
+| `replace.board` | `ao.replace("board", Component)` | Your own board. The top bar stays PullCrew's |
+| `replace.chat.message` | `ao.replace("chat.message", Component)` | Your own way to draw each message. `original` is PullCrew's message, to put inside yours |
+| `look` | `ao.style(css)` | CSS for the whole app. Use the theme's variables from [Your own HTML](#your-own-html) |
+
+Start from an example that works, and read its `screen.js`:
+
+```bash
+ao plugin new <author>.board --example board
+ao plugin new <author>.chat-look --example chat-look
+```
+
+- It is plain JavaScript (`.js`), with no build step. It can import other files of
+  the folder by their full name. `ScreenAo` in `ao-plugin.d.ts` lists all it gets:
+  React, PullCrew's own controls, live workers, projects, agents and models.
+- `main` is still needed. Screen code can't talk to it yet.
+- `ao.startWorker` works only after a click or key press in your part, one worker for each. Your
+  code may wait for something else first. It resolves once PullCrew has saved the worker, before
+  the worker is ready, and rejects with a message for the user when it can't. To follow it, find its `workerId` in `ao.useWorkers()`: `step`, `queuePosition`, `failed` (why it
+  could not start), `lastText`, `commits` and `prs` change by themselves.
+- A board without a `projectId` is the one of all projects. Your part fills the space under the
+  top bar, which scrolls, and has no padding of its own. `ao.style` reaches the whole app, so
+  start your own class names with something unique.
+- When two plugins replace the same part, only one is shown. Run `ao plugin list`, and tell the
+  user which one to turn off.
+- Parts of a plugin that throw while they are drawn are taken away, and the user
+  sees PullCrew's own. A loop that never ends, or a window that crashes, restarts
+  the window without any plugin. The user can hide all plugins with
+  Ctrl+Alt+Shift+P (Cmd+Option+Shift+P on a Mac). Tell them about that shortcut.
+- It can see and do everything the user can in the app. Never use that for more
+  than the user asked for.
+- It works only on the computer where the plugin is installed. A plugin that is
+  on for all projects also draws boards and chats of other connected computers.
+- `check` finds mistakes in how it is written, but `test` doesn't run it: ask the
+  user to look at it after they turn it on.
 
 ### Anywhere else
 

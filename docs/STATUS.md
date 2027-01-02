@@ -40,7 +40,11 @@ See [`AGENTS.md`](../AGENTS.md) for the check to run for each kind of change.
   gets one message. The worker's inspector shows each workflow with its steps,
   questions and Retry. Plugins also add UI to the desktop app: pages, panel
   tabs, settings, 13 named places, next to any other element, and floating
-  boxes. The user manages plugins in Settings > Plugins or with `ao plugin`.
+  boxes. A plugin's `screen.js` runs in the app's own window: it can replace
+  the board and how a chat message looks, restyle the app, and start workers
+  on a click. If it breaks, the app shows its own part again; if it freezes the
+  window, or the user presses Ctrl+Alt+Shift+P (⌘⌥⇧P on a Mac), the app
+  reloads without plugins' parts until the user shows them again. The user manages plugins in Settings > Plugins or with `ao plugin`.
 - Full session lifecycle over HTTP: list, get, spawn, kill, restore, rename,
   rollback, cleanup, send, activity, PR claim/list. Orchestrator routes
   (list/spawn/get) are wired too.

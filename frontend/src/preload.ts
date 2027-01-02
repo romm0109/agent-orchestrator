@@ -38,6 +38,7 @@ import type { DaemonStatus } from "./shared/daemon-status";
 import type { AgentLoginRequest, AgentLoginResponse } from "./main/agent-login-ipc";
 import type { DictationAuthorization } from "./shared/dictation";
 import { dictationIpc } from "./shared/dictation-ipc";
+import { PLUGIN_GUARD, type PluginHold } from "./shared/plugin-guard";
 import { OPEN_SESSION_DEEP_LINK_CHANNEL } from "./shared/deep-links";
 import type { RemoteHostView } from "./main/remotes-ipc";
 import type { ConnectedHostView } from "./main/remote-registry";
@@ -330,7 +331,14 @@ const sideBySide = (() => {
 	}
 })();
 
+ipcRenderer.on(PLUGIN_GUARD.ping, () => ipcRenderer.send(PLUGIN_GUARD.pong));
+
 const api = {
+	pluginGuard: {
+		hold: () => ipcRenderer.invoke(PLUGIN_GUARD.hold) as Promise<PluginHold | null>,
+		release: () => ipcRenderer.invoke(PLUGIN_GUARD.release) as Promise<void>,
+		enter: (id: string, name: string) => ipcRenderer.send(PLUGIN_GUARD.enter, id, name),
+	},
 	triage: {
 		launch: () => ipcRenderer.invoke("triage.launch") as Promise<TriageResult>,
 	},

@@ -47,9 +47,28 @@ func (w pluginWorkers) Start(ctx context.Context, in pluginhost.StartWorkerInput
 	session, _, _, err := w.sessions.Spawn(ctx, ports.SpawnConfig{
 		ProjectID: in.ProjectID, Kind: domain.KindWorker, Harness: domain.AgentHarness(in.Agent), Prompt: in.Prompt,
 		DisplayName: in.Name, DisplayNameExplicit: in.Name != "", CreatedBy: domain.SessionCreatedByAutomation,
+		Branch: in.Branch, BaseBranch: in.BaseBranch, AgentConfig: domain.AgentConfig{Model: in.Model, Effort: in.Effort}, EffortOverride: in.Effort != "",
 		ClientRequestID: requestID, ClientRequestHash: hex.EncodeToString(sum[:]), Async: true,
 	})
 	return session.ID, err
+}
+
+func (w pluginWorkers) Running(ctx context.Context, requestPrefix string) (int, error) {
+	ids, err := w.store.ListSessionsByClientRequestPrefix(ctx, requestPrefix)
+	if err != nil {
+		return 0, err
+	}
+	running := 0
+	for _, id := range ids {
+		session, err := w.sessions.Get(ctx, id)
+		if err != nil {
+			return 0, err
+		}
+		if session.Status == domain.StatusWorking || session.WorkerQueue != nil || session.ProvisionState == domain.SessionProvisionProvisioning {
+			running++
+		}
+	}
+	return running, nil
 }
 
 func (w pluginWorkers) Projects(ctx context.Context) ([]pluginhost.Project, error) {

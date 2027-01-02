@@ -5,6 +5,7 @@ import type { WorkspaceSession } from "../types/workspace";
 import { apiErrorException } from "./api-error-exception";
 import { getApiBaseUrl } from "./api-client";
 import { baseUrlForHost, clientForSessionHost } from "./host-clients";
+import { pluginsHeld, syncPluginScreens } from "./plugin-screens";
 
 /** A running plugin. On another computer its id also names that computer (pluginKey). */
 export type PluginUi = components["schemas"]["PluginUI"] & { hostId?: string };
@@ -73,6 +74,7 @@ function setPlugins(next: PluginUi[]) {
 		}
 	}
 	for (const watcher of listWatchers) watcher();
+	syncPluginScreens(next);
 }
 
 const onOtherHosts = (hostId?: string) => plugins.filter((plugin) => plugin.hostId !== hostId);
@@ -81,6 +83,7 @@ const onOtherHosts = (hostId?: string) => plugins.filter((plugin) => plugin.host
 export async function loadPluginUi(hostId?: string): Promise<void> {
 	const load = (loads.get(hostId) ?? 0) + 1;
 	loads.set(hostId, load);
+	if (await pluginsHeld()) return setPlugins([]);
 	const read = async () => clientForSessionHost(hostId).GET("/api/v1/plugins/ui");
 	const { data, error } = await read().catch((failure: unknown) => ({ data: undefined, error: failure }));
 	if (load !== loads.get(hostId)) return;

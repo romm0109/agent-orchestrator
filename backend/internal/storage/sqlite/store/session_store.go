@@ -60,6 +60,18 @@ func (s *Store) getSessionByClientRequestID(ctx context.Context, q *gen.Queries,
 	return rec, true, nil
 }
 
+// ListSessionsByClientRequestPrefix returns the open sessions created for request
+// keys that start with prefix, which must end in ":".
+func (s *Store) ListSessionsByClientRequestPrefix(ctx context.Context, prefix string) ([]domain.SessionID, error) {
+	ids, err := s.qr.ListSessionsByClientRequestPrefix(ctx, gen.ListSessionsByClientRequestPrefixParams{
+		Prefix: prefix, PrefixEnd: strings.TrimSuffix(prefix, ":") + ";",
+	})
+	if err != nil {
+		return nil, errors.Errorf("list sessions of client requests %s: %w", prefix, err)
+	}
+	return ids, nil
+}
+
 // CommitClientRequestSession marks a successfully launched session replayable.
 func (s *Store) CommitClientRequestSession(ctx context.Context, id domain.SessionID) error {
 	s.writeMu.Lock()

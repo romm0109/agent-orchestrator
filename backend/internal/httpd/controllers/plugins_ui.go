@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 
 	"github.com/go-chi/chi/v5"
 
@@ -24,6 +25,7 @@ type PluginUIService interface {
 	RenderUI(ctx context.Context, id domain.PluginID, requests []pluginhost.UIRequest) ([]pluginhost.UIResult, error)
 	ActUI(ctx context.Context, id domain.PluginID, action pluginhost.UIAction) (bool, error)
 	UIPage(ctx context.Context, id domain.PluginID, page string) (string, error)
+	ScreenFile(id domain.PluginID, hash, name string) (data []byte, contentType string, err error)
 }
 
 func (c *PluginsController) registerUI(r chi.Router) {
@@ -31,15 +33,20 @@ func (c *PluginsController) registerUI(r chi.Router) {
 	r.Post("/plugins/{pluginId}/ui/render", c.with(c.renderUI))
 	r.Post("/plugins/{pluginId}/ui/act", c.with(c.actUI))
 	r.Get("/plugins/{pluginId}/ui/pages/{pageId}", c.with(c.uiPage))
+	r.Get("/plugins/{pluginId}/screen/{hash}/*", c.with(c.screenFile))
 }
 
 func (c *PluginsController) listUI(w http.ResponseWriter, _ *http.Request) {
 	out := PluginUIsResponse{Plugins: []PluginUIView{}}
 	for _, ui := range c.Svc.ListUI() {
-		out.Plugins = append(out.Plugins, PluginUIView{
+		view := PluginUIView{
 			ID: string(ui.ID), Name: ui.Name, AllProjects: ui.Record.AllProjects,
-			ProjectIDs: append([]domain.ProjectID{}, ui.Record.ProjectIDs...), Parts: ui.Parts,
-		})
+			ProjectIDs: append([]domain.ProjectID{}, ui.Record.ProjectIDs...), Parts: append([]domain.PluginUIPart{}, ui.Parts...),
+		}
+		if ui.Screen != "" {
+			view.Screen = &PluginScreenView{File: ui.Screen, Hash: ui.Hash, Uses: append([]string{}, ui.Record.ApprovedUses.UI...), StartsWorkers: slices.Contains(ui.Record.ApprovedUses.Actions, pluginhost.ActionStartWorker)}
+		}
+		out.Plugins = append(out.Plugins, view)
 	}
 	envelope.WriteJSON(w, http.StatusOK, out)
 }
@@ -121,4 +128,16 @@ func (c *PluginsController) uiPage(w http.ResponseWriter, r *http.Request) {
 	}
 	serveSandboxed(w, r, renderpage.ContentSecurityPolicy, renderpage.DocumentWith([]byte(html), pluginPageScript),
 		"text/html; charset=utf-8", renderpage.Version+"-plugin-"+page)
+}
+
+func (c *PluginsController) screenFile(w http.ResponseWriter, r *http.Request) {
+	data, contentType, err := c.Svc.ScreenFile(pluginIDParam(r), chi.URLParam(r, "hash"), chi.URLParam(r, "*"))
+	if err != nil {
+		envelope.WriteError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(data)
 }

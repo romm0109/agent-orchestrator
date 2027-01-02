@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -117,15 +118,16 @@ func newPluginNewCommand(ctx *commandContext) *cobra.Command {
 			"An agent's plugin goes into its session's own files, outside the repository,\n" +
 			"unless you name a folder. The folder must not exist yet.\n\n" +
 			"--example finish-checks starts from a plugin that runs the tests when a worker\n" +
-			"finishes, asks the reviewer named Security, then asks the user.",
+			"finishes, asks the reviewer named Security, then asks the user. board replaces\n" +
+			"the board, and chat-look changes how chat messages look.",
 		Args: usageArgs(cobra.RangeArgs(1, 2)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id := args[0]
 			if !pluginhost.ValidID(domain.PluginID(id)) {
 				return usageError{fmt.Errorf("%q can't be a plugin id; use your name, a dot and the plugin's name in small letters, such as rom.hello", id)}
 			}
-			if example != "starter" && example != "finish-checks" {
-				return usageError{fmt.Errorf("there is no example %q; use finish-checks", example)}
+			if !slices.Contains(pluginExamples, example) {
+				return usageError{fmt.Errorf("there is no example %q; use one of %s", example, strings.Join(pluginExamples[1:], ", "))}
 			}
 			dir := id
 			if len(args) == 2 {
@@ -147,14 +149,16 @@ func newPluginNewCommand(ctx *commandContext) *cobra.Command {
 			if asJSON {
 				return writeJSON(cmd.OutOrStdout(), map[string]string{"id": id, "path": dir})
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Created %s\nEdit index.ts, then run:\n  ao plugin check %q\n  ao plugin test %q\n  ao plugin add %q\n", dir, dir, dir, dir)
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Created %s\nEdit its code, then run:\n  ao plugin check %q\n  ao plugin test %q\n  ao plugin add %q\n", dir, dir, dir, dir)
 			return err
 		},
 	}
-	cmd.Flags().StringVar(&example, "example", "starter", "What to start from: starter or finish-checks")
+	cmd.Flags().StringVar(&example, "example", "starter", "What to start from: "+strings.Join(pluginExamples, ", "))
 	ctx.bindJSON(cmd, &asJSON)
 	return cmd
 }
+
+var pluginExamples = []string{"starter", "finish-checks", "board", "chat-look"}
 
 func writeStarterPlugin(dir, id, example string) error {
 	if err := os.MkdirAll(filepath.Dir(dir), 0o750); err != nil {
@@ -167,8 +171,11 @@ func writeStarterPlugin(dir, id, example string) error {
 	name = strings.ReplaceAll(name, "-", " ")
 	name = strings.ToUpper(name[:1]) + name[1:]
 	fill := strings.NewReplacer("PLUGIN_ID", id, "PLUGIN_NAME", name)
-	for file, source := range map[string]string{"plugin.json": example + "/plugin.json", "index.ts": example + "/index.ts", "ao-plugin.d.ts": "ao-plugin.d.ts"} {
+	for file, source := range map[string]string{"plugin.json": example + "/plugin.json", "index.ts": example + "/index.ts", "ao-plugin.d.ts": "ao-plugin.d.ts", "screen.js": example + "/screen.js"} {
 		data, err := skillassets.PluginFile(source)
+		if file == "screen.js" && errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		if err != nil {
 			return err
 		}
