@@ -82,7 +82,7 @@ func liveTestTask(spec LaunchSpec) string {
 	start := "Install and start the app from your checkout. Start servers in the background and wait until the app answers."
 	stop := `Stop what you started, including anything started with Docker. PullCrew stops the rest when the review ends. If you use "docker run", add --label com.docker.compose.project=$COMPOSE_PROJECT_NAME.`
 	if env.Container != "" {
-		port = "- You run in your own container. Your current directory is your checkout." + env.otherRepositories()
+		port = "- You run in your own container. Your current directory is your checkout." + env.otherRepositories(spec.PRURL)
 		if env.appInstructions == "" && env.containerApps != nil {
 			app = "Use no real accounts or data."
 		}

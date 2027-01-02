@@ -2,12 +2,13 @@ import { useTelemetrySurface } from "../lib/ui-usage-telemetry";
 import { apiErrorException } from "../lib/api-error-exception";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { Box, Cloud, Folder, GitBranch, Monitor, Plus, Smartphone, StickyNote } from "@/components/app-icons";
+import { Box, Cloud, Folder, GitBranch, Laptop, Monitor, Plus, Smartphone, StickyNote } from "@/components/app-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useRemoteWorkspaces, useWorkspaceQuery } from "../hooks/useWorkspaceQuery";
 import { useOrchestratorMode } from "../hooks/useOrchestratorMode";
+import { useCloudComputer } from "../hooks/useCloudComputer";
 import { useHostConnection } from "../hooks/useHostConnection";
 import { projectAvatarKey, useProjectAvatars } from "../hooks/useProjectAvatars";
 import { fetchWorkspaceFilePaths, seedOpeningLocalEcho, useStageAttachments, type ConversationLocalEcho } from "../hooks/useConversation";
@@ -135,7 +136,7 @@ export function NewChatPage({ projectId, hostId, report, home = false }: { proje
 			return;
 		}
 		if (attachments.length > 0) showGlobalToast(t("newTask.attachmentsStay", { count: attachments.length }));
-		void navigate({ to: pagePath, search: { project: nextProject, host: nextHost }, replace: true });
+		void navigate({ to: pagePath, search: { project: nextProject, host: nextHost }, replace: true, state: { choseThisComputer: !nextHost } });
 	};
 	const [echo, setEcho] = useState<ConversationLocalEcho>();
 	// A follow-up typed while the session is created goes on to the session's composer.
@@ -607,6 +608,16 @@ export function NewChatPage({ projectId, hostId, report, home = false }: { proje
 	const errorToastShown = useUiStore((state) => state.globalToasts.some((toast) => toast.tone === "error"));
 	const backgroundStartCount = useUiStore((state) => state.newChatBackgroundStarts.filter((start) => start.hostKey === hostKey).length);
 	const frozen = pending || Boolean(pendingLaunch);
+	const { host: cloudComputer, everythingOnCloud } = useCloudComputer();
+	const showCloudPicker = Boolean(cloudComputer) && !task.isCloudProject && !report && (!hostId || hostId === cloudComputer?.hostId);
+	const cloudProject = useProjectOn(cloudComputer?.hostId, projectId, hostId);
+	const moveToCloud = everythingOnCloud && showCloudPicker && !hostId && !frozen && cloudProject !== undefined;
+	const moved = useRef(router.history.location.state.choseThisComputer === true);
+	useEffect(() => {
+		if (!moveToCloud || !cloudComputer || !cloudProject || moved.current) return;
+		moved.current = true;
+		switchHost(cloudComputer.hostId, cloudProject);
+	});
 	const frozenSettings = launched ?? pendingLaunch?.settings;
 	// A saved send took a report page to its project; once settled, the report goes back.
 	useEffect(() => {
@@ -660,7 +671,7 @@ export function NewChatPage({ projectId, hostId, report, home = false }: { proje
 			{task.remoteLoadErrorAction ? <Button size="sm" variant="ghost" onClick={task.remoteLoadErrorAction.onClick}>{task.remoteLoadErrorAction.label}</Button> : null}
 		</div>
 	) : task.place?.blockedAgent ? (
-		<DockerAgentNotice agent={task.place.blockedAgent} onUseWorktree={() => task.place?.onChange("worktree")} />
+		<DockerAgentNotice hostId={task.place.hostId} agent={task.place.blockedAgent} onUseWorktree={() => task.place?.onChange("worktree")} />
 	) : typeof task.modelWarning === "string" ? (
 		<div className="flex items-center gap-2 px-1">
 			<p role="status" className="min-w-0 text-xs text-warning">{task.modelWarning}</p>
@@ -730,7 +741,7 @@ export function NewChatPage({ projectId, hostId, report, home = false }: { proje
 				composerTray={
 					<>
 						<NewChatProjectPicker projectId={projectId} hostId={hostId} disabled={frozen || report} onChange={(project) => void navigate({ to: pagePath, search: { project, host: hostId }, replace: true })} />
-						{developerMode ? <NewChatHostPicker projectId={projectId} hostId={hostId} disabled={frozen || report} onChange={switchHost} /> : null}
+						{showCloudPicker ? <NewChatCloudPicker projectId={projectId} hostId={hostId} disabled={frozen} onChange={switchHost} /> : developerMode ? <NewChatHostPicker projectId={projectId} hostId={hostId} disabled={frozen || report} onChange={switchHost} /> : null}
 						{task.place ? <NewChatPlacePicker disabled={frozen || report} onChange={task.place.onChange} value={task.place.value} /> : null}
 						{hostId ? null : <MobileConnected />}
 					</>
@@ -777,7 +788,7 @@ export function NewChatPage({ projectId, hostId, report, home = false }: { proje
 			{/* Try Cloud for someone who only works locally: one quiet line at the bottom
 			    that never moves the composer, gone once a task is on its way. */}
 			<div className="pointer-events-none absolute inset-x-0 bottom-8">
-				<TryCloudNudge hidden={task.isCloudProject || Boolean(hostId) || frozen || Boolean(echo) || Boolean(report) || Boolean(backgroundStart) || errorToastShown} />
+				<TryCloudNudge hidden={Boolean(cloudComputer) || task.isCloudProject || Boolean(hostId) || frozen || Boolean(echo) || Boolean(report) || Boolean(backgroundStart) || errorToastShown} />
 			</div>
 		</div>
 	);
@@ -1000,7 +1011,9 @@ function NewChatProjectPicker({ projectId, hostId, disabled, onChange }: { proje
 		: projectId === CLOUD_STANDALONE_WORKSPACE_ID
 			? t("standalone.cloudWorkspaceName")
 			: projects.find((project) => project.id === projectId)?.name ?? t(orchestrators ? "newTask.selectOrchestrator" : "newTask.selectProject");
-	const hostLabel = hostId ? labelForHost(hostId) ?? hostId : undefined;
+	const cloudComputer = useCloudComputer();
+	const onCloudComputer = Boolean(hostId) && hostId === cloudComputer.host?.hostId;
+	const hostLabel = hostId && !onCloudComputer ? labelForHost(hostId) ?? hostId : undefined;
 	const requestCreateProject = useUiStore((state) => state.requestCreateProject);
 	const projectAvatars = useProjectAvatars(projects);
 	const projectIcon = (id: string, size: string, className?: string) => {
@@ -1021,8 +1034,8 @@ function NewChatProjectPicker({ projectId, hostId, disabled, onChange }: { proje
 			showCaret={false}
 			// Icon and label share the row's colour, so hover changes both together.
 			menuItemClassName="gap-2! [&_svg]:text-current!"
-			// Adding a project opens the local Add Project flow, so remote hosts skip it.
-			action={hostId ? undefined : {
+			// Adding a project opens the Add Project flow on the default computer, so other hosts skip it.
+			action={hostId && !(onCloudComputer && cloudComputer.everythingOnCloud) ? undefined : {
 				label: t("newTask.createNew"),
 				icon: <Plus aria-hidden="true" className="size-icon-sm shrink-0" />,
 				onSelect: requestCreateProject,
@@ -1040,6 +1053,75 @@ function NewChatProjectPicker({ projectId, hostId, disabled, onChange }: { proje
 					{projectIcon(option.value, "size-icon-md")}
 					<span className="min-w-0 truncate">{option.label}</span>
 					{cloudProjectIds.has(option.value) && option.value !== CLOUD_STANDALONE_WORKSPACE_ID ? <CloudMark className="ml-auto" /> : null}
+				</>
+			)}
+		/>
+	);
+}
+
+/** The project on `target` that matches this one: the same repository, or the scratchpad for the scratchpad. */
+function useProjectOn(target: string | undefined, projectId: string, hostId?: string): string | undefined {
+	const local = useWorkspaceQuery().data ?? [];
+	const remote = useRemoteWorkspaces().data ?? [];
+	if (!target) return undefined;
+	if (projectId === STANDALONE_WORKSPACE_ID) return projectId;
+	const source = (hostId ? remote.filter((workspace) => workspace.hostId === hostId) : local).find((workspace) => workspace.id === projectId);
+	return hostsWithRepo(local, remote, source).find((host) => host.hostId === target)?.projectId;
+}
+
+/** Picks whether the task runs on the paired Cloud computer or on this one. */
+function NewChatCloudPicker({ projectId, hostId, disabled, onChange }: { projectId: string; hostId?: string; disabled?: boolean; onChange: (hostId: string | undefined, projectId: string) => void }) {
+	const { t } = useTranslation();
+	const { host } = useCloudComputer();
+	const requestCloneElsewhere = useUiStore((state) => state.requestCloneElsewhere);
+	const repo = (useWorkspaceQuery().data ?? []).find((workspace) => workspace.id === projectId)?.repo;
+	const cloudProject = useProjectOn(host?.hostId, projectId, hostId);
+	const localProject = useProjectOn(LOCAL_HOST, projectId, hostId);
+	if (!host) return null;
+	const value = hostId ? "cloud" : "local";
+	const canAdd = !hostId && !cloudProject && Boolean(repo);
+	const labels = { cloud: t("place.cloud"), local: t("place.local") };
+	const hints = {
+		cloud: hostId || cloudProject ? t("place.cloudHint", { host: host.label }) : t(canAdd ? "place.cloudAddProject" : "place.notOnCloud", { host: host.label }),
+		local: localProject || !hostId ? t("place.localHint") : t("place.notOnLocal"),
+	};
+	const icon = (place: "cloud" | "local") => place === "cloud" ? <Cloud aria-hidden="true" className="size-icon-sm shrink-0" /> : <Laptop aria-hidden="true" className="size-icon-sm shrink-0" />;
+	return (
+		<SettingsOptionMenu
+			aria-label={t("docker.runIn", { place: labels[value] })}
+			value={value}
+			options={[
+				{ value: "cloud", label: labels.cloud, disabled: !hostId && !cloudProject && !canAdd },
+				{ value: "local", label: labels.local, disabled: Boolean(hostId) && !localProject },
+			]}
+			onChange={(next) => {
+				if (next === value) return;
+				if (next === "local") {
+					if (localProject) onChange(undefined, localProject);
+				} else if (cloudProject) onChange(host.hostId, cloudProject);
+				else if (repo) requestCloneElsewhere(host.hostId, repo);
+			}}
+			disabled={disabled}
+			menuAlign="start"
+			menuClassName="w-72"
+			triggerVariant="ghost"
+			// oxlint-disable-next-line shadcn/require-static-classes -- the same trigger as the project picker beside it
+			triggerClassName={cn(TRIGGER_CLASS, "w-fit shrink-0")}
+			showCaret={false}
+			menuItemClassName="items-start!"
+			renderTrigger={() => (
+				<span className="inline-flex min-w-0 items-center gap-1.5">
+					{icon(value)}
+					<span className="min-w-0 truncate">{labels[value]}</span>
+				</span>
+			)}
+			renderMenuItem={(option) => (
+				<>
+					<span className="mt-0.5">{icon(option.value)}</span>
+					<span className="min-w-0 flex-1">
+						<span className="block">{option.label}</span>
+						<span className="block text-pretty text-xs text-muted-foreground">{hints[option.value]}</span>
+					</span>
 				</>
 			)}
 		/>
@@ -1108,7 +1190,7 @@ function NewChatPlacePicker({ value, disabled, onChange }: { value: TaskPlace; d
 	);
 }
 
-function DockerAgentNotice({ agent, onUseWorktree }: { agent: DockerAgent; onUseWorktree: () => void }) {
+function DockerAgentNotice({ agent, hostId, onUseWorktree }: { agent: DockerAgent; hostId?: string; onUseWorktree: () => void }) {
 	const { t } = useTranslation();
 	const openGlobalSettings = useUiStore((state) => state.openGlobalSettings);
 	const name = agentLabel(agent.agent);
@@ -1117,7 +1199,7 @@ function DockerAgentNotice({ agent, onUseWorktree }: { agent: DockerAgent; onUse
 			<p role="status" className="min-w-0 flex-1 text-xs text-warning">
 				{t(agent.state === "needs_sign_in" ? "docker.agentNeedsSignIn" : agent.state === "failed" ? "docker.agentFailed" : "docker.agentNotPossible", { agent: name })}
 			</p>
-			{agent.state === "not_possible" ? null : <Button className="shrink-0" onClick={() => openGlobalSettings("docker")} size="xs" type="button" variant="ghost">{t(agent.state === "needs_sign_in" ? "docker.signIn" : "docker.openSettings")}</Button>}
+			{agent.state === "not_possible" ? null : <Button className="shrink-0" onClick={() => openGlobalSettings("docker", hostId ? { hostId } : undefined)} size="xs" type="button" variant="ghost">{t(agent.state === "needs_sign_in" ? "docker.signIn" : "docker.openSettings")}</Button>}
 			<Button className="shrink-0" onClick={onUseWorktree} size="xs" type="button" variant="ghost">{t("docker.useWorktree")}</Button>
 		</div>
 	);

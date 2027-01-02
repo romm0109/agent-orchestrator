@@ -213,6 +213,12 @@ Pairing does not copy GitHub credentials from your laptop.
 3. Use **Projects +** to clone or import a project on the VM. In desktop
    **Settings → Agents**, select the VM to install/sign in to an agent there.
 
+Once a host is paired, the desktop calls it **Cloud** and starts new sessions,
+workers and projects there. The Cloud or Local menu under a new session,
+and the machine menu of a new project, pick another place. **Settings → Remote
+hosts → Everything on Cloud** decides which one is selected first. Projects already on this computer stay on it. With several hosts,
+**Cloud computer** picks which one Cloud means.
+
 The host publishes a changed quick-tunnel address to AO Cloud automatically.
 Desktop connections saved before account linking keep their own credential
 and are not attributed to whichever account signs in next. Re-pair

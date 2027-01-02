@@ -75,7 +75,9 @@ app and opens the first one. The first start can take minutes; the command waits
 and prints each step. It prints the address that works in the user's browser and
 in `ao browser`. `ao preview http://localhost:<port>` with an app's own port opens
 that address too. Running it again restarts the apps. `DOCKER_NO_SETUP` means that the
-project has no approved setup: see [docker.md](docker.md).
+project has no approved setup: see [docker.md](docker.md). `DOCKER_SETUP_LATER` means
+that it was approved after you started: end your turn, and your container has it when
+the next message comes.
 
 ## Flags
 

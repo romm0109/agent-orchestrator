@@ -48,7 +48,7 @@ type tryRunner interface {
 	CleanDocker(ctx context.Context, clean ports.DockerClean) ([]ports.DockerRemovable, error)
 	UseWorktreeInstead(ctx context.Context, id domain.SessionID) error
 	StartDockerReview(ctx context.Context, id domain.SessionID) (ports.ContainerApps, error)
-	TryDockerSetup(ctx context.Context, project domain.ProjectID, id domain.SessionID, setup domain.DockerSetup) (int64, error)
+	TryDockerSetup(ctx context.Context, project domain.ProjectID, id domain.SessionID, setup domain.DockerSetup) (domain.DockerMemoryUse, error)
 }
 
 type sessions interface {
@@ -87,7 +87,7 @@ func New(ctx context.Context, deps Deps) *Service {
 type Status struct {
 	domain.DockerSetupRecord
 	Enabled bool
-	// SuggestedWorkers is how many workers fit in Docker's memory; 0 is unknown or already limited.
+	// SuggestedWorkers is how many workers fit in Docker's memory; 0 is unknown or that the project has a limit that fits.
 	SuggestedWorkers int
 }
 
@@ -121,12 +121,40 @@ func (s *Service) Get(ctx context.Context, id domain.ProjectID) (Status, error) 
 		status.Try = &run.try
 		return status, nil
 	}
-	if try := record.Try; try != nil && try.State == domain.DockerTryPassed && try.MemoryBytes > 0 && project.Config.MaxWorkers == 0 {
+	limited := project.Config.DockerMemoryGB > 0
+	if each := workerMemory(project.Config, record); each > 0 && (limited || project.Config.MaxWorkers == 0) {
 		if total := s.deps.Engine.Memory(ctx); total > 0 {
-			status.SuggestedWorkers = max(1, int((total-memoryReserve)/(try.MemoryBytes+agentMemory)))
+			fit := max(1, int((total-memoryReserve)/each))
+			if project.Config.MaxWorkers == 0 || project.Config.MaxWorkers > fit {
+				status.SuggestedWorkers = fit
+			}
 		}
 	}
 	return status, nil
+}
+
+// workerMemory is the memory to plan for each worker, or 0 when it is not known.
+func workerMemory(config domain.ProjectConfig, record domain.DockerSetupRecord) int64 {
+	var used, services int64
+	if try := record.Try; try != nil && try.State == domain.DockerTryPassed {
+		used, services = try.MemoryBytes, try.ServiceBytes
+	}
+	limit := config.DockerLimits().MemoryBytes()
+	switch {
+	case limit == 0 && used == 0:
+		return 0
+	case limit == 0:
+		return used + agentMemory
+	case record.Approved == nil || len(record.Approved.Services) == 0:
+		return limit
+	case services == 0:
+		// A try-out from before the services were measured on their own.
+		services = used
+	}
+	if services == 0 {
+		return 0
+	}
+	return limit + services
 }
 
 // Usage reports what Docker mode uses on this computer.
@@ -192,7 +220,7 @@ func (s *Service) runTry(id domain.ProjectID, run running, setup domain.DockerSe
 	defer cancel()
 	used, err := s.deps.Runner.TryDockerSetup(ctx, id, run.session, setup)
 	try := run.try
-	try.State, try.MemoryBytes, try.FinishedAt = domain.DockerTryPassed, used, time.Now().UTC()
+	try.State, try.MemoryBytes, try.ServiceBytes, try.FinishedAt = domain.DockerTryPassed, used.Total, used.Services, time.Now().UTC()
 	if err != nil {
 		try.State, try.Error = domain.DockerTryFailed, err.Error()
 		var failed *ports.DockerSetupError
@@ -274,23 +302,26 @@ func (s *Service) Write(ctx context.Context, id domain.ProjectID, harness domain
 	session, _, _, err := s.deps.Sessions.Spawn(ctx, ports.SpawnConfig{
 		ProjectID: id, Kind: domain.KindWorker, Harness: harness, Docker: true, DockerNoSetup: true, Async: true,
 		RequestedMode: domain.SessionModeChat, DisplayName: "Write the Docker setup", DisplayNameExplicit: true,
-		Prompt: writePrompt(project, record.Approved != nil, change),
+		Prompt: writePrompt(project, record.Approved != nil, record.Proposed != nil && strings.TrimSpace(change) != "", change),
 	})
 	return session, err
 }
 
-func writePrompt(project domain.ProjectRecord, approved bool, change string) string {
+func writePrompt(project domain.ProjectRecord, approved, proposed bool, change string) string {
 	var out strings.Builder
 	out.WriteString("Write this project's Docker setup, so that every worker can run its app and tests in a container of its own.\n\n")
 	out.WriteString("Read `commands/docker.md` of the ao guides first: it has the format and an example. Then:\n\n")
-	if approved {
+	switch {
+	case proposed:
+		out.WriteString("1. Start from the setup that waits for the user, `proposed` in `ao docker setup show --json`: they read it and want a change.\n")
+	case approved:
 		out.WriteString("1. Start from the approved setup: `ao docker setup show --json`.\n")
-	} else {
+	default:
 		out.WriteString("1. Read how the project is installed, started and tested: its README, package files, CI and any Docker or Compose files. If it has those, reuse their services, versions and variables.\n")
 	}
 	out.WriteString("2. Write the setup to `/tmp/docker-setup.json`, outside the repository. Include small sample data: enough to sign in and use the main screens. Use the project's own seed command when it has one.\n")
-	out.WriteString("3. Run `ao docker setup try /tmp/docker-setup.json`. It builds and runs everything in a throwaway copy of the default branch. Fix what fails and try again until it passes. Never make it pass by leaving out the app, its data or tests that work elsewhere.\n")
-	out.WriteString("4. Run `ao docker setup propose /tmp/docker-setup.json`, then tell the user what it installs, starts and loads, what the try-out showed, and that they can read and approve it in the project's settings, under Docker mode (or with `ao docker setup approve " + project.ID + "`). Only the user can.\n\n")
+	out.WriteString("3. Run `ao docker setup try /tmp/docker-setup.json`. It builds and runs everything in a throwaway copy of the default branch. Fix what fails and try again until it passes. Never make it pass by leaving out the app, its data or tests that work elsewhere. For `test`, use the project's own tests. If you add a check of your own, check only that a page or an API answers, never its words or looks, because every feature changes those. Say what each part is in `about`, in words that someone who writes no code understands.\n")
+	out.WriteString("4. Run `ao docker setup propose /tmp/docker-setup.json`, then tell the user in at most four short, plain sentences. Start with what you need from them: to read and approve it under [How to run your workspace](ao://projects/" + project.ID + "/settings/docker). Only the user can. Then say what it starts and which sample data it loads, and that it worked when you tried it. Leave out commands, file names and technical details unless they ask.\n\n")
 	out.WriteString("Do not change, commit or push project files. If the app cannot run in a container without a change to the project, say which one and stop.")
 	if project.Kind.WithDefault() == domain.ProjectKindWorkspace {
 		out.WriteString("\n\nThis project has several repositories in one folder. Write one setup for all of them: commands start in the main folder, so use `cd <repo> && ...`. Start each app that people use, such as the web app and its API, with one shared set of services.")
@@ -333,6 +364,8 @@ func startError(err error) error {
 	switch {
 	case errors.Is(err, ports.ErrDockerNoSetup):
 		return apierr.Conflict("DOCKER_NO_SETUP", err.Error(), nil)
+	case errors.Is(err, ports.ErrDockerSetupLater):
+		return apierr.Conflict("DOCKER_SETUP_LATER", err.Error(), nil)
 	case errors.Is(err, ports.ErrDockerSetupFailed):
 		return apierr.Conflict("DOCKER_SETUP_FAILED", err.Error(), nil)
 	}

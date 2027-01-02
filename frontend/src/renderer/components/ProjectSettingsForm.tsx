@@ -13,7 +13,7 @@ import { apiClient } from "../lib/api-client";
 import { clientForHost } from "../lib/host-clients";
 import { LOCAL_HOST, refKey } from "../lib/hosts";
 import { isLaunchableAgent } from "../lib/agent-select-options";
-import { WORKER_DEFAULT_REVIEWERS } from "../lib/reviewer-harnesses";
+import { workerDefaultReviewer } from "../lib/reviewer-harnesses";
 import { captureRendererEvent } from "../lib/telemetry";
 import { importableProject } from "../lib/session-import";
 import { useSessionImportStore } from "../stores/session-import-store";
@@ -352,7 +352,7 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 		capabilities={{ workflow: !isScratchProject, sessionPrefix: !isScratchProject, sessionPrefixPlaceholder: "orchestrator", intake: intakeVisible, reviewer: !isScratchProject, requiredAgents: true, workersRequestReview: !isScratchProject, openPrWhenDone: !isScratchProject, reviewLocation: !isScratchProject, browserTemporary: !hostId, orchestrator: asOrchestrator, attribution: !isScratchProject && !hostId && !!settings?.commitAttribution }}
 		details={[{ label: t(asOrchestrator ? "settings.orchestrator.path" : "settings.project.path"), value: project.path, href: hostId ? undefined : `file://${encodeURI(project.path)}` }, { label: t("settings.project.repo"), value: project.repo || "—", href: project.repo ? repositoryHref(project.repo) : undefined }]}
 		workspaceRepos={project.kind === "workspace" ? project.workspaceRepos ?? [] : undefined} repository={project.repo}
-		modelScope={() => ""} defaultReviewer={(draft) => WORKER_DEFAULT_REVIEWERS[draft.workerAgent] ?? "claude-code"}
+		modelScope={() => ""} defaultReviewer={(draft) => workerDefaultReviewer(draft.workerAgent, config.dockerMode) ?? "claude-code"}
 		reviewerWarning={reviewerTrustWarning} intakeWarning={otherIntake.length ? t("settings.project.intakeElsewhere", { computers: otherIntake.join(", ") }) : undefined} save={save} saveUnchanged onSaveState={onSaveState}
 		modelHostId={hostId}
 		look={asOrchestrator ? (nameField) => <OrchestratorLookSettings nameField={nameField} projectId={projectId} target={hostId ? { hostId } : {}} name={project.identity?.name ?? project.name} look={project.identity?.color} /> : undefined}
@@ -363,17 +363,17 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 				<Button type="button" variant="quiet" size="sm" onClick={() => openProjectImport(projectId)}>{t("sessionImport.menuItem")}</Button>
 			</SettingsRow>
 		</SettingsSection> : undefined}
-		renderAgent={(props) => <LocalAgentPicker {...props} projectId={projectId} hostId={hostId} agentsQuery={agentsQuery} />} />
+		renderAgent={(props) => <LocalAgentPicker {...props} projectId={projectId} hostId={hostId} dockerMode={config.dockerMode} agentsQuery={agentsQuery} />} />
 	</>;
 }
 
-function LocalAgentPicker({ role, draft, value, invalid, onChange, projectId, hostId, agentsQuery }: ProjectAgentPickerProps & { projectId: string; hostId?: string; agentsQuery: ReturnType<typeof useAgentReadinessQuery> }) {
+function LocalAgentPicker({ role, draft, value, invalid, onChange, projectId, hostId, dockerMode, agentsQuery }: ProjectAgentPickerProps & { projectId: string; hostId?: string; dockerMode?: boolean; agentsQuery: ReturnType<typeof useAgentReadinessQuery> }) {
 	const { t } = useTranslation();
 	useEnsureAgentReadiness({ agentIds: [draft.workerAgent, draft.orchestratorAgent, draft.reviewerHarness], enabled: role === "worker" && Boolean(draft.workerAgent || draft.orchestratorAgent || draft.reviewerHarness), hostId, purpose: hostId ? "launch" : "display" });
 	const disabled = agentsQuery.isFetching && agentsQuery.data === undefined;
 	const agents = hostId ? agentsQuery.data?.agents.filter(isLaunchableAgent) : agentsQuery.data?.agents;
 	return role === "reviewer"
-		? <ReviewerSelect value={value} model={draft.reviewerModel} mode={draft.reviewerMode} projectId={projectId} hostId={hostId} harnessOnly defaultHarness={WORKER_DEFAULT_REVIEWERS[draft.workerAgent] ?? "claude-code"} triggerClassName="w-full" onChange={onChange} ariaLabel={t("settings.project.defaultReviewer")} agents={agents} disabled={disabled} />
+		? <ReviewerSelect value={value} model={draft.reviewerModel} mode={draft.reviewerMode} projectId={projectId} hostId={hostId} harnessOnly defaultHarness={workerDefaultReviewer(draft.workerAgent, dockerMode) ?? "claude-code"} triggerClassName="w-full" onChange={onChange} ariaLabel={t("settings.project.defaultReviewer")} agents={agents} disabled={disabled} />
 		: <RequiredAgentField id={`${role}Agent`} variant="settings-control" value={value} placeholder={t(role === "worker" ? "settings.project.selectWorker" : "settings.project.selectOrchestrator")} label={t(role === "worker" ? "settings.project.defaultWorker" : "settings.project.defaultOrchestrator")} agents={agents} hostId={hostId} disabled={disabled} invalid={invalid} onChange={onChange} />;
 }
 

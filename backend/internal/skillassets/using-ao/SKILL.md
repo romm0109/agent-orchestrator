@@ -35,6 +35,7 @@ trigger: "Using the `ao` CLI, setting up PullCrew for a user, importing existing
 | `routine` | Add, list or remove scheduled orchestrator wakes (V2) | Only when the user asks for a recurring check, such as a morning brief | [commands/routine.md](commands/routine.md) |
 | `artifact` | Register files in the artifact directory as deliverables | Making a finished file appear as one of the session's artifacts | [commands/artifact.md](commands/artifact.md) |
 | `preview` | Start a session-owned app or open an exact URL/file | Running and showing the worker's relevant app, Markdown, HTML, PDF, or image | [commands/preview.md](commands/preview.md) |
+| `show` | Start Docker workers' apps and open them beside your chat, next to each other (orchestrators) | The user asks to see or try a feature | [commands/show.md](commands/show.md) |
 | `local` | Run the project's services on this computer from the user's own folders, and put a branch or a worker's task into them (orchestrators) | The user asks to run or try the project locally, or what is running | [commands/local.md](commands/local.md) |
 | `mission` | See the missions the user planned and suggest new ones; the user adds and starts them (orchestrators) | You find work worth doing later, or the user asks what is planned | [commands/mission.md](commands/mission.md) |
 | `docker` | Write, try and propose how a project runs in Docker; start a Docker worker's services | The user wants workers in containers, or a Docker worker needs its database | [commands/docker.md](commands/docker.md) |

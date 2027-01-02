@@ -164,7 +164,7 @@ export function PageTopbar({
 			style={{ ...dragStyle, paddingLeft: isMacPlatform() ? undefined : paddingLeft }}
 			{...props}
 		>
-			<div className="flex min-w-0 flex-1 items-center gap-2.5">
+			<div className="workspace-topbar-lead flex min-w-0 flex-1 items-center gap-2.5">
 				{lead}
 				{plugins ? <PluginPlace context={plugins} name="page.header" position="inside-start" /> : null}
 			</div>

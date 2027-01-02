@@ -403,6 +403,7 @@ func newRootCommand(deps Deps) (*cobra.Command, *commandContext) {
 	root.AddCommand(newRoutineCommand(ctx))
 	root.AddCommand(newArtifactCommand(ctx))
 	root.AddCommand(newPreviewCommand(ctx))
+	root.AddCommand(newShowCommand(ctx))
 	root.AddCommand(newPaneCommand(ctx))
 	root.AddCommand(newPluginCommand(ctx))
 	root.AddCommand(newCloudCommand(ctx))

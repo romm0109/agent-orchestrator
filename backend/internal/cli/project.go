@@ -169,6 +169,8 @@ type projectConfig struct {
 	Paused        bool                  `json:"paused,omitempty"`
 	MaxWorkers    int                   `json:"maxWorkers,omitempty"`
 	DockerMode    bool                  `json:"dockerMode,omitempty"`
+	DockerMemory  int                   `json:"dockerMemoryGb,omitempty"`
+	DockerCPUs    int                   `json:"dockerCpus,omitempty"`
 	Routines      []routineConfig       `json:"routines,omitempty"`
 	Digest        *digestConfig         `json:"digest,omitempty"`
 	Retention     *retentionConfig      `json:"retention,omitempty"`
@@ -252,6 +254,8 @@ type projectSetConfigOptions struct {
 	paused                string
 	digest                string
 	maxWorkers            string
+	dockerMemory          string
+	dockerCPUs            string
 	docker                string
 	maxReviewers          string
 	configJSON            string
@@ -502,6 +506,8 @@ func newConfigSetCommand(ctx *commandContext, noun, short, long string) *cobra.C
 	f.StringVar(&opts.paused, "paused", "", "Orchestrator V2: true holds every wake except your own messages until set to false")
 	f.StringVar(&opts.maxWorkers, "max-workers", "", "How many workers may start or work at once; more wait their turn (a number, or unlimited, the default). The orchestrator and reviewers are not counted")
 	f.StringVar(&opts.docker, "docker", "", "Whether new workers start in their own Docker container: on or off (default). A task can still choose with ao spawn --docker or --worktree")
+	f.StringVar(&opts.dockerMemory, "docker-memory", "", "How much memory each worker's container may use, in GB, and each of its services separately (a number, or unlimited, the default)")
+	f.StringVar(&opts.dockerCPUs, "docker-cpus", "", "How many CPU cores each worker's container may use, and each of its services separately (a number, or unlimited, the default)")
 	f.StringVar(&opts.maxReviewers, "max-reviewers", "", "How many reviews may run at once; more wait their turn (a number, or unlimited, the default). Workers are not counted")
 	f.StringVar(&opts.digest, "digest", "", "Orchestrator V2: on shows the user a \"While you were away\" summary in the chat; off (default) keeps nothing for it")
 	f.StringVar(&opts.configJSON, "config-json", "", "Full config as a JSON object (overrides field flags)")
@@ -516,7 +522,7 @@ var projectConfigFlags = []string{
 	"worker-agent", "orchestrator-agent", "agent-rules", "agent-rules-file",
 	"orchestrator-rules", "orchestrator-rules-file", "reviewer-rules", "reviewer-rules-file", "live-test-instructions", "env", "symlink", "post-create",
 	"pre-remove", "tracker-intake", "tracker-repo", "tracker-assignee", "tracker-label", "reviewer",
-	"done-reports", "silent-workers", "paused", "digest", "max-workers", "max-reviewers", "docker", "open-pr-when-done",
+	"done-reports", "silent-workers", "paused", "digest", "max-workers", "max-reviewers", "docker", "docker-memory", "docker-cpus", "open-pr-when-done",
 	"review-location", "review-limit",
 }
 
@@ -592,6 +598,23 @@ func buildProjectConfig(opts projectSetConfigOptions, changed func(name string) 
 				return projectConfig{}, usageError{fmt.Errorf("--max-workers must be a number from 1, or unlimited, not %q", opts.maxWorkers)}
 			}
 			cfg.MaxWorkers = limit
+		}
+	}
+	for _, limit := range []struct {
+		flag, value string
+		target      *int
+	}{{"docker-memory", opts.dockerMemory, &cfg.DockerMemory}, {"docker-cpus", opts.dockerCPUs, &cfg.DockerCPUs}} {
+		if !changed(limit.flag) {
+			continue
+		}
+		value := strings.ToLower(strings.TrimSpace(limit.value))
+		*limit.target = 0
+		if value != "unlimited" {
+			number, err := strconv.Atoi(value)
+			if err != nil || number < 1 {
+				return projectConfig{}, usageError{fmt.Errorf("--%s must be a whole number from 1, or unlimited, not %q", limit.flag, limit.value)}
+			}
+			*limit.target = number
 		}
 	}
 	if changed("docker") {

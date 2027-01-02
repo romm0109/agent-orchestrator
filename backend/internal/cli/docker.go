@@ -489,7 +489,7 @@ func writeDockerTry(out io.Writer, project string, setup dockerSetupDTO) error {
 	if try.MemoryBytes > 0 {
 		text += fmt.Sprintf("\nIt used up to %d MB of memory.", try.MemoryBytes>>20)
 	}
-	if setup.SuggestedWorkers > 0 {
+	if setup.SuggestedWorkers > 0 && try.State == "passed" {
 		text += fmt.Sprintf("\nAbout %d workers fit in Docker's memory: ao project set-config %s --max-workers %d", setup.SuggestedWorkers, project, setup.SuggestedWorkers)
 	}
 	_, err := fmt.Fprintln(out, text)

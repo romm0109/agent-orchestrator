@@ -3,10 +3,12 @@ package docker
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
@@ -15,7 +17,6 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -35,7 +36,8 @@ import (
 var dockerfile []byte
 
 const (
-	ghVersion = "2.88.0"
+	ghVersion   = "2.88.0"
+	glabVersion = "1.141.0"
 
 	dataLabel  = "ao.docker.data"
 	loginLabel = "ao.docker.login"
@@ -53,13 +55,20 @@ type Options struct {
 	// AgentAuth is whether the user's own agent is signed in.
 	AgentAuth   func(context.Context, domain.AgentHarness) ports.AgentAuthStatus
 	GitHubToken func(context.Context) (string, error)
-	ACPRuntime  func(context.Context) (string, error)
+	// GitLabLogins returns a token for each GitLab host the daemon may use.
+	GitLabLogins func(context.Context) []GitLabLogin
+	ACPRuntime   func(context.Context) (string, error)
 	// Setup returns the project's approved setup, or nil.
 	Setup func(context.Context, domain.ProjectID) (*domain.DockerSetup, error)
 	// ProjectEnv returns the project's variables.
 	ProjectEnv func(context.Context, domain.ProjectID) (map[string]string, error)
-	Log        *slog.Logger
+	// Limits returns what each container of the project may use.
+	Limits func(context.Context, domain.ProjectID) (domain.DockerLimits, error)
+	Log    *slog.Logger
 }
+
+// GitLabLogin is a token for one GitLab host, which may include a port.
+type GitLabLogin struct{ Host, Token string }
 
 // Engine runs the containers of Docker mode sessions.
 type Engine struct {
@@ -197,7 +206,7 @@ func (e *Engine) ensure(ctx context.Context, root string) (name string, created 
 	}
 	login := ""
 	if try == nil {
-		syncLogin := e.syncGitHub
+		syncLogin := e.syncCodeHosts
 		if review {
 			syncLogin = func(context.Context) error { return e.writeReviewGitConfig(root) }
 		}
@@ -256,6 +265,11 @@ func (e *Engine) ensure(ctx context.Context, root string) (name string, created 
 		if err != nil {
 			return "", false, err
 		}
+		limits, err := e.limitArgs(ctx, projectOf(root))
+		if err != nil {
+			return "", false, err
+		}
+		args = slices.Insert(args, len(args)-3, limits...)
 		if _, err := e.docker(ctx, args...); err != nil {
 			_, _ = e.docker(context.WithoutCancel(ctx), "rm", "-f", name)
 			return "", false, err
@@ -270,6 +284,9 @@ func (e *Engine) ensure(ctx context.Context, root string) (name string, created 
 			return "", false, err
 		}
 	default:
+		if err := e.applyLimits(ctx, name, projectOf(root)); err != nil {
+			return "", false, err
+		}
 		if _, err := e.docker(ctx, "start", name); err != nil {
 			return "", false, err
 		}
@@ -343,17 +360,18 @@ func (e *Engine) runArgs(name, root, session, image, login string, harness domai
 		private = append(private, mount{path: filepath.Join(data, filepath.FromSlash(own))})
 	}
 	args := []string{
-		"run", "-d", "--init", "--name", name, "--hostname", session,
+		"run", "-d", "--init", "--name", name, "--hostname", session, "--add-host", appHost(session) + ":127.0.0.1",
 		"--label", dockerreap.SessionLabel + "=" + session,
 		"--label", dataLabel + "=" + e.dataKey(), "--label", loginLabel + "=" + loginName(login),
-		"--network", e.networkName(),
+		// A connection must not take a port that container-forward listens on.
+		"--network", e.networkName(), "--sysctl", "net.ipv4.ip_local_port_range=20000 32767",
 		"--workdir", root,
 		"-e", "AO_RUN_FILE=" + runFile(root),
 	}
 	if box.DockerReview(session) {
 		args = append(args, "-e", "GIT_CONFIG_SYSTEM="+reviewGitConfig(root))
 	} else {
-		args = append(args, "-e", "AO_SESSION_ID="+session, "-e", "AO_GH_TOKEN_FILE="+e.ghTokenFile(), "-e", "GIT_CONFIG_SYSTEM="+e.gitConfigFile())
+		args = append(args, "-e", "AO_SESSION_ID="+session, "-e", "AO_GH_TOKEN_FILE="+e.ghTokenFile(), "-e", "GLAB_CONFIG_DIR="+e.glabDir(), "-e", "GIT_CONFIG_SYSTEM="+e.gitConfigFile())
 	}
 	shared, err := e.agentArgs(harness, login, slices.Concat(mounts, private))
 	if err != nil {
@@ -376,6 +394,11 @@ func (e *Engine) agentArgs(harness domain.AgentHarness, login string, mounts []m
 	for _, entry := range kind.env {
 		args = append(args, "-e", entry)
 	}
+	network, err := e.networkArgs()
+	if err != nil {
+		return nil, err
+	}
+	args = append(args, network...)
 	mounts = append(mounts, mount{path: e.assetsDir(), readOnly: true})
 	if login != "" {
 		mounts = append(mounts, mount{path: login})
@@ -431,31 +454,59 @@ func loginName(login string) string {
 }
 
 func (e *Engine) ensureImage(ctx context.Context, harness domain.AgentHarness) (string, error) {
-	kind := recipes[harness]
-	version := e.agentVersion(ctx, harness)
-	install := kind.steps(version)
-	node := kind.node
-	if node == "" {
-		node = defaultNode
-	}
-	uid, gid := strconv.Itoa(os.Getuid()), strconv.Itoa(os.Getgid())
-	image := "ao-agent-" + string(harness) + ":" + digest(string(dockerfile), install, node, uid, gid, ghVersion)
-	defer e.lock(image)()
-	if found, err := e.docker(ctx, "images", "-q", image); err != nil {
-		return "", err
-	} else if found != "" {
-		return image, nil
-	}
-	e.opts.Log.Info("building Docker mode image", "image", image, "agent", harness, "version", version)
-	_, err := e.dockerInput(ctx, dockerfile, "build", "--tag", image,
-		"--label", dataLabel+"="+e.dataKey(),
-		"--build-arg", "NODE_VERSION="+node, "--build-arg", "AGENT_INSTALL="+install,
-		"--build-arg", "AGENT_UID="+uid, "--build-arg", "AGENT_GID="+gid,
-		"--build-arg", "GH_VERSION="+ghVersion, "-")
+	label := []string{"--label", dataLabel + "=" + e.dataKey()}
+	image, err := e.ensureAgentBase(ctx, harness, e.agentVersion(ctx, harness), label...)
 	if err != nil {
 		return "", errors.Errorf("build the agent's image: %w", err)
 	}
+	uid, gid := os.Getuid(), os.Getgid()
+	account := fmt.Sprintf("useradd -o -M -d /home/agent -s /bin/bash -u %d -g %d agent && ", uid, gid)
+	if uid == 0 {
+		account = ""
+	}
+	file := fmt.Sprintf(`FROM %[1]s
+RUN groupadd -o -g %[3]d agent && %[4]smkdir -p /home/agent/.cache /home/agent/.config && chown -R %[2]d:%[3]d /home/agent
+ENV HOME=/home/agent
+USER %[2]d:%[3]d
+`, image, uid, gid, account)
+	image = "ao-agent-" + string(harness) + ":" + digest(file)
+	if err := e.ensureBuilt(ctx, image, file, label...); err != nil {
+		return "", errors.Errorf("build the agent's image: %w", err)
+	}
 	return image, nil
+}
+
+// ensureAgentBase makes the parts of an agent's image that need the internet and
+// are the same on every computer, so that a package can bring them.
+func (e *Engine) ensureAgentBase(ctx context.Context, harness domain.AgentHarness, version string, extra ...string) (string, error) {
+	node := cmp.Or(recipes[harness].node, defaultNode)
+	system := systemImage(recipes[harness])
+	if err := e.ensureBuilt(ctx, system, string(dockerfile), append([]string{
+		"--build-arg", "NODE_VERSION=" + node, "--build-arg", "GH_VERSION=" + ghVersion, "--build-arg", "GLAB_VERSION=" + glabVersion,
+	}, extra...)...); err != nil {
+		return "", err
+	}
+	step, err := json.Marshal([]string{"sh", "-euc", useNetwork + recipes[harness].steps(version)})
+	if err != nil {
+		return "", errors.Errorf("describe the agent's image: %w", err)
+	}
+	file := fmt.Sprintf("FROM %s\nRUN %s %s\n", system, networkMounts, step)
+	image := "ao-base-" + string(harness) + ":" + digest(file)
+	return image, e.ensureBuilt(ctx, image, file, extra...)
+}
+
+// PackageImages builds what a computer with no internet needs of an agent's
+// container: both bases, the agent's with the live tester's browser in it.
+func (e *Engine) PackageImages(ctx context.Context, harness domain.AgentHarness, version string) ([]string, error) {
+	image, err := e.ensureAgentBase(ctx, harness, version)
+	if err != nil {
+		return nil, err
+	}
+	return []string{systemImage(recipes[harness]), image}, e.build(ctx, image, "FROM "+image+"\n"+browserStep()+"\n")
+}
+
+func systemImage(kind recipe) string {
+	return "ao-base:" + digest(string(dockerfile), cmp.Or(kind.node, defaultNode), ghVersion, glabVersion)
 }
 
 // buildFailure keeps the failed step's own output from what BuildKit prints.

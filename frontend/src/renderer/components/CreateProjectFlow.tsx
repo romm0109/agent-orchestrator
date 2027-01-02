@@ -26,6 +26,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNod
 import { createPortal } from "react-dom";
 import type { components } from "../../api/schema";
 import type { ImportFolderScan } from "../../preload";
+import { useCloudComputer } from "../hooks/useCloudComputer";
 import { useCloudCp } from "../hooks/useCloudCp";
 import { useCloudOffering } from "../hooks/useCloudOffering";
 import { SearchablePicker } from "./SearchablePicker";
@@ -98,6 +99,8 @@ export type CreateProjectInput = {
 	asWorkspace?: boolean;
 	defaultBranch?: string;
 	clonePreparationId?: string;
+	/** Clones these repositories into path, as one workspace, before adding it. */
+	workspaceClone?: { remoteUrl: string; workspaceRemoteUrls: string[]; name: string; destinationParent: string; signal: AbortSignal };
 } & ProjectAgentDefaults & CreateProjectSetup;
 export type CloneProjectInput = Pick<CloneRepositorySelection, "remoteUrl" | "destinationParent"> &
 	ProjectAgentDefaults & CreateProjectSetup;
@@ -137,8 +140,7 @@ type RemoteBrowseRequest = { kind: ProjectKind; preserveCurrentDialog: boolean }
 function initialCloneDetails(hostId?: string): CloneRepositoryDetails {
 	return {
 		remoteUrl: "",
-		destinationParent: hostId ? "" :
-			typeof window === "undefined" ? "~/ao/projects" : (window.localStorage.getItem(LAST_CLONE_DESTINATION_KEY) || "~/ao/projects"),
+		destinationParent: hostId || typeof window === "undefined" ? "~/ao/projects" : (window.localStorage.getItem(LAST_CLONE_DESTINATION_KEY) || "~/ao/projects"),
 	};
 }
 
@@ -226,6 +228,7 @@ export function CreateProjectFlow({
 	const [cloneProgress, setCloneProgress] = useState<CloneProgress | null>(null);
 	const [cloneRegistrationFailed, setCloneRegistrationFailed] = useState(false);
 	const preparedClone = usePreparedClone(hostId);
+	const workspaceCloneRequest = useRef<AbortController | null>(null);
 	const [remoteBrowse, setRemoteBrowse] = useState<RemoteBrowseRequest | null>(null);
 	const folderPickerOpen = activeView === "folder";
 	const [childTransitioning, setChildTransitioning] = useState(false);
@@ -709,6 +712,36 @@ export function CreateProjectFlow({
 		}
 	};
 
+	const cloneWorkspace = async (next: CloneRepositorySelection, name: string, workspaceRemoteUrls: string[]) => {
+		if (hostId && !connected) {
+			reportProjectError(t("remote.connectBeforeStart"));
+			return;
+		}
+		if (!(await abandonPreparedClone())) return;
+		const controller = new AbortController();
+		workspaceCloneRequest.current = controller;
+		setError(null);
+		setIsPreparingGit(true);
+		setCloneActivity("cloning");
+		try {
+			await onCreateProject({
+				path: next.targetPath,
+				asWorkspace: true,
+				workspaceClone: { remoteUrl: next.remoteUrl, workspaceRemoteUrls, name, destinationParent: next.destinationParent, signal: controller.signal },
+				...(await loadAgentDefaults()),
+			});
+			setCloneDialogOpen(false);
+			setModePickerOpen(false);
+		} catch (err) {
+			if (controller.signal.aborted) setError(t("createProject.cloneCancelled"));
+			else reportProjectError(safeProjectCreationError(apiErrorMessage(err), t("createProject.cloneFailedGuidance", { defaultValue: "Could not clone this repository. Check the URL, your Git credentials, and your network connection." })));
+		} finally {
+			workspaceCloneRequest.current = null;
+			setCloneActivity(null);
+			setIsPreparingGit(false);
+		}
+	};
+
 	const reopenSourcePicker = async () => {
 		if (!(await abandonPreparedClone())) return;
 		setCloneSelection(null);
@@ -928,6 +961,7 @@ export function CreateProjectFlow({
 								setCloneDialogOpen(false);
 							} : undefined}
 							remote={Boolean(hostId)}
+							severalRepositories={!firstRunClone}
 							onChooseRemoteDestination={() => setRemoteBrowse({ kind: "clone_destination" })}
 							disabled={isBusy}
 							cloning={cloneActivity === "cloning"}
@@ -950,10 +984,15 @@ export function CreateProjectFlow({
 								setCloneSelection(null);
 								void chooseDirectory("single_repo", path, true);
 							}}
-							onCancel={preparedClone.cancel}
+							onCancel={() => {
+								preparedClone.cancel();
+								workspaceCloneRequest.current?.abort();
+							}}
 							activity={cloneActivity}
 							progress={cloneProgress}
-							onContinue={(next) => void prepareClone(next)}
+							onContinue={(next) => void (next.moreRemoteUrls?.length && next.workspaceName
+								? cloneWorkspace(next, next.workspaceName, next.moreRemoteUrls)
+								: prepareClone(next))}
 							onError={reportProjectError}
 							open={cloneDialogOpen && !settingsOpen}
 							shake={projectImportShake}
@@ -1910,7 +1949,8 @@ function ImportSourcePicker({
 		if (previous === "none" || previous === step) return;
 		bodyRef.current?.querySelector<HTMLElement>(`[data-step="${step}"] button:not(:disabled)`)?.focus({ preventScroll: true });
 	}, [step]);
-	const showBack = cloudOffered && !askPlacement;
+	const { host: cloudComputer, everythingOnCloud } = useCloudComputer();
+	const showBack = cloudOffered && !askPlacement && !(hostId && everythingOnCloud);
 	const hasRemoteHosts = remoteHosts.length > 0 && Boolean(onSelectHost);
 	// Each return to the placement step is a new showing for its events, even
 	// when the step's fading-out tiles are brought back instead of remounted.
@@ -2019,7 +2059,7 @@ function ImportSourcePicker({
 							<SelectTrigger id="create-project-machine" className="max-w-[65%]"><SelectValue /></SelectTrigger>
 							<SelectContent position="popper" side="bottom" align="end" sideOffset={4}>
 								<SelectItem value="__local__">{t("settings.harness.thisComputer")}</SelectItem>
-								{remoteHosts.map((host) => <SelectItem key={host.hostId} value={host.hostId} disabled={host.status !== "connected"}>{host.label}</SelectItem>)}
+								{remoteHosts.map((host) => <SelectItem key={host.hostId} value={host.hostId} disabled={host.status !== "connected"}>{host.hostId === cloudComputer?.hostId ? t("place.cloudNamed", { host: host.label }) : host.label}</SelectItem>)}
 							</SelectContent>
 						</Select>
 					</div>}

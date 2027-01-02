@@ -327,6 +327,7 @@ var legacyActorlessUserCLICommands = map[string]struct{}{
 	"ao service install":      {},
 	"ao service status":       {},
 	"ao service uninstall":    {},
+	"ao show":                 {},
 	"ao spawn":                {},
 	"ao actions":              {},
 	"ao actions ls":           {},

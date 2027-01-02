@@ -111,7 +111,7 @@ export type SettingsModal =
 /** Worker detail view toggles — Changes (Git rail) is the default. */
 export type WorkbenchTab = "changes" | "files" | "terminal";
 /** A tab's id: a panel, one pull request's own tab (`pr:<url>`) or one worker session's chat (`session:<id>`), so several can be open at once. */
-export type InspectorView = "summary" | "reviews" | "browser" | "desktop" | "device" | "sideChat" | "subagents" | "files" | "artifacts" | "canvas" | "task" | "pr" | "pullRequests" | "computerUse" | "services" | `pr:${string}` | `browser:${string}` | `sideChat:${string}` | `session:${string}` | `plugin:${string}`;
+export type InspectorView = "summary" | "reviews" | "browser" | "desktop" | "device" | "shown" | "sideChat" | "subagents" | "files" | "artifacts" | "canvas" | "task" | "pr" | "pullRequests" | "computerUse" | "services" | `pr:${string}` | `browser:${string}` | `sideChat:${string}` | `session:${string}` | `plugin:${string}`;
 
 export function isBrowserInspectorView(view: InspectorView | undefined | null): boolean {
 	return view === "browser" || Boolean(view?.startsWith("browser:"));
@@ -370,6 +370,9 @@ export type UiState = {
 	developerMode: boolean;
 	/** Experimental: connect to AO daemons on other machines. Default off. */
 	remoteHosts: boolean;
+	/** New sessions, workers and projects run on the paired Cloud computer. */
+	everythingOnCloud: boolean;
+	cloudComputerId: string;
 	autoUpdateRemoteHosts: boolean;
 	/** Updating a harness from the update notice also updates it on connected hosts that have it. Default off. */
 	syncHarnessUpdates: boolean;
@@ -506,6 +509,8 @@ export type UiState = {
 	setThemeStyle: (style: ThemeStyle) => void;
 	setDeveloperMode: (enabled: boolean) => void;
 	setRemoteHosts: (enabled: boolean) => void;
+	setEverythingOnCloud: (enabled: boolean) => void;
+	setCloudComputerId: (hostId: string) => void;
 	setAutoUpdateRemoteHosts: (enabled: boolean) => void;
 	setSyncHarnessUpdates: (enabled: boolean) => void;
 	setDiagnostics: (enabled: boolean) => void;
@@ -657,6 +662,8 @@ const sidebarStorageKey = "ao.sidebar.open";
 const quickDetailsStorageKey = "ao.quickDetails.open";
 const boardViewStorageKey = "ao.boardView";
 const remoteHostsStorageKey = "ao.remoteHosts";
+const everythingOnCloudStorageKey = "ao.everythingOnCloud";
+const cloudComputerStorageKey = "ao.cloudComputer";
 const autoUpdateRemoteHostsStorageKey = "ao.autoUpdateRemoteHosts";
 const syncHarnessUpdatesStorageKey = "ao.syncHarnessUpdates";
 const diagnosticsStorageKey = "ao.diagnostics";
@@ -898,6 +905,8 @@ export const useUiStore = create<UiState>((set, get) => ({
 	themeStyle: initialThemeStyle,
 	developerMode: initialDeveloperModeValue,
 	remoteHosts: initialRemoteHosts(),
+	everythingOnCloud: getLocalStorage()?.getItem(everythingOnCloudStorageKey) !== "false",
+	cloudComputerId: getLocalStorage()?.getItem(cloudComputerStorageKey) ?? "",
 	autoUpdateRemoteHosts: getLocalStorage()?.getItem(autoUpdateRemoteHostsStorageKey) === "true",
 	syncHarnessUpdates: getLocalStorage()?.getItem(syncHarnessUpdatesStorageKey) === "true",
 	diagnostics: initialDiagnostics(),
@@ -1055,6 +1064,14 @@ export const useUiStore = create<UiState>((set, get) => ({
 	setRemoteHosts: (remoteHosts) => {
 		getLocalStorage()?.setItem(remoteHostsStorageKey, String(remoteHosts));
 		set({ remoteHosts });
+	},
+	setEverythingOnCloud: (everythingOnCloud) => {
+		getLocalStorage()?.setItem(everythingOnCloudStorageKey, String(everythingOnCloud));
+		set({ everythingOnCloud });
+	},
+	setCloudComputerId: (cloudComputerId) => {
+		getLocalStorage()?.setItem(cloudComputerStorageKey, cloudComputerId);
+		set({ cloudComputerId });
 	},
 	setAutoUpdateRemoteHosts: (autoUpdateRemoteHosts) => {
 		getLocalStorage()?.setItem(autoUpdateRemoteHostsStorageKey, String(autoUpdateRemoteHosts));

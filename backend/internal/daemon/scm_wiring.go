@@ -1,11 +1,14 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/container/docker"
 	scmgithub "github.com/aoagents/agent-orchestrator/backend/internal/adapters/scm/github"
 	scmgitlab "github.com/aoagents/agent-orchestrator/backend/internal/adapters/scm/gitlab"
 	scmmulti "github.com/aoagents/agent-orchestrator/backend/internal/adapters/scm/multi"
@@ -104,11 +107,44 @@ func newGitHubRepoResolver(logger *slog.Logger) ports.GitHubRepositoryResolver {
 	return scmgithub.NewRepoResolver(gh)
 }
 
-func newGitLabSCMProvider(gitlabCfg config.GitLabConfig, logger *slog.Logger) (*scmgitlab.Provider, error) {
-	tokens := scmgitlab.FallbackTokenSource{
+func gitLabTokenSource() scmgitlab.TokenSource {
+	return scmgitlab.FallbackTokenSource{
 		scmgitlab.EnvTokenSource{EnvVars: []string{"AO_GITLAB_TOKEN"}},
 		&scmgitlab.GLabTokenSource{},
 	}
+}
+
+// gitLabLogins returns the token the daemon itself uses for each GitLab host.
+func gitLabLogins(cfg config.GitLabConfig) func(context.Context) []docker.GitLabLogin {
+	tokens := gitLabTokenSource()
+	return func(ctx context.Context) []docker.GitLabLogin {
+		shared, _ := tokens.Token(ctx)
+		own := map[string]string{}
+		companyOnly := false
+		for host, token := range cfg.HostTokens {
+			own[scmgitlab.NormalizeHost(host)] = token
+			companyOnly = companyOnly || token == shared
+		}
+		var logins []docker.GitLabLogin
+		seen := map[string]bool{}
+		for _, host := range append(slices.Clone(cfg.AllowedHosts), "gitlab.com") {
+			host = scmgitlab.NormalizeHost(host)
+			token := cmp.Or(own[host], shared)
+			// The token of a company's GitLab must not reach gitlab.com.
+			if host == "gitlab.com" && own[host] == "" && companyOnly {
+				token = ""
+			}
+			if host != "" && token != "" && !seen[host] {
+				seen[host] = true
+				logins = append(logins, docker.GitLabLogin{Host: host, Token: token})
+			}
+		}
+		return logins
+	}
+}
+
+func newGitLabSCMProvider(gitlabCfg config.GitLabConfig, logger *slog.Logger) (*scmgitlab.Provider, error) {
+	tokens := gitLabTokenSource()
 	hostTokens := make(map[string]scmgitlab.TokenSource, len(gitlabCfg.HostTokens))
 	for host, token := range gitlabCfg.HostTokens {
 		hostTokens[host] = scmgitlab.StaticTokenSource(token)

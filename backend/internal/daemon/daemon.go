@@ -19,9 +19,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/opencodev2"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/dockersetup"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/localservice"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/mission"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/opencodeconfig"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/reposetup"
 
 	"github.com/google/uuid"
@@ -1294,11 +1296,29 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	dockerEngine := newDockerEngine(ctx, cfg, store, sessMgr.DockerProjectEnv, log)
 	box.UseDocker(dockerEngine.Enter)
 	sessMgr.SetDocker(dockerEngine)
-	sessMgr.SetDockerHooks(sessionmanager.DockerHooks{Chat: chatSvc, Notify: notificationWriter.Notify, InUse: containerAppOpen(dockerEngine, browserBroker)})
+	viewedApps := &appViews{}
+	sessMgr.SetDockerHooks(sessionmanager.DockerHooks{Chat: chatSvc, Notify: notificationWriter.Notify, InUse: viewedApps.or(containerAppOpen(dockerEngine, browserBroker))})
 	chatSvc.SetStoppedContainerCheck(sessMgr.DockerContainerStopped)
 	projectSvc.SetDockerCheck(dockerEngine.Installed)
 	projectSvc.SetDockerTurnedOn(func() { go firstDockerSync(ctx, dockerEngine, log) })
-	managedPreview.SetContainers(dockerEngine, containerPreviewReady(sessionSvc, log))
+	projectSvc.SetDockerLimitsChanged(func(id domain.ProjectID) {
+		go func() {
+			if err := dockerEngine.ApplyLimits(ctx, id); err != nil {
+				log.Warn("apply new limits to running containers", "project", id, "error", err)
+			}
+		}()
+	})
+	projectSvc.SetDockerByDefault(cfg.DockerMode)
+	openCodeConfig := opencodeconfig.New(opencodev2.New().ResolveBinary, func() {
+		if cfg.DockerMode {
+			go syncDockerAgents(ctx, dockerEngine, log)
+		}
+	})
+	if cfg.DockerMode {
+		go syncDockerAgents(ctx, dockerEngine, log)
+	}
+	workerApps := setupApps{Engine: dockerEngine, take: sessMgr.TakeApprovedSetup}
+	managedPreview.SetContainers(workerApps, containerPreviewReady(sessionSvc, log))
 	aoMCP := newAOMCPService(cfg, buildVersion, aoMCPDeps{
 		getSession:    store.GetSession,
 		sideByHostID:  chatSvc.SideByHostID,
@@ -1771,7 +1791,9 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		Reviews:            reviewSvc,
 		LocalServices:      localServices,
 		Missions:           mission.NewService(store, sessionSvc),
-		DockerSetup:        dockersetup.New(ctx, dockersetup.Deps{Store: store, Engine: dockerEngine, Runner: sessMgr, Sessions: sessionSvc, Log: log}),
+		DockerSetup:        dockersetup.New(ctx, dockersetup.Deps{Store: store, Engine: workerApps, Runner: sessMgr, Sessions: sessionSvc, Log: log}),
+		ServerConnections:  serverConnections(cfg, openCodeConfig),
+		OpenCodeConfig:     openCodeConfig,
 		ContainerURL:       dockerEngine.HostURL,
 		Reviewers:          reviewersvc.New(store, reviewSvc.CapabilitySupport),
 		AutoReview:         autoReview,
@@ -1878,6 +1900,8 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		PRPreview:                prPreview,
 		SessionSearch:            sessionSearchSvc,
 		PreviewServer:            managedPreview,
+		ShownApps:                sessionSvc,
+		AppViewed:                viewedApps.saw,
 		Devices:                  deviceSvc,
 		Storage:                  deviceSvc,
 		Plugins:                  pluginSvc,

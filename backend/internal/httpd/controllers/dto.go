@@ -1443,6 +1443,11 @@ type BrowserCapabilityHeader struct {
 	Capability string `header:"X-AO-Browser-Capability" description:"Opaque browser capability injected into the owning AO worker."`
 }
 
+// PreviewViewingQuery says that the user looks at the app.
+type PreviewViewingQuery struct {
+	Viewing bool `query:"viewing" description:"True while the user looks at the app, so an idle worker's container stays on."`
+}
+
 // PreviewCapabilityHeader lets a session-scoped user shell manage only its
 // own preview server, without granting browser automation access.
 type PreviewCapabilityHeader struct {

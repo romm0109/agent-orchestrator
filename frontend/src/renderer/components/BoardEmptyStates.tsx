@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { useCloudComputer } from "../hooks/useCloudComputer";
 import { useOnboardingStep } from "../lib/onboarding-telemetry";
 import { useShell } from "../lib/shell-context";
 import { CreateProjectFlow } from "./CreateProjectFlow";
@@ -11,7 +12,9 @@ import { STANDALONE_WORKSPACE_ID } from "../types/workspace";
 // Board empty states: first-launch welcome (`BoardWelcome`) and project board
 // with no worker sessions yet (`ProjectBoardEmpty`).
 export function BoardWelcome() {
-	const { cloneProject, createProject, initializeProjectRepository } = useShell();
+	const { cloneProject, createProject, createRemoteProject, initializeProjectRepository, initializeRemoteProject, remoteHosts } = useShell();
+	const cloud = useCloudComputer();
+	const hostId = cloud.everythingOnCloud && createRemoteProject && initializeRemoteProject ? cloud.host?.hostId : undefined;
 	const requestNewTask = useUiStore((state) => state.requestNewTask);
 	const completeWelcome = useOnboardingStep("welcome", true);
 	// Adding the first project ends the welcome screen, which unmounts this
@@ -32,11 +35,15 @@ export function BoardWelcome() {
 						embedded
 						mode="choose"
 						onCloneProject={done(cloneProject)}
-						onCreateProject={done(createProject)}
-						onInitializeProject={done(initializeProjectRepository)}
+						remoteHosts={remoteHosts}
+						hostId={hostId}
+						hostLabel={hostId ? cloud.host?.label : undefined}
+						connected={!hostId || cloud.host?.status === "connected"}
+						onCreateProject={done((input) => hostId && createRemoteProject ? createRemoteProject(hostId, input) : createProject(input))}
+						onInitializeProject={done((path) => hostId && initializeRemoteProject ? initializeRemoteProject(hostId, path) : initializeProjectRepository(path))}
 						onCreateStandaloneAgent={() => {
 							completeWelcome();
-							requestNewTask(STANDALONE_WORKSPACE_ID);
+							requestNewTask(STANDALONE_WORKSPACE_ID, hostId);
 						}}
 					/>
 				</div>

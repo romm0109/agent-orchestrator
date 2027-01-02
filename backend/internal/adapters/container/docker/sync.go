@@ -195,8 +195,8 @@ func (e *Engine) tryAgent(ctx context.Context, harness domain.AgentHarness, inte
 	if _, err := e.syncAssets(ctx); err != nil {
 		return failed("PullCrew could not prepare its own files", err)
 	}
-	if err := e.syncGitHub(ctx); err != nil {
-		return failed("Your GitHub login could not be copied", err)
+	if err := e.syncCodeHosts(ctx); err != nil {
+		return failed("Your GitHub or GitLab login could not be copied", err)
 	}
 	built, cancel := context.WithTimeout(ctx, imageTimeout)
 	defer cancel()
@@ -349,7 +349,7 @@ func (e *Engine) SignInCommand(ctx context.Context, harness domain.AgentHarness)
 	if _, err := e.syncAssets(ctx); err != nil {
 		return nil, err
 	}
-	if err := e.syncGitHub(ctx); err != nil {
+	if err := e.syncCodeHosts(ctx); err != nil {
 		return nil, err
 	}
 	image, err := e.ensureImage(ctx, harness)

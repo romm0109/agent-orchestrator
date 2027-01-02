@@ -52,6 +52,6 @@ describe("BoardWelcome onboarding completion", () => {
 		render(<BoardWelcome />);
 		fireEvent.click(screen.getByRole("button", { name: "Standalone agent" }));
 		expect(mocks.completeWelcome).toHaveBeenCalledOnce();
-		expect(mocks.requestNewTask).toHaveBeenCalledWith("__standalone__");
+		expect(mocks.requestNewTask).toHaveBeenCalledWith("__standalone__", undefined);
 	});
 });

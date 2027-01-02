@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -107,7 +108,7 @@ func (e *Engine) start(ctx context.Context, root string, opts startOptions) (por
 			err := e.startApps(runCtx, root, opts)
 			e.appsMu.Lock()
 			defer e.appsMu.Unlock()
-			if start.err = err; err == nil && e.starts[session] == start {
+			if start.err = err; (err == nil || errors.Is(err, ports.ErrDockerNoSetup)) && e.starts[session] == start {
 				delete(e.starts, session)
 			}
 			close(start.done)
@@ -143,18 +144,20 @@ func (e *Engine) startApps(ctx context.Context, root string, opts startOptions) 
 	if err != nil {
 		return err
 	}
-	if err := e.prepare(ctx, name, session); err != nil {
-		return err
-	}
-	if opts.reset {
-		if err := e.dropData(ctx, session); err != nil {
+	return e.explainMemory(ctx, name, func() error {
+		if err := e.prepare(ctx, name, session); err != nil {
 			return err
 		}
-	}
-	if err := e.startServices(ctx, name, session, setup); err != nil {
-		return err
-	}
-	return e.launchApps(ctx, name, session, root, setup, apps)
+		if opts.reset {
+			if err := e.dropData(ctx, session); err != nil {
+				return err
+			}
+		}
+		if err := e.startServices(ctx, name, session, setup); err != nil {
+			return err
+		}
+		return e.launchApps(ctx, name, session, root, setup, apps)
+	})
 }
 
 func chooseApps(setup *domain.DockerSetup, opts startOptions) ([]int, error) {
@@ -270,7 +273,7 @@ func (e *Engine) waitForApp(ctx context.Context, name, session string, app domai
 	}
 	deadline := time.Now().Add(timeout)
 	for {
-		if answers(ctx, appURL(app, port)) {
+		if answers(ctx, appURL("127.0.0.1", app, port)) {
 			return nil
 		}
 		states, err := e.appStates(ctx, name, []string{app.Name})
@@ -295,7 +298,15 @@ func (e *Engine) waitForApp(ctx context.Context, name, session string, app domai
 	}
 }
 
-func appURL(app domain.DockerApp, port int) string {
+// appHost is the name of a worker's apps on this computer. Each worker has its
+// own, so a browser never mixes the logins of two workers.
+func appHost(session string) string {
+	return strings.Trim(notHostName.ReplaceAllString(strings.ToLower(session), "-"), "-") + ".localhost"
+}
+
+var notHostName = regexp.MustCompile(`[^a-z0-9]+`)
+
+func appURL(host string, app domain.DockerApp, port int) string {
 	if port == 0 {
 		return ""
 	}
@@ -303,7 +314,7 @@ func appURL(app domain.DockerApp, port int) string {
 	if path == "" {
 		path = "/"
 	}
-	return fmt.Sprintf("http://127.0.0.1:%d%s", port, path)
+	return fmt.Sprintf("http://%s:%d%s", host, port, path)
 }
 
 var appClient = &http.Client{
@@ -443,11 +454,11 @@ func (e *Engine) Apps(ctx context.Context, session domain.SessionID) (ports.Cont
 		return status, err
 	}
 	for i := range apps {
-		apps[i].URL, apps[i].Port, apps[i].Log = appURL(setup.Apps[i], addresses[i]), addresses[i], states[i].log
+		apps[i].URL, apps[i].Port, apps[i].Log = appURL(appHost(string(session)), setup.Apps[i], addresses[i]), addresses[i], states[i].log
 		switch states[i].state {
 		case "running":
 			apps[i].State = ports.ContainerAppStarting
-			if answers(ctx, apps[i].URL) {
+			if answers(ctx, appURL("127.0.0.1", setup.Apps[i], addresses[i])) {
 				apps[i].State = ports.ContainerAppReady
 			}
 		case "exited":
@@ -494,6 +505,6 @@ func (e *Engine) HostURL(ctx context.Context, session domain.SessionID, address 
 	if err != nil || addresses[at] == 0 {
 		return address
 	}
-	target.Host = net.JoinHostPort("127.0.0.1", strconv.Itoa(addresses[at]))
+	target.Host = net.JoinHostPort(appHost(string(session)), strconv.Itoa(addresses[at]))
 	return target.String()
 }

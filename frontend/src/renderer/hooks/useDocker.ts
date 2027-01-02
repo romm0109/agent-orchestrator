@@ -1,8 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "../../api/schema";
 import type { AgentId } from "../lib/agent-options";
-import { apiClient } from "../lib/api-client";
+import { aoBridge } from "../lib/bridge";
 import { apiErrorException } from "../lib/api-error-exception";
+import { clientForSessionHost } from "../lib/host-clients";
+import { LOCAL_HOST } from "../lib/hosts";
 import { isWindowsPlatform } from "../lib/platform";
 
 type DockerAgents = components["schemas"]["DockerAgentsResponse"];
@@ -13,14 +15,11 @@ export type DockerTry = components["schemas"]["DockerTry"];
 export type DockerRemovable = components["schemas"]["PortsDockerRemovable"];
 export type DockerApps = components["schemas"]["PreviewServerStatusResponse"];
 
-/** Docker mode is not offered on Windows yet. */
-export const dockerModeOffered = () => !isWindowsPlatform();
+/** Containers need a computer that is not on Windows; a paired one says so itself. */
+export const dockerModeOffered = (hostId?: string) => Boolean(hostId && hostId !== LOCAL_HOST) || !isWindowsPlatform();
 
 const dockerQueryKey = ["docker"] as const;
-const statusKey = [...dockerQueryKey, "status"] as const;
-const agentsKey = [...dockerQueryKey, "agents"] as const;
-const setupKey = (projectId: string) => [...dockerQueryKey, "setup", projectId] as const;
-const appsKey = (sessionId: string) => [...dockerQueryKey, "apps", sessionId] as const;
+const hostKey = (hostId?: string) => [...dockerQueryKey, hostId ?? LOCAL_HOST] as const;
 
 const atProject = (id: string) => ({ params: { path: { id } } });
 const atSession = (sessionId: string) => ({ params: { path: { sessionId } } });
@@ -31,51 +30,71 @@ async function answer<Data>(call: Promise<{ data?: Data; error?: unknown }>): Pr
 	return data as Data;
 }
 
-export const dockerApi = {
-	status: () => answer(apiClient.GET("/api/v1/docker/status")),
-	clean: (what: { images?: boolean; logins?: boolean }) => answer(apiClient.POST("/api/v1/docker/clean", { body: what })),
-	agents: async () => (await answer(apiClient.GET("/api/v1/docker/agents"))) as DockerAgentReport,
-	sync: (agents?: AgentId[]) => answer(apiClient.POST("/api/v1/docker/agents/sync", { body: agents ? { agents } : {} })),
-	signIn: async (agent: AgentId) => (await answer(apiClient.POST("/api/v1/docker/agents/{agent}/sign-in/terminal", { params: { path: { agent } } }))).shellTerminal,
-	setup: (projectId: string) => answer(apiClient.GET("/api/v1/projects/{id}/docker-setup", atProject(projectId))),
-	tryOut: (projectId: string, setup: DockerSetup) => answer(apiClient.POST("/api/v1/projects/{id}/docker-setup/try", { ...atProject(projectId), body: { setup } })),
-	approve: (projectId: string, digest: string) => answer(apiClient.POST("/api/v1/projects/{id}/docker-setup/approve", { ...atProject(projectId), body: { digest } })),
-	decline: (projectId: string, digest: string) => answer(apiClient.POST("/api/v1/projects/{id}/docker-setup/decline", { ...atProject(projectId), body: { digest } })),
-	write: async (projectId: string, change: string) => (await answer(apiClient.POST("/api/v1/projects/{id}/docker-setup/write", { ...atProject(projectId), body: change ? { change } : {} }))).session,
-	useWorktree: (sessionId: string) => answer(apiClient.POST("/api/v1/sessions/{sessionId}/docker-worktree", atSession(sessionId))),
-	apps: (sessionId: string) => answer(apiClient.GET("/api/v1/sessions/{sessionId}/preview/server", atSession(sessionId))),
-	startApps: (sessionId: string) => answer(apiClient.POST("/api/v1/sessions/{sessionId}/preview/server", { ...atSession(sessionId), body: {} })),
-	stopApps: (sessionId: string) => answer(apiClient.DELETE("/api/v1/sessions/{sessionId}/preview/server", atSession(sessionId))),
+export const dockerApi = (hostId?: string) => {
+	const client = () => clientForSessionHost(hostId);
+	return {
+		status: () => answer(client().GET("/api/v1/docker/status")),
+		clean: (what: { images?: boolean; logins?: boolean }) => answer(client().POST("/api/v1/docker/clean", { body: what })),
+		agents: async () => (await answer(client().GET("/api/v1/docker/agents"))) as DockerAgentReport,
+		sync: (agents?: AgentId[]) => answer(client().POST("/api/v1/docker/agents/sync", { body: agents ? { agents } : {} })),
+		signIn: async (agent: AgentId) => (await answer(client().POST("/api/v1/docker/agents/{agent}/sign-in/terminal", { params: { path: { agent } } }))).shellTerminal,
+		setup: (projectId: string) => answer(client().GET("/api/v1/projects/{id}/docker-setup", atProject(projectId))),
+		tryOut: (projectId: string, setup: DockerSetup) => answer(client().POST("/api/v1/projects/{id}/docker-setup/try", { ...atProject(projectId), body: { setup } })),
+		approve: (projectId: string, digest: string) => answer(client().POST("/api/v1/projects/{id}/docker-setup/approve", { ...atProject(projectId), body: { digest } })),
+		decline: (projectId: string, digest: string) => answer(client().POST("/api/v1/projects/{id}/docker-setup/decline", { ...atProject(projectId), body: { digest } })),
+		write: async (projectId: string, change: string) => (await answer(client().POST("/api/v1/projects/{id}/docker-setup/write", { ...atProject(projectId), body: change ? { change } : {} }))).session,
+		useWorktree: (sessionId: string) => answer(client().POST("/api/v1/sessions/{sessionId}/docker-worktree", atSession(sessionId))),
+		apps: (sessionId: string) => answer(client().GET("/api/v1/sessions/{sessionId}/preview/server", atSession(sessionId))),
+		startApps: (sessionId: string) => answer(client().POST("/api/v1/sessions/{sessionId}/preview/server", { ...atSession(sessionId), body: {} })),
+		shownApp: (sessionId: string) => answer(client().GET("/api/v1/sessions/{sessionId}/preview/server", { params: { path: { sessionId }, query: { viewing: true } } })),
+		keepShown: (sessionId: string, sessions: string[]) => answer(client().POST("/api/v1/sessions/{sessionId}/shown-apps", { ...atSession(sessionId), body: { sessions, keepAsIs: true } })),
+		stopApps: (sessionId: string) => answer(client().DELETE("/api/v1/sessions/{sessionId}/preview/server", atSession(sessionId))),
+	};
 };
 
-export function useDockerStatus() {
-	return useQuery({ queryKey: statusKey, queryFn: dockerApi.status, refetchInterval: 15_000 });
+export function useDockerStatus(hostId?: string) {
+	return useQuery({ queryKey: [...hostKey(hostId), "status"], queryFn: () => dockerApi(hostId).status(), refetchInterval: 15_000 });
 }
 
-export function useDockerAgents({ enabled = true, watch = false }: { enabled?: boolean; watch?: boolean } = {}) {
+export function useDockerAgents({ hostId, enabled = true, watch = false }: { hostId?: string; enabled?: boolean; watch?: boolean } = {}) {
 	return useQuery({
-		queryKey: agentsKey,
-		queryFn: dockerApi.agents,
-		enabled: enabled && dockerModeOffered(),
+		queryKey: [...hostKey(hostId), "agents"],
+		queryFn: () => dockerApi(hostId).agents(),
+		enabled: enabled && dockerModeOffered(hostId),
 		refetchInterval: (query) => (query.state.data?.running || watch ? 2_000 : false),
 	});
 }
 
-export function useDockerSetup(projectId: string) {
+export function useDockerSetup(projectId: string, hostId?: string) {
 	return useQuery({
-		queryKey: setupKey(projectId),
-		queryFn: () => dockerApi.setup(projectId),
+		queryKey: [...hostKey(hostId), "setup", projectId],
+		queryFn: () => dockerApi(hostId).setup(projectId),
 		refetchInterval: (query) => (query.state.data?.try?.state === "running" ? 2_000 : 5_000),
 	});
 }
 
-export function useDockerApps(sessionId: string, enabled: boolean) {
+export function useDockerApps(sessionId: string, enabled: boolean, hostId?: string) {
 	return useQuery({
-		queryKey: appsKey(sessionId),
-		queryFn: () => dockerApi.apps(sessionId),
+		queryKey: [...hostKey(hostId), "apps", sessionId],
+		queryFn: () => dockerApi(hostId).apps(sessionId),
 		enabled,
 		refetchInterval: (query) => (query.state.data?.state === "starting" ? 2_000 : 10_000),
 	});
+}
+
+/** An app the user looks at: reading it keeps its idle container on. */
+export function useShownApp(sessionId: string, enabled: boolean, hostId?: string) {
+	return useQuery({
+		queryKey: [...hostKey(hostId), "shown", sessionId],
+		queryFn: () => dockerApi(hostId).shownApp(sessionId),
+		enabled,
+		refetchInterval: (query) => (query.state.data?.state === "ready" ? 10_000 : 2_000),
+	});
+}
+
+/** Opens a worker's app in the user's own browser; a paired computer's ports are brought to this one first. */
+export function openAppInBrowser(url: string, ports: number[], hostId?: string): Promise<void> {
+	return hostId && hostId !== LOCAL_HOST ? aoBridge.app.openHostApp({ hostId, url, ports }) : aoBridge.app.openExternal(url);
 }
 
 export function useRefreshDocker() {

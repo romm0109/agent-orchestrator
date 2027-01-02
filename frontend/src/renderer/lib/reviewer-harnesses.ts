@@ -49,6 +49,11 @@ export const WORKER_DEFAULT_REVIEWERS: Readonly<Partial<Record<string, ReviewerH
 	kimchi: "kimchi",
 };
 
+/** The reviewer that a worker's agent maps to in this project, as domain.ResolveReviewerHarness picks it. */
+export function workerDefaultReviewer(worker: string, dockerMode?: boolean): ReviewerHarnessId | undefined {
+	return worker === "opencode-v2" && dockerMode ? worker : WORKER_DEFAULT_REVIEWERS[worker];
+}
+
 export function toReviewerHarnessId(value?: string): ReviewerHarnessId | undefined {
 	return value && KNOWN_REVIEWER_HARNESS_IDS.has(value) ? (value as ReviewerHarnessId) : undefined;
 }

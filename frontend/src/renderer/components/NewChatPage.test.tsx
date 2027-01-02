@@ -11,11 +11,13 @@ import type { AgentSwitchProps, PickerSource } from "./chat/AgentSwitchPicker";
 import type { ChatWorkspaceProps } from "./chat/ChatWorkspace";
 import { NewChatPage } from "./NewChatPage";
 import { useUiStore } from "../stores/ui-store";
+import { publishSavedRemoteHosts } from "../lib/saved-remote-hosts";
 import { rememberStandaloneAgent } from "../lib/cloud-standalone-agents";
 import { CLOUD_STANDALONE_WORKSPACE_ID, STANDALONE_WORKSPACE_ID } from "../types/workspace";
 
 const h = vi.hoisted(() => ({
 	navigate: vi.fn(),
+	historyState: {} as { choseThisComputer?: boolean },
 	launch: vi.fn(),
 	launchFallback: vi.fn(),
 	chooseTurnSettings: vi.fn(),
@@ -45,7 +47,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", () => ({
 	useNavigate: () => h.navigate,
-	useRouter: () => ({ preloadRoute: async () => undefined, history: { canGoBack: () => false, back: vi.fn() } }),
+	useRouter: () => ({ preloadRoute: async () => undefined, history: { canGoBack: () => false, back: vi.fn(), location: { state: h.historyState } } }),
 }));
 // In-app link navigation is tested on its own (app-links, chat-app-links e2e).
 vi.mock("../lib/use-session-link-navigation", () => ({ useSessionLinkNavigation: () => () => true }));
@@ -169,6 +171,25 @@ describe("NewChatPage", () => {
 		h.isCloudProject = false;
 		page.refresh();
 		expect(h.workspace?.emptyComposerPlaceholder).toBeUndefined();
+	});
+
+	it("moves a new session to the paired Cloud computer with its draft, unless Everything on Cloud is off", () => {
+		publishSavedRemoteHosts([{ hostId: "vm", label: "My VM", status: "connected" }]);
+		useUiStore.setState({ everythingOnCloud: false });
+		writeChatComposerText("new-chat:local", "Fix the build");
+		const page = renderPage();
+		page.showProject(STANDALONE_WORKSPACE_ID);
+		expect(h.navigate).not.toHaveBeenCalled();
+		act(() => useUiStore.setState({ everythingOnCloud: true }));
+		expect(h.navigate).toHaveBeenLastCalledWith({ to: "/new", search: { project: STANDALONE_WORKSPACE_ID, host: "vm" }, replace: true, state: { choseThisComputer: false } });
+		expect(readChatSessionDraft("new-chat:vm").composer.text).toBe("Fix the build");
+		h.navigate.mockClear();
+		h.historyState = { choseThisComputer: true };
+		page.remount();
+		page.showProject(STANDALONE_WORKSPACE_ID);
+		expect(h.navigate).not.toHaveBeenCalled();
+		h.historyState = {};
+		act(() => publishSavedRemoteHosts([]));
 	});
 
 	it("moves off a Cloud standalone agent's project once it knows it: a shared one to the Scratchpad, the person's own to a new agent", () => {

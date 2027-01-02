@@ -7,6 +7,7 @@ import { ArrowLeft, Bell, Check, ChevronRight, CircleAlert, Coffee, Loader2, Sma
 import { effectiveShortcutBindings, shortcutBindingKeys, type AppShortcutId } from "../../shared/shortcuts";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type AnimationEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { useCloudComputer } from "../hooks/useCloudComputer";
 import { useCloudCp } from "../hooks/useCloudCp";
 import { useRestoreSession } from "../hooks/useRestoreSession";
 import { cloudSessionsQueryKey, useWorkspaceQuery, workspaceQueryKey } from "../hooks/useWorkspaceQuery";
@@ -929,16 +930,17 @@ const CommandPaletteBody = memo(function CommandPaletteBody({
 		setCreateProjectFlowPendingOpen(false);
 		setCreateProjectFlowOpenSignal((current) => current + 1);
 	}, [createProjectFlowMounted, createProjectFlowPendingOpen]);
+	const { everythingOnCloud } = useCloudComputer();
 	const openNewProject = useCallback(() => {
 		closePalette();
 		// In V2 the sidebar's New orchestrator dialog answers the same request as ⌘N.
-		if (orchestrators) {
+		if (orchestrators || everythingOnCloud) {
 			useUiStore.getState().requestCreateProject();
 			return;
 		}
 		setCreateProjectFlowStatus("opening");
 		setCreateProjectFlowPendingOpen(true);
-	}, [closePalette, orchestrators]);
+	}, [closePalette, everythingOnCloud, orchestrators]);
 	const handleCreateProjectFlowActiveChange = useCallback((active: boolean) => {
 		setCreateProjectFlowStatus((current) => {
 			if (active) return "open";

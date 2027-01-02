@@ -22,7 +22,7 @@ Settings sections: `general`, `agents`, `connectors`, `teams`, `notifications`,
 accounts or in Developer mode; a hidden one opens General.
 
 Project settings sections: `general`, `agents`, `scripts`, `environment`,
-`instructions` where the project has it, and for Cloud projects `repositories`,
+`docker` (How to run your workspace), `instructions` where the project has it, and for Cloud projects `repositories`,
 `sandbox`, `secrets`, `sharing`.
 
 ## A section of a page

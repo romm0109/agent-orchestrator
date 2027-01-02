@@ -333,6 +333,11 @@ func (w *Workspace) Create(ctx context.Context, cfg ports.WorkspaceConfig) (port
 	}
 	source := repo
 	if box.PrivateRepo(path) != "" {
+		if cfg.Docker && !cfg.RequireNewBranch {
+			if cfg.Branch, err = w.dockerBranch(ctx, []workspaceProjectRepo{{repoPath: repo, outputPath: path}}, cfg.SessionID, cfg.Branch); err != nil {
+				return ports.WorkspaceInfo{}, err
+			}
+		}
 		if repo, err = w.openPrivateRepo(ctx, source, path, &cfg); err != nil {
 			return ports.WorkspaceInfo{}, err
 		}
@@ -497,6 +502,11 @@ func (w *Workspace) CreateWorkspaceProject(ctx context.Context, cfg ports.Worksp
 	}
 	requestedBranch := firstNonEmpty(cfg.Branch, defaultSessionBranchName(cfg.SessionID))
 	if cfg.Docker {
+		if !cfg.ReuseBranch && !cfg.RequireNewBranch {
+			if requestedBranch, err = w.dockerBranch(ctx, repos, cfg.SessionID, requestedBranch); err != nil {
+				return ports.WorkspaceProjectInfo{}, err
+			}
+		}
 		if err := w.openDockerRepos(ctx, cfg.SessionID, repos, requestedBranch); err != nil {
 			return ports.WorkspaceProjectInfo{}, err
 		}

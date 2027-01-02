@@ -32,6 +32,30 @@ func (w *Workspace) openDockerRepos(ctx context.Context, session domain.SessionI
 	return errors.Join(errs...)
 }
 
+// dockerBranch avoids a generated name that another computer already pushed:
+// every new installation numbers its sessions from 1.
+func (w *Workspace) dockerBranch(ctx context.Context, repos []workspaceProjectRepo, session domain.SessionID, branch string) (string, error) {
+	if generated := defaultSessionBranchName(session); branch != generated && branch != generated+"/root" {
+		return branch, nil
+	}
+	for _, repo := range repos {
+		if _, err := os.Stat(box.PrivateRepo(repo.outputPath)); err == nil {
+			return branch, nil
+		}
+	}
+	inParallel(len(repos), func(i int) { w.fetchBranchNames(ctx, repos[i].repoPath, branch) })
+	return w.workspaceProjectBranch(ctx, repos, branch, true, false)
+}
+
+// fetchBranchNames learns which names that start with prefix the remote has
+// already. Without an answer, only the names fetched before count as taken.
+func (w *Workspace) fetchBranchNames(ctx context.Context, repo, prefix string) {
+	ctx, cancel := context.WithTimeout(ctx, defaultBranchResolutionBudget)
+	defer cancel()
+	refs := prefix + "*:refs/remotes/origin/" + prefix + "*"
+	_, _ = w.run(ctx, w.binary, "-C", repo, "fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "origin", "+refs/heads/"+refs)
+}
+
 // DiscardDockerClones removes every throwaway clone of the project whose
 // session name matches pattern, and its refs in the project's repositories.
 func (w *Workspace) DiscardDockerClones(ctx context.Context, project domain.ProjectID, pattern string, sources []string) {

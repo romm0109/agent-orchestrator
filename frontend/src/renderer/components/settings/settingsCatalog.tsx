@@ -152,9 +152,9 @@ const globalSettingsCatalog: SettingsCatalogItem[] = [
 		id: "docker",
 		icon: Box,
 		label: (t) => t("settings.docker"),
-		visible: () => dockerModeOffered(),
+		visible: ({ hostId }) => dockerModeOffered(hostId),
 		pageOnly: true,
-		render: (_t, titleHidden) => <DockerSection titleHidden={titleHidden} />,
+		render: (_t, titleHidden, { hostId }) => <DockerSection hostId={hostId} titleHidden={titleHidden} />,
 	},
 	{
 		id: "teams",

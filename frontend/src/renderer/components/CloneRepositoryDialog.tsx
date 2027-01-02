@@ -1,8 +1,8 @@
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 import { useTelemetrySurface } from "../lib/ui-usage-telemetry";
-import { ChevronLeft, Folder, Link2, LoaderCircle } from "@/components/app-icons";
+import { ChevronLeft, Folder, Link2, LoaderCircle, Plus, X } from "@/components/app-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type ClipboardEvent, type ComponentProps, type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { components } from "../../api/schema";
 import type { CloneProgress } from "../hooks/usePreparedClone";
@@ -18,10 +18,14 @@ import { CloseButton } from "./ui/close-button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { EASE_OUT, MOTION_S } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 
 export type CloneRepositoryDetails = {
 	remoteUrl: string;
 	destinationParent: string;
+	/** Repositories to clone beside remoteUrl, which makes the project a workspace. */
+	moreRemoteUrls?: string[];
+	workspaceName?: string;
 };
 
 export type CloneRepositorySelection = CloneRepositoryDetails & {
@@ -74,6 +78,7 @@ export default function CloneRepositoryDialog({
 	onChooseRemoteDestination,
 	open,
 	remote = false,
+	severalRepositories = false,
 	shake: externalShake = false,
 	existingProjectPaths = [],
 	value,
@@ -102,6 +107,8 @@ export default function CloneRepositoryDialog({
 	onChooseRemoteDestination?: () => void;
 	open: boolean;
 	remote?: boolean;
+	/** Offers to clone several repositories into one workspace. */
+	severalRepositories?: boolean;
 	shake?: boolean;
 	existingProjectPaths?: readonly string[];
 	existingProjectNames?: readonly string[];
@@ -125,11 +132,20 @@ export default function CloneRepositoryDialog({
 	const [importOffered, setImportOffered] = useState(false);
 	const [destinationPickerError, setDestinationPickerError] = useState<string | null>(null);
 	const repositoryName = repositoryNameFromGitUrl(value.remoteUrl);
-	const repositoryAvatar = repositoryAvatarFromGitUrl(value.remoteUrl);
+	const repositoryAvatar = remote ? null : repositoryAvatarFromGitUrl(value.remoteUrl);
+	const moreRemoteUrls = value.moreRemoteUrls ?? [];
+	const enteredUrls = [value.remoteUrl, ...moreRemoteUrls].map((url) => url.trim()).filter(Boolean);
+	const isWorkspace = enteredUrls.length > 1;
+	const enteredNames = enteredUrls.map(repositoryNameFromGitUrl);
+	const workspaceName = value.workspaceName ?? suggestedWorkspaceName(enteredUrls[0] ?? "");
+	const trimmedWorkspaceName = workspaceName.trim();
+	const workspaceNameValid = /^(?!\.{1,2}$)[^\\/<>:"|?*]+$/.test(trimmedWorkspaceName);
+	const duplicateName = isWorkspace ? enteredNames.find((name, index) => name && enteredNames.indexOf(name) !== index) : undefined;
 	const hasRemoteUrl = value.remoteUrl.trim().length > 0;
 	const hasDestination = value.destinationParent.trim().length > 0;
-	const targetPath = repositoryName && hasDestination
-		? joinCloneDestination(value.destinationParent.trim(), repositoryName)
+	const folderName = isWorkspace ? (workspaceNameValid ? trimmedWorkspaceName : null) : repositoryName;
+	const targetPath = folderName && hasDestination
+		? joinCloneDestination(value.destinationParent.trim(), folderName)
 		: "";
 	const projectExists = Boolean(
 		targetPath && existingProjectPaths.some((path) => sameProjectPath(path, targetPath)),
@@ -146,8 +162,9 @@ export default function CloneRepositoryDialog({
 	const parentError = error === inlineRepositoryError ? null : error;
 	const destinationError = submitted && !hasDestination ? t("createProject.cloneDestinationRequired") : null;
 	const canContinue = Boolean(
-		repositoryName &&
-		destination && !destination.exists &&
+		(isWorkspace
+			? enteredNames.every(Boolean) && !duplicateName && workspaceNameValid
+			: repositoryName && destination && !destination.exists) &&
 		hasDestination &&
 		!projectExists &&
 		!disabled &&
@@ -208,7 +225,7 @@ export default function CloneRepositoryDialog({
 
 	useEffect(() => {
 		const requestId = ++repositoryCheckRequest.current;
-		if (!open || !repositoryName || !hasDestination || activity) return;
+		if (!open || isWorkspace || !repositoryName || !hasDestination || activity) return;
 		const controller = new AbortController();
 		setDestinationCheck({ kind: "checking", key: checkKey });
 		const timer = window.setTimeout(() => {
@@ -223,7 +240,7 @@ export default function CloneRepositoryDialog({
 			window.clearTimeout(timer);
 			controller.abort();
 		};
-	}, [open, repositoryName, hasDestination, checkKey, checkAttempt, onCheckDestination, activity, t]);
+	}, [open, isWorkspace, repositoryName, hasDestination, checkKey, checkAttempt, onCheckDestination, activity, t]);
 
 	useEffect(() => {
 		setElapsed(0);
@@ -266,6 +283,15 @@ export default function CloneRepositoryDialog({
 		}
 	};
 
+	const setUrls = (urls: string[]) => onChange({ ...value, remoteUrl: urls[0] ?? "", moreRemoteUrls: urls.slice(1) });
+	const pasteUrls = (event: ClipboardEvent<HTMLInputElement>, index: number) => {
+		const pasted = event.clipboardData.getData("text").split(/\s+/).filter(Boolean);
+		if (pasted.length < 2) return;
+		event.preventDefault();
+		const urls = [value.remoteUrl, ...moreRemoteUrls];
+		setUrls([...urls.slice(0, index), ...pasted, ...urls.slice(index + 1)]);
+	};
+
 	const submit = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		setSubmitted(true);
@@ -283,6 +309,16 @@ export default function CloneRepositoryDialog({
 			} catch {
 				// Remembering the folder is optional.
 			}
+		}
+		if (isWorkspace) {
+			onContinue({
+				remoteUrl: enteredUrls[0],
+				moreRemoteUrls: enteredUrls.slice(1),
+				workspaceName: trimmedWorkspaceName,
+				destinationParent: value.destinationParent.trim(),
+				targetPath,
+			});
+			return;
 		}
 		onContinue({
 			...value,
@@ -394,9 +430,9 @@ export default function CloneRepositoryDialog({
 
 						<div className="space-y-2">
 							<div className="relative">
-								<Label htmlFor="cloneRepositoryUrl" className="text-control font-semibold text-[var(--color-text-import-title)]">
+								<FieldLabel htmlFor="cloneRepositoryUrl">
 									{showRepoPicker ? t("firstRun.pickRepo") : t("createProject.cloneRepositoryUrl")}
-								</Label>
+								</FieldLabel>
 								<AnimatePresence initial={false}>
 									{inlineRepositoryError ? (
 										<motion.p
@@ -417,19 +453,20 @@ export default function CloneRepositoryDialog({
 							{showRepoPicker ? (
 								<GitHubRepoPicker disabled={disabled} value={value.remoteUrl} onChange={(remoteUrl) => onChange({ ...value, remoteUrl })} />
 							) : <div className="relative">
-								<Input
+								<FieldInput
 									id="cloneRepositoryUrl"
 									autoFocus
 									autoCapitalize="none"
 									autoComplete="off"
 									aria-describedby={`cloneRepositoryUrlHelp${inlineRepositoryError ? " cloneRepositoryUrlError" : ""}`}
 									aria-invalid={urlError || duplicateError ? true : undefined}
-									className={`bg-[var(--color-bg-import-card)] pl-10 pr-10 text-control ${firstRun ? "" : "font-mono"}`}
+									className={cn("pl-10 pr-10", !firstRun && "font-mono")}
 									disabled={disabled}
 									placeholder={t("createProject.cloneRepositoryUrlPlaceholder")}
 									spellCheck={false}
 									value={value.remoteUrl}
 									onChange={(event) => onChange({ ...value, remoteUrl: event.target.value })}
+									onPaste={severalRepositories ? (event) => pasteUrls(event, 0) : undefined}
 									onBlur={() => setRepositoryFieldTouched(true)}
 								/>
 								{currentCheck?.kind === "checking" ? (
@@ -440,12 +477,78 @@ export default function CloneRepositoryDialog({
 							<span id="cloneRepositoryUrlHelp" className="sr-only">
 								{t("createProject.cloneRepositoryUrlHelp")}
 							</span>
+							{severalRepositories ? <>
+								{moreRemoteUrls.map((url, index) => {
+									const invalid = Boolean(url.trim()) && !repositoryNameFromGitUrl(url);
+									return (
+										<div key={index} className="flex items-center gap-2">
+											<div className="relative min-w-0 flex-1">
+												<Link2 className="pointer-events-none absolute left-3 top-1/2 size-icon-md -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+												<FieldInput
+													autoFocus={!url}
+													autoCapitalize="none"
+													autoComplete="off"
+													aria-label={t("createProject.cloneRepositoryNumber", { number: index + 2 })}
+													aria-invalid={invalid || undefined}
+													className="pl-10 font-mono"
+													disabled={disabled}
+													placeholder={t("createProject.cloneRepositoryUrlPlaceholder")}
+													spellCheck={false}
+													value={url}
+													onChange={(event) => setUrls([value.remoteUrl, ...moreRemoteUrls.map((other, at) => at === index ? event.target.value : other)])}
+													onPaste={(event) => pasteUrls(event, index + 1)}
+												/>
+											</div>
+											<Button
+												type="button"
+												variant="ghost"
+												size="icon"
+												aria-label={t("createProject.cloneRemoveRepository", { number: index + 2 })}
+												disabled={disabled}
+												onClick={() => setUrls([value.remoteUrl, ...moreRemoteUrls.filter((_, at) => at !== index)])}
+											>
+												<X className="size-icon-md" aria-hidden="true" />
+											</Button>
+										</div>
+									);
+								})}
+								{moreRemoteUrls.some((url) => url.trim() && !repositoryNameFromGitUrl(url)) || duplicateName ? (
+									<p className="text-pretty text-label leading-5 text-destructive" role="alert">
+										{duplicateName ? t("createProject.cloneDuplicateRepository", { name: duplicateName }) : t("createProject.cloneInvalidUrl")}
+									</p>
+								) : null}
+								<Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => setUrls([value.remoteUrl, ...moreRemoteUrls, ""])}>
+									<Plus className="size-icon-sm" aria-hidden="true" />
+									{t("createProject.cloneAddRepository")}
+								</Button>
+							</> : null}
 						</div>
 
+						{isWorkspace ? (
+							<div className="space-y-2">
+								<FieldLabel htmlFor="cloneWorkspaceName">
+									{t("createProject.cloneWorkspaceName")}
+								</FieldLabel>
+								<FieldInput
+									id="cloneWorkspaceName"
+									autoComplete="off"
+									aria-describedby="cloneWorkspaceNameHelp"
+									aria-invalid={!workspaceNameValid || undefined}
+									disabled={disabled}
+									spellCheck={false}
+									value={workspaceName}
+									onChange={(event) => onChange({ ...value, workspaceName: event.target.value })}
+								/>
+								<p id="cloneWorkspaceNameHelp" className="text-pretty text-label leading-5 text-muted-foreground">
+									{t("createProject.cloneWorkspaceHelp")}
+								</p>
+							</div>
+						) : null}
+
 						<div className="space-y-2">
-							<Label htmlFor="cloneDestination" className="text-control font-semibold text-[var(--color-text-import-title)]">
+							<FieldLabel htmlFor="cloneDestination">
 								{t("createProject.cloneDestination")}
-							</Label>
+							</FieldLabel>
 							<div data-field="field" className="flex h-control-form items-center overflow-hidden rounded-md border border-transparent bg-[var(--color-bg-import-card)] text-control text-foreground">
 								<div className="relative min-w-0 flex-1">
 									<Folder className="pointer-events-none absolute left-3 top-1/2 size-icon-md -translate-y-1/2 text-[var(--color-text-import-muted)]" aria-hidden="true" />
@@ -480,7 +583,7 @@ export default function CloneRepositoryDialog({
 								{cloning && targetPath
 									? t("createProject.cloneDestinationInProgress", { path: targetPath })
 									: targetPath
-										? t("createProject.cloneDestinationTarget", { path: targetPath })
+										? t(isWorkspace ? "createProject.cloneWorkspaceTarget" : "createProject.cloneDestinationTarget", { path: targetPath })
 										: t("createProject.cloneDestinationHelp")}
 							</p>
 							{currentCheck?.kind === "error" ? (
@@ -626,6 +729,18 @@ function RepositoryOwnerIcon({
 
 function ownerInitials(owner: string | null): string {
 	return owner?.split(/[-_\s/]+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("") || "?";
+}
+
+function FieldLabel(props: ComponentProps<typeof Label>) {
+	return <Label {...props} className="text-control font-semibold text-[var(--color-text-import-title)]" />;
+}
+
+function FieldInput({ className, ...props }: ComponentProps<typeof Input>) {
+	return <Input {...props} className={cn("bg-[var(--color-bg-import-card)] text-control", className)} />;
+}
+
+function suggestedWorkspaceName(remoteUrl: string): string {
+	return remoteUrl.replace(/\/+$/, "").split(/[/:]/).at(-2) ?? "";
 }
 
 export function repositoryNameFromGitUrl(raw: string): string | null {

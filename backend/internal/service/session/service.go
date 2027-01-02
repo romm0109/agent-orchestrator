@@ -1851,6 +1851,12 @@ type deliveryStateSender interface {
 func (s *Service) SendWithDeliveryState(ctx context.Context, id domain.SessionID, message string, attachment *ports.SpawnAttachment, options ports.MessageDeliveryOptions) (ports.MessageDeliveryState, error) {
 	if sender, ok := s.manager.(deliveryStateSender); ok {
 		state, err := sender.SendWithDeliveryState(ctx, id, message, attachment, options)
+		if errors.Is(err, chatsvc.ErrNoController) {
+			// The computer restarted since this agent last ran, or someone stopped it.
+			if _, resumeErr := s.ResumeAgentQuietly(ctx, id); resumeErr == nil {
+				state, err = sender.SendWithDeliveryState(ctx, id, message, attachment, options)
+			}
+		}
 		return state, toAPIError(err)
 	}
 	if err := s.manager.SendWithOptions(ctx, id, message, attachment, options); err != nil {
@@ -2261,6 +2267,7 @@ func (s *Service) sessionsFromRecords(ctx context.Context, filtered []domain.Ses
 	dockerWaits := s.dockerWaits(ctx)
 	inDocker := box.DockerSessions(s.dataDir)
 	localClones := s.localClones(ctx)
+	shownApps := s.shownApps(ctx)
 	out := make([]domain.Session, 0, len(filtered))
 	for _, rec := range filtered {
 		facts, found := cleanupBySession[rec.ID]
@@ -2274,6 +2281,7 @@ func (s *Service) sessionsFromRecords(ctx context.Context, filtered []domain.Ses
 		sess.WorkerQueue, sess.Docker = waiting[rec.ID], docker
 		sess.RunsInDocker = slices.Contains(inDocker, string(rec.ID))
 		sess.LocalClones = localClones[rec.ID]
+		sess.ShownApps = presentShownApps(shownApps[rec.ID])
 		out = append(out, sess)
 	}
 	if s.statusRecoveryRevision() != recoveryRevision {
@@ -2943,6 +2951,7 @@ func (s *Service) toSession(ctx context.Context, rec domain.SessionRecord) (doma
 	sess.TerminalTitle = presentedTerminalTitle(rec, s.storedTerminalTitles(ctx, []domain.SessionID{rec.ID})[rec.ID])
 	sess.LastTurnError = s.failedLatestTurns(ctx, []domain.SessionRecord{rec})[rec.ID]
 	sess.Docker, sess.RunsInDocker = docker, box.DockerAgent(s.dataDir, string(rec.ID)) != ""
+	sess.ShownApps = presentShownApps(s.shownApps(ctx)[rec.ID])
 	if rec.Kind == domain.KindWorker {
 		sess.WorkerQueue = s.workerQueue(ctx)[rec.ID]
 		sess.LocalClones = s.localClones(ctx)[rec.ID]

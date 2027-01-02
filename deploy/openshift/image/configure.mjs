@@ -83,12 +83,22 @@ function writeFile(path, content, mode = 0o600) {
 	renameSync(temporary, path);
 }
 
+// OpenCode's file may have comments and trailing commas.
+export function plainJson(text) {
+	const strings = String.raw`"(?:\\.|[^"\\])*"`;
+	const comments = text.replace(new RegExp(String.raw`(${strings})|//[^\n]*|/\*[\s\S]*?\*/`, "g"), (_, string) => string ?? "");
+	return comments.replace(new RegExp(String.raw`(${strings})|,(?=\s*[}\]])`, "g"), (_, string) => string ?? "");
+}
+
 // A file that cannot be read as JSON is the user's: keep a copy beside it.
 function updateJson(path, change) {
 	let value = {};
 	if (existsSync(path)) {
 		try {
-			value = JSON.parse(readFileSync(path, "utf8"));
+			const text = readFileSync(path, "utf8");
+			const plain = plainJson(text);
+			value = JSON.parse(plain);
+			if (plain !== text) writeFile(`${path}.before`, text);
 		} catch {
 			copyFileSync(path, `${path}.unreadable`);
 			log(`${path} is not plain JSON; its old text is in ${path}.unreadable`);
@@ -105,7 +115,7 @@ async function listModels(root, key) {
 	});
 	if (!response.ok) throw new Error(`HTTP ${response.status}`);
 	const { data } = await response.json();
-	return data.map(({ id }) => id);
+	return data.filter((model) => !model.supported_parameters?.length || model.supported_parameters.includes("tools")).map(({ id }) => id);
 }
 
 async function configureLitellm(env, home, exports) {
@@ -113,8 +123,10 @@ async function configureLitellm(env, home, exports) {
 	if (!root) return log("LITELLM_BASE_URL is not set; the agents have no models yet");
 	const key = env.LITELLM_API_KEY ?? "";
 	let models = [];
+	let listed = false;
 	try {
 		models = await listModels(root, key);
+		listed = true;
 		log(`LiteLLM offers ${models.length} model(s)`);
 	} catch (error) {
 		log(`could not list LiteLLM's models: ${error.message}`);
@@ -133,16 +145,25 @@ async function configureLitellm(env, home, exports) {
 		options: { baseURL: `${root}/v1`, apiKey: "{env:LITELLM_API_KEY}" },
 		models: Object.fromEntries(models.map((id) => [id, { name: id }])),
 	};
-	for (const path of [".config/opencode/opencode.json", ".config/kilo/kilo.json"]) {
-		updateJson(join(home, path), (config) => {
+	const files = [join(home, ".config/kilo/kilo.json")];
+	// The user edits OpenCode's file in the app, so it changes only after the address or the model here did.
+	const written = join(home, ".ao/opencode-written-for");
+	const current = JSON.stringify([root, env.LITELLM_MODEL ?? ""]);
+	const config = join(home, ".config/opencode/opencode.json");
+	const opencode = !existsSync(config) && existsSync(`${config}c`) ? `${config}c` : config;
+	if (!existsSync(opencode) || !existsSync(written) || readFileSync(written, "utf8") !== current) files.push(opencode);
+	for (const path of files) {
+		updateJson(path, (config) => {
+			const before = config.provider?.litellm;
 			config.$schema ??= "https://opencode.ai/config.json";
-			config.provider = { ...config.provider, litellm: provider };
+			config.provider = { ...config.provider, litellm: { ...before, ...provider, options: { ...before?.options, ...provider.options }, models: { ...provider.models, ...before?.models } } };
 			config.enabled_providers ??= ["litellm"];
-			config.model ??= `litellm/${model}`;
+			if (env.LITELLM_MODEL || !config.model) config.model = `litellm/${model}`;
 			config.autoupdate = false;
 			config.share = "disabled";
 		});
 	}
+	if (files.includes(opencode) && listed) writeFile(written, current);
 	updateJson(join(home, ".config/crush/crush.json"), (config) => {
 		config.providers = {
 			...config.providers,
@@ -203,6 +224,28 @@ function configureGit(env, exports) {
 	if (truthy(env.AO_TLS_SKIP_VERIFY)) run("glab", ["config", "set", "skip_tls_verify", "true", "--host", host]);
 }
 
+function configureNpm(env, home, exports) {
+	const registry = (env.NPM_CONFIG_REGISTRY ?? "").trim();
+	if (!registry) return;
+	Object.assign(exports, {
+		YARN_REGISTRY: registry,
+		YARN_NPM_REGISTRY_SERVER: registry.replace(/\/+$/, ""),
+		COREPACK_NPM_REGISTRY: registry.replace(/\/+$/, ""),
+		// Lockfiles name the registry they were made with.
+		NPM_CONFIG_REPLACE_REGISTRY_HOST: "always",
+	});
+	if (!env.AO_NPM_TOKEN) return;
+	exports.YARN_NPM_AUTH_TOKEN = env.AO_NPM_TOKEN;
+	exports.NPM_CONFIG_USERCONFIG = join(home, ".ao/npmrc");
+	writeFile(exports.NPM_CONFIG_USERCONFIG, `${registry.replace(/^https?:/, "").replace(/\/*$/, "/")}:_authToken=\${AO_NPM_TOKEN}\n`);
+}
+
+// What the user entered in the app wins over the variables of the container.
+export function savedConnections(home) {
+	const path = join(home, ".ao/connections.json");
+	return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+}
+
 function skipChecks(env, exports) {
 	Object.assign(exports, {
 		NODE_TLS_REJECT_UNAUTHORIZED: "0",
@@ -219,13 +262,16 @@ function skipChecks(env, exports) {
 }
 
 export async function configure(env, home) {
-	const exports = {};
+	const saved = savedConnections(home);
+	env = { ...env, ...saved };
+	const exports = { ...saved };
 	if (truthy(env.AO_TLS_SKIP_VERIFY)) {
 		process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 		skipChecks(env, exports);
 		await trustCertificates(env, exports);
 	}
 	configureGit(env, exports);
+	configureNpm(env, home, exports);
 	await configureLitellm(env, home, exports);
 	return exports;
 }
@@ -234,5 +280,5 @@ const quote = (value) => `'${value.replaceAll("'", `'\\''`)}'`;
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const exports = await configure(process.env, homedir());
-	process.stdout.write(Object.entries(exports).map(([name, value]) => `export ${name}=${quote(value)}\n`).join(""));
+	process.stdout.write(Object.entries(exports).map(([name, value]) => (value === "" ? `unset ${name}\n` : `export ${name}=${quote(value)}\n`)).join(""));
 }

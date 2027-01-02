@@ -1325,19 +1325,41 @@ describe("Sidebar", () => {
 		expect(useUiStore.getState().newChatResetNonce).toBe(resetBefore + 1);
 	});
 
-	it("opens a new ad hoc agent on a remote host from its Scratchpad row", async () => {
-		const user = userEvent.setup();
-		renderSidebar({
-			remoteHosts: [{ hostId: "box-a", label: "Host A", url: "http://box-a:3011", status: "connected" }],
-			remoteWorkspaces: [
-				{ id: STANDALONE_WORKSPACE_ID, name: "Scratchpad", kind: STANDALONE_PROJECT_KIND, path: "", hostId: "box-a", sessions: [] },
-			],
+	it("lists a remote host's projectless sessions in Sessions with the host's name, apart from a local one with the same ID", async () => {
+		mockParams.hostId = "box-a";
+		mockParams.sessionId = "standalone-1";
+		const scratchpad = (title: string, hostId?: string): WorkspaceSummary => ({
+			id: STANDALONE_WORKSPACE_ID,
+			name: "Sessions",
+			kind: STANDALONE_PROJECT_KIND,
+			path: "",
+			hostId,
+			sessions: [{ ...session, id: "standalone-1", title, hostId, workspaceId: STANDALONE_WORKSPACE_ID, workspaceName: "Sessions" }],
 		});
-		const row = document.querySelector<HTMLElement>(`li[data-project-id="${STANDALONE_WORKSPACE_ID}"][data-host-id="box-a"]`)!;
+		renderSidebar({
+			workspaces: [workspace, scratchpad("here")],
+			remoteHosts: [
+				{ hostId: "box-a", label: "Host A", url: "http://box-a:3011", status: "connected" },
+				{ hostId: "box-b", label: "Host B", url: "http://box-b:3011", status: "offline", failureReason: "unauthorized" },
+			],
+			remoteWorkspaces: [scratchpad("there", "box-a"), scratchpad("refused", "box-b")],
+		});
 
-		expect(within(row).queryByLabelText("Project actions for Scratchpad · Host A")).not.toBeInTheDocument();
-		await user.click(within(row).getByRole("button", { name: "Open a new agent" }));
+		const list = within(screen.getByTestId(`session-list-${STANDALONE_WORKSPACE_ID}`));
+		const local = list.getByRole("button", { name: "Open here" });
+		const remote = list.getByRole("button", { name: "Open there · Host A" });
+		expect(document.querySelector(`li[data-project-id="${STANDALONE_WORKSPACE_ID}"]`)).toBeNull();
+		expect(screen.queryByText("refused")).not.toBeInTheDocument();
+		expect(local).not.toHaveAttribute("aria-current");
+		expect(remote).toHaveAttribute("aria-current", "page");
 
+		fireEvent.click(remote);
+		expect(navigateMock).toHaveBeenLastCalledWith({ to: "/host/$hostId/session/$sessionId", params: { hostId: "box-a", sessionId: "standalone-1" } });
+		fireEvent.click(local);
+		expect(navigateMock).toHaveBeenLastCalledWith({ to: "/sessions/$sessionId", params: { sessionId: "standalone-1" } });
+
+		fireEvent.contextMenu(screen.getByRole("button", { name: "Sessions" }));
+		fireEvent.click(await screen.findByRole("menuitem", { name: "Open a new agent · Host A" }));
 		expect(useUiStore.getState().newTaskRequest).toMatchObject({ projectId: STANDALONE_WORKSPACE_ID, hostId: "box-a" });
 	});
 
@@ -2440,6 +2462,30 @@ describe("Sidebar", () => {
 			orchestratorAgent: "claude-code",
 		})));
 		expect(onCloneProject).not.toHaveBeenCalled();
+	});
+
+	it("clones several pasted Git URLs into one workspace", async () => {
+		const user = userEvent.setup();
+		const onCreateProject = vi.fn().mockResolvedValue(undefined) as CreateProjectHandler;
+		renderSidebar({ onCreateProject });
+
+		await openLocalProjectSources(user);
+		await user.click(screen.getByRole("button", { name: "Import a repo" }));
+		await user.click(await screen.findByRole("textbox", { name: "Repository URL" }));
+		await user.paste("https://gitlab.example.com/team/shop/web.git\nhttps://gitlab.example.com/team/shop/api.git");
+		expect(screen.getByRole("textbox", { name: "Workspace name" })).toHaveValue("shop");
+		await user.click(screen.getByRole("button", { name: "Continue" }));
+
+		await waitFor(() => expect(onCreateProject).toHaveBeenCalledWith(expect.objectContaining({
+			path: "~/ao/projects/shop",
+			asWorkspace: true,
+			workspaceClone: expect.objectContaining({
+				remoteUrl: "https://gitlab.example.com/team/shop/web.git",
+				workspaceRemoteUrls: ["https://gitlab.example.com/team/shop/api.git"],
+				name: "shop",
+				destinationParent: "~/ao/projects",
+			}),
+		})));
 	});
 
 	it("creates the selected local repository after backing out of a clone", async () => {

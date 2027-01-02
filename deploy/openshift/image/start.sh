@@ -23,5 +23,8 @@ if [ "$#" -gt 0 ]; then
 	exec "$@"
 fi
 
+# Nothing from an earlier start still runs, and its leftover files name process numbers that this start uses again.
+data="${AO_DATA_DIR:-$HOME/.ao/data}"
+rm -f "${AO_RUN_FILE:-$HOME/.ao/running.json}" "$data"/{,codex-servers/,claude-servers/}chat-hosts/*/host.{json,lock}
 /opt/pullcrew/open-remote.sh &
 exec ao serve --foreground

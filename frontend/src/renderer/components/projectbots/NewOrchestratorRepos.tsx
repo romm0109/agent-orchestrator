@@ -2,6 +2,7 @@ import { Cloud, CornerDownLeft, FolderOpen, GitFork, Laptop, LoaderCircle, Plus,
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
+import { useCloudComputer } from "../../hooks/useCloudComputer";
 import { useCloudGate } from "../../hooks/useCloudGate";
 import { useCloudOffering } from "../../hooks/useCloudOffering";
 import { useCloudOrg } from "../../hooks/useCloudOrg";
@@ -219,6 +220,7 @@ export function NewOrchestratorRepos({ draft, onDraft, name, look, creating, mad
 		if (before.settingsModal?.scope === "global" && !state.settingsModal) void queryClient.invalidateQueries({ queryKey: providerConnectionsQueryKey });
 	}), []);
 	const hosts = useSyncExternalStore(subscribeSavedRemoteHosts, savedRemoteHosts, savedRemoteHosts);
+	const { host: cloudComputer } = useCloudComputer();
 	const hostId = draft.hostId;
 	const host = hosts.find((item) => item.hostId === hostId);
 	const hostLabel = host?.label ?? hostId ?? "";
@@ -705,7 +707,7 @@ export function NewOrchestratorRepos({ draft, onDraft, name, look, creating, mad
 						<SelectTrigger id="new-orchestrator-machine" className="max-w-[65%]"><SelectValue /></SelectTrigger>
 						<SelectContent position="popper" side="bottom" align="end" sideOffset={4}>
 							<SelectItem value={LOCAL_HOST}>{t("settings.harness.thisComputer")}</SelectItem>
-							{hosts.map((item) => <SelectItem key={item.hostId} value={item.hostId} disabled={item.status !== "connected"}>{item.label}</SelectItem>)}
+							{hosts.map((item) => <SelectItem key={item.hostId} value={item.hostId} disabled={item.status !== "connected"}>{item.hostId === cloudComputer?.hostId ? t("place.cloudNamed", { host: item.label }) : item.label}</SelectItem>)}
 						</SelectContent>
 					</Select>
 				</div>

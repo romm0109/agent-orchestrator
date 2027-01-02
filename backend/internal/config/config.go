@@ -204,6 +204,9 @@ type Config struct {
 	// and the user confirms. AO_UPDATE_WHILE_RUNNING=off makes every update
 	// wait for those sessions to end again.
 	UpdateWhileRunning bool
+	// DockerMode starts the workers of every new project in containers
+	// (AO_DOCKER_MODE=on). A project can still turn it off.
+	DockerMode bool
 	// VersionRefresh lets idle open sessions move to a harness release an
 	// update installed while they ran. AO_VERSION_REFRESH=off is the kill
 	// switch; the user's Settings toggle applies on top of it.
@@ -300,6 +303,7 @@ func (c Config) Addr() string {
 //	AO_TELEMETRY_RETENTION     local event retention (Go duration or days, default 30 days, min 1 day)
 //	AO_GITLAB_ALLOWED_HOSTS    comma-separated self-managed GitLab hosts (each may include :port)
 //	AO_GITLAB_HOST_TOKENS      host=token,host=token per-host token overrides
+//	AO_DOCKER_MODE             start the workers of new projects in containers off|on (default off)
 //	AO_CLIENT                  client identity reported to clients (trimmed, default empty)
 //	AO_CLOUD_OFFERING          cloud offering off|on (default on)
 //	AO_LOCAL_OFFERING          local offering off|on (default on)
@@ -413,6 +417,13 @@ func Load() (Config, error) {
 			return Config{}, err
 		}
 		cfg.UpdateWhileRunning = v
+	}
+	if raw, present := os.LookupEnv("AO_DOCKER_MODE"); present && strings.TrimSpace(raw) != "" {
+		v, err := parseToggleEnv("AO_DOCKER_MODE", raw)
+		if err != nil {
+			return Config{}, err
+		}
+		cfg.DockerMode = v
 	}
 	if raw, present := os.LookupEnv("AO_VERSION_REFRESH"); present && strings.TrimSpace(raw) != "" {
 		v, err := parseToggleEnv("AO_VERSION_REFRESH", raw)

@@ -3,6 +3,7 @@ package sessionmanager
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -572,6 +573,9 @@ func (m *Manager) settleLostWorker(ctx context.Context, worker lostWorker, probe
 			}
 		}
 		wait.Detail = "The container ran out of memory, so its agent stopped. Its files are kept. Send a message to continue, or give Docker more memory first"
+		if project, err := m.loadProject(ctx, worker.rec.ProjectID); err == nil && project.Config.DockerMemoryGB > 0 {
+			wait.Detail = fmt.Sprintf("The container reached the project's memory limit of %d GB, so its agent stopped. Its files are kept. Send a message to continue, or raise the limit first in the project's settings, under How to run your workspace", project.Config.DockerMemoryGB)
+		}
 		return m.holdDocker(ctx, wait)
 	}
 	if worker.alive {
@@ -788,8 +792,15 @@ func (m *Manager) stopIdleContainers(ctx context.Context, live []domain.SessionR
 	watch := m.dockerWatch
 	for _, rec := range live {
 		wait, held := waiting[rec.ID]
-		if !on[rec.ID] || held && wait.Resume != "" || !m.dockerIdle(rec) {
+		if !on[rec.ID] || held && wait.Resume != "" {
 			continue
+		}
+		idleFor := dockerIdleAfter
+		if !m.dockerIdle(rec) {
+			if missing, err := m.docker.MissesSetup(ctx, rec.ID); err != nil || !missing || !dockerAtRest(rec) {
+				continue
+			}
+			idleFor = 0
 		}
 		watch.mu.Lock()
 		busy := watch.stopping[rec.ID]
@@ -799,14 +810,10 @@ func (m *Manager) stopIdleContainers(ctx context.Context, live []domain.SessionR
 			continue
 		}
 		m.runInBackground(func() {
-			defer func() {
-				watch.mu.Lock()
-				delete(watch.stopping, rec.ID)
-				watch.mu.Unlock()
-			}()
+			defer watch.stopped(rec.ID)
 			stopCtx, cancel := context.WithTimeout(m.backgroundContext, dockerStopLimit)
 			defer cancel()
-			if err := m.stopIdleContainer(stopCtx, rec); err != nil {
+			if err := m.stopIdleContainer(stopCtx, rec, idleFor); err != nil {
 				m.logger.Warn("stop an idle container", "sessionID", rec.ID, "error", err)
 			}
 		})
@@ -814,17 +821,58 @@ func (m *Manager) stopIdleContainers(ctx context.Context, live []domain.SessionR
 	return nil
 }
 
+func (w *dockerWatch) stopped(id domain.SessionID) {
+	w.mu.Lock()
+	delete(w.stopping, id)
+	w.mu.Unlock()
+}
+
+func dockerAtRest(rec domain.SessionRecord) bool {
+	return rec.ProvisionState.WithDefault() == domain.SessionProvisionReady &&
+		(rec.Activity.State == domain.ActivityIdle || rec.Activity.State == domain.ActivityExited)
+}
+
+// TakeApprovedSetup stops a worker's container that has no setup, so that its next start has the approved one.
+func (m *Manager) TakeApprovedSetup(ctx context.Context, id domain.SessionID) error {
+	missing, err := m.docker.MissesSetup(ctx, id)
+	if err != nil || !missing {
+		return err
+	}
+	rec, err := m.getRecord(ctx, id)
+	if err != nil {
+		return err
+	}
+	watch := m.dockerWatch
+	watch.mu.Lock()
+	busy := watch.stopping[id] || !dockerAtRest(rec)
+	if !busy {
+		watch.stopping[id] = true
+	}
+	watch.mu.Unlock()
+	if busy {
+		return ports.ErrDockerSetupLater
+	}
+	defer watch.stopped(id)
+	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), dockerStopLimit)
+	defer cancel()
+	if err := m.stopIdleContainer(stopCtx, rec, 0); err != nil {
+		return err
+	}
+	if missing, err = m.docker.MissesSetup(stopCtx, id); err == nil && missing {
+		return ports.ErrDockerSetupLater
+	}
+	return err
+}
+
 func (m *Manager) dockerIdle(rec domain.SessionRecord) bool {
 	since := m.clock().Add(-dockerIdleAfter)
-	return rec.ProvisionState.WithDefault() == domain.SessionProvisionReady &&
-		(rec.Activity.State == domain.ActivityIdle || rec.Activity.State == domain.ActivityExited) &&
-		!rec.Activity.LastActivityAt.IsZero() && rec.Activity.LastActivityAt.Before(since) && m.docker.UsedAt(rec.ID).Before(since)
+	return dockerAtRest(rec) && !rec.Activity.LastActivityAt.IsZero() && rec.Activity.LastActivityAt.Before(since) && m.docker.UsedAt(rec.ID).Before(since)
 }
 
 // stopIdleContainer stops the agent first, so its next message continues the same conversation.
-func (m *Manager) stopIdleContainer(ctx context.Context, rec domain.SessionRecord) error {
+func (m *Manager) stopIdleContainer(ctx context.Context, rec domain.SessionRecord, idleFor time.Duration) error {
 	id := rec.ID
-	if m.dockerWatch.hooks.InUse != nil && m.dockerWatch.hooks.InUse(ctx, id) {
+	if idleFor > 0 && m.dockerWatch.hooks.InUse != nil && m.dockerWatch.hooks.InUse(ctx, id) {
 		return nil
 	}
 	if chat := m.dockerWatch.hooks.Chat; chat != nil && !chat.ParkSides(ctx, id) {
@@ -832,7 +880,7 @@ func (m *Manager) stopIdleContainer(ctx context.Context, rec domain.SessionRecor
 	}
 	userStopped := rec.Activity.State == domain.ActivityExited
 	if !userStopped && rec.HibernatedAt == nil {
-		stopped, err := m.stopIdleAgent(ctx, rec)
+		stopped, err := m.stopIdleAgent(ctx, rec, idleFor)
 		if err != nil || !stopped {
 			return err
 		}
@@ -860,7 +908,7 @@ func (m *Manager) stopIdleContainer(ctx context.Context, rec domain.SessionRecor
 	return m.docker.Stop(ctx, id)
 }
 
-func (m *Manager) stopIdleAgent(ctx context.Context, rec domain.SessionRecord) (bool, error) {
+func (m *Manager) stopIdleAgent(ctx context.Context, rec domain.SessionRecord, idleFor time.Duration) (bool, error) {
 	if domain.NormalizeSessionMode(rec.Mode) != domain.SessionModeChat {
 		_, err := m.exitAgent(ctx, rec.ID, false, false)
 		if errors.Is(err, ErrTransferAgentBusy) || errors.Is(err, ErrAgentExitInProgress) || errors.Is(err, ErrInterfaceTransitionInProgress) {
@@ -882,7 +930,7 @@ func (m *Manager) stopIdleAgent(ctx context.Context, rec domain.SessionRecord) (
 	if active, err := m.hasActiveInterfaceTransition(ctx, rec.ID); err != nil || active {
 		return false, err
 	}
-	return chat.HibernateChatForContainer(ctx, rec.ID, dockerIdleAfter)
+	return chat.HibernateChatForContainer(ctx, rec.ID, idleFor)
 }
 
 // removeContainer deletes the container of a closed worker with its database. The sweep does it later when Docker is not running.

@@ -34,6 +34,8 @@ type recipe struct {
 
 	settings []string
 	logins   []string
+	// loginTables hold the login of a database that also holds the agent's conversations.
+	loginTables []string
 	// Where macOS keeps a login that Linux keeps elsewhere.
 	macLogins map[string]string
 	// A login file with this text only names a Keychain item.
@@ -71,7 +73,7 @@ func (r recipe) steps(version string) string {
 	switch {
 	case r.npm != "":
 		// Another package manager can have a version that npm does not.
-		return r.install + fmt.Sprintf("npm install -g --no-fund --no-audit %[1]s%[2]s || npm install -g --no-fund --no-audit %[1]s\nnpm cache clean --force", r.npm, pinned("@"))
+		return r.install + fmt.Sprintf("npm install -g --no-fund --no-audit %[1]s%[2]s || npm install -g --no-fund --no-audit %[1]s\nrm -rf \"$(npm root -g)\"/@*/*/node_modules/@*/*-musl\nnpm cache clean --force", r.npm, pinned("@"))
 	case r.uv != "":
 		return `curl -fsSL "https://github.com/astral-sh/uv/releases/download/` + uvVersion + `/uv-$(uname -m)-unknown-linux-gnu.tar.gz" | tar -xz -C /usr/local/bin --strip-components=1
 export UV_TOOL_DIR=/opt/uv/tools UV_TOOL_BIN_DIR=/usr/local/bin UV_PYTHON_INSTALL_DIR=/opt/uv/python UV_NO_CACHE=1
@@ -123,8 +125,9 @@ var recipes = map[domain.AgentHarness]recipe{
 	},
 	domain.HarnessOpenCodeV2: {
 		command: "opencode", npm: "@opencode/cli", keys: keys(), login: []string{"opencode", "auth", "login", "--standalone"},
-		settings: []string{".config/opencode", ".agents/skills"},
-		logins:   []string{".local/share/opencode-v2-home/opencode/opencode.db", ".local/share/opencode-v2-home/opencode/auth.json"},
+		settings:    []string{".config/opencode", ".agents/skills"},
+		logins:      []string{".local/share/opencode-v2-home/opencode/opencode.db", ".local/share/opencode-v2-home/opencode/auth.json"},
+		loginTables: []string{"credential", "account", "account_state", "control_account"},
 	},
 	domain.HarnessGrok: {
 		command: "grok", script: "https://x.ai/cli/install.sh", keys: []string{"XAI_API_KEY", "GROK_API_KEY"}, login: []string{"grok", "login", "--device-auth"},

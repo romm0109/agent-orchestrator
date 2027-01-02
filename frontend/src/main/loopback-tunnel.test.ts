@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import * as net from "node:net";
 import { Duplex } from "node:stream";
-import { createLoopbackTunnels, join, type RoutedSession } from "./loopback-tunnel";
+import { createHostAppOpener, createLoopbackTunnels, join, type RoutedSession } from "./loopback-tunnel";
 
 const cleanup: Array<() => void> = [];
 afterEach(() => {
@@ -132,5 +132,35 @@ describe("join", () => {
 		tunnel.destroy(new Error("tunnel lost"));
 		await closed;
 		expect(client.destroyed).toBe(true);
+	});
+});
+
+describe("opening a paired computer's app in the user's browser", () => {
+	it("serves the app's port here and opens only that computer's own app addresses", async () => {
+		const upstream = await echoServer();
+		const taken = await echoServer();
+		const opened: string[] = [];
+		const asked: Array<[string, number, string]> = [];
+		const open = createHostAppOpener(async (hostId, port, host) => {
+			asked.push([hostId, port, host]);
+			return connect(upstream);
+		}, async (url) => { opened.push(url); });
+		const spare = net.createServer();
+		await new Promise<void>((resolve) => spare.listen(0, "127.0.0.1", resolve));
+		const { port } = spare.address() as net.AddressInfo;
+		await new Promise((resolve) => spare.close(resolve));
+
+		await open({ hostId: "vm", url: `http://shop-2.localhost:${port}/checkout`, ports: [port] });
+		const client = await connect(port);
+		client.write("hello");
+		expect((await receive(client, 5)).toString()).toBe("hello");
+		expect(asked).toEqual([["vm", port, "shop-2.localhost"]]);
+		expect(opened).toEqual([`http://shop-2.localhost:${port}/checkout`]);
+
+		await expect(open({ hostId: "vm", url: `http://shop-2.localhost:${taken}/`, ports: [taken] })).rejects.toThrow("EADDRINUSE");
+		await expect(open({ hostId: "other", url: `http://shop-2.localhost:${port}/`, ports: [port] })).rejects.toThrow("another computer");
+		await expect(open({ hostId: "vm", url: "https://example.com/", ports: [port] })).rejects.toThrow("Unsupported");
+		await expect(open({ hostId: "vm", url: "http://shop-2.localhost:80/", ports: [80] })).rejects.toThrow("Unsupported");
+		expect(opened).toHaveLength(1);
 	});
 });

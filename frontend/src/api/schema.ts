@@ -2988,6 +2988,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/opencode-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read this computer's OpenCode config file; refused for containers */
+        get: operations["getOpenCodeConfig"];
+        /** Check and save this computer's OpenCode config file; refused for containers */
+        put: operations["saveOpenCodeConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orchestrators": {
         parameters: {
             query?: never;
@@ -4768,6 +4786,41 @@ export interface paths {
         get: operations["searchSessions"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/server-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show how a PullCrew server is connected to GitLab and the AI; paired computers only */
+        get: operations["getServerConnections"];
+        /** Check and save a server's connections, then start PullCrew again with them */
+        put: operations["saveServerConnections"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/server-connections/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask GitLab and the AI whether they accept a token and a key */
+        post: operations["checkServerConnections"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7594,6 +7647,24 @@ export interface paths {
         get: operations["listSessionShareLinkRecords"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{sessionId}/shown-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show what the workers' apps beside a session's chat are doing */
+        get: operations["getShownApps"];
+        put?: never;
+        /** Start the apps of Docker mode workers and open them beside a session's chat */
+        post: operations["showApps"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11535,6 +11606,8 @@ export interface components {
             runsInDocker?: boolean;
             /** @enum {string} */
             scmStatus?: "pr_open" | "draft" | "ci_failed" | "review_pending" | "changes_requested" | "commented" | "approved" | "mergeable" | "merged";
+            /** @description Docker mode workers whose apps the user sees beside this session's chat. */
+            shownApps?: components["schemas"]["ShownApps"];
             staleBinary?: components["schemas"]["SessionStaleBinary"];
             /** @enum {string} */
             status: "working" | "pr_open" | "draft" | "ci_failed" | "review_pending" | "changes_requested" | "commented" | "approved" | "mergeable" | "merged" | "needs_input" | "exited" | "idle" | "terminated" | "no_signal";
@@ -12416,6 +12489,10 @@ export interface components {
             step?: string;
         };
         DockerSetup: {
+            /** @description What prepare, data, test, a service or an app is, in plain words for the user who approves the setup. */
+            about?: {
+                [key: string]: string;
+            };
             apps?: components["schemas"]["DockerApp"][];
             /** @description Commands that load the sample data once the services run. */
             data?: string[];
@@ -12467,6 +12544,11 @@ export interface components {
              * @description The most memory the container and its services used.
              */
             memoryBytes?: number;
+            /**
+             * Format: int64
+             * @description The most memory the services alone used.
+             */
+            serviceMemoryBytes?: number;
             /** Format: date-time */
             startedAt: string;
             /** @enum {string} */
@@ -13755,6 +13837,13 @@ export interface components {
             prUrl?: string;
             sessionId: string;
         };
+        OpenCodeConfigResponse: {
+            content: string;
+            /** @description Settings that OpenCode does not use, after a save. */
+            ignored?: string[];
+            path: string;
+            revision: string;
+        };
         OpenCodexAccountLoginTerminalResponse: {
             operation: components["schemas"]["CodexAccountLoginResponse"];
             shellTerminal: components["schemas"]["CodexAccountLoginTerminalResponse"];
@@ -14248,6 +14337,8 @@ export interface components {
             containerReap?: components["schemas"]["ContainerReapConfig"];
             defaultBranch?: string;
             digest?: components["schemas"]["DomainDigestConfig"];
+            dockerCpus?: number;
+            dockerMemoryGb?: number;
             dockerMode?: boolean;
             doneReports?: string;
             env?: {
@@ -15134,6 +15225,11 @@ export interface components {
             /** @description The file, relative to the session's artifact directory. */
             path: string;
         };
+        SaveOpenCodeConfigRequest: {
+            content: string;
+            /** @description The revision that was read. */
+            revision: string;
+        };
         SaveProviderKeyRequest: {
             device: boolean;
             secret?: string;
@@ -15189,6 +15285,51 @@ export interface components {
             references?: components["schemas"]["ConversationExcerptReferenceRequest"][];
             resources?: components["schemas"]["ConversationResourceContentRequest"][];
             text: string;
+        };
+        ServerConnectionsCheckResponse: {
+            aiProblem?: string;
+            gitEmail?: string;
+            gitName?: string;
+            gitlabProblem?: string;
+            models: string[];
+            npmProblem?: string;
+            /** @description True when the server saved them and starts again. */
+            saved: boolean;
+        };
+        ServerConnectionsRequest: {
+            /** @description A LiteLLM, OpenRouter or any address with OpenAI's API. */
+            aiAddress: string;
+            /** @description Omit to keep the saved one, which only works for the same address. */
+            aiKey?: string;
+            /** @description Omit for the email of the GitLab account. */
+            gitEmail?: string;
+            /** @description Omit for the name of the GitLab account. */
+            gitName?: string;
+            gitlabAddress: string;
+            /** @description Omit to keep the saved one, which only works for the same address. */
+            gitlabToken?: string;
+            /** @description Omit for the first one. */
+            model?: string;
+            npmRegistry?: string;
+            /** @description Omit to keep the saved one, which only works for the same address. */
+            npmToken?: string;
+            skipCertificateChecks?: boolean;
+        };
+        ServerConnectionsResponse: {
+            aiAddress: string;
+            aiKeySaved: boolean;
+            gitEmail: string;
+            gitName: string;
+            gitlabAddress: string;
+            gitlabTokenSaved: boolean;
+            /** @description The model agents start with. */
+            model: string;
+            /** @description Where packages come from. Empty means the public registry. */
+            npmRegistry: string;
+            npmTokenSaved: boolean;
+            /** @description True from a save until the server has started again. */
+            restarting: boolean;
+            skipCertificateChecks: boolean;
         };
         Session: {
             activity: components["schemas"]["DomainActivity"];
@@ -15246,6 +15387,8 @@ export interface components {
             runsInDocker?: boolean;
             /** @enum {string} */
             scmStatus?: "pr_open" | "draft" | "ci_failed" | "review_pending" | "changes_requested" | "commented" | "approved" | "mergeable" | "merged";
+            /** @description Docker mode workers whose apps the user sees beside this session's chat. */
+            shownApps?: components["schemas"]["ShownApps"];
             staleBinary?: components["schemas"]["SessionStaleBinary"];
             /** @enum {string} */
             status: "working" | "pr_open" | "draft" | "ci_failed" | "review_pending" | "changes_requested" | "commented" | "approved" | "mergeable" | "merged" | "needs_input" | "exited" | "idle" | "terminated" | "no_signal";
@@ -16115,6 +16258,23 @@ export interface components {
             terminalTitle?: string;
             title: string;
             workingDir: string;
+        };
+        ShowAppsRequest: {
+            /** @description Only change what is open: do not start an app that does not run. */
+            keepAsIs?: boolean;
+            /** @description Docker mode workers of this session's project, in the order they appear. Empty closes them. */
+            sessions: string[];
+        };
+        ShownApps: {
+            /**
+             * Format: int64
+             * @description Grows with each request, so showing the same apps again opens them again.
+             */
+            revision: number;
+            sessions: string[];
+        };
+        ShownAppsResponse: {
+            apps: components["schemas"]["PreviewServerStatusResponse"][];
         };
         SideActivity: {
             /** Format: date-time */
@@ -28176,6 +28336,140 @@ export interface operations {
             };
         };
     };
+    getOpenCodeConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenCodeConfigResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    saveOpenCodeConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveOpenCodeConfigRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenCodeConfigResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     listOrchestrators: {
         parameters: {
             query?: never;
@@ -35977,6 +36271,209 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getServerConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerConnectionsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    saveServerConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerConnectionsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerConnectionsCheckResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    checkServerConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerConnectionsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerConnectionsCheckResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46188,7 +46685,10 @@ export interface operations {
     };
     getSessionPreviewServer: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description True while the user looks at the app, so an idle worker's container stays on. */
+                viewing?: boolean;
+            };
             header?: {
                 /** @description Opaque browser capability injected into the owning AO worker. */
                 "X-AO-Browser-Capability"?: string;
@@ -48042,6 +48542,164 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShareLinksResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getShownApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShownAppsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    showApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShowAppsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShownAppsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
                 };
             };
             /** @description Not Implemented */

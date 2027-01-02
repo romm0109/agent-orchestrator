@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/container/dockerreap"
@@ -62,6 +63,19 @@ func (e *Engine) Setup(ctx context.Context, project domain.ProjectID) (*domain.D
 	return setup, nil
 }
 
+// MissesSetup reports a running container that was made before the project's first setup was approved.
+func (e *Engine) MissesSetup(ctx context.Context, session domain.SessionID) (bool, error) {
+	root := box.DockerClone(e.opts.DataDir, string(session))
+	if pinned, err := e.pinnedSetup(string(session)); err != nil || pinned != nil || root == "" || e.tryOf(string(session)) != nil {
+		return false, err
+	}
+	setup, err := e.setupFor(ctx, root)
+	if err != nil || setup == nil {
+		return false, err
+	}
+	return e.Running(ctx, session)
+}
+
 func pinnedSetupFile(root string) string { return filepath.Join(box.DockerState(root), "setup.json") }
 
 // pinnedSetup is the setup the session's container was made with.
@@ -90,9 +104,28 @@ func (e *Engine) ensureNetwork(ctx context.Context) error {
 	if err != nil || found != "" {
 		return err
 	}
-	_, err = e.docker(ctx, "network", "create", "--label", dataLabel+"="+e.dataKey(),
-		"-o", "com.docker.network.bridge.enable_icc=false", name)
+	args := []string{"network", "create", "--label", dataLabel + "=" + e.dataKey(), "-o", "com.docker.network.bridge.enable_icc=false"}
+	if mtu := hostMTU(); mtu > 0 && mtu < 1500 {
+		args = append(args, "-o", "com.docker.network.driver.mtu="+strconv.Itoa(mtu))
+	}
+	_, err = e.docker(ctx, append(args, name)...)
 	return err
+}
+
+// hostMTU is the packet size of this computer's default network, or 0. Docker
+// assumes 1500, and on a smaller network replies to containers get lost.
+func hostMTU() int {
+	routes, _ := os.ReadFile("/proc/net/route")
+	for line := range strings.Lines(string(routes)) {
+		fields := strings.Fields(line)
+		if len(fields) < 2 || fields[1] != "00000000" {
+			continue
+		}
+		data, _ := os.ReadFile("/sys/class/net/" + fields[0] + "/mtu")
+		mtu, _ := strconv.Atoi(strings.TrimSpace(string(data)))
+		return mtu
+	}
+	return 0
 }
 
 func setupDockerfile(base string, setup *domain.DockerSetup) (string, error) {
@@ -102,8 +135,8 @@ func setupDockerfile(base string, setup *domain.DockerSetup) (string, error) {
 	var file strings.Builder
 	fmt.Fprintf(&file, "FROM %s\nUSER 0:0\nENV HOME=/root\n", base)
 	run := func(command string) error {
-		step, err := json.Marshal([]string{"/bin/bash", "-euo", "pipefail", "-c", command})
-		fmt.Fprintf(&file, "RUN %s\n", step)
+		step, err := json.Marshal([]string{"/bin/bash", "-euo", "pipefail", "-c", useNetwork + command})
+		fmt.Fprintf(&file, "RUN %s %s\n", networkMounts, step)
 		return err
 	}
 	if len(setup.Packages) > 0 {
@@ -145,7 +178,7 @@ func (e *Engine) ensureSetupImage(ctx context.Context, root, base string, setup 
 	}
 	e.reportStep(filepath.Base(root), "building the image")
 	e.opts.Log.Info("building a project's Docker setup", "image", image)
-	if _, err := e.dockerInput(ctx, []byte(file), "build", "--tag", image, "--label", dataLabel+"="+e.dataKey(), "-"); err != nil {
+	if err := e.build(ctx, image, file, "--label", dataLabel+"="+e.dataKey()); err != nil {
 		return "", &ports.DockerSetupError{Step: "building the image", Err: err}
 	}
 	return image, nil
@@ -191,6 +224,11 @@ func (e *Engine) withSetup(ctx context.Context, args []string, name, root, sessi
 			return nil, err
 		}
 		extra = append(extra, "--mount", "type=volume,source="+volume+",target="+filepath.Join(root, folder))
+	}
+	for key, value := range setup.Env {
+		if slices.Contains(networkEnv, key) || slices.Contains(certificateEnv, key) {
+			extra = append(extra, "-e", key+"="+value)
+		}
 	}
 	for i := range setup.Apps {
 		extra = append(extra, "-p", fmt.Sprintf("127.0.0.1::%d", firstForwardPort+i))

@@ -1430,11 +1430,23 @@ by default, and nothing below runs without it.
 - **Engine.** `internal/adapters/container/docker` builds one image per agent
   version, starts and removes containers, and copies logins. Session Manager
   reaches it through its `DockerEngine` interface.
+- **Images.** An agent's image has three layers (`ensureImage`). `ao-base` has the
+  system tools and `ao-base-<agent>` adds the agent. Both are the same on every
+  computer, and only these need the internet. The last layer adds the user's account.
+  An image that Docker already has is never built, so a computer without internet can
+  load the first two from a file ([the VM package](vm.md) brings them).
+- **Certificates and package addresses.** `network.go` gives every container and image
+  build the certificates that a Linux computer trusts and the daemon's own proxy, npm,
+  pip, uv and Go addresses. Builds get them as BuildKit secrets, so images do not keep
+  them. A proxy on the computer's loopback is left out, because a container cannot
+  reach it. `AO_TLS_SKIP_VERIFY=1` also turns certificate checks off in containers for
+  Git, `glab`, Node and npm.
 - **Logins.** `logins.go` keeps one copy per agent account in
   `<data dir>/docker/logins`, shared by every container of that account. Before a
   container starts, the computer's login replaces the copy only when it changed
   and is newer. Orchestrator never writes the computer's own login. The GitHub
-  token is copied too; SSH keys never are, and git uses HTTPS. Claude Code and
+  token is copied too, and so is the token of each GitLab host the daemon may use,
+  as `glab` settings. SSH keys never are, and git uses HTTPS. Claude Code and
   Codex have one configuration folder; every other agent gets a home folder with
   only its own files (`homes.go`), mounted where the user's home is so that paths
   in settings stay valid. Containers can write to these copies, so the daemon
@@ -1466,11 +1478,21 @@ by default, and nothing below runs without it.
   start time, so a daemon restart does not lose them. Each has a port that Docker
   picks on `127.0.0.1`; `ao container-forward` joins it to the app, also when the app
   listens on loopback only. `previewserver` hands Docker sessions to the engine.
+- **Shown beside a chat.** `ao show <worker>...` starts workers' apps and keeps their ids
+  in `session_shown_apps` for the chat it ran in; the desktop opens them there side by
+  side. Each worker's apps have the host name `<session>.localhost`, so a browser keeps
+  their logins apart. A paired computer that shows an app says so when it reads the
+  status, and the idle stop leaves that container on.
+- **From a paired computer.** The desktop reaches these settings, the setup's approval
+  and a worker's apps on a paired host, also from Windows. The LAN listener serves
+  those routes only to a paired device (`isPairedOnlyPath`). A setup's `about` says
+  what each part is in plain words; the approval page shows it first.
 - **Reviewers.** `internal/review/container.go` gives each reviewer of a Docker
   worker a container of its own under a `docker-review-` id, never the worker's. It has
   its own clones: the reviewed repository at the pull request's commit, others where
   the worker has an open pull request at that commit, the rest at their default
-  branch. It gets a copy of its agent's login, but no Git or GitHub login:
+  branch. Commits nobody pushed yet come from the worker's own clone, so changes can be
+  reviewed before a pull request exists. It gets a copy of its agent's login, but no Git, GitHub or GitLab login:
   `ao review gh` stands in for `gh` and hands the review to
   `POST /sessions/{id}/reviews/post`, and the daemon posts it only on the pull
   request and commit of that run. `httpd/review_container.go` refuses every other
@@ -1479,6 +1501,14 @@ by default, and nothing below runs without it.
   with the review. The conversation is in the agent's login folder, so the reviewer's
   next review continues it. These reviewers run in a terminal, not as chats, and
   each reviews one pull request at a time. While Docker is stopped a review waits.
+- **Limits.** `dockerMemoryGb` and `dockerCpus` in a project's config bound each
+  container: the worker's, each of its services', a reviewer's and a try-out's. They
+  are not one total, because Docker has no portable way to share a limit between
+  containers. Without them a container has no limit. `limits.go` sets them when a
+  container is made, again before it starts, and in running ones when the config
+  changes, except for less memory, which would stop programs. A memory limit allows
+  no swap. The suggested worker limit then counts the memory limit plus what the
+  services used in the last try-out.
 - **When containers run.** `session_manager/docker_wait.go` holds these rules, and
   `RunDockerWatch` applies them every few seconds. A worker's container starts
   with its agent. After 15 minutes without work it stops the agent, then the

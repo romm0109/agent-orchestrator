@@ -2,9 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { InspectorSection } from "@aoagents/product-ui";
 import { useTranslation } from "react-i18next";
 import { Box, ExternalLink, Loader2, Play, Square } from "@/components/app-icons";
-import { type DockerApps, dockerApi, useDockerApps, useRefreshDocker } from "../hooks/useDocker";
-import { workspaceQueryKey } from "../hooks/useWorkspaceQuery";
-import { aoBridge } from "../lib/bridge";
+import { type DockerApps, dockerApi, openAppInBrowser, useDockerApps, useRefreshDocker } from "../hooks/useDocker";
+import { workspaceQueryKeyForHost } from "../hooks/useWorkspaceQuery";
 import { cn } from "../lib/utils";
 import { useUiStore } from "../stores/ui-store";
 import type { WorkspaceSession } from "../types/workspace";
@@ -33,14 +32,14 @@ export function DockerNotice({ session }: { session?: WorkspaceSession }) {
 	const showToast = useUiStore((state) => state.showGlobalToast);
 	const queryClient = useQueryClient();
 	const toWorktree = useMutation({
-		mutationFn: (id: string) => dockerApi.useWorktree(id),
-		onSettled: () => queryClient.invalidateQueries({ queryKey: workspaceQueryKey }),
+		mutationFn: (id: string) => dockerApi(session?.hostId).useWorktree(id),
+		onSettled: () => queryClient.invalidateQueries({ queryKey: workspaceQueryKeyForHost(session?.hostId) }),
 		onError: (error) => showToast(error.message, undefined, "error"),
 	});
 	const docker = session?.docker;
 	if (!session || !docker) return null;
 	const { reason } = docker;
-	const local = !session.hostId;
+	const onHost = session.hostId ? { hostId: session.hostId } : {};
 	return (
 		<div role="status" className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground" data-docker-wait={reason}>
 			<Box aria-hidden="true" className="size-icon-sm shrink-0" />
@@ -48,11 +47,11 @@ export function DockerNotice({ session }: { session?: WorkspaceSession }) {
 				<span className="font-medium text-foreground">{t(`docker.wait.${reason}`)}</span>{" "}
 				{t(`docker.wait.${reason}Hint`)}
 			</span>
-			{local && docker.state === "waiting" && session.workspacePublished === false ? (
+			{docker.state === "waiting" && session.workspacePublished === false ? (
 				<Button loading={toWorktree.isPending} onClick={() => toWorktree.mutate(session.id)} size="sm" type="button" variant="ghost">{t("docker.useWorktree")}</Button>
 			) : null}
-			{local && reason === "setup" ? <Button onClick={() => openProjectSettings(session.workspaceId, { section: "docker" })} size="sm" type="button" variant="secondary">{t("docker.wait.openSetup")}</Button> : null}
-			{local && (reason === "disk" || reason === "docker") ? <Button onClick={() => openGlobalSettings("docker")} size="sm" type="button" variant="secondary">{t(reason === "disk" ? "docker.wait.cleanUp" : "docker.openSettings")}</Button> : null}
+			{reason === "setup" || reason === "memory" ? <Button onClick={() => openProjectSettings(session.workspaceId, { section: "docker", ...onHost })} size="sm" type="button" variant="secondary">{t(reason === "setup" ? "docker.wait.openSetup" : "docker.wait.openLimits")}</Button> : null}
+			{reason === "disk" || reason === "docker" ? <Button onClick={() => openGlobalSettings("docker", onHost)} size="sm" type="button" variant="secondary">{t(reason === "disk" ? "docker.wait.cleanUp" : "docker.openSettings")}</Button> : null}
 		</div>
 	);
 }
@@ -64,8 +63,8 @@ const appTones: Record<NonNullable<DockerApps["apps"]>[number]["state"], string>
 export function DockerAppsPanel({ session, className }: { session: WorkspaceSession; className?: string }) {
 	const { t } = useTranslation();
 	const refresh = useRefreshDocker();
-	const query = useDockerApps(session.id, !session.isTerminated && !session.docker);
-	const change = useMutation({ mutationFn: (start: boolean) => (start ? dockerApi.startApps(session.id) : dockerApi.stopApps(session.id)), onSettled: refresh });
+	const query = useDockerApps(session.id, !session.isTerminated && !session.docker, session.hostId);
+	const change = useMutation({ mutationFn: (start: boolean) => (start ? dockerApi(session.hostId).startApps(session.id) : dockerApi(session.hostId).stopApps(session.id)), onSettled: refresh });
 	const status = query.data;
 	const apps = status?.apps ?? [];
 	const starting = change.isPending && change.variables || status?.state === "starting";
@@ -90,7 +89,7 @@ export function DockerAppsPanel({ session, className }: { session: WorkspaceSess
 				<div className="flex min-w-0 items-center justify-between gap-2 text-xs" key={app.name}>
 					<span className="min-w-0 truncate text-foreground">{app.name}</span>
 					{app.url && app.state === "ready" ? (
-						<Button className="min-w-0" onClick={() => void aoBridge.app.openExternal(app.url!).catch(() => undefined)} size="xs" title={app.url} type="button" variant="link">
+						<Button className="min-w-0" onClick={() => void openAppInBrowser(app.url!, apps.flatMap((other) => (other.url ? [Number(new URL(other.url).port)] : [])), session.hostId).catch(() => undefined)} size="xs" title={app.url} type="button" variant="link">
 							<span className="truncate">{app.url.replace(/^https?:\/\/|\/$/g, "")}</span><ExternalLink aria-hidden="true" />
 						</Button>
 					) : <span className={appTones[app.state]}>{t(`docker.app.${app.state}`)}</span>}

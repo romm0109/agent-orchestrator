@@ -251,6 +251,7 @@ if (typeof window !== "undefined") {
 			chooseZipFile: async () => null,
 			checkGitRepository: async () => true,
 			openExternal: async () => undefined,
+			openHostApp: async () => undefined,
 			showPrivacyGuide: async () => undefined,
 			updatePrivacyGuide: async () => false,
 			closePrivacyGuide: async () => undefined,

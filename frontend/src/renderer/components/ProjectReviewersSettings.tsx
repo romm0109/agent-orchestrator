@@ -8,7 +8,7 @@ import { reviewersApi, reviewersQueryRoot, reviewerSummary, useProjectReviewers,
 import { workspaceQueryKeyForHost } from "../hooks/useWorkspaceQuery";
 import { apiErrorException } from "../lib/api-error-exception";
 import { clientForSessionHost } from "../lib/host-clients";
-import { WORKER_DEFAULT_REVIEWERS } from "../lib/reviewer-harnesses";
+import { workerDefaultReviewer } from "../lib/reviewer-harnesses";
 import { useUiStore } from "../stores/ui-store";
 import { AgentAvatar } from "./AgentAvatar";
 import { InstructionsField } from "./ProjectInstructionsSettings";
@@ -129,7 +129,7 @@ function ProjectReviewerLists({ projectId, hostId, config }: { projectId: string
 							<ReviewerPicker
 								ariaLabel={t("inspector.selectReviewerAgent")}
 								agents={agents.data?.agents}
-								defaultHarness={WORKER_DEFAULT_REVIEWERS[config?.worker?.agent ?? ""] ?? query.data.builtIn.harness}
+								defaultHarness={workerDefaultReviewer(config?.worker?.agent ?? "", config?.dockerMode) ?? query.data.builtIn.harness}
 								value={saved?.harness ?? ""}
 								model={agentConfig?.model ?? ""}
 								mode={agentConfig?.mode ?? ""}

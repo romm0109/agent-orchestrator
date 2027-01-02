@@ -522,7 +522,7 @@ describe("SettingsDialog", () => {
 		expect(await screen.findByRole("button", { name: "Agents" })).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Instructions" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Scripts" })).not.toBeInTheDocument();
-		expect(screen.queryByRole("button", { name: "Environment" })).not.toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Environment" })).toBeInTheDocument();
 		useUiStore.setState({ developerMode: false, projectInstructions: false });
 	});
 

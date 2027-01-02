@@ -111,6 +111,8 @@ type Service struct {
 	supportsChat    func(domain.AgentHarness) bool
 	dockerInstalled func() error
 	dockerTurnedOn  func()
+	dockerLimited   func(domain.ProjectID)
+	dockerByDefault bool
 	mode            func(context.Context) (domain.OrchestratorMode, error)
 	// addMu serialises the whole body of Add. Workspace registration performs
 	// filesystem mutations (git init, .gitignore writes, commits) that are not
@@ -418,6 +420,7 @@ func (m *Service) Add(ctx context.Context, in AddInput) (Project, error) {
 		}
 		projectConfig = *in.Config
 	}
+	m.applyDockerDefault(&projectConfig)
 	if err := m.routineIDsFree(ctx, string(id), projectConfig.Routines); err != nil {
 		return Project{}, err
 	}
@@ -974,6 +977,7 @@ func (m *Service) UpdateSettings(ctx context.Context, id domain.ProjectID, in Up
 	}
 	// Storage retains the current Chat-owned orchestrator selection, which may
 	// have advanced since this request was prepared. Return the stored config.
+	before := row
 	row, ok, err = m.store.GetProject(ctx, string(id))
 	if err != nil {
 		return Project{}, apierr.Internal("PROJECT_LOAD_FAILED", "Failed to load project")
@@ -981,6 +985,7 @@ func (m *Service) UpdateSettings(ctx context.Context, id domain.ProjectID, in Up
 	if !ok || !row.ArchivedAt.IsZero() {
 		return Project{}, apierr.NotFound("PROJECT_NOT_FOUND", "Unknown project")
 	}
+	m.dockerLimitsChanged(before, row)
 	m.refreshProjectFiles(ctx, row)
 	return m.projectFromRow(ctx, row), nil
 }
@@ -988,8 +993,26 @@ func (m *Service) UpdateSettings(ctx context.Context, id domain.ProjectID, in Up
 // SetDockerCheck keeps Docker mode off on a computer without Docker.
 func (m *Service) SetDockerCheck(installed func() error) { m.dockerInstalled = installed }
 
+// SetDockerByDefault turns Docker mode on for every project added from now on.
+func (m *Service) SetDockerByDefault(on bool) { m.dockerByDefault = on }
+
+func (m *Service) applyDockerDefault(cfg *domain.ProjectConfig) {
+	if m.dockerByDefault && m.dockerInstalled != nil && m.dockerInstalled() == nil {
+		cfg.DockerMode = true
+	}
+}
+
 // SetDockerTurnedOn is called after Docker mode was turned on for a project.
 func (m *Service) SetDockerTurnedOn(turnedOn func()) { m.dockerTurnedOn = turnedOn }
+
+// SetDockerLimitsChanged is called after a project's container limits changed.
+func (m *Service) SetDockerLimitsChanged(changed func(domain.ProjectID)) { m.dockerLimited = changed }
+
+func (m *Service) dockerLimitsChanged(before, after domain.ProjectRecord) {
+	if m.dockerLimited != nil && before.Config.DockerLimits() != after.Config.DockerLimits() {
+		m.dockerLimited(domain.ProjectID(after.ID))
+	}
+}
 
 // SetConfig replaces the project's stored config. The typed config is validated
 // here so a bad value is rejected when set rather than surfacing at spawn.
@@ -1051,6 +1074,7 @@ func (m *Service) SetConfig(ctx context.Context, id domain.ProjectID, in SetConf
 	if err != nil || !ok {
 		return Project{}, apierr.Internal("PROJECT_LOAD_FAILED", "Failed to load project")
 	}
+	m.dockerLimitsChanged(row, fresh)
 	m.refreshProjectFiles(ctx, fresh)
 	return m.projectFromRow(ctx, fresh), nil
 }

@@ -161,6 +161,20 @@ func memoryFile(root string) string { return filepath.Join(box.DockerState(root)
 
 const memoryScript = `cat /sys/fs/cgroup/memory.events 2>/dev/null || cat /sys/fs/cgroup/memory/memory.oom_control`
 
+// memoryKills counts the programs of a running container that were stopped for its memory.
+func (e *Engine) memoryKills(ctx context.Context, name string) (int, error) {
+	events, err := e.docker(ctx, "exec", name, "sh", "-c", memoryScript)
+	if err != nil {
+		return 0, err
+	}
+	for _, line := range strings.Split(events, "\n") {
+		if count, ok := strings.CutPrefix(line, "oom_kill "); ok {
+			return strconv.Atoi(strings.TrimSpace(count))
+		}
+	}
+	return 0, nil
+}
+
 // OutOfMemory reports whether the system stopped a program of the session's
 // container for its memory since the last call.
 func (e *Engine) OutOfMemory(ctx context.Context, session domain.SessionID) (bool, error) {
@@ -177,14 +191,8 @@ func (e *Engine) OutOfMemory(ctx context.Context, session domain.SessionID) (boo
 	}
 	kills := 0
 	if fields[0] == "true" {
-		events, err := e.docker(ctx, "exec", name, "sh", "-c", memoryScript)
-		if err != nil {
+		if kills, err = e.memoryKills(ctx, name); err != nil {
 			return false, err
-		}
-		for _, line := range strings.Split(events, "\n") {
-			if count, ok := strings.CutPrefix(line, "oom_kill "); ok {
-				kills, _ = strconv.Atoi(strings.TrimSpace(count))
-			}
 		}
 	} else if fields[1] == "true" {
 		kills = 1
@@ -345,11 +353,14 @@ func (e *Engine) unusedLogins(ctx context.Context) ([]string, error) {
 	used := strings.Fields(out)
 	var paths []string
 	if len(used) == 0 {
-		paths = append(paths, e.ghTokenFile())
+		paths = append(paths, e.ghTokenFile(), e.glabConfigFile())
 	}
 	files := map[domain.AgentHarness][]string{}
 	for harness, kind := range recipes {
 		for _, login := range kind.logins {
+			if len(kind.loginTables) > 0 && filepath.Ext(login) == ".db" {
+				continue
+			}
 			files[harness] = append(files[harness], copiedPath(login))
 		}
 	}
@@ -394,7 +405,7 @@ func (e *Engine) Status(ctx context.Context, keep func(domain.SessionID) bool) (
 		return status, err
 	}
 	status.Containers = append(status.Containers, containers...)
-	status.UsedMemory = e.containersMemory(ctx, "ao-"+e.dataKey()+"-")
+	status.UsedMemory, _ = e.containersMemory(ctx, "ao-"+e.dataKey()+"-")
 	add := func(kind string, count int, bytes int64) {
 		if count > 0 {
 			status.Removable = append(status.Removable, ports.DockerRemovable{Kind: kind, Count: count, Bytes: bytes})

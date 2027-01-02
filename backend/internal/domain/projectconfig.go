@@ -158,6 +158,10 @@ type ProjectConfig struct {
 
 	// DockerMode starts each new worker in its own container unless its task asks for a worktree. Off by default.
 	DockerMode bool `json:"dockerMode,omitempty"`
+	// DockerMemoryGB and DockerCPUs bound each container of the project's workers
+	// and reviewers, and each of their services separately; 0 is no limit.
+	DockerMemoryGB int `json:"dockerMemoryGb,omitempty"`
+	DockerCPUs     int `json:"dockerCpus,omitempty"`
 
 	// Routines wake a V2 orchestrator on a schedule.
 	Routines []OrchestratorRoutine `json:"routines,omitempty"`
@@ -166,6 +170,19 @@ type ProjectConfig struct {
 	Digest    DigestConfig    `json:"digest,omitzero"`
 	Retention RetentionConfig `json:"retention,omitzero"`
 }
+
+const maxDockerLimit = 4096
+
+// DockerLimits bound one container; 0 is no limit.
+type DockerLimits struct{ MemoryGB, CPUs int }
+
+// DockerLimits returns what each of the project's containers may use.
+func (c ProjectConfig) DockerLimits() DockerLimits {
+	return DockerLimits{MemoryGB: c.DockerMemoryGB, CPUs: c.DockerCPUs}
+}
+
+// MemoryBytes is the memory limit in bytes.
+func (l DockerLimits) MemoryBytes() int64 { return int64(l.MemoryGB) << 30 }
 
 // SilentWorkersMode is what Orchestrator V2 does when a worker's turn ends mid-task without a report.
 type SilentWorkersMode string
@@ -252,6 +269,11 @@ func (c ProjectConfig) ResolveReviewerHarness(worker AgentHarness) ReviewerHarne
 		return ReviewerCodex
 	case HarnessOpenCode:
 		return ReviewerOpenCode
+	case HarnessOpenCodeV2:
+		// Its container keeps a reviewer from changing anything else.
+		if c.DockerMode {
+			return ReviewerOpenCodeV2
+		}
 	case HarnessMuse:
 		return ReviewerMuse
 	case HarnessKimchi:
@@ -347,6 +369,12 @@ func (c ProjectConfig) IsZero() bool {
 func (c ProjectConfig) Validate() error {
 	if c.MaxWorkers < 0 {
 		return errors.Errorf("maxWorkers: %d is negative; use 0 for no limit", c.MaxWorkers)
+	}
+	if c.DockerMemoryGB < 0 || c.DockerMemoryGB > maxDockerLimit {
+		return errors.Errorf("dockerMemoryGb: %d is not from 1 to %d; use 0 for no limit", c.DockerMemoryGB, maxDockerLimit)
+	}
+	if c.DockerCPUs < 0 || c.DockerCPUs > maxDockerLimit {
+		return errors.Errorf("dockerCpus: %d is not from 1 to %d; use 0 for no limit", c.DockerCPUs, maxDockerLimit)
 	}
 	if c.CanonicalRepoURL != "" {
 		if err := c.ValidateCanonicalRepository(c.CanonicalRepoURL); err != nil {

@@ -5986,6 +5986,18 @@ describe("agent browser runtime", () => {
 			// Laying the panel out reads the active tab: it must not throw in main.
 			expect(() => host.emit("browser:setBounds", { viewId, revision: 1, rect: { x: 0, y: 0, width: 800, height: 600 }, visible: true })).not.toThrow();
 		});
+		it("opens a preview in a tab of its own when the agent's tab got in front first", async () => {
+			const host = setupTabHost();
+			const { viewId } = (await host.invoke("browser:ensure", "sess-1", false)) as { viewId: string };
+			await host.invoke("browser:openTab", { viewId, url: viewer });
+			await settle();
+			const agent = host.views[0].webContents;
+			agent.emitConsoleMessage(0, report({ url: "", tabs: [{ id: "R1", title: "", url: "about:blank" }] }));
+			expect(await host.invoke("browser:navigate", { viewId, url: "http://localhost:3000/", preview: true })).toMatchObject({ url: "http://localhost:3000/" });
+			expect(agent.executeJavaScript).not.toHaveBeenCalledWith(expect.stringContaining("navigate("));
+			const { tabs } = (await host.invoke("browser:getTabs", viewId)) as { tabs: Tab[] };
+			expect(tabs.find((tab) => tab.active)).toMatchObject({ url: "http://localhost:3000/" });
+		});
 		it("opens a person's new tab as a sandbox page in front, and keeps an address typed before its viewer connects", async () => {
 			const { agent, invoke, tabs, viewId, views } = await openAgent();
 			running(agent);

@@ -1,0 +1,31 @@
+# An https address for a virtual machine that runs PullCrew (docs/vm.md).
+# Replace VM-NAME with the machine's name.
+apiVersion: v1
+kind: Service
+metadata:
+  name: pullcrew-vm
+spec:
+  selector:
+    vm.kubevirt.io/name: VM-NAME
+  ports:
+    - name: app
+      port: 3011
+      targetPort: 3011
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: pullcrew-vm
+  annotations:
+    # The app keeps one connection open for live updates.
+    haproxy.router.openshift.io/timeout: 1h
+    haproxy.router.openshift.io/timeout-tunnel: 24h
+spec:
+  to:
+    kind: Service
+    name: pullcrew-vm
+  port:
+    targetPort: app
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

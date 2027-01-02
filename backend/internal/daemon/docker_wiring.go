@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/registry"
@@ -22,6 +24,7 @@ import (
 
 type dockerSetups interface {
 	GetDockerSetup(ctx context.Context, id domain.ProjectID) (domain.DockerSetupRecord, error)
+	GetProject(ctx context.Context, id string) (domain.ProjectRecord, bool, error)
 }
 
 // containerPreviewReady opens the app of a Docker mode worker once it answers.
@@ -68,11 +71,51 @@ func newDockerEngine(ctx context.Context, cfg config.Config, setups dockerSetups
 			record, err := setups.GetDockerSetup(ctx, id)
 			return record.Approved, err
 		},
-		ProjectEnv:  projectEnv,
-		GitHubToken: (&ghTokenSource{}).Token,
-		ACPRuntime:  claudeacp.RuntimeDir,
-		Log:         log,
+		ProjectEnv: projectEnv,
+		Limits: func(ctx context.Context, id domain.ProjectID) (domain.DockerLimits, error) {
+			project, _, err := setups.GetProject(ctx, string(id))
+			return project.Config.DockerLimits(), err
+		},
+		GitHubToken:  (&ghTokenSource{}).Token,
+		GitLabLogins: gitLabLogins(cfg.GitLab),
+		ACPRuntime:   claudeacp.RuntimeDir,
+		Log:          log,
 	})
+}
+
+// setupApps gives a worker that started before the approval its setup before anything starts in it.
+type setupApps struct {
+	*docker.Engine
+	take func(context.Context, domain.SessionID) error
+}
+
+func (s setupApps) StartApps(ctx context.Context, root string, apps []string) (ports.ContainerApps, error) {
+	if err := s.take(ctx, domain.SessionID(filepath.Base(root))); err != nil {
+		return ports.ContainerApps{}, err
+	}
+	return s.Engine.StartApps(ctx, root, apps)
+}
+
+func (s setupApps) StartServices(ctx context.Context, root string, reset bool) (ports.ContainerApps, error) {
+	if err := s.take(ctx, domain.SessionID(filepath.Base(root))); err != nil {
+		return ports.ContainerApps{}, err
+	}
+	return s.Engine.StartServices(ctx, root, reset)
+}
+
+// appViews keeps the container on while a paired computer shows its app.
+type appViews struct{ at sync.Map }
+
+const appViewFor = time.Minute
+
+func (v *appViews) saw(id domain.SessionID) { v.at.Store(id, time.Now()) }
+
+func (v *appViews) or(open func(context.Context, domain.SessionID) bool) func(context.Context, domain.SessionID) bool {
+	return func(ctx context.Context, id domain.SessionID) bool {
+		at, _ := v.at.Load(id)
+		seen, _ := at.(time.Time)
+		return time.Since(seen) < appViewFor || open(ctx, id)
+	}
 }
 
 type sessionBrowser interface {
@@ -125,6 +168,10 @@ func firstDockerSync(ctx context.Context, agents ports.DockerAgents, log *slog.L
 	if err == nil && (report.Running || len(report.Agents) > 0) {
 		return
 	}
+	syncDockerAgents(ctx, agents, log)
+}
+
+func syncDockerAgents(ctx context.Context, agents ports.DockerAgents, log *slog.Logger) {
 	if _, err := agents.SyncAgents(ctx, nil); err != nil {
 		log.Warn("prepare the agents for Docker mode", "err", err)
 	}

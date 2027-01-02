@@ -247,6 +247,8 @@ type SessionsController struct {
 	Usage                    UsageHookRecorder
 	Attachments              *attachmentstore.Store
 	PreviewServer            ManagedPreviewServer
+	Shown                    ShownApps
+	AppViewed                func(domain.SessionID)
 	Capabilities             SessionCapabilityValidator
 	ShellPreviewCapabilities ShellPreviewCapabilityValidator
 	// AgentBrowser is the host's agent browser and its credential
@@ -301,6 +303,8 @@ func (c *SessionsController) Register(r chi.Router) {
 	r.Get("/sessions/{sessionId}/preview/server", c.previewServerStatus)
 	r.Post("/sessions/{sessionId}/preview/server", c.startPreviewServer)
 	r.Delete("/sessions/{sessionId}/preview/server", c.stopPreviewServer)
+	r.Get("/sessions/{sessionId}/shown-apps", c.shownApps)
+	r.Post("/sessions/{sessionId}/shown-apps", c.showApps)
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		r.Method(method, "/sessions/{sessionId}/preview/files/*", http.HandlerFunc(c.previewFile))
 		r.Method(method, "/sessions/{sessionId}/preview/artifacts/*", http.HandlerFunc(c.previewArtifactFile))
@@ -2157,6 +2161,9 @@ func (c *SessionsController) setPreview(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
+	if !c.closeShownApps(w, r, sess) {
+		return
+	}
 	updated, err := c.Svc.SetPreview(r.Context(), sessionID(r), previewURL)
 	if err != nil {
 		envelope.WriteError(w, r, err)
@@ -2191,6 +2198,9 @@ func (c *SessionsController) previewServerStatus(w http.ResponseWriter, r *http.
 	if !c.authorizePreviewServer(w, r) {
 		return
 	}
+	if c.AppViewed != nil && r.URL.Query().Get("viewing") == "true" {
+		c.AppViewed(sessionID(r))
+	}
 	envelope.WriteJSON(w, http.StatusOK, previewServerStatusResponse(c.PreviewServer.Status(sessionID(r))))
 }
 
@@ -2207,52 +2217,51 @@ func (c *SessionsController) startPreviewServer(w http.ResponseWriter, r *http.R
 	if !c.authorizePreviewServer(w, r) {
 		return
 	}
-	sess, err := c.Svc.Get(r.Context(), sessionID(r))
+	status, err := c.runPreviewServer(r.Context(), sessionID(r), strings.TrimSpace(in.Configuration))
 	if err != nil {
-		envelope.WriteError(w, r, err)
+		writePreviewServerError(w, r, err)
 		return
+	}
+	envelope.WriteJSON(w, http.StatusOK, previewServerStatusResponse(status))
+}
+
+func (c *SessionsController) runPreviewServer(ctx context.Context, id domain.SessionID, configuration string) (previewserver.Status, error) {
+	sess, err := c.Svc.Get(ctx, id)
+	if err != nil {
+		return previewserver.Status{}, err
 	}
 	var projectEnv map[string]string
 	if sess.ProjectID != "" && c.Projects != nil {
-		project, err := c.Projects.Get(r.Context(), sess.ProjectID)
+		project, err := c.Projects.Get(ctx, sess.ProjectID)
 		if err != nil {
-			envelope.WriteError(w, r, err)
-			return
+			return previewserver.Status{}, err
 		}
 		if project.Project != nil && project.Project.Config != nil {
 			projectEnv = project.Project.Config.Env
 		}
 	}
-	previous := c.PreviewServer.Status(sessionID(r))
-	status, err := c.PreviewServer.Start(
-		r.Context(),
-		sessionID(r),
-		sess.Metadata.WorkspacePath,
-		strings.TrimSpace(in.Configuration),
-		projectEnv,
-	)
+	previous := c.PreviewServer.Status(id)
+	status, err := c.PreviewServer.Start(ctx, id, sess.Metadata.WorkspacePath, configuration, projectEnv)
 	if err != nil {
-		currentStatus := c.PreviewServer.Status(sessionID(r))
+		currentStatus := c.PreviewServer.Status(id)
 		if previous.URL != "" &&
 			(currentStatus.State != previewserver.StateReady || currentStatus.URL != previous.URL) {
-			if current, getErr := c.Svc.Get(r.Context(), sessionID(r)); getErr == nil &&
+			if current, getErr := c.Svc.Get(ctx, id); getErr == nil &&
 				current.Metadata.PreviewURL == previous.URL {
-				clearCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Second)
-				_, _ = c.Svc.SetPreview(clearCtx, sessionID(r), "")
+				clearCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+				_, _ = c.Svc.SetPreview(clearCtx, id, "")
 				cancel()
 			}
 		}
-		writePreviewServerError(w, r, err)
-		return
+		return status, err
 	}
 	if status.TargetKind == previewserver.TargetApp && status.State != previewserver.StateStarting {
-		if _, err := c.Svc.SetPreview(r.Context(), sessionID(r), status.URL); err != nil {
-			_, _ = c.PreviewServer.Stop(context.Background(), sessionID(r))
-			envelope.WriteError(w, r, err)
-			return
+		if _, err := c.Svc.SetPreview(ctx, id, status.URL); err != nil {
+			_, _ = c.PreviewServer.Stop(context.Background(), id)
+			return status, err
 		}
 	}
-	envelope.WriteJSON(w, http.StatusOK, previewServerStatusResponse(status))
+	return status, nil
 }
 
 func (c *SessionsController) stopPreviewServer(w http.ResponseWriter, r *http.Request) {

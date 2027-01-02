@@ -25,6 +25,11 @@ func (w *Workspace) RenameTaskBranch(ctx context.Context, info ports.WorkspacePr
 	if err := w.validateBranch(ctx, repos[0].RepoPath, branch); err != nil {
 		return info, err
 	}
+	inParallel(len(repos), func(i int) {
+		if box.DockerRoot(repos[i].Path) != "" {
+			w.fetchBranchNames(ctx, repos[i].RepoPath, strings.TrimSuffix(branch, "/root"))
+		}
+	})
 	var walledProject string
 	refsByRepo := make([][]string, len(repos))
 	for i, repo := range repos {
