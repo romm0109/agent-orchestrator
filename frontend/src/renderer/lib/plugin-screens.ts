@@ -1,4 +1,5 @@
 import { type ComponentType, type ReactNode, useSyncExternalStore } from "react";
+import { AoError } from "../../../../packages/shared/telemetry/ao-error";
 import type { PluginHold } from "../../shared/plugin-guard";
 import { PLUGIN_SCREEN_PATH } from "../../shared/plugin-guard";
 import type { PluginContext, PluginUi } from "./plugin-ui";
@@ -98,13 +99,13 @@ function screenUrl(plugin: PluginUi, screen: NonNullable<PluginUi["screen"]>) {
 
 async function load(screen: Screen, view: NonNullable<PluginUi["screen"]>) {
 	const needs = (name: string) => {
-		if (!view.uses.includes(name)) throw new Error(`"${name}" is not in uses.ui in plugin.json`);
+		if (!view.uses.includes(name)) throw new AoError("PLUGIN_USE_NOT_LISTED", `"${name}" is not in uses.ui in plugin.json`);
 	};
 	try {
 		enterPluginScreen(screen.plugin);
 		const module = (await import(/* @vite-ignore */ screenUrl(screen.plugin, view))) as { default?: Setup };
 		if (screens.get(screen.plugin.id) !== screen || !makeApi) return;
-		if (typeof module.default !== "function") throw new Error(`${view.file} has no default export that is a function`);
+		if (typeof module.default !== "function") throw new AoError("PLUGIN_SCREEN_INVALID", `${view.file} has no default export that is a function`);
 		const stop = module.default(makeApi(screen.plugin, {
 			replace: (name, component) => {
 				needs(`replace.${name}`);

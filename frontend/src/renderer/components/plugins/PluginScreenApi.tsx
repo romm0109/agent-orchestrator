@@ -5,6 +5,7 @@ import { agentLabel } from "../../lib/agent-options";
 import { apiErrorException } from "../../lib/api-error-exception";
 import { publishCreatedSession, refreshAfterCreate } from "../../lib/created-session";
 import { sessionNavigateTarget } from "../../lib/navigate-to-session";
+import { AoError } from "../../../../../packages/shared/telemetry/ao-error";
 import { coversScreen, type ScreenHooks } from "../../lib/plugin-screens";
 import type { PluginUi } from "../../lib/plugin-ui";
 import { cn } from "../../lib/utils";
@@ -90,9 +91,9 @@ function toWorker(session: WorkspaceSession, hostId?: string) {
 }
 
 async function startWorker(plugin: PluginUi, input: StartWorker): Promise<{ workerId: string }> {
-	if (!plugin.screen?.startsWorkers) throw new Error("\"startWorker\" is not in uses.actions in plugin.json");
-	if (!coversScreen(plugin, input)) throw new Error("This plugin is not on for that project");
-	if (clicks === usedClicks) throw new Error("Screen code can start one worker for each click");
+	if (!plugin.screen?.startsWorkers) throw new AoError("PLUGIN_USE_NOT_LISTED", "\"startWorker\" is not in uses.actions in plugin.json");
+	if (!coversScreen(plugin, input)) throw new AoError("PLUGIN_NOT_ON_FOR_PROJECT", "This plugin is not on for that project");
+	if (clicks === usedClicks) throw new AoError("PLUGIN_NEEDS_CLICK", "Screen code can start one worker for each click");
 	usedClicks = clicks;
 	const { hostId, prompt, agent, place, ...rest } = input;
 	const { data, error } = await clientForSessionHost(hostId).POST("/api/v1/orchestrators/delegate", {
