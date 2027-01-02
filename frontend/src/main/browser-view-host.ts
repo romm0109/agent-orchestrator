@@ -2868,10 +2868,14 @@ export function createBrowserViewHost(
     return withBrowserOperation(session, async () => {
       // What the session's terminal opens (`ao preview`, a link clicked in
       // it) is the agent's tab: its next command acts there.
-      if (!session.tabs.size) {
+      // An agent's page that got in front first is never what a preview loads in.
+      const behindAgent = preview && session.tabs.size > 0 && activeEntry(session).agentTab !== undefined;
+      const own = behindAgent ? previewTab(session) : undefined;
+      if (!session.tabs.size || (behindAgent && !own)) {
         const entry = await openTab(session, url, true, "opened", false, preview);
         return pushNavState(options, entry);
       }
+      if (own) activateTab(session, own.tabId);
       const entry = activeEntry(session);
       checkedBrowserURL(url);
       if (preview) {

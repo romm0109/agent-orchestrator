@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ExternalLink, Loader2, RefreshCw, X } from "@/components/app-icons";
 import { type DockerApps, dockerApi, openAppInBrowser, useShownApp } from "../hooks/useDocker";
@@ -30,6 +30,8 @@ export function ShownApps({ session, hostId, isActive }: { session: WorkspaceSes
 		</div>
 	);
 }
+
+const REOPEN_MS = 3_000;
 
 const dots: Record<DockerApps["state"], string> = { ready: "bg-success", starting: "bg-working", stopped: "bg-passive", failed: "bg-error", stopping: "bg-passive" };
 
@@ -62,11 +64,21 @@ function ShownApp({ sessionId, hostId, isActive, onClose }: { sessionId: string;
 		previewRevision: worker?.previewRevision,
 	});
 	const pageUrl = view.navState.url;
-	const live = isActive && ready && Boolean(pageUrl);
+	const agentInFront = Boolean(view.tabs.find((tab) => tab.active)?.remote);
+	const hasPage = Boolean(pageUrl) && !view.navState.error && !agentInFront;
+	const live = isActive && ready && hasPage;
 	useDocumentFlag("data-browser-native-live", live);
 	const [typed, setTyped] = useState<string | null>(null);
 	const name = worker?.title || sessionId;
 	const appUrl = status?.url ?? "";
+	const { openPreview } = view;
+	const lost = isActive && ready && Boolean(view.viewId && appUrl) && !hasPage && !view.navState.isLoading;
+	useEffect(() => {
+		if (!lost) return;
+		const timer = window.setInterval(() => void openPreview?.(appUrl).catch(() => undefined), REOPEN_MS);
+		return () => window.clearInterval(timer);
+	}, [lost, openPreview, appUrl]);
+	const reload = () => void (hasPage ? view.reload() : openPreview?.(appUrl).catch(() => undefined));
 	const go = (event: FormEvent) => {
 		event.preventDefault();
 		if (typed !== null && appUrl) void view.navigate(new URL(typed.replace(/^\/*/, "/"), appUrl).href);
@@ -86,7 +98,7 @@ function ShownApp({ sessionId, hostId, isActive, onClose }: { sessionId: string;
 			{ready ? (
 				<form className="flex shrink-0 items-center gap-1 border-b border-border bg-background px-1 py-1" onSubmit={go}>
 					<Button aria-label={t("browser.back")} disabled={!view.navState.canGoBack} onClick={() => void view.goBack()} size="icon-sm" type="button" variant="quiet"><ArrowLeft aria-hidden="true" className="size-icon-md" /></Button>
-					<Button aria-label={t("browser.reload")} onClick={() => void view.reload()} size="icon-sm" type="button" variant="quiet"><RefreshCw aria-hidden="true" className="size-icon-md" /></Button>
+					<Button aria-label={t("browser.reload")} onClick={reload} size="icon-sm" type="button" variant="quiet"><RefreshCw aria-hidden="true" className="size-icon-md" /></Button>
 					{status?.configuration ? <span className="shrink-0 pl-1 text-xs text-muted-foreground">{status.configuration}</span> : null}
 					<Input
 						aria-label={t("shown.path")}
@@ -121,7 +133,7 @@ function ShownAppState({ error, name, onStart, page, state, status }: {
 		return (
 			<div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-5 text-center text-sm text-muted-foreground" role="status">
 				<Loader2 aria-hidden="true" className="size-icon-lg animate-spin" />
-				<p>{t("shown.starting", { name })}</p>
+				<p>{t(page ? "shown.opening" : "shown.starting", { name })}</p>
 				{status?.step && state === "starting" ? <p className="text-xs">{status.step}</p> : null}
 			</div>
 		);

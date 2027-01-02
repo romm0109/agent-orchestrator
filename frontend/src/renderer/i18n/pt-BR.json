@@ -8668,6 +8668,7 @@
 	"shown.path": "Endereço da página",
 	"shown.openOutside": "Abrir no meu navegador",
 	"shown.starting": "Iniciando {{name}}",
+	"shown.opening": "Abrindo {{name}}",
 	"shown.failed": "{{name}} não iniciou",
 	"shown.failedHint": "Peça a correção no chat. O agente também pode ler este log.",
 	"shown.stopped": "{{name}} não está em execução",

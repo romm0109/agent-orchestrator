@@ -8392,6 +8392,7 @@
 	"shown.path": "페이지 주소",
 	"shown.openOutside": "내 브라우저에서 열기",
 	"shown.starting": "{{name}} 시작 중",
+	"shown.opening": "{{name}} 여는 중",
 	"shown.failed": "{{name}}을(를) 시작하지 못했습니다",
 	"shown.failedHint": "채팅에서 수정을 요청하세요. 에이전트도 이 로그를 읽을 수 있습니다.",
 	"shown.stopped": "{{name}}이(가) 실행 중이 아닙니다",

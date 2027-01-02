@@ -1966,6 +1966,22 @@ describe("useBrowserView", () => {
 		expect(browser.navigate).not.toHaveBeenCalledWith(expect.objectContaining({ url: "http://localhost:5173/" }));
 	});
 
+	it("opens the preview again when the view went away before it loaded", async () => {
+		const browser = setupBridge();
+		const url = "http://ao-preview-abc.localhost:4000/";
+		const resolve = vi.spyOn(aoBridge.remotes, "previewUrl").mockReturnValueOnce(new Promise(() => undefined)).mockResolvedValue(url);
+		const show = () => renderHook(() => useBrowserView({
+			sessionId: "remote:box-a:ao-1",
+			origin: { hostId: "box-a", sessionId: "ao-1", proxyBase: "http://127.0.0.1:4000/token" },
+			active: true, poppedOut: false, previewUrl: "http://localhost:5173/", previewRevision: 1,
+		}));
+		const first = show();
+		await waitFor(() => expect(resolve).toHaveBeenCalledTimes(1));
+		first.unmount();
+		show();
+		await waitFor(() => expect(browser.navigate).toHaveBeenCalledWith({ viewId: "42:remote:box-a:ao-1", url, preview: true }));
+	});
+
 	it("revokes a remote preview origin when its target clears or session terminates", async () => {
 		const browser = setupBridge();
 		const resolve = vi.spyOn(aoBridge.remotes, "previewUrl").mockImplementation(async (_hostId, _sessionId, source) =>

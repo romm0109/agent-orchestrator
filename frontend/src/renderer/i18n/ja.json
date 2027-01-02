@@ -8392,6 +8392,7 @@
 	"shown.path": "ページのアドレス",
 	"shown.openOutside": "自分のブラウザで開く",
 	"shown.starting": "{{name}} を起動中",
+	"shown.opening": "{{name}} を開いています",
 	"shown.failed": "{{name}} を起動できませんでした",
 	"shown.failedHint": "チャットで修正を頼んでください。エージェントもこのログを読めます。",
 	"shown.stopped": "{{name}} は動いていません",

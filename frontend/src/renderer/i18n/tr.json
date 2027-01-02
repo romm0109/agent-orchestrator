@@ -8372,6 +8372,7 @@
 	"shown.path": "Sayfa adresi",
 	"shown.openOutside": "Tarayıcımda aç",
 	"shown.starting": "{{name}} başlatılıyor",
+	"shown.opening": "{{name}} açılıyor",
 	"shown.failed": "{{name}} başlatılamadı",
 	"shown.failedHint": "Düzeltilmesini sohbette isteyin. Ajan da bu günlüğü okuyabilir.",
 	"shown.stopped": "{{name}} çalışmıyor",

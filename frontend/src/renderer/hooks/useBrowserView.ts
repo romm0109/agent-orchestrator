@@ -107,6 +107,8 @@ export type BrowserViewModel = {
 	navigateFromAddress?: (url: string) => Promise<void>;
 	/** A live Cloud session: a new tab opens in its sandbox's browser. */
 	cloudSession?: boolean;
+	/** Opens an app the session's computer serves, in the person's preview tab. */
+	openPreview?: (url: string) => Promise<void>;
 	goBack: () => Promise<void>;
 	goForward: () => Promise<void>;
 	reload: () => Promise<void>;
@@ -1573,6 +1575,14 @@ export function useBrowserView({
 		[hasNativeBrowser, navigate, openTab, selectTab],
 	);
 
+	const originHostId = origin?.hostId;
+	const originSessionId = origin?.sessionId;
+	const previewAddress = useCallback(
+		async (target: string) => (originHostId && originSessionId ? aoBridge.remotes.previewUrl(originHostId, originSessionId, target) : target),
+		[originHostId, originSessionId],
+	);
+	const openPreview = useCallback(async (target: string) => showPreview(await previewAddress(target)), [previewAddress, showPreview]);
+
 	// A remote or cloud session's agent browser (the host's or sandbox's
 	// Chromium its agent drives, streamed) is part of the session's surface:
 	// main shows it as one tab per agent page. It is derived from the host
@@ -1695,18 +1705,24 @@ export function useBrowserView({
 		if (hasNativeBrowser) consumedPreviewTriggers.set(sessionId, consumed);
 		if (target) {
 			let cancelled = false;
-			const resolved = origin
-				? aoBridge.remotes.previewUrl(origin.hostId, origin.sessionId, target)
-				: Promise.resolve(target);
-			void resolved.then((url) => {
-				return cancelled ? undefined : showPreview(url);
+			let opened = false;
+			void previewAddress(target).then((url) => {
+				if (cancelled) return undefined;
+				opened = true;
+				return showPreview(url);
 			}).catch((error) => console.warn("Unable to open browser preview", error));
-			return () => { cancelled = true; };
+			return () => {
+				cancelled = true;
+				if (opened) return;
+				// Nothing loaded: the next view of this session opens it.
+				if (previewTriggerRef.current === consumed) previewTriggerRef.current = null;
+				if (consumedPreviewTriggers.get(sessionId) === consumed) consumedPreviewTriggers.delete(sessionId);
+			};
 		} else if ((revision !== null && revision > 0) || previous?.target) {
 			void clear();
 		}
 		return undefined;
-	}, [clear, hasNativeBrowser, lifecycleSync.sessionEnded, lifecycleSync.sessionId, origin?.hostId, origin?.sessionId, origin?.proxyBase, previewRevision, previewUnavailable, previewUrl, sessionEnded, sessionId, showPreview, viewId, viewInstanceId]);
+	}, [clear, hasNativeBrowser, lifecycleSync.sessionEnded, lifecycleSync.sessionId, origin?.hostId, origin?.sessionId, origin?.proxyBase, previewAddress, previewRevision, previewUnavailable, previewUrl, sessionEnded, sessionId, showPreview, viewId, viewInstanceId]);
 
 	const destroy = useCallback(() => {
 		const id = viewIdRef.current;
@@ -1766,6 +1782,7 @@ export function useBrowserView({
 			slotRef,
 			navigate,
 			navigateFromAddress,
+			openPreview,
 			cloudSession,
 			goBack,
 			goForward,
@@ -1800,7 +1817,7 @@ export function useBrowserView({
 			annotationAction,
 		}),
 		[
-			modelViewId, modelNavState, slotRef, navigate, navigateFromAddress, cloudSession, goBack, goForward, reload, stop, modelFindState,
+			modelViewId, modelNavState, slotRef, navigate, navigateFromAddress, openPreview, cloudSession, goBack, goForward, reload, stop, modelFindState,
 			modelFindOpenRequest, findInPage, stopFindInPage, modelTabs, modelActiveTabId, modelTabNotice, selectTab,
 			closeTab, muteTab, openTab, openLink, reorderTabs, modelClosedTabs, reopenClosedTab, modelDevtoolsState,
 			modelProfileState, openDevTools, closeDevTools, setDevToolsPlacement, modelAgentBrowserActive,

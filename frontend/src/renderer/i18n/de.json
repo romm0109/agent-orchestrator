@@ -8392,6 +8392,7 @@
 	"shown.path": "Seitenadresse",
 	"shown.openOutside": "In meinem Browser öffnen",
 	"shown.starting": "{{name}} wird gestartet",
+	"shown.opening": "{{name}} wird geöffnet",
 	"shown.failed": "{{name}} wurde nicht gestartet",
 	"shown.failedHint": "Bitte im Chat um eine Korrektur. Der Agent kann dieses Protokoll auch lesen.",
 	"shown.stopped": "{{name}} läuft nicht",

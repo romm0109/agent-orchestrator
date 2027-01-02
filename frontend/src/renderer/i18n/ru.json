@@ -8936,6 +8936,7 @@
 	"shown.path": "Адрес страницы",
 	"shown.openOutside": "Открыть в моём браузере",
 	"shown.starting": "Запускается {{name}}",
+	"shown.opening": "Открывается {{name}}",
 	"shown.failed": "{{name}}: запуск не удался",
 	"shown.failedHint": "Попросите исправить это в чате. Агент тоже может прочитать этот журнал.",
 	"shown.stopped": "{{name}} не запущено",

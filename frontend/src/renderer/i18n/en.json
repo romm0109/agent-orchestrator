@@ -8372,6 +8372,7 @@
 	"shown.path": "Page address",
 	"shown.openOutside": "Open in my browser",
 	"shown.starting": "Starting {{name}}",
+	"shown.opening": "Opening {{name}}",
 	"shown.failed": "{{name}} did not start",
 	"shown.failedHint": "Ask in the chat to have it fixed. The agent can read this log too.",
 	"shown.stopped": "{{name}} is not running",
