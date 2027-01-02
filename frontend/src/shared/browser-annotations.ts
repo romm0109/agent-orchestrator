@@ -159,7 +159,29 @@ export type BrowserAnnotationStatePayload = {
 	count: number;
 	screenshotCount: number;
 	hasDraft: boolean;
+	/** Notes a submit would send: the saved ones and an open one with something in it. */
+	pending: number;
+	lastNumber: number;
 };
+/** A sent note shown on its page until its change is there. Every text is already in the user's language. */
+export type BrowserPageMark = {
+	id: string;
+	number: number;
+	state: "working" | "done" | "attention";
+	url: string;
+	target: BrowserAnnotationTarget;
+	body: string;
+	status: string;
+};
+export type BrowserPageMarks = {
+	marks: BrowserPageMark[];
+	/** The first number free across all the pages that are open together. */
+	nextNumber: number;
+	labels: { recipient: string; placeholder: string; undo: string; more: string; hide: string };
+};
+export type BrowserPageMarksInput = BrowserPageMarks & { viewId: string };
+export type BrowserPageMarkAction = { id: string; action: "undo" | "more" | "hide" };
+export type BrowserPageMarkActionPayload = BrowserPageMarkAction & { viewId: string };
 export type BrowserAnnotationCompleteInput = {
 	viewId: string;
 	tabId: string;
@@ -277,11 +299,24 @@ export function createBrowserAnnotationSession(url: string, title?: string): Bro
 	return { version: 1, page: { url, title }, annotations: [], screenshots: [] };
 }
 
+/** One line of what a note asks: its words, or the changes previewed on the page. */
+export function describeBrowserAnnotation(annotation: Pick<BrowserSavedAnnotation, "body" | "adjustments">): string {
+	return annotation.body.trim() || annotation.adjustments.map((item) => `${ADJUSTMENT_LABELS[item.property]}: ${item.value}`).join(", ");
+}
+
+export function isTruncatedAnnotationMessage(message: string): boolean {
+	return message.endsWith("\n[truncated]\n</browser_annotations>");
+}
+
 export function formatBrowserAnnotationMessage(
-	payload: BrowserAnnotationSubmitPayload,
+	payload: { session: BrowserAnnotationSession },
 	options?: { screenshotPaths?: string[] },
 ): string {
-	const { session } = payload;
+	const fits = [MAX_TEXT_FIELD_LENGTH, 200, 60].map((limit) => annotationMessage(payload.session, options?.screenshotPaths ?? [], limit));
+	return limitMessage(fits.find((message) => message.length <= MAX_BROWSER_ANNOTATION_MESSAGE_LENGTH) ?? fits[fits.length - 1]!, MAX_BROWSER_ANNOTATION_MESSAGE_LENGTH);
+}
+
+function annotationMessage(session: BrowserAnnotationSession, screenshotPaths: string[], textLimit: number): string {
 	const total = session.annotations.length;
 	const lines = [
 		"<browser_annotations>",
@@ -297,7 +332,7 @@ export function formatBrowserAnnotationMessage(
 		lines.push(`Target: ${annotationElementKind(context)}`);
 		lines.push(`Selector: ${context.selector}`);
 		lines.push(`Dimensions: ${context.size.width}×${context.size.height}`);
-		const written = compactText(context.selectedText || context.visibleText || "", MAX_TEXT_FIELD_LENGTH);
+		const written = compactText(context.selectedText || context.visibleText || "", textLimit);
 		if (written) lines.push(`Element text: ${JSON.stringify(written)}`);
 		if (context.ariaLabel) lines.push(`Accessible name: ${JSON.stringify(compactText(context.ariaLabel, 180))}`);
 		const comment = compactText(annotation.body, MAX_ANNOTATION_BODY_LENGTH);
@@ -309,11 +344,10 @@ export function formatBrowserAnnotationMessage(
 			);
 		}
 	}
-	const screenshotPaths = options?.screenshotPaths ?? [];
 	if (screenshotPaths.length > 0)
 		lines.push("", "Reference screenshots:", ...screenshotPaths.map((path) => `- ${path}`));
 	lines.push("", "</browser_annotations>");
-	return limitMessage(lines.join("\n"), MAX_BROWSER_ANNOTATION_MESSAGE_LENGTH);
+	return lines.join("\n");
 }
 
 /**

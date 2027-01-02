@@ -75,6 +75,12 @@ func dockerOperations() []operation {
 		reqBody:    controllers.ShowAppsRequest{},
 		resps:      resps(http.StatusOK, controllers.ShownAppsResponse{}),
 	}, {
+		method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/page-requests", id: "recordPageRequest", tag: "sessions",
+		summary:    "Show a chat what the user sent workers from the pages beside it, and tell its orchestrator; refused for agents",
+		pathParams: []any{controllers.SessionIDParam{}},
+		reqBody:    controllers.RecordPageRequestRequest{},
+		resps:      resps(http.StatusNoContent, nil),
+	}, {
 		method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/docker-worktree", id: "startDockerWorkerInWorktree", tag: "sessions",
 		summary:    "Start a Docker mode worker that waits for its container in a worktree instead; refused for agents",
 		pathParams: []any{controllers.SessionIDParam{}},

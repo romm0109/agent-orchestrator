@@ -875,6 +875,37 @@ func TestUserMessageCountsOnlyOnceAccepted(t *testing.T) {
 	}
 }
 
+func TestANoteForLaterRidesOnTheNextMessageOrWakeOnce(t *testing.T) {
+	r := newOutcomeRig(t)
+	orchestrator, _, err := r.store.GetSession(r.ctx, r.orchestratorID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.userSends(orchestrator)
+	r.o.TellLater(orchestrator.ID, "first request")
+	_, accepted := r.o.UserMessage(r.ctx, orchestrator)
+	r.o.TellLater(orchestrator.ID, "second request")
+	accepted(true)
+	if note := r.userSends(orchestrator); note != "second request" {
+		t.Fatalf("note = %q, want only the request that came after the message was written", note)
+	}
+	r.o.TellLater(orchestrator.ID, "third request")
+	_, unsent := r.o.UserMessage(r.ctx, orchestrator)
+	unsent(false)
+	if len(r.delivery.sent) != 0 {
+		t.Fatalf("a note started a turn: %+v", r.delivery.sent)
+	}
+	worker := r.session(domain.KindWorker)
+	r.report(worker, domain.ReportNeedsInput, "which colour?")
+	r.afterGather()
+	if len(r.delivery.sent) != 1 || !strings.Contains(r.delivery.sent[0].message, "third request") {
+		t.Fatalf("submissions = %+v, want a wake with the unsent request", r.delivery.sent)
+	}
+	if note := r.userSends(orchestrator); note != "" {
+		t.Fatalf("note after the wake = %q, want none", note)
+	}
+}
+
 func TestHeldTellSurvivesAFailedSendAndHasADigestStandIn(t *testing.T) {
 	r := newOutcomeRig(t)
 	r.userWrites()

@@ -7599,7 +7599,7 @@ describe("browser annotation IPC", () => {
 
 		expect(sent).toContainEqual({
 			channel: "browser:annotation:state",
-			payload: { viewId: "1:sess-1", count: 1, screenshotCount: 0, hasDraft: false },
+			payload: { viewId: "1:sess-1", count: 1, pending: 1, lastNumber: 1, screenshotCount: 0, hasDraft: false },
 		});
 		const disablePayload = webContents.send.mock.calls.findLast(
 			([channel, payload]) => channel === "browser:annotation:setMode" && payload?.enabled === false,
@@ -7802,7 +7802,7 @@ describe("browser annotation IPC", () => {
 		views[1]!.listeners.get("did-stop-loading")?.();
 		expect(sent).toContainEqual({
 			channel: "browser:annotation:state",
-			payload: { viewId: ensured.viewId, count: 1, screenshotCount: 0, hasDraft: false },
+			payload: { viewId: ensured.viewId, count: 1, pending: 1, lastNumber: 1, screenshotCount: 0, hasDraft: false },
 		});
 
 		sent.length = 0;
@@ -7810,7 +7810,7 @@ describe("browser annotation IPC", () => {
 		views[0]!.listeners.get("did-stop-loading")?.();
 		expect(sent).toContainEqual({
 			channel: "browser:annotation:state",
-			payload: { viewId: ensured.viewId, count: 0, screenshotCount: 0, hasDraft: false },
+			payload: { viewId: ensured.viewId, count: 0, pending: 0, lastNumber: 0, screenshotCount: 0, hasDraft: false },
 		});
 	});
 

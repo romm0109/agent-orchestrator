@@ -11,6 +11,7 @@ import type { BrowserCloseFailure } from "../browser-close-diagnostics";
 import type {
   BrowserAnnotationModeInput,
   BrowserAnnotationSession,
+  BrowserPageMarks,
 } from "../../shared/browser-annotations";
 import type {
   BrowserProfileId,
@@ -529,6 +530,8 @@ export type BrowserEntry = {
     { session: BrowserAnnotationSession; token: string }
   >;
   annotationTheme?: BrowserAnnotationModeInput["theme"];
+  // Sent notes this tab's page shows; kept here so a reload shows them again.
+  pageMarks?: BrowserPageMarks;
   // Whether the annotation composer may offer dictation (macOS only).
   annotationDictation?: boolean;
   documentGeneration: number;

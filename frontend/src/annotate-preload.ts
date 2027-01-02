@@ -13,6 +13,9 @@ import {
 	type BrowserAnnotationPageMode,
 	type BrowserAnnotationTarget,
 	type BrowserAnnotationTheme,
+	type BrowserPageMark,
+	type BrowserPageMarkAction,
+	type BrowserPageMarks,
 	type BrowserSavedAnnotation,
 	type BrowserStyleAdjustment,
 } from "./shared/browser-annotations";
@@ -38,6 +41,12 @@ type AdjustmentLockName = "ratio" | "paddingHorizontal" | "paddingVertical" | "m
 const emptyAdjustmentLocks = () => ({ ratio: false, paddingHorizontal: false, paddingVertical: false, marginHorizontal: false, marginVertical: false, ratioValue: 0 });
 let adjustmentLocks = emptyAdjustmentLocks();
 let nextLocalId = 0;
+/** Set while the page is open beside others: the sent notes it shows and what its overlay says. */
+let pageMarks: BrowserPageMarks | null = null;
+let openMarkId: string | null = null;
+let markToChange: BrowserPageMark | null = null;
+let markObserver: MutationObserver | null = null;
+let marksFrame = 0;
 let noticeTimer: ReturnType<typeof setTimeout> | null = null;
 /** Whether the composer may dictate (macOS only), as the shell last said. */
 let dictationAllowed = false;
@@ -167,7 +176,11 @@ const TEXT_STYLE_PROPERTIES = new Set<BrowserAdjustmentProperty>(["color", "font
 const SUPPORTED_ADJUSTMENT_PROPERTIES = new Set(ADJUSTMENTS.map((item) => item.property));
 
 ipcRenderer.on("browser:annotation:setMode", (_event, input: BrowserAnnotationPageMode) => {
-	if (input?.theme) theme = input.theme;
+	if (input?.theme && JSON.stringify(input.theme) !== JSON.stringify(theme)) {
+		theme = input.theme;
+		const style = shadow?.querySelector("style.look");
+		if (style) style.textContent = overlayStyles();
+	}
 	dictationAllowed = input?.dictation === true;
 	const nextEnabled = Boolean(input?.enabled);
 	// Clear any in-progress composer before applying the stored session when
@@ -191,6 +204,13 @@ ipcRenderer.on("browser:annotation:action", (_event, action: string) => {
 	else if (action === "restore-preview") setOriginalPreview(false);
 	else if (action === "discard-all") discardAll();
 	else if (action === "submit") void submitBatch();
+});
+
+ipcRenderer.on("browser:annotation:setMarks", (_event, input: BrowserPageMarks) => {
+	pageMarks = input;
+	host?.setAttribute("data-together", "");
+	renderAll();
+	renderPageMarks();
 });
 
 // The tab or panel was hidden, so the user can no longer see the dictation.
@@ -227,9 +247,13 @@ function setEnabled(next: boolean, reason: BrowserAnnotationCancelReason): void 
 		ensureOverlay();
 		installListeners();
 		renderAll();
+		const again = markToChange && resolveTarget(markToChange.target);
+		markToChange = null;
+		if (again && !session.draft) openComposer(again);
 	} else {
 		removeListeners();
 		cleanupOverlay();
+		renderPageMarks();
 		if (reason !== "disabled") ipcRenderer.send("browser:annotation:cancel", { reason });
 	}
 }
@@ -567,7 +591,14 @@ function renderHover(): void {
 		return;
 	}
 	highlight.hidden = false;
-	positionBox(highlight, target.getBoundingClientRect());
+	const rect = target.getBoundingClientRect();
+	positionBox(highlight, rect);
+	const name = highlight.querySelector<HTMLElement>(".hover-name")!;
+	name.hidden = !pageMarks || Boolean(session.draft);
+	if (name.hidden) return;
+	const caption = elementCaption(target);
+	name.textContent = caption.text ? `${caption.kind} · ${caption.text}` : caption.kind;
+	name.classList.toggle("hover-name--below", rect.top < 26);
 }
 
 function renderMarkers(): void {
@@ -588,14 +619,152 @@ function renderMarkers(): void {
 		marker.type = "button";
 		marker.textContent = String(annotation.number);
 		marker.title = `Edit ${annotation.kind} ${annotation.number}`;
-		marker.style.left = `${rect.right - 9 + offset * 15 - origin.left}px`;
-		marker.style.top = `${rect.top - 9 - origin.top}px`;
+		const point = pinPoint(rect);
+		marker.style.left = `${point.left + offset * 15 - origin.left}px`;
+		marker.style.top = `${point.top - origin.top}px`;
 		marker.addEventListener("click", (event) => {
 			event.stopPropagation();
 			if (!session.draft) openComposer(element, annotation);
 		});
 		markers.appendChild(marker);
 	}
+}
+
+/** A pin sits on the corner of what it marks, or beside something so small that it would cover it. */
+function pinPoint(rect: DOMRect): { left: number; top: number } {
+	const beside = Boolean(pageMarks) && rect.height < 40;
+	const left = beside ? rect.right + 6 : rect.right - 9;
+	return {
+		left: pageMarks ? Math.max(2, Math.min(left, viewportSize().width - 24)) : left,
+		top: beside ? rect.top + rect.height / 2 - 10 : rect.top - 9,
+	};
+}
+
+/** The sent notes of this page, which stay while the user works with it, pointing or not. */
+function renderPageMarks(): void {
+	const found = (pageMarks?.marks ?? [])
+		.filter((mark) => samePage(mark.url, window.location.href))
+		.flatMap((mark) => {
+			const element = resolveTarget(mark.target);
+			return element ? [{ mark, rect: element.getBoundingClientRect() }] : [];
+		});
+	watchPage(Boolean(pageMarks?.marks.length));
+	if (!found.length && !enabled) {
+		if (host) cleanupOverlay();
+		return;
+	}
+	const layer = ensureOverlay().querySelector<HTMLElement>(".sent")!;
+	const wanted = new Set(found.map(({ mark }) => mark.id));
+	layer.querySelectorAll<HTMLElement>("[data-mark]").forEach((node) => {
+		if (!wanted.has(node.dataset.mark!)) node.remove();
+	});
+	const origin = hostOrigin();
+	for (const { mark, rect } of found) {
+		let group = layer.querySelector<HTMLElement>(`[data-mark="${cssEscape(mark.id)}"]`);
+		if (!group) {
+			group = document.createElement("div");
+			group.dataset.mark = mark.id;
+			group.innerHTML = `<div class="sent-box"></div><button type="button" class="sent-pin chrome"></button>`;
+			group.querySelector("button")!.addEventListener("click", () => {
+				openMarkId = openMarkId === mark.id ? null : mark.id;
+				renderPageMarks();
+			});
+			layer.appendChild(group);
+		}
+		if (group.dataset.state !== mark.state) {
+			group.dataset.state = mark.state;
+			group.querySelector("button")!.innerHTML = mark.state === "done" ? icon("check") : mark.state === "attention" ? "!" : String(mark.number);
+		}
+		const pin = group.querySelector<HTMLElement>("button")!;
+		pin.setAttribute("aria-label", `${mark.body}. ${mark.status}`);
+		positionBox(group.querySelector<HTMLElement>(".sent-box")!, rect);
+		const point = pinPoint(rect);
+		pin.style.left = `${point.left - origin.left}px`;
+		pin.style.top = `${point.top - origin.top}px`;
+	}
+	renderMarkCard(found.find(({ mark }) => mark.id === openMarkId));
+}
+
+function renderMarkCard(open: { mark: BrowserPageMark; rect: DOMRect } | undefined): void {
+	const layer = shadow?.querySelector<HTMLElement>(".sent");
+	let card = layer?.querySelector<HTMLElement>(".mark-card");
+	if (!layer || !pageMarks || !open) {
+		openMarkId = null;
+		card?.remove();
+		return;
+	}
+	const { mark, rect } = open;
+	const { labels } = pageMarks;
+	const drawn = `${mark.id}:${mark.state}:${mark.status}`;
+	if (!card || card.dataset.drawn !== drawn) {
+		card?.remove();
+		card = document.createElement("div");
+		card.className = "mark-card chrome";
+		card.dataset.drawn = drawn;
+		card.innerHTML = `<p class="mark-body"></p><p class="mark-status"></p>${mark.state === "working" ? "" : `<div class="mark-actions"><button type="button" data-mark-action="hide">${escapeHtml(labels.hide)}</button><button type="button" data-mark-action="undo">${escapeHtml(labels.undo)}</button><button type="button" class="primary" data-mark-action="more">${escapeHtml(labels.more)}</button></div>`}`;
+		card.querySelector(".mark-body")!.textContent = mark.body;
+		card.querySelector(".mark-status")!.textContent = mark.status;
+		card.querySelectorAll<HTMLButtonElement>("[data-mark-action]").forEach((button) =>
+			button.addEventListener("click", (event) => {
+				if (isTrustedUserEvent(event)) actOnMark(mark, button.dataset.markAction as BrowserPageMarkAction["action"]);
+			}));
+		layer.appendChild(card);
+	}
+	const viewport = viewportSize();
+	const width = Math.min(280, viewport.width - PROMPT_GUTTER * 2);
+	card.style.width = `${width}px`;
+	const position = promptPositionForRect(rect, {
+		width: viewport.width, height: viewport.height, promptWidth: width, promptHeight: card.getBoundingClientRect().height, gutter: PROMPT_GUTTER, gap: PROMPT_GAP,
+	});
+	const origin = hostOrigin();
+	card.style.left = `${position.left - origin.left}px`;
+	card.style.top = `${position.top - origin.top}px`;
+}
+
+function actOnMark(mark: BrowserPageMark, action: BrowserPageMarkAction["action"]): void {
+	openMarkId = null;
+	if (action === "more") {
+		const element = enabled ? resolveTarget(mark.target) : null;
+		if (element) {
+			if (!session.draft) openComposer(element);
+		} else markToChange = mark;
+	}
+	ipcRenderer.send("browser:annotation:markAction", { id: mark.id, action } satisfies BrowserPageMarkAction);
+	renderPageMarks();
+}
+
+/** Keeps the sent marks on what they mark while the page changes under them. */
+function watchPage(watch: boolean): void {
+	if (watch === Boolean(markObserver)) return;
+	if (watch) {
+		markObserver = new MutationObserver(schedulePageMarks);
+		markObserver.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+		window.addEventListener("scroll", schedulePageMarks, true);
+		window.addEventListener("resize", schedulePageMarks, true);
+		document.addEventListener("transitionend", schedulePageMarks, true);
+		document.addEventListener("pointerdown", closeMarkCard, true);
+		return;
+	}
+	markObserver?.disconnect();
+	markObserver = null;
+	window.removeEventListener("scroll", schedulePageMarks, true);
+	window.removeEventListener("resize", schedulePageMarks, true);
+	document.removeEventListener("transitionend", schedulePageMarks, true);
+	document.removeEventListener("pointerdown", closeMarkCard, true);
+}
+
+function schedulePageMarks(): void {
+	if (marksFrame) return;
+	marksFrame = requestAnimationFrame(() => {
+		marksFrame = 0;
+		renderPageMarks();
+	});
+}
+
+function closeMarkCard(event: Event): void {
+	if (!openMarkId || isOverlayEvent(event)) return;
+	openMarkId = null;
+	renderPageMarks();
 }
 
 function renderComposer(): void {
@@ -615,10 +784,12 @@ function renderComposer(): void {
 				${dictationAllowed ? `<button type="button" data-action="dictate" class="dictate-button" aria-label="Dictate" aria-pressed="false" title="Dictate">${icon("mic")}</button>` : ""}
 				<button type="button" data-action="add" class="add-button" aria-label="Add annotation" title="Add annotation">${icon("arrow")}</button>
 			</div>
+			${pageMarks ? `<p class="composer-recipient">${escapeHtml(pageMarks.labels.recipient)}</p>` : ""}
 		</form>`;
 	const form = mount.querySelector<HTMLFormElement>("form")!;
 	const textarea = form.querySelector<HTMLTextAreaElement>(".composer-note")!;
 	const addButton = form.querySelector<HTMLButtonElement>('[data-action="add"]');
+	if (pageMarks) textarea.placeholder = pageMarks.labels.placeholder;
 	textarea.value = draft.body;
 	if (!composerAnchorRect && target) composerAnchorRect = copyRect(target.getBoundingClientRect());
 	const resize = () => composerAnchorRect && resizeAndPositionComposer(form, textarea, composerAnchorRect);
@@ -1603,9 +1774,10 @@ function ensureOverlay(): ShadowRoot {
 	(document.documentElement ?? document.body).appendChild(host);
 	// Closed, so the page's scripts cannot reach the composer and read what the
 	// user types or dictates into it.
+	host.toggleAttribute("data-together", Boolean(pageMarks));
 	shadow = host.attachShadow({ mode: "closed" });
 	registerFonts(shadow);
-	shadow.innerHTML = `<style>${overlayStyles()}</style><div class="hover" hidden></div><div class="markers"></div><div class="composer-mount"></div><div class="notice chrome" role="status" hidden></div>`;
+	shadow.innerHTML = `<style class="look">${overlayStyles()}</style><div class="hover" hidden><span class="hover-name" hidden></span></div><div class="sent"></div><div class="markers"></div><div class="composer-mount"></div><div class="notice chrome" role="status" hidden></div>`;
 	return shadow;
 }
 
@@ -1649,6 +1821,41 @@ function overlayStyles(): string {
 			transition:left ${MOTION_MS.moderate}ms ${OVERLAY_MOVE_EASE},top ${MOTION_MS.moderate}ms ${OVERLAY_MOVE_EASE},width ${MOTION_MS.moderate}ms ${OVERLAY_MOVE_EASE},height ${MOTION_MS.moderate}ms ${OVERLAY_MOVE_EASE};
 		}
 		.hover--tracking{transition:none}
+		.hover-name{
+			position:absolute;left:-2px;bottom:calc(100% + 4px);max-width:260px;padding:4px 7px;border-radius:6px;
+			overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#4d8dff;color:#071022;
+			font:600 11px/1.2 "Geist Variable",system-ui,sans-serif;
+		}
+		.hover-name[hidden]{display:none}
+		.hover-name--below{bottom:auto;top:calc(100% + 4px)}
+		.sent-box{position:fixed;box-sizing:border-box;border-radius:var(--radius);pointer-events:none}
+		[data-state="done"] .sent-box{border:2px solid #3ecf8e}
+		[data-state="attention"] .sent-box{border:2px solid #f2b84b}
+		.sent-pin,.sent-pin:hover{
+			position:fixed;width:22px;height:22px;padding:0;border:2px solid #fff;border-radius:50%;
+			background:#4d8dff;color:#071022;font:700 11px/1 "Geist Variable",system-ui,sans-serif;
+			pointer-events:auto;box-shadow:0 2px 8px rgba(0,0,0,.28);
+		}
+		.sent-pin svg{stroke-width:3}
+		[data-state="done"] .sent-pin{background:#1f9d63;color:#fff}
+		[data-state="attention"] .sent-pin{background:#f2b84b}
+		[data-state="working"] .sent-pin::after{
+			content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid #4d8dff;border-right-color:transparent;
+			animation:mark-turn 1s linear infinite;
+		}
+		@keyframes mark-turn{to{transform:rotate(360deg)}}
+		.mark-card{
+			position:fixed;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:${COMPOSER_OUTER_RADIUS}px;
+			background:var(--bg);color:var(--fg);box-shadow:0 8px 28px rgba(0,0,0,.32);pointer-events:auto;
+			font:400 13px/1.45 "Geist Variable",system-ui,sans-serif;
+		}
+		.mark-card p{margin:0;overflow-wrap:anywhere}
+		.mark-card .mark-body{font-weight:600}
+		.mark-card .mark-status{margin-top:4px;color:var(--muted-fg)}
+		.mark-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-top:10px}
+		.composer-recipient{margin:6px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted-fg);font-size:12px;line-height:16px}
+		.composer--adjustment .composer-recipient{display:none}
+		:host([data-together]) .marker{background:#4d8dff;color:#071022}
 		.marker{
 			position:fixed;width:20px;height:20px;border:2px solid var(--bg);border-radius:50%;
 			background:#74b98a;color:#101512;padding:0;
@@ -1900,15 +2107,15 @@ function overlayStyles(): string {
 			padding:var(--pad) 12px;box-shadow:0 8px 22px rgba(0,0,0,.28);
 			font:400 12px/1 "Geist Variable",system-ui,sans-serif;pointer-events:none;
 		}
-		:host([data-original]) .hover,:host([data-original]) .marker,:host([data-original]) .composer{visibility:hidden}
-		@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+		:host([data-original]) .hover,:host([data-original]) .marker,:host([data-original]) .composer,:host([data-original]) .sent{visibility:hidden}
+		@media(prefers-reduced-motion:reduce){*,*::after{transition:none!important;animation:none!important}}
 	`;
 }
 
 function cleanupOverlay(): void { dictation.halt(); host?.remove(); host = null; shadow = null; }
 function isOverlayEvent(event: Event): boolean { return Boolean(host && event.composedPath().includes(host)); }
 function waitForPaint(): Promise<void> { return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))); }
-function nextAnnotationNumber(): number { return session.annotations.reduce((max, item) => Math.max(max, item.number), 0) + 1; }
+function nextAnnotationNumber(): number { return Math.max(session.annotations.reduce((max, item) => Math.max(max, item.number), 0) + 1, pageMarks?.nextNumber ?? 1); }
 function localId(prefix: string): string { nextLocalId += 1; return `${prefix}-${Date.now().toString(36)}-${nextLocalId.toString(36)}`; }
 function samePage(left: string, right: string): boolean { try { const a = new URL(left); const b = new URL(right); a.hash = ""; b.hash = ""; return a.href === b.href; } catch { return left.split("#")[0] === right.split("#")[0]; } }
 function kebabCase(value: string): string { return value.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`); }

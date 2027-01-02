@@ -624,7 +624,7 @@ export function SteeredBrowserFeedback({ annotations }: { annotations: ParsedBro
 }
 
 /** Something the user did through AO, drawn as the user's own message: queued until sent, with its time on hover. */
-function YourAction({ queued, createdAt, children }: { queued?: boolean; createdAt: string; children: ReactNode }) {
+export function YourAction({ queued, createdAt, children }: { queued?: boolean; createdAt: string; children: ReactNode }) {
 	return (
 		<div className="group/message flex flex-col items-end gap-1" data-testid="your-action">
 			{/* Themes draw sent and queued differently; light theme tells them apart in CSS. */}
@@ -758,7 +758,7 @@ function GitActionBody({
 }
 
 // The page browser feedback was left on: a neutral chip, as it opens nothing.
-const PAGE_CHIP = "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-foreground/[0.06] px-1.5 py-0.5 text-xs text-muted-foreground";
+export const PAGE_CHIP = "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-foreground/[0.06] px-1.5 py-0.5 text-xs text-muted-foreground";
 
 function BrowserFeedbackBody({ annotations }: { annotations: ParsedBrowserAnnotationMessage }) {
 	const { t } = useTranslation();

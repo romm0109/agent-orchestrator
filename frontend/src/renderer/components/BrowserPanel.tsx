@@ -76,14 +76,14 @@ import {
 	X,
 } from "@/components/app-icons";
 import { apiErrorMessage } from "../lib/api-client";
-import { clientForSessionHost } from "../lib/host-clients";
 import { useBrowserView, type BrowserViewModel } from "../hooks/useBrowserView";
 import { useBrowserRuntimeState } from "../hooks/useBrowserRuntimeState";
 import { useLendHosts } from "../hooks/useLendHosts";
 import { useCloudCp } from "../hooks/useCloudCp";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTabScrollEdges } from "../hooks/useTabScrollEdges";
-import { formatBrowserAnnotationMessage, type BrowserAnnotationSubmitPayload } from "../../shared/browser-annotations";
+import type { BrowserAnnotationSubmitPayload } from "../../shared/browser-annotations";
+import { sendBrowserAnnotations } from "../lib/browser-annotation-send";
 import type { BrowserProfile } from "../../shared/browser-profiles";
 import { sessionIsActive, type WorkspaceSession } from "../types/workspace";
 import { Button } from "./ui/button";
@@ -224,7 +224,6 @@ export function useBrowserAnnotationQueue({
 		queuedCount: 0,
 	});
 	const annotationQueueRef = useRef<BrowserAnnotationSubmitPayload[]>([]);
-	const stagedScreenshotPathsRef = useRef(new Map<BrowserAnnotationSubmitPayload, string[]>());
 	const annotationSendingRef = useRef(false);
 	const sessionIdRef = useRef(sessionId ?? "");
 	const hostIdRef = useRef(hostId);
@@ -237,7 +236,6 @@ export function useBrowserAnnotationQueue({
 		if (sentTimerRef.current !== null) window.clearTimeout(sentTimerRef.current);
 		sentTimerRef.current = null;
 		annotationQueueRef.current = [];
-		stagedScreenshotPathsRef.current.clear();
 		annotationSendingRef.current = false;
 		setState({ status: "idle", error: "", queuedCount: 0 });
 	}, []);
@@ -254,53 +252,14 @@ export function useBrowserAnnotationQueue({
 		annotationSendingRef.current = true;
 		const sendGeneration = generationRef.current;
 		const sendSessionId = sessionIdRef.current;
-		const client = clientForSessionHost(hostIdRef.current);
 		setState({ status: "sending", error: "", queuedCount: annotationQueueRef.current.length });
 
 		void (async () => {
 			let sent = false;
 			let failureMessage = appI18n.t("browser.unableSendAnnotation");
 			try {
-				let screenshotPaths = stagedScreenshotPathsRef.current.get(payload);
-				if (!screenshotPaths) {
-					const attachments = [
-						...payload.session.screenshots.map(({ mimeType, data }) => ({ mimeType, data })),
-						...(payload.snapshot ? [payload.snapshot] : []),
-					];
-					if (attachments.length > 0) {
-						const staged = await client.POST("/api/v1/sessions/{sessionId}/attachments", {
-							params: { path: { sessionId: sendSessionId } },
-							body: { attachments },
-						});
-						if (staged.error || !staged.data) {
-							failureMessage = apiErrorMessage(staged.error, appI18n.t("browser.unableSendAnnotation"));
-							return;
-						}
-						screenshotPaths = staged.data.paths;
-						stagedScreenshotPathsRef.current.set(payload, screenshotPaths);
-					} else {
-						screenshotPaths = [];
-					}
-				}
-				let sendPayload = payload;
-				if (hostIdRef.current && sourcePreviewUrlRef.current) {
-					let pageUrl = "";
-					try {
-						pageUrl = await aoBridge.remotes.resolvePreviewUrl(hostIdRef.current, sendSessionId, payload.session.page.url);
-					} catch { /* A disconnected host cannot resolve a preview capability. */ }
-					sendPayload = { ...payload, session: { ...payload.session, page: { ...payload.session.page, url: pageUrl } } };
-				}
-				const message = formatBrowserAnnotationMessage(sendPayload, { screenshotPaths });
-				const { error } = await client.POST("/api/v1/sessions/{sessionId}/send", {
-					params: { path: { sessionId: sendSessionId } },
-					body: { message, userAuthored: true },
-				});
-				if (error) {
-					failureMessage = apiErrorMessage(error, appI18n.t("browser.unableSendAnnotation"));
-					return;
-				}
+				await sendBrowserAnnotations(payload, { sessionId: sendSessionId, hostId: hostIdRef.current, fromHost: Boolean(sourcePreviewUrlRef.current) });
 				sent = true;
-				stagedScreenshotPathsRef.current.delete(payload);
 				await window.ao?.browser.completeAnnotation?.({
 					viewId: payload.viewId,
 					tabId: payload.tabId,

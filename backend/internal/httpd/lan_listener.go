@@ -127,7 +127,7 @@ func isPairedOnlyPath(path string) bool {
 	}
 	if rest, ok := strings.CutPrefix(path, "/api/v1/sessions/"); ok {
 		_, action, _ := strings.Cut(strings.TrimSuffix(rest, "/"), "/")
-		return action == "preview/server" || action == "shown-apps" || action == "docker-services" || action == "docker-worktree"
+		return action == "preview/server" || action == "shown-apps" || action == "page-requests" || action == "docker-services" || action == "docker-worktree"
 	}
 	rest, ok := strings.CutPrefix(path, "/api/v1/projects/")
 	if !ok {

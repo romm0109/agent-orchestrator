@@ -6926,6 +6926,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{sessionId}/page-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Show a chat what the user sent workers from the pages beside it, and tell its orchestrator; refused for agents */
+        post: operations["recordPageRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{sessionId}/panes": {
         parameters: {
             query?: never;
@@ -14010,6 +14027,14 @@ export interface components {
             /** @description Absolute path of the skill folder or .zip file. */
             path: string;
         };
+        PageRequestChange: {
+            comment: string;
+            /** @description What was marked, such as Button or Heading. */
+            kind: string;
+            number: number;
+            /** @description The words on what was marked. */
+            text?: string;
+        };
         Plugin: {
             allProjects: boolean;
             approvedUses: components["schemas"]["PluginUses"];
@@ -14587,6 +14612,15 @@ export interface components {
         };
         RecordAgentSignInResponse: {
             releasedKey?: string;
+        };
+        RecordPageRequestRequest: {
+            /** @description Names the request, so a retry does not show it twice. */
+            id: string;
+            workers: components["schemas"]["RecordPageRequestWorker"][];
+        };
+        RecordPageRequestWorker: {
+            changes: components["schemas"]["PageRequestChange"][];
+            sessionId: string;
         };
         RecordSnapshotShareRequest: {
             /** @enum {string} */
@@ -45248,6 +45282,85 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    recordPageRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordPageRequestRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

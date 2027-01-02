@@ -437,6 +437,7 @@ export const aoBridge: AoBridge =
 			completeAnnotation: async () => undefined,
 			discardAnnotations: async () => undefined,
 			annotationAction: async () => undefined,
+			setPageMarks: async () => undefined,
 			onNavState: () => () => undefined,
 			onFindState: () => () => undefined,
 			onPageFocus: () => () => undefined,
@@ -451,6 +452,7 @@ export const aoBridge: AoBridge =
 			onAnnotationSubmit: () => () => undefined,
 			onAnnotationCancel: () => () => undefined,
 			onAnnotationState: () => () => undefined,
+			onPageMarkAction: () => () => undefined,
 		},
 		vault: {
 			list: async () => ({ available: false, items: [] }),

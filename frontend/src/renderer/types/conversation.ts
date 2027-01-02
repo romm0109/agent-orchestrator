@@ -664,6 +664,11 @@ export interface OrchestratorMessageDetail {
 	notificationId?: string;
 }
 
+export interface PageRequestDetail {
+	id: string;
+	workers: { sessionId: string; name: string; changes: { number: number; kind: string; text?: string; comment: string }[] }[];
+}
+
 export interface BotReplyDetail {
 	name: string;
 	projectId: string;
@@ -726,7 +731,10 @@ export interface SystemEventDetail {
 		/** Orchestrator V2: the orchestrator's tell, or a "While you were away" digest, for the user. */
 		| "orchestrator_message"
 		/** The answer of another orchestrator the user mentioned in this chat. */
-		| "bot_reply";
+		| "bot_reply"
+		/** What the user marked on workers' pages beside this chat and sent them. */
+		| "page_request";
+	pageRequest?: PageRequestDetail;
 	botReply?: BotReplyDetail;
 	/** orchestrator_message: what the user sees; never the wake prompt behind it. */
 	orchestratorMessage?: OrchestratorMessageDetail;

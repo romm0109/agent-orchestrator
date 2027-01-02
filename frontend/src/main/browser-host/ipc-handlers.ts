@@ -12,6 +12,8 @@ import type {
   BrowserAnnotationPageCancelPayload,
   BrowserAnnotationPageSubmitPayload,
   BrowserAnnotationSession,
+  BrowserPageMarkAction,
+  BrowserPageMarksInput,
 } from "../../shared/browser-annotations";
 import type { BrowserDownloadActionInput } from "../../shared/browser-downloads";
 import { canOpenInUserBrowser } from "../../shared/browser-site-block";
@@ -140,6 +142,8 @@ export type BrowserIpcContext = {
     annotationSession: BrowserAnnotationSession,
   ) => void;
   discardAnnotationFromPage: (event: IpcMainEvent) => void;
+  setPageMarks: (event: IpcMainInvokeEvent, input: BrowserPageMarksInput) => void;
+  forwardPageMarkAction: (event: IpcMainEvent, payload: BrowserPageMarkAction) => void;
 };
 
 export function registerBrowserIpcHandlers(ctx: BrowserIpcContext): void {
@@ -182,6 +186,8 @@ export function registerBrowserIpcHandlers(ctx: BrowserIpcContext): void {
     forwardAnnotationCancel,
     updateAnnotationState,
     discardAnnotationFromPage,
+    setPageMarks,
+    forwardPageMarkAction,
   } = ctx;
 
   const handle = <Args extends unknown[], Result>(
@@ -619,4 +625,10 @@ export function registerBrowserIpcHandlers(ctx: BrowserIpcContext): void {
       updateAnnotationState(event, annotationSession),
   );
   on("browser:annotation:discard", (event) => discardAnnotationFromPage(event));
+  handle("browser:annotation:setMarks", (event, input: BrowserPageMarksInput) =>
+    setPageMarks(event, input),
+  );
+  on("browser:annotation:markAction", (event, payload: BrowserPageMarkAction) =>
+    forwardPageMarkAction(event, payload),
+  );
 }

@@ -115,6 +115,8 @@ import type {
 	BrowserAnnotationModeInput,
 	BrowserAnnotationStatePayload,
 	BrowserAnnotationSubmitPayload,
+	BrowserPageMarkActionPayload,
+	BrowserPageMarksInput,
 } from "./shared/browser-annotations";
 import type {
 	BrowserProfile,
@@ -941,6 +943,8 @@ const api = {
 			ipcRenderer.invoke("browser:annotation:discard", input) as Promise<void>,
 		annotationAction: (input: BrowserAnnotationActionInput) =>
 			ipcRenderer.invoke("browser:annotation:action", input) as Promise<void>,
+		setPageMarks: (input: BrowserPageMarksInput) =>
+			ipcRenderer.invoke("browser:annotation:setMarks", input) as Promise<void>,
 		onNavState: (listener: (state: BrowserNavState) => void) => {
 			const wrapped = (_event: Electron.IpcRendererEvent, state: BrowserNavState) => listener(state);
 			ipcRenderer.on("browser:navState", wrapped);
@@ -1044,6 +1048,13 @@ const api = {
 			ipcRenderer.on("browser:annotation:canceled", wrapped);
 			return () => {
 				ipcRenderer.off("browser:annotation:canceled", wrapped);
+			};
+		},
+		onPageMarkAction: (listener: (payload: BrowserPageMarkActionPayload) => void) => {
+			const wrapped = (_event: Electron.IpcRendererEvent, payload: BrowserPageMarkActionPayload) => listener(payload);
+			ipcRenderer.on("browser:annotation:markAction", wrapped);
+			return () => {
+				ipcRenderer.off("browser:annotation:markAction", wrapped);
 			};
 		},
 		onAnnotationState: (listener: (payload: BrowserAnnotationStatePayload) => void) => {
