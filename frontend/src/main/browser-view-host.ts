@@ -3591,11 +3591,19 @@ export function createBrowserViewHost(
 
   const setPageMarks = (
     event: IpcMainInvokeEvent,
-    { viewId, ...pageMarks }: BrowserPageMarksInput,
+    { viewId, pageMarks }: BrowserPageMarksInput,
   ): void => {
     if (!isRendererOwned(event, viewId)) return;
     const browserSession = entries.get(viewId);
     if (!browserSession?.tabs.size) return;
+    if (!pageMarks) {
+      for (const entry of browserSession.tabs.values()) {
+        if (!entry.pageMarks) continue;
+        entry.pageMarks = undefined;
+        entry.view.webContents.send("browser:annotation:setMarks", null);
+      }
+      return;
+    }
     const entry = activeEntry(browserSession);
     entry.pageMarks = pageMarks;
     entry.view.webContents.send("browser:annotation:setMarks", pageMarks);
@@ -3692,7 +3700,7 @@ export function createBrowserViewHost(
       // highlight overlay after this handler resolves, so the frame we grab
       // here still has the selection ring(s) on it and not the prompt box
       // (the preload hides that synchronously before invoking).
-      const snapshot = await captureAnnotationSnapshot(entry);
+      const snapshot = entry.pageMarks ? undefined : await captureAnnotationSnapshot(entry);
       if (
         entries.get(viewId) !== browserSession ||
         browserSession.tabs.get(entry.tabId) !== entry ||

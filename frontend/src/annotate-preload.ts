@@ -206,9 +206,9 @@ ipcRenderer.on("browser:annotation:action", (_event, action: string) => {
 	else if (action === "submit") void submitBatch();
 });
 
-ipcRenderer.on("browser:annotation:setMarks", (_event, input: BrowserPageMarks) => {
+ipcRenderer.on("browser:annotation:setMarks", (_event, input: BrowserPageMarks | null) => {
 	pageMarks = input;
-	host?.setAttribute("data-together", "");
+	host?.toggleAttribute("data-together", Boolean(input));
 	renderAll();
 	renderPageMarks();
 });
@@ -664,20 +664,15 @@ function renderPageMarks(): void {
 		if (!group) {
 			group = document.createElement("div");
 			group.dataset.mark = mark.id;
-			group.innerHTML = `<div class="sent-box"></div><button type="button" class="sent-pin chrome"></button>`;
+			group.innerHTML = `<button type="button" class="sent-pin chrome">${icon("check")}</button>`;
 			group.querySelector("button")!.addEventListener("click", () => {
 				openMarkId = openMarkId === mark.id ? null : mark.id;
 				renderPageMarks();
 			});
 			layer.appendChild(group);
 		}
-		if (group.dataset.state !== mark.state) {
-			group.dataset.state = mark.state;
-			group.querySelector("button")!.innerHTML = mark.state === "done" ? icon("check") : mark.state === "attention" ? "!" : String(mark.number);
-		}
 		const pin = group.querySelector<HTMLElement>("button")!;
 		pin.setAttribute("aria-label", `${mark.body}. ${mark.status}`);
-		positionBox(group.querySelector<HTMLElement>(".sent-box")!, rect);
 		const point = pinPoint(rect);
 		pin.style.left = `${point.left - origin.left}px`;
 		pin.style.top = `${point.top - origin.top}px`;
@@ -695,13 +690,13 @@ function renderMarkCard(open: { mark: BrowserPageMark; rect: DOMRect } | undefin
 	}
 	const { mark, rect } = open;
 	const { labels } = pageMarks;
-	const drawn = `${mark.id}:${mark.state}:${mark.status}`;
+	const drawn = `${mark.id}:${mark.status}`;
 	if (!card || card.dataset.drawn !== drawn) {
 		card?.remove();
 		card = document.createElement("div");
 		card.className = "mark-card chrome";
 		card.dataset.drawn = drawn;
-		card.innerHTML = `<p class="mark-body"></p><p class="mark-status"></p>${mark.state === "working" ? "" : `<div class="mark-actions"><button type="button" data-mark-action="hide">${escapeHtml(labels.hide)}</button><button type="button" data-mark-action="undo">${escapeHtml(labels.undo)}</button><button type="button" class="primary" data-mark-action="more">${escapeHtml(labels.more)}</button></div>`}`;
+		card.innerHTML = `<p class="mark-body"></p><p class="mark-status"></p><div class="mark-actions"><button type="button" data-mark-action="hide">${escapeHtml(labels.hide)}</button><button type="button" data-mark-action="undo">${escapeHtml(labels.undo)}</button><button type="button" class="primary" data-mark-action="more">${escapeHtml(labels.more)}</button></div>`;
 		card.querySelector(".mark-body")!.textContent = mark.body;
 		card.querySelector(".mark-status")!.textContent = mark.status;
 		card.querySelectorAll<HTMLButtonElement>("[data-mark-action]").forEach((button) =>
@@ -1828,22 +1823,11 @@ function overlayStyles(): string {
 		}
 		.hover-name[hidden]{display:none}
 		.hover-name--below{bottom:auto;top:calc(100% + 4px)}
-		.sent-box{position:fixed;box-sizing:border-box;border-radius:var(--radius);pointer-events:none}
-		[data-state="done"] .sent-box{border:2px solid #3ecf8e}
-		[data-state="attention"] .sent-box{border:2px solid #f2b84b}
 		.sent-pin,.sent-pin:hover{
 			position:fixed;width:22px;height:22px;padding:0;border:2px solid #fff;border-radius:50%;
-			background:#4d8dff;color:#071022;font:700 11px/1 "Geist Variable",system-ui,sans-serif;
-			pointer-events:auto;box-shadow:0 2px 8px rgba(0,0,0,.28);
+			background:#1f9d63;color:#fff;pointer-events:auto;box-shadow:0 2px 8px rgba(0,0,0,.28);
 		}
 		.sent-pin svg{stroke-width:3}
-		[data-state="done"] .sent-pin{background:#1f9d63;color:#fff}
-		[data-state="attention"] .sent-pin{background:#f2b84b}
-		[data-state="working"] .sent-pin::after{
-			content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid #4d8dff;border-right-color:transparent;
-			animation:mark-turn 1s linear infinite;
-		}
-		@keyframes mark-turn{to{transform:rotate(360deg)}}
 		.mark-card{
 			position:fixed;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:${COMPOSER_OUTER_RADIUS}px;
 			background:var(--bg);color:var(--fg);box-shadow:0 8px 28px rgba(0,0,0,.32);pointer-events:auto;
@@ -2108,7 +2092,7 @@ function overlayStyles(): string {
 			font:400 12px/1 "Geist Variable",system-ui,sans-serif;pointer-events:none;
 		}
 		:host([data-original]) .hover,:host([data-original]) .marker,:host([data-original]) .composer,:host([data-original]) .sent{visibility:hidden}
-		@media(prefers-reduced-motion:reduce){*,*::after{transition:none!important;animation:none!important}}
+		@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 	`;
 }
 

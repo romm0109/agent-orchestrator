@@ -44,6 +44,8 @@ export type BrowserAnnotationContext = {
 	visibleText?: string;
 	selectedText?: string;
 	ariaLabel?: string;
+	/** The closest text before the element, such as a field's label. */
+	textBefore?: string;
 	computedStyle: BrowserAnnotationComputedStyle;
 };
 
@@ -163,11 +165,9 @@ export type BrowserAnnotationStatePayload = {
 	pending: number;
 	lastNumber: number;
 };
-/** A sent note shown on its page until its change is there. Every text is already in the user's language. */
+/** A note that its worker has received, still shown on its page. Every text is already in the user's language. */
 export type BrowserPageMark = {
 	id: string;
-	number: number;
-	state: "working" | "done" | "attention";
 	url: string;
 	target: BrowserAnnotationTarget;
 	body: string;
@@ -179,7 +179,8 @@ export type BrowserPageMarks = {
 	nextNumber: number;
 	labels: { recipient: string; placeholder: string; undo: string; more: string; hide: string };
 };
-export type BrowserPageMarksInput = BrowserPageMarks & { viewId: string };
+/** No marks means that the page is no longer open beside others. */
+export type BrowserPageMarksInput = { viewId: string; pageMarks: BrowserPageMarks | null };
 export type BrowserPageMarkAction = { id: string; action: "undo" | "more" | "hide" };
 export type BrowserPageMarkActionPayload = BrowserPageMarkAction & { viewId: string };
 export type BrowserAnnotationCompleteInput = {
@@ -268,6 +269,7 @@ export function createBrowserAnnotationContext(element: Element): BrowserAnnotat
 		visibleText: visibleText || undefined,
 		selectedText: selectedText || undefined,
 		ariaLabel: ariaName(element) || undefined,
+		textBefore: textBefore(element) || undefined,
 		computedStyle: style
 			? {
 				display: style.display,
@@ -310,13 +312,13 @@ export function isTruncatedAnnotationMessage(message: string): boolean {
 
 export function formatBrowserAnnotationMessage(
 	payload: { session: BrowserAnnotationSession },
-	options?: { screenshotPaths?: string[] },
+	options?: { screenshotPaths?: string[]; /** Says in words what a picture of the page would show. */ inWords?: boolean },
 ): string {
-	const fits = [MAX_TEXT_FIELD_LENGTH, 200, 60].map((limit) => annotationMessage(payload.session, options?.screenshotPaths ?? [], limit));
+	const fits = [MAX_TEXT_FIELD_LENGTH, 200, 60].map((limit) => annotationMessage(payload.session, options?.screenshotPaths ?? [], limit, options?.inWords ?? false));
 	return limitMessage(fits.find((message) => message.length <= MAX_BROWSER_ANNOTATION_MESSAGE_LENGTH) ?? fits[fits.length - 1]!, MAX_BROWSER_ANNOTATION_MESSAGE_LENGTH);
 }
 
-function annotationMessage(session: BrowserAnnotationSession, screenshotPaths: string[], textLimit: number): string {
+function annotationMessage(session: BrowserAnnotationSession, screenshotPaths: string[], textLimit: number, inWords: boolean): string {
 	const total = session.annotations.length;
 	const lines = [
 		"<browser_annotations>",
@@ -335,6 +337,7 @@ function annotationMessage(session: BrowserAnnotationSession, screenshotPaths: s
 		const written = compactText(context.selectedText || context.visibleText || "", textLimit);
 		if (written) lines.push(`Element text: ${JSON.stringify(written)}`);
 		if (context.ariaLabel) lines.push(`Accessible name: ${JSON.stringify(compactText(context.ariaLabel, 180))}`);
+		if (inWords) lines.push(...appearanceLines(context));
 		const comment = compactText(annotation.body, MAX_ANNOTATION_BODY_LENGTH);
 		if (comment) lines.push(`Comment: ${comment}`);
 		if (annotation.adjustments.length > 0) lines.push("Requested visual changes:");
@@ -510,6 +513,35 @@ function ariaName(element: Element): string {
 	const labelledBy = element.getAttribute("aria-labelledby");
 	if (!labelledBy) return "";
 	return compactText(labelledBy.split(/\s+/).map((id) => element.ownerDocument.getElementById(id)?.textContent ?? "").join(" "), 180);
+}
+
+function textBefore(element: Element): string {
+	for (let node: Element | null = element; node && node !== element.ownerDocument.body; node = node.parentElement) {
+		for (let before = node.previousElementSibling; before; before = before.previousElementSibling) {
+			const text = elementText(before, 120);
+			if (text) return text;
+		}
+	}
+	return "";
+}
+
+const APPEARANCE: [keyof BrowserAnnotationComputedStyle, string][] = [
+	["color", "text color"], ["backgroundColor", "background"], ["fontSize", "font size"], ["fontWeight", "font weight"],
+	["padding", "padding"], ["margin", "margin"], ["borderWidth", "border"], ["borderRadius", "corner radius"],
+];
+const PLAIN_STYLE = new Set(["", "0px", "rgba(0, 0, 0, 0)"]);
+
+function appearanceLines({ tag, classes, rect, textBefore: before, computedStyle }: BrowserAnnotationContext): string[] {
+	const look = APPEARANCE.flatMap(([property, label]) => {
+		const value = computedStyle[property] ?? "";
+		return PLAIN_STYLE.has(value) ? [] : [`${label} ${value}`];
+	});
+	return [
+		`HTML tag: <${tag}>${classes.length > 0 ? `, classes: ${compactText(classes.join(" "), 180)}` : ""}`,
+		`Position in the window: ${rect.x} from the left, ${rect.y} from the top`,
+		...(before ? [`Text before it: ${JSON.stringify(before)}`] : []),
+		...(look.length > 0 ? [`Current look: ${look.join(", ")}`] : []),
+	];
 }
 
 function elementText(element: Element, maxLength: number): string {

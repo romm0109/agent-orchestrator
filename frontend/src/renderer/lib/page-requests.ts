@@ -11,7 +11,7 @@ import { sendBrowserAnnotations } from "./browser-annotation-send";
 import { clientForSessionHost } from "./host-clients";
 import { sessionUiKey } from "./hosts";
 
-type Part = Pick<BrowserAnnotationSubmitPayload, "session" | "snapshot"> & { workerId: string; fromHost: boolean; activityBefore?: string; undo?: boolean };
+type Part = Pick<BrowserAnnotationSubmitPayload, "session"> & { workerId: string; fromHost: boolean; activityBefore?: string; undo?: boolean };
 
 const MAX_TEXT = 200;
 
@@ -22,12 +22,12 @@ const MAX_TEXT = 200;
 export async function sendPageRequests(viewerId: string, hostId: string | undefined, parts: Part[]): Promise<Map<string, string>> {
 	const requestId = crypto.randomUUID();
 	const failures = new Map<string, string>();
-	await Promise.all(parts.map(async ({ workerId, fromHost, activityBefore, session, snapshot, undo = false }) => {
+	await Promise.all(parts.map(async ({ workerId, fromHost, activityBefore, session, undo = false }) => {
 		try {
-			await sendBrowserAnnotations({ session, snapshot }, { sessionId: workerId, hostId, fromHost });
+			await sendBrowserAnnotations({ session }, { sessionId: workerId, hostId, fromHost, inWords: true });
 			usePageRequestStore.getState().add({
-				requestId, sessionKey: sessionUiKey(workerId, hostId), undo, activityBefore,
-				notes: session.annotations.map((annotation) => ({ id: `${requestId}:${workerId}:${annotation.number}`, pageUrl: session.page.url, annotation })),
+				requestId, sessionKey: sessionUiKey(workerId, hostId), activityBefore,
+				notes: undo ? [] : session.annotations.map((annotation) => ({ id: `${requestId}:${workerId}:${annotation.number}`, pageUrl: session.page.url, annotation })),
 			});
 		} catch (error) {
 			failures.set(workerId, apiErrorMessage(error, appI18n.t("browser.unableSendAnnotation")));

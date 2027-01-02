@@ -3,7 +3,7 @@ import { create } from "zustand";
 import type { BrowserSavedAnnotation } from "../../shared/browser-annotations";
 import type { WorkspaceSession } from "../types/workspace";
 
-/** How long a worker stays idle before its change counts as made: between two turns it is idle for a moment. */
+/** How long a worker stays idle before its page reloads: between two turns it is idle for a moment. */
 const SETTLE_MS = 3_000;
 const MAX_REQUESTS = 50;
 
@@ -12,64 +12,50 @@ export type PageRequestNote = { id: string; pageUrl: string; annotation: Browser
 export type WorkerPageRequest = {
 	requestId: string;
 	sessionKey: string;
+	/** What the page still marks as sent. */
 	notes: PageRequestNote[];
 	/** When the worker entered the state it was in before the request; a later one means that it has worked since. */
 	activityBefore?: string;
-	undo: boolean;
-	done: boolean;
-	answer?: string;
-	pageStale: boolean;
+	/** The page reloads once after the worker stops, to show what it changed. */
+	reload: "waiting" | "due" | "over";
 };
-export type PageRequestPhase = "working" | "done" | "attention";
 
 type State = {
 	requests: WorkerPageRequest[];
-	add: (request: Pick<WorkerPageRequest, "requestId" | "sessionKey" | "notes" | "activityBefore" | "undo">) => void;
-	settle: (requestId: string, sessionKey: string, answer?: string) => void;
-	pageReloaded: (sessionKey: string) => void;
+	add: (request: Omit<WorkerPageRequest, "reload">) => void;
+	setReload: (sessionKey: string, from: WorkerPageRequest["reload"], to: WorkerPageRequest["reload"], requestIds?: string[]) => void;
 	removeNote: (noteId: string) => void;
-	clearDone: (sessionKeys: string[]) => void;
+	clearNotes: (sessionKeys: string[]) => void;
 };
 
-const withoutNotes = (requests: WorkerPageRequest[], gone: (note: PageRequestNote) => boolean) =>
-	requests.map((request) => (request.notes.some(gone) ? { ...request, notes: request.notes.filter((note) => !gone(note)) } : request));
-
-/** What the user sent workers from their pages since the app started, so the pages and the chat can show how it goes. */
+/** What the user sent workers from their pages since the app started. */
 export const usePageRequestStore = create<State>((set) => ({
 	requests: [],
-	add: (request) => set(({ requests }) => ({ requests: [...requests, { ...request, done: false, pageStale: false }].slice(-MAX_REQUESTS) })),
-	settle: (requestId, sessionKey, answer) => set(({ requests }) => ({
-		requests: requests.map((request) => request.requestId === requestId && request.sessionKey === sessionKey
-			? { ...request, done: true, answer, pageStale: true, notes: request.undo ? [] : request.notes }
+	add: (request) => set(({ requests }) => ({ requests: [...requests, { ...request, reload: "waiting" as const }].slice(-MAX_REQUESTS) })),
+	setReload: (sessionKey, from, to, requestIds) => set(({ requests }) => ({
+		requests: requests.map((request) => request.sessionKey === sessionKey && request.reload === from && (requestIds?.includes(request.requestId) ?? true)
+			? { ...request, reload: to }
 			: request),
 	})),
-	pageReloaded: (sessionKey) => set(({ requests }) => ({
-		requests: requests.map((request) => request.sessionKey === sessionKey && request.pageStale ? { ...request, pageStale: false } : request),
+	removeNote: (noteId) => set(({ requests }) => ({
+		requests: requests.map((request) => (request.notes.some((note) => note.id === noteId) ? { ...request, notes: request.notes.filter((note) => note.id !== noteId) } : request)),
 	})),
-	removeNote: (noteId) => set(({ requests }) => ({ requests: withoutNotes(requests, (note) => note.id === noteId) })),
-	clearDone: (sessionKeys) => set(({ requests }) => ({
-		requests: requests.map((request) => (request.done && sessionKeys.includes(request.sessionKey) ? { ...request, notes: [] } : request)),
+	clearNotes: (sessionKeys) => set(({ requests }) => ({
+		requests: requests.map((request) => (sessionKeys.includes(request.sessionKey) ? { ...request, notes: [] } : request)),
 	})),
 }));
 
-function phaseOf(request: WorkerPageRequest, worker: WorkspaceSession | undefined): PageRequestPhase {
-	if (request.done) return "done";
-	const state = worker?.activity?.state;
-	return worker?.isTerminated || state === "exited" || state === "waiting_input" || state === "blocked" ? "attention" : "working";
-}
-
-/** A worker's page requests and how far each one is. */
-export function useWorkerPageRequests(sessionKey: string, worker: WorkspaceSession | undefined): (WorkerPageRequest & { phase: PageRequestPhase })[] {
+/** What the user sent one worker. */
+export function useWorkerPageRequests(sessionKey: string, worker: WorkspaceSession | undefined): WorkerPageRequest[] {
 	const all = usePageRequestStore((state) => state.requests);
-	const settle = usePageRequestStore((state) => state.settle);
+	const setReload = usePageRequestStore((state) => state.setReload);
 	const requests = useMemo(() => all.filter((request) => request.sessionKey === sessionKey), [all, sessionKey]);
 	const idleSince = worker?.activity?.state === "idle" ? worker.activity.lastActivityAt : undefined;
-	const answer = worker?.latestMessage;
 	useEffect(() => {
-		const made = requests.filter((request) => !request.done && idleSince && idleSince !== request.activityBefore);
-		if (made.length === 0) return;
-		const timer = window.setTimeout(() => made.forEach((request) => settle(request.requestId, sessionKey, answer)), SETTLE_MS);
+		const over = requests.filter((request) => request.reload === "waiting" && idleSince && idleSince !== request.activityBefore).map((request) => request.requestId);
+		if (over.length === 0) return;
+		const timer = window.setTimeout(() => setReload(sessionKey, "waiting", "due", over), SETTLE_MS);
 		return () => window.clearTimeout(timer);
-	}, [requests, idleSince, answer, settle, sessionKey]);
-	return useMemo(() => requests.map((request) => ({ ...request, phase: phaseOf(request, worker) })), [requests, worker]);
+	}, [requests, idleSince, setReload, sessionKey]);
+	return requests;
 }

@@ -57,7 +57,7 @@ it("leaves a loaded page alone", async () => {
 	expect(view.reload).toHaveBeenCalledTimes(1);
 });
 
-it("sends each worker only its own notes and shows them together in the chat", async () => {
+it("sends each worker only its own notes, without pictures, and shows them together in the chat", async () => {
 	let submitted: (payload: BrowserAnnotationSubmitPayload) => void = () => undefined;
 	vi.spyOn(window.ao!.browser, "onAnnotationSubmit").mockImplementation((listener) => { submitted = listener; return () => undefined; });
 	const page = (worker: string, number: number, body: string) => {
@@ -66,7 +66,7 @@ it("sends each worker only its own notes and shows them together in the chat", a
 		views[worker] = {
 			...view, viewId: worker, tabs: [{ active: true }], navState: { ...view.navState, error: undefined, url: session.page.url },
 			annotationState: { pending: 1, lastNumber: number },
-			annotationAction: vi.fn(async () => submitted({ viewId: worker, tabId: "t", pageKey: "p", sessionToken: "s", session } as BrowserAnnotationSubmitPayload)),
+			annotationAction: vi.fn(async () => submitted({ viewId: worker, tabId: "t", pageKey: "p", sessionToken: "s", session, snapshot: { mimeType: "image/png", data: "iVBORw0KGgo=" } } as BrowserAnnotationSubmitPayload)),
 		};
 	};
 	page("w1", 1, "Make this blue");
@@ -81,6 +81,7 @@ it("sends each worker only its own notes and shows them together in the chat", a
 	expect(messages.w1).not.toContain("Make this bigger");
 	expect(messages.w2).toContain("Make this bigger");
 	expect(messages.w2).not.toContain("Make this blue");
+	expect(calls.filter(({ path }) => path.endsWith("/attachments"))).toEqual([]);
 	expect(calls.filter(({ path }) => path.endsWith("/page-requests"))).toEqual([expect.objectContaining({
 		to: "o",
 		body: expect.objectContaining({ workers: [

@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Check, CircleAlert, ExternalLink, Loader2, MousePointer2, RefreshCw, X } from "@/components/app-icons";
+import { ArrowLeft, ExternalLink, Loader2, MousePointer2, RefreshCw, X } from "@/components/app-icons";
 import { type DockerApps, dockerApi, openAppInBrowser, useShownApp } from "../hooks/useDocker";
 import { type BrowserViewModel, useBrowserView } from "../hooks/useBrowserView";
 import { useDocumentFlag } from "../hooks/useElementFlag";
@@ -11,7 +11,7 @@ import { describeBrowserAnnotation, type BrowserAnnotationSubmitPayload } from "
 import { sessionUiKey } from "../lib/hosts";
 import { sendPageRequests, undoPageRequest } from "../lib/page-requests";
 import { cn } from "../lib/utils";
-import { usePageRequestStore, useWorkerPageRequests, type PageRequestPhase } from "../stores/page-request-store";
+import { usePageRequestStore, useWorkerPageRequests } from "../stores/page-request-store";
 import { useUiStore } from "../stores/ui-store";
 import type { WorkspaceSession } from "../types/workspace";
 import { Button } from "./ui/button";
@@ -48,7 +48,7 @@ const SUBMIT_WAIT_MS = 8_000;
 function usePagePointer(viewerId: string, hostId: string | undefined, shown: string[]) {
 	const { t } = useTranslation();
 	const showToast = useUiStore((state) => state.showGlobalToast);
-	const clearDone = usePageRequestStore((state) => state.clearDone);
+	const clearNotes = usePageRequestStore((state) => state.clearNotes);
 	const requests = usePageRequestStore((state) => state.requests);
 	const [pages, setPages] = useState<Record<string, OpenPage>>({});
 	const [pointing, setPointing] = useState(false);
@@ -58,8 +58,8 @@ function usePagePointer(viewerId: string, hostId: string | undefined, shown: str
 	const open = shown.flatMap((id) => (pages[id]?.live ? [{ id, ...pages[id] }] : []));
 	const waiting = open.reduce((sum, page) => sum + page.pending, 0);
 	const keys = shown.map((id) => sessionUiKey(id, hostId));
-	const inWork = requests.flatMap((request) => (!request.done && keys.includes(request.sessionKey) ? request.notes.map((note) => note.annotation.number) : []));
-	const nextNumber = Math.max(0, ...open.map((page) => page.lastNumber), ...inWork) + 1;
+	const marked = requests.flatMap((request) => (keys.includes(request.sessionKey) ? request.notes.map((note) => note.annotation.number) : []));
+	const nextNumber = Math.max(0, ...open.map((page) => page.lastNumber), ...marked) + 1;
 
 	const send = async (first?: BrowserAnnotationSubmitPayload) => {
 		if (arrived.current) return;
@@ -82,7 +82,7 @@ function usePagePointer(viewerId: string, hostId: string | undefined, shown: str
 			});
 			const parts = targets.flatMap((page) => {
 				const payload = payloads.get(page.viewId);
-				return payload ? [{ payload, workerId: page.id, fromHost: page.fromHost, activityBefore: page.activityBefore, session: payload.session, snapshot: payload.snapshot }] : [];
+				return payload ? [{ payload, workerId: page.id, fromHost: page.fromHost, activityBefore: page.activityBefore, session: payload.session }] : [];
 			});
 			const failures = await sendPageRequests(viewerId, hostId, parts);
 			await Promise.all(parts.map(({ payload: { viewId, tabId, pageKey, sessionToken }, workerId }) =>
@@ -114,7 +114,7 @@ function usePagePointer(viewerId: string, hostId: string | undefined, shown: str
 	}, []);
 	const start = useCallback(() => setPointing(true), []);
 	const toggle = () => {
-		if (!pointing) clearDone(keys);
+		if (!pointing) clearNotes(keys);
 		setPointing(!pointing);
 	};
 	return { canPoint: open.length > 0, nextNumber, onPage, pointing, send: () => void send(), sending, start, toggle, waiting };
@@ -133,23 +133,6 @@ function PointBar({ pointer: { canPoint, pointing, send, sending, toggle, waitin
 				{t(pointing ? "shown.stopPointing" : "shown.point")}
 			</Button>
 		</div>
-	);
-}
-
-const phaseLook: Record<PageRequestPhase, { icon: typeof Check; className: string; iconClassName?: string }> = {
-	working: { icon: Loader2, className: "text-working", iconClassName: "animate-spin" },
-	done: { icon: Check, className: "text-success" },
-	attention: { icon: CircleAlert, className: "text-warning" },
-};
-
-function PagePhase({ phase }: { phase: PageRequestPhase }) {
-	const { t } = useTranslation();
-	const { icon: Icon, className, iconClassName } = phaseLook[phase];
-	return (
-		<span className={cn("flex shrink-0 items-center gap-1 text-xs", className)} role="status">
-			<Icon aria-hidden="true" className={cn("size-icon-xs", iconClassName)} />
-			{t(`shown.phase.${phase}`)}
-		</span>
 	);
 }
 
@@ -212,8 +195,6 @@ function ShownApp({ sessionId, viewerId, hostId, isActive, pointing, sending, ne
 		return () => window.clearInterval(timer);
 	}, [lost, openPreview, appUrl]);
 	const requests = useWorkerPageRequests(sessionUiKey(sessionId, hostId), worker);
-	const shownRequests = requests.filter((request) => request.notes.length > 0 || !request.done);
-	const phase = (["attention", "working", "done"] as const).find((each) => shownRequests.some((request) => request.phase === each));
 	usePageOverlay({ view, live, pointing, sending, nextNumber, requests, name, sessionId, viewerId, hostId, worker, onPage, onPointAgain });
 	const reload = () => void (hasPage ? view.reload() : openPreview?.(appUrl).catch(() => undefined));
 	const go = (event: FormEvent) => {
@@ -230,7 +211,6 @@ function ShownApp({ sessionId, viewerId, hostId, isActive, pointing, sending, ne
 			<header className="flex shrink-0 items-center gap-2 border-b border-border bg-background py-1 pr-1 pl-3 text-sm">
 				<span aria-hidden="true" className={cn("size-dot-sm shrink-0 rounded-full", dots[state ?? "stopped"])} />
 				<span className="min-w-0 flex-1 truncate font-medium text-foreground">{name}</span>
-				{phase ? <PagePhase phase={phase} /> : null}
 				<Button aria-label={t("shown.close", { name })} onClick={onClose} size="icon-sm" type="button" variant="quiet"><X aria-hidden="true" className="size-icon-md" /></Button>
 			</header>
 			{ready ? (
@@ -294,21 +274,24 @@ function usePageOverlay({ view, live, pointing, sending, nextNumber, requests, n
 		nextNumber,
 		labels: { recipient: t("shown.for", { name }), placeholder: t("shown.whatToChange"), undo: t("shown.undo"), more: t("shown.changeMore"), hide: t("shown.hide") },
 		marks: requests.flatMap((request) => request.notes.map(({ id, pageUrl, annotation }) => ({
-			id, number: annotation.number, state: request.phase, url: pageUrl, target: annotation.target, body: describeBrowserAnnotation(annotation),
-			status: request.phase === "done" && request.answer ? request.answer : t(`shown.noteStatus.${request.phase}`, { name }),
+			id, url: pageUrl, target: annotation.target, body: describeBrowserAnnotation(annotation), status: t("shown.sentTo", { name }),
 		}))),
 	});
 	useEffect(() => {
-		if (viewId && pageTab && live) void window.ao?.browser.setPageMarks({ viewId, ...JSON.parse(marks) }).catch(() => undefined);
+		if (viewId && pageTab && live) void window.ao?.browser.setPageMarks({ viewId, pageMarks: JSON.parse(marks) }).catch(() => undefined);
 	}, [viewId, pageTab, live, marks]);
+	useEffect(() => {
+		if (!viewId || !live) return;
+		return () => void window.ao?.browser.setPageMarks({ viewId, pageMarks: null }).catch(() => undefined);
+	}, [viewId, live]);
 
-	const stale = requests.some((request) => request.pageStale);
-	const pageReloaded = usePageRequestStore((state) => state.pageReloaded);
+	const stale = requests.some((request) => request.reload === "due");
+	const setReload = usePageRequestStore((state) => state.setReload);
 	useEffect(() => {
 		if (!stale || !live || pointing || sending || pending > 0) return;
-		pageReloaded(sessionUiKey(sessionId, hostId));
+		setReload(sessionUiKey(sessionId, hostId), "due", "over");
 		void reload();
-	}, [stale, live, pointing, sending, pending, pageReloaded, sessionId, hostId, reload]);
+	}, [stale, live, pointing, sending, pending, setReload, sessionId, hostId, reload]);
 
 	const act = useRef({ requests, fromHost, activityBefore, onPointAgain });
 	useEffect(() => { act.current = { requests, fromHost, activityBefore, onPointAgain }; });
