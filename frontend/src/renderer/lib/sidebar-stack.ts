@@ -1,5 +1,5 @@
 import { prRepositoryFromUrl } from "./pr-display";
-import { isPinnedWorker } from "./sidebar-order";
+import { isPinnedWorker, sessionKey } from "./sidebar-order";
 import type { WorkspaceSession } from "../types/workspace";
 
 /** Where a session sits in a stack of PRs drawn in the sidebar. */
@@ -30,6 +30,7 @@ function prKey(session: WorkspaceSession, url: string, number: number) {
  */
 export function nestStackedSessions(sessions: WorkspaceSession[]): {
 	ordered: WorkspaceSession[];
+	/** Keyed by `sessionKey`. */
 	placement: ReadonlyMap<string, SidebarStackPlacement>;
 } {
 	// Every open PR, not just the first: one session can own several layers.
@@ -100,7 +101,7 @@ export function nestStackedSessions(sessions: WorkspaceSession[]): {
 		ordered.push(session);
 		const kids = children.get(session.id) ?? [];
 		if (depth > 0 || kids.length > 0) {
-			placement.set(session.id, { depth, base: depth === 0, onNumber: onNumberOf.get(session.id) });
+			placement.set(sessionKey(session), { depth, base: depth === 0, onNumber: onNumberOf.get(session.id) });
 		}
 		for (const kid of kids) visit(kid, depth + 1);
 	};
