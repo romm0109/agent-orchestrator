@@ -248,6 +248,7 @@ type SessionsController struct {
 	Attachments              *attachmentstore.Store
 	PreviewServer            ManagedPreviewServer
 	Shown                    ShownApps
+	PageRequests             PageRequests
 	AppViewed                func(domain.SessionID)
 	Capabilities             SessionCapabilityValidator
 	ShellPreviewCapabilities ShellPreviewCapabilityValidator
@@ -305,6 +306,7 @@ func (c *SessionsController) Register(r chi.Router) {
 	r.Delete("/sessions/{sessionId}/preview/server", c.stopPreviewServer)
 	r.Get("/sessions/{sessionId}/shown-apps", c.shownApps)
 	r.Post("/sessions/{sessionId}/shown-apps", c.showApps)
+	r.Post("/sessions/{sessionId}/page-requests", c.recordPageRequest)
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		r.Method(method, "/sessions/{sessionId}/preview/files/*", http.HandlerFunc(c.previewFile))
 		r.Method(method, "/sessions/{sessionId}/preview/artifacts/*", http.HandlerFunc(c.previewArtifactFile))

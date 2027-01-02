@@ -21947,6 +21947,66 @@ paths:
         go to its webhook
       tags:
       - webhook
+  /api/v1/sessions/{sessionId}/page-requests:
+    post:
+      operationId: recordPageRequest
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordPageRequestRequest'
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Show a chat what the user sent workers from the pages beside it, and
+        tell its orchestrator; refused for agents
+      tags:
+      - sessions
   /api/v1/sessions/{sessionId}/panes:
     get:
       operationId: getSessionPanes
@@ -41004,6 +41064,27 @@ components:
       required:
       - path
       type: object
+    PageRequestChange:
+      properties:
+        comment:
+          maxLength: 4096
+          type: string
+        kind:
+          description: What was marked, such as Button or Heading.
+          maxLength: 60
+          type: string
+        number:
+          minimum: 1
+          type: integer
+        text:
+          description: The words on what was marked.
+          maxLength: 1000
+          type: string
+      required:
+      - number
+      - kind
+      - comment
+      type: object
     Plugin:
       properties:
         allProjects:
@@ -42430,6 +42511,37 @@ components:
       properties:
         releasedKey:
           type: string
+      type: object
+    RecordPageRequestRequest:
+      properties:
+        id:
+          description: Names the request, so a retry does not show it twice.
+          maxLength: 100
+          minLength: 1
+          type: string
+        workers:
+          items:
+            $ref: '#/components/schemas/RecordPageRequestWorker'
+          maxItems: 4
+          minItems: 1
+          type: array
+      required:
+      - id
+      - workers
+      type: object
+    RecordPageRequestWorker:
+      properties:
+        changes:
+          items:
+            $ref: '#/components/schemas/PageRequestChange'
+          maxItems: 100
+          minItems: 1
+          type: array
+        sessionId:
+          type: string
+      required:
+      - sessionId
+      - changes
       type: object
     RecordSnapshotShareRequest:
       properties:

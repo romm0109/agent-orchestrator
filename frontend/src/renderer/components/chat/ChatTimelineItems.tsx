@@ -26,6 +26,7 @@ import { agentModelsQueryOptions } from "../../hooks/useAgentModelsQuery";
 import { agentLabel } from "../../lib/agent-options";
 import { recordedModelName } from "../../lib/agent-model-choices";
 import { formatEffortLabel } from "../settings/EffortPicker";
+import { PageRequestRow } from "./PageRequestRow";
 import { useChatArtifactFiles, useChatRemoteHost, useChatSessionId } from "./chat-image-source";
 import { ArtifactTileThumbnail } from "../ArtifactSnapshotThumbnail";
 import { splitTurnArtifacts, type TurnArtifact } from "../../lib/turn-artifacts";
@@ -3002,6 +3003,7 @@ export const ActivityRow = memo(function ActivityRow({
 	else if (activity.detail?.event === "bot_reply" && activity.detail.botReply) content = (
 		<BotReplyRow reply={activity.detail.botReply} createdAt={activity.createdAt} />
 	);
+	else if (activity.detail?.event === "page_request" && activity.detail.pageRequest) content = <PageRequestRow createdAt={activity.createdAt} request={activity.detail.pageRequest} />;
 	else if (activity.detail?.event === "orchestrator_message" && activity.detail.orchestratorMessage) content = <OrchestratorMessageRow activity={activity} message={activity.detail.orchestratorMessage} />;
 	else if (renderRef || mediaRef || artifactRef) content = (
 		<div className="min-w-0" data-chat-activity-id={activity.id}>

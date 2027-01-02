@@ -154,6 +154,7 @@ type APIDeps struct {
 	Plugins       controllers.PluginService
 	PreviewServer controllers.ManagedPreviewServer
 	ShownApps     controllers.ShownApps
+	PageRequests  controllers.PageRequests
 	// AppViewed hears that the user looks at the app of a Docker mode worker.
 	AppViewed                func(domain.SessionID)
 	SessionCapabilities      controllers.SessionCapabilityValidator
@@ -334,6 +335,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 			Attachments:              attachmentstore.New(cfg.DataDir),
 			PreviewServer:            deps.PreviewServer,
 			Shown:                    deps.ShownApps,
+			PageRequests:             deps.PageRequests,
 			AppViewed:                deps.AppViewed,
 			Capabilities:             deps.SessionCapabilities,
 			ArtifactVersions:         deps.ArtifactVersions,

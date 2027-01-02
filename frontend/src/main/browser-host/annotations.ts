@@ -114,9 +114,16 @@ export function pushAnnotationState(
   entry: BrowserEntry,
   annotationSession = annotationSessionFor(entry),
 ): void {
+  const annotations = annotationSession?.annotations ?? [];
+  const draft = annotationSession?.draft;
+  const draftSends = Boolean(
+    draft && !draft.id && (draft.body?.trim() || draft.adjustments?.length),
+  );
   const payload: BrowserAnnotationStatePayload = {
     viewId: entry.state.viewId,
-    count: annotationSession?.annotations.length ?? 0,
+    count: annotations.length,
+    pending: annotations.length + (draftSends ? 1 : 0),
+    lastNumber: annotations.reduce((max, item) => Math.max(max, item.number), 0),
     screenshotCount: annotationSession?.screenshots.length ?? 0,
     hasDraft: Boolean(annotationSession?.draft),
   };

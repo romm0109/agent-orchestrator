@@ -24,6 +24,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/localservice"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/mission"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/opencodeconfig"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/pagerequest"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/reposetup"
 
 	"github.com/google/uuid"
@@ -1190,6 +1191,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 	})
 	reportCoordinator.SetWakeComposer(wakeOutcomes)
 	botMentions := botmention.New(botmention.Deps{Store: store, Chat: chatSvc, Mode: settingsSvc.OrchestratorMode, Logger: log})
+	pageRequests := pagerequest.New(pagerequest.Deps{Sessions: sessionSvc, Record: chatSvc.RecordPageRequest, Tell: wakeOutcomes.TellLater, Logger: log})
 	chatSvc.SetOrchestratorUserMessage(joinUserMessageNotes(wakeOutcomes.UserMessage, botMentions.UserMessage))
 	chatSvc.SetOrchestratorReply(wakeOutcomes.TurnReplied)
 	botMentionsDone := botMentions.Start(ctx)
@@ -1901,6 +1903,7 @@ func Run(buildVersion string, taskStatus controllers.TaskStatusFunc) (retErr err
 		SessionSearch:            sessionSearchSvc,
 		PreviewServer:            managedPreview,
 		ShownApps:                sessionSvc,
+		PageRequests:             pageRequests,
 		AppViewed:                viewedApps.saw,
 		Devices:                  deviceSvc,
 		Storage:                  deviceSvc,

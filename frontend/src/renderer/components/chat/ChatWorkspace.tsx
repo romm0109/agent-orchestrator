@@ -9592,7 +9592,7 @@ function groupPreview(group: TimelineGroup): GroupPreview {
 function bubbleSide(item: ConversationItem): "user" | "bot" | undefined {
 	if (item.kind === "message") return item.role === "user" ? (item.origin === "human" ? "user" : undefined) : "bot";
 	if (item.kind === "activity") {
-		if (isSteer(item)) return "user";
+		if (isSteer(item) || item.detail?.event === "page_request") return "user";
 		if (item.activityKind === "user_input" || item.detail?.event === "orchestrator_message") return "bot";
 	}
 	return undefined;
@@ -10564,7 +10564,7 @@ function isHumanRun(item: ConversationItem | undefined): boolean {
 /** Conversation records that stay readable outside a settled turn's folded work. */
 function isBotReplyRun(run: TimelineRun): boolean {
 	const item = run.items[0];
-	return item?.kind === "activity" && item.detail?.event === "bot_reply";
+	return item?.kind === "activity" && (item.detail?.event === "bot_reply" || item.detail?.event === "page_request");
 }
 
 /** A run of the agent's own words: what a bubbles chat keeps of a turn's work. */
@@ -10619,7 +10619,7 @@ const outlived = new WeakSet<ConversationItem>();
 
 /** An AO action filed under a turn the timeline drops, as a turn-less row; anything else unchanged. */
 function outlivingAction(item: ConversationItem, dropped: ReadonlySet<string>): ConversationItem {
-	if (item.kind !== "activity" || (item.activityKind !== "ao_action" && item.detail?.event !== "bot_reply") || !item.turnId || !dropped.has(item.turnId)) return item;
+	if (item.kind !== "activity" || (item.activityKind !== "ao_action" && item.detail?.event !== "bot_reply" && item.detail?.event !== "page_request") || !item.turnId || !dropped.has(item.turnId)) return item;
 	let detached = detachedActions.get(item);
 	if (!detached) {
 		detached = { ...item, turnId: undefined };

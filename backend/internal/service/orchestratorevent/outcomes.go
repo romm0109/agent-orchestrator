@@ -88,6 +88,8 @@ type Outcomes struct {
 	away     bool
 	// repos holds, per orchestrator, the repo names it was last told; absent means not told since the daemon started.
 	repos map[domain.SessionID][]string
+	// later holds, per orchestrator, notes that wait for its next message or wake.
+	later map[domain.SessionID][]string
 	// wakeTurns holds when each wake's turn was registered, so TurnReplied leaves that turn's reply to its wake.
 	wakeTurns map[string]time.Time
 	// repliedTurns holds when TurnReplied ended each turn's digest-marked reply, so a wake registering late for that
@@ -151,7 +153,7 @@ func NewOutcomes(d OutcomeDeps) *Outcomes {
 		d.NewKey = func() string { return "wk_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16] }
 	}
 	return &Outcomes{
-		d: d, open: map[domain.SessionID][]*openWake{}, lastUser: map[domain.ProjectID]time.Time{}, repos: map[domain.SessionID][]string{},
+		d: d, open: map[domain.SessionID][]*openWake{}, lastUser: map[domain.ProjectID]time.Time{}, repos: map[domain.SessionID][]string{}, later: map[domain.SessionID][]string{},
 		wakeTurns: map[string]time.Time{}, repliedTurns: map[string]time.Time{}, wakeSkipped: map[string]time.Time{}, unclaimed: map[string]unclaimedReply{},
 	}
 }
@@ -181,6 +183,11 @@ func (o *Outcomes) ComposeWake(ctx context.Context, in reportsvc.WakeInput) (rep
 			if note := o.RepoNote(ctx, orchestrator); note != "" {
 				b.WriteString("\n\n" + note)
 				news++
+			}
+			if notes := o.waitingNotes(orchestrator.ID); len(notes) > 0 {
+				b.WriteString("\n\n" + strings.Join(notes, "\n\n"))
+				news++
+				o.dropNotes(orchestrator.ID, len(notes))
 			}
 		}
 	}
@@ -860,7 +867,15 @@ func (o *Outcomes) UserMessage(ctx context.Context, orchestrator domain.SessionR
 		return "", func(bool) {}
 	}
 	note, names := o.repoNote(ctx, orchestrator)
-	return note, func(noteSent bool) {
+	waiting := o.waitingNotes(orchestrator.ID)
+	told := len(waiting)
+	if note != "" {
+		waiting = append([]string{note}, waiting...)
+	}
+	return strings.Join(waiting, "\n\n"), func(noteSent bool) {
+		if noteSent {
+			o.dropNotes(orchestrator.ID, told)
+		}
 		now := o.d.Now().UTC()
 		o.mu.Lock()
 		o.lastUser[orchestrator.ProjectID] = now
@@ -874,6 +889,29 @@ func (o *Outcomes) UserMessage(ctx context.Context, orchestrator domain.SessionR
 		if err := o.userEvent(ctx, orchestrator.ProjectID, now, domain.FollowUpUserReplied, domain.FollowUpQuestionAnswered); err != nil {
 			o.d.Logger.Warn("orchestrator user follow-ups on user message", "projectID", orchestrator.ProjectID, "error", err)
 		}
+	}
+}
+
+// TellLater gives an orchestrator a note with its next message or wake, without starting a turn.
+func (o *Outcomes) TellLater(orchestrator domain.SessionID, note string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.later[orchestrator] = append(o.later[orchestrator], note)
+}
+
+func (o *Outcomes) waitingNotes(orchestrator domain.SessionID) []string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return slices.Clone(o.later[orchestrator])
+}
+
+func (o *Outcomes) dropNotes(orchestrator domain.SessionID, count int) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if rest := o.later[orchestrator][min(count, len(o.later[orchestrator])):]; len(rest) > 0 {
+		o.later[orchestrator] = slices.Clone(rest)
+	} else {
+		delete(o.later, orchestrator)
 	}
 }
 

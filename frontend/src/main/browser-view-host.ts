@@ -21,6 +21,9 @@ import type {
   BrowserAnnotationSession,
   BrowserAnnotationSnapshot,
   BrowserAnnotationSubmitPayload,
+  BrowserPageMarkAction,
+  BrowserPageMarkActionPayload,
+  BrowserPageMarksInput,
 } from "../shared/browser-annotations";
 import { createBrowserAnnotationSession } from "../shared/browser-annotations";
 import {
@@ -688,6 +691,11 @@ export function createBrowserViewHost(
     };
     session.tabs.set(tabId, entry);
     tabsByWebContentsId.set(view.webContents.id, entry);
+    view.webContents.on("dom-ready", () => {
+      if (!entry.pageMarks) return;
+      view.webContents.send("browser:annotation:setMarks", entry.pageMarks);
+      sendAnnotationMode(entry, entry.annotationEnabled);
+    });
     const isCurrentEntry = () =>
       entries.get(session.viewId) === session &&
       session.tabs.get(entry.tabId) === entry;
@@ -3571,6 +3579,51 @@ export function createBrowserViewHost(
     return pushNavState(options, entry);
   };
 
+  const sendAnnotationMode = (entry: BrowserEntry, enabled: boolean): void => {
+    const annotationSession = annotationSessionFor(entry);
+    entry.view.webContents.send("browser:annotation:setMode", {
+      enabled,
+      ...(annotationSession ? { session: annotationSession } : {}),
+      ...(entry.annotationTheme ? { theme: entry.annotationTheme } : {}),
+      ...(entry.annotationDictation ? { dictation: true } : {}),
+    });
+  };
+
+  const setPageMarks = (
+    event: IpcMainInvokeEvent,
+    { viewId, pageMarks }: BrowserPageMarksInput,
+  ): void => {
+    if (!isRendererOwned(event, viewId)) return;
+    const browserSession = entries.get(viewId);
+    if (!browserSession?.tabs.size) return;
+    if (!pageMarks) {
+      for (const entry of browserSession.tabs.values()) {
+        if (!entry.pageMarks) continue;
+        entry.pageMarks = undefined;
+        entry.view.webContents.send("browser:annotation:setMarks", null);
+      }
+      return;
+    }
+    const entry = activeEntry(browserSession);
+    entry.pageMarks = pageMarks;
+    entry.view.webContents.send("browser:annotation:setMarks", pageMarks);
+  };
+
+  const forwardPageMarkAction = (
+    event: IpcMainEvent,
+    payload: BrowserPageMarkAction | undefined,
+  ): void => {
+    const entry = tabsByWebContentsId.get(event.sender.id);
+    if (!entry || !payload || !entry.pageMarks?.marks.some((mark) => mark.id === payload.id)) return;
+    if (payload.action !== "undo" && payload.action !== "more" && payload.action !== "hide") return;
+    const forwarded: BrowserPageMarkActionPayload = {
+      viewId: entry.state.viewId,
+      id: payload.id,
+      action: payload.action,
+    };
+    shellWebContents.send("browser:annotation:markAction", forwarded);
+  };
+
   const setAnnotationMode = (
     event: IpcMainInvokeEvent,
     input: BrowserAnnotationModeInput,
@@ -3596,26 +3649,14 @@ export function createBrowserViewHost(
         entry.annotationEnabled = false;
         if (input.theme) entry.annotationTheme = input.theme;
         if (input.dictation !== undefined) entry.annotationDictation = input.dictation === true;
-        const annotationSession = annotationSessionFor(entry);
-        entry.view.webContents.send("browser:annotation:setMode", {
-          enabled: false,
-          ...(annotationSession ? { session: annotationSession } : {}),
-          ...(entry.annotationTheme ? { theme: entry.annotationTheme } : {}),
-          ...(entry.annotationDictation ? { dictation: true } : {}),
-        });
+        sendAnnotationMode(entry, false);
       }
       return;
     }
     active.annotationEnabled = true;
     if (input.theme) active.annotationTheme = input.theme;
     if (input.dictation !== undefined) active.annotationDictation = input.dictation === true;
-    const annotationSession = annotationSessionFor(active);
-    active.view.webContents.send("browser:annotation:setMode", {
-      enabled: true,
-      ...(annotationSession ? { session: annotationSession } : {}),
-      ...(active.annotationTheme ? { theme: active.annotationTheme } : {}),
-      ...(active.annotationDictation ? { dictation: true } : {}),
-    });
+    sendAnnotationMode(active, true);
     active.view.webContents.focus();
   };
 
@@ -3659,7 +3700,7 @@ export function createBrowserViewHost(
       // highlight overlay after this handler resolves, so the frame we grab
       // here still has the selection ring(s) on it and not the prompt box
       // (the preload hides that synchronously before invoking).
-      const snapshot = await captureAnnotationSnapshot(entry);
+      const snapshot = entry.pageMarks ? undefined : await captureAnnotationSnapshot(entry);
       if (
         entries.get(viewId) !== browserSession ||
         browserSession.tabs.get(entry.tabId) !== entry ||
@@ -3826,6 +3867,8 @@ export function createBrowserViewHost(
     forwardAnnotationCancel,
     updateAnnotationState,
     discardAnnotationFromPage,
+    setPageMarks,
+    forwardPageMarkAction,
   });
 
 	// CSS-pixel size the streamed page is laid out at. Remote pointer and wheel

@@ -553,6 +553,7 @@ if (typeof window !== "undefined") {
 			completeAnnotation: async () => undefined,
 			discardAnnotations: async () => undefined,
 			annotationAction: async () => undefined,
+			setPageMarks: async () => undefined,
 			onNavState: () => () => undefined,
 			onFindState: () => () => undefined,
 			onPageFocus: () => () => undefined,
@@ -567,6 +568,7 @@ if (typeof window !== "undefined") {
 			onAnnotationSubmit: () => () => undefined,
 			onAnnotationCancel: () => () => undefined,
 			onAnnotationState: () => () => undefined,
+			onPageMarkAction: () => () => undefined,
 		},
 		vault: {
 			list: async () => ({ available: false, items: [] }),

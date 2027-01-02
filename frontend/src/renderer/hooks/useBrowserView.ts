@@ -138,7 +138,7 @@ export type BrowserViewModel = {
 	agentBrowserActivity: ObservedBrowserAgentActivity | null;
 	destroy: () => void;
 	annotationMode: boolean;
-	annotationState?: Pick<BrowserAnnotationStatePayload, "count" | "screenshotCount" | "hasDraft">;
+	annotationState?: Pick<BrowserAnnotationStatePayload, "count" | "screenshotCount" | "hasDraft"> & Partial<Pick<BrowserAnnotationStatePayload, "pending" | "lastNumber">>;
 	setAnnotationMode: (enabled: boolean) => Promise<void>;
 	annotationAction?: (action: BrowserAnnotationActionInput["action"]) => Promise<void>;
 };
@@ -392,7 +392,7 @@ export function useBrowserView({
 	const [viewInstanceId, setViewInstanceId] = useState<number | undefined>(undefined);
 	const [navState, setNavState] = useState<BrowserNavState>(EMPTY_NAV_STATE);
 	const [annotationMode, setAnnotationModeState] = useState(false);
-	const [annotationState, setAnnotationState] = useState({ count: 0, screenshotCount: 0, hasDraft: false });
+	const [annotationState, setAnnotationState] = useState<NonNullable<BrowserViewModel["annotationState"]>>({ count: 0, screenshotCount: 0, hasDraft: false });
 	const [tabsState, setTabsState] = useState<BrowserTabsState>(EMPTY_TABS_STATE);
 	// Display-only tab order (drag-to-reorder). Re-projected onto every incoming
 	// tabsState push below, since the main process's own tab order is not
@@ -1484,6 +1484,8 @@ export function useBrowserView({
 				count: payload.count,
 				screenshotCount: payload.screenshotCount,
 				hasDraft: payload.hasDraft,
+				pending: payload.pending,
+				lastNumber: payload.lastNumber,
 			});
 		});
 		return () => offState?.();

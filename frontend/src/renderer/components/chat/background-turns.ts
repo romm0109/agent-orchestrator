@@ -44,7 +44,7 @@ export function turnStanding(items: readonly ConversationItem[], outcome: Outcom
 
 /** Orchestrator V2: a tell, digest or mentioned bot's answer the daemon recorded for the user; it shows even on a turn AO opened. */
 export const isOrchestratorMessage = (item: ConversationItem) =>
-	item.kind === "activity" && item.activityKind === "system" && (item.detail?.event === "orchestrator_message" || item.detail?.event === "bot_reply");
+	item.kind === "activity" && item.activityKind === "system" && (item.detail?.event === "orchestrator_message" || item.detail?.event === "bot_reply" || item.detail?.event === "page_request");
 
 const DIGEST_MARKER = "[digest]";
 
