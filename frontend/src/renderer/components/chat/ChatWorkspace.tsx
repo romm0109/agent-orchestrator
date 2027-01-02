@@ -353,7 +353,7 @@ import {
 	type TurnSettings,
 } from "../../types/conversation";
 import { workerContext } from "../../lib/plugin-ui";
-import { MessagePlugins, PluginChatContext } from "../plugins/MessagePlugins";
+import { MessagePlugins, PluginChatContext, pluginMessage } from "../plugins/MessagePlugins";
 import { PluginPlace } from "../plugins/PluginPlace";
 
 const NO_SKILLS: ChatSkill[] = [];
@@ -8851,7 +8851,7 @@ const TimelineItem = memo(function TimelineItem({
 	if (item.kind === "message") {
 		if (item.role === "assistant") {
 			return (
-				<MessagePlugins id={item.id} role="agent" show={Boolean(showCopy) && !live}>
+				<MessagePlugins message={pluginMessage(item, "agent")} show={Boolean(showCopy) && !live}>
 				<CommentTarget finished={!item.streaming && !live} kind="agent_message" sequence={item.sequence} text={item.text}>
 					<AssistantMessage
 						message={item}
@@ -8879,7 +8879,7 @@ const TimelineItem = memo(function TimelineItem({
 			// An edit opened before the chat turned to bubbles waits, draft kept, until it turns back.
 			const editing = !bubbleChat && Boolean(item.turnId && messageEdit?.turnId === item.turnId);
 			const human = (
-				<MessagePlugins id={item.id} role="user" show={!queued && !editing}>
+				<MessagePlugins message={pluginMessage(item, "user")} show={!queued && !editing}>
 				<CommentTarget
 					asideId={item.asideId}
 					authorName={item.authorName}

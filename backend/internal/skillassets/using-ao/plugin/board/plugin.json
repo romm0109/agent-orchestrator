@@ -1,0 +1,13 @@
+{
+  "id": "PLUGIN_ID",
+  "name": "PLUGIN_NAME",
+  "description": "Replaces the board with one list, where you can start a worker and read its result.",
+  "version": "1.0.0",
+  "api": 1,
+  "main": "index.ts",
+  "screen": "screen.js",
+  "uses": {
+    "actions": ["startWorker"],
+    "ui": ["replace.board", "look"]
+  }
+}

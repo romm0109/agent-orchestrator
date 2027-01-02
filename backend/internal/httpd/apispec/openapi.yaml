@@ -8938,6 +8938,70 @@ paths:
       summary: Restart a plugin from its approved code
       tags:
       - plugins
+  /api/v1/plugins/{pluginId}/screen/{hash}/*:
+    get:
+      operationId: getPluginScreenFile
+      parameters:
+      - description: Plugin id, e.g. rom.finish-checks.
+        in: path
+        name: pluginId
+        required: true
+        schema:
+          description: Plugin id, e.g. rom.finish-checks.
+          type: string
+      - description: Which approved code the file is from.
+        in: path
+        name: hash
+        required: true
+        schema:
+          description: Which approved code the file is from.
+          type: string
+      responses:
+        "200":
+          content:
+            text/javascript:
+              schema:
+                type: string
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: Read a file of a running plugin's approved screen code
+      tags:
+      - plugins
   /api/v1/plugins/{pluginId}/ui/act:
     post:
       operationId: actOnPluginUI
@@ -41032,6 +41096,8 @@ components:
           type: string
         reloadOnSave:
           type: boolean
+        screen:
+          type: boolean
         state:
           enum:
           - "off"
@@ -41057,6 +41123,7 @@ components:
       - allProjects
       - projectIds
       - reloadOnSave
+      - screen
       - hash
       - path
       type: object
@@ -41114,6 +41181,24 @@ components:
       required:
       - node
       - hostDir
+      type: object
+    PluginScreen:
+      properties:
+        file:
+          type: string
+        hash:
+          type: string
+        startsWorkers:
+          type: boolean
+        uses:
+          items:
+            type: string
+          type: array
+      required:
+      - file
+      - hash
+      - uses
+      - startsWorkers
       type: object
     PluginStep:
       properties:
@@ -41204,6 +41289,8 @@ components:
           items:
             type: string
           type: array
+        screen:
+          $ref: '#/components/schemas/PluginScreen'
       required:
       - id
       - name

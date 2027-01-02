@@ -48,6 +48,7 @@ func (*pluginRoundWorld) Sent(context.Context, domain.SessionRecord, string) (se
 func (*pluginRoundWorld) Start(context.Context, pluginhost.StartWorkerInput, string) (domain.SessionID, error) {
 	return "", os.ErrInvalid
 }
+func (*pluginRoundWorld) Running(context.Context, string) (int, error)           { return 0, nil }
 func (*pluginRoundWorld) Projects(context.Context) ([]pluginhost.Project, error) { return nil, nil }
 func (*pluginRoundWorld) List(context.Context, domain.ProjectID) ([]pluginhost.Worker, error) {
 	return nil, nil

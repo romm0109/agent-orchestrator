@@ -546,6 +546,7 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersPluginStepView":                           "PluginStep",
 	"ControllersPluginAnswerRequest":                      "PluginAnswerRequest",
 	"ControllersPluginUIView":                             "PluginUI",
+	"ControllersPluginScreenView":                         "PluginScreen",
 	"ControllersPluginUIsResponse":                        "PluginUIsResponse",
 	"ControllersPluginUIRequest":                          "PluginUIRequest",
 	"ControllersPluginUIRenderRequest":                    "PluginUIRenderRequest",
@@ -2159,6 +2160,9 @@ func pluginOperations() []operation {
 	page := op(http.MethodGet, "/{pluginId}/ui/pages/{pageId}", "getPluginUIPage", "Read a web page inside a plugin's part, sandboxed", nil, respUnit{http.StatusOK, ""})
 	page.pathParams = append(page.pathParams, controllers.PluginPageIDParam{})
 	page.contentTypes = map[int]string{http.StatusOK: "text/html"}
+	screen := op(http.MethodGet, "/{pluginId}/screen/{hash}/*", "getPluginScreenFile", "Read a file of a running plugin's approved screen code", nil, respUnit{http.StatusOK, ""})
+	screen.pathParams = append(screen.pathParams, controllers.PluginScreenFileParam{})
+	screen.contentTypes = map[int]string{http.StatusOK: "text/javascript"}
 	return []operation{
 		workflows,
 		op(http.MethodPost, "/workflows/{workflowId}/retry", "retryPluginWorkflow", "Run a failed plugin workflow again from its last finished step", nil, respUnit{http.StatusNoContent, nil}),
@@ -2167,6 +2171,7 @@ func pluginOperations() []operation {
 		op(http.MethodPost, "/{pluginId}/ui/render", "renderPluginUI", "Draw copies of a plugin's parts", controllers.PluginUIRenderRequest{}, respUnit{http.StatusOK, controllers.PluginUIRenderResponse{}}),
 		op(http.MethodPost, "/{pluginId}/ui/act", "actOnPluginUI", "Pass a click or input in a part to its plugin", controllers.PluginUIActRequest{}, respUnit{http.StatusOK, controllers.PluginUIActResponse{}}),
 		page,
+		screen,
 		op(http.MethodGet, "", "listPlugins", "List the plugins in the plugins folder", nil, respUnit{http.StatusOK, controllers.PluginsResponse{}}),
 		op(http.MethodPost, "", "addPlugin", "Copy a plugin into the plugins folder, turned off", controllers.PluginPathRequest{}, plugin),
 		op(http.MethodPost, "/check", "checkPlugin", "Find mistakes in a plugin without running it", controllers.PluginPathRequest{}, respUnit{http.StatusOK, controllers.PluginCheckResponse{}}),

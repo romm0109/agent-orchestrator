@@ -30,6 +30,10 @@ type UI struct {
 	Name   string
 	Record domain.PluginRecord
 	Parts  []domain.PluginUIPart
+	// Screen is the code for the app's window, "" without any, and Hash names
+	// the folder it is from.
+	Screen string
+	Hash   string
 }
 
 // ListUI returns the parts of every running plugin.
@@ -38,8 +42,11 @@ func (s *Service) ListUI() []UI {
 	defer s.mu.Unlock()
 	out := []UI{}
 	for id, inst := range s.running {
-		if inst.process != nil && len(inst.parts) > 0 {
-			out = append(out, UI{ID: id, Name: inst.folder.Manifest.Name, Record: inst.rec, Parts: inst.parts})
+		if inst.process != nil && (len(inst.parts) > 0 || inst.folder.Manifest.Screen != "") {
+			out = append(out, UI{
+				ID: id, Name: inst.folder.Manifest.Name, Record: inst.rec, Parts: inst.parts,
+				Screen: inst.folder.Manifest.Screen, Hash: inst.folder.Hash,
+			})
 		}
 	}
 	slices.SortFunc(out, func(a, b UI) int { return strings.Compare(string(a.ID), string(b.ID)) })
@@ -133,6 +140,7 @@ func (s *Service) ActUI(ctx context.Context, id domain.PluginID, action pluginho
 	if !visible(rec, action.Context) {
 		return false, apierr.Conflict("PLUGIN_NOT_ON_FOR_PROJECT", "This plugin is not on for this project", nil)
 	}
+	defer s.countClick(id)()
 	waitCtx, cancel := context.WithTimeout(ctx, actWait)
 	defer cancel()
 	err = s.Call(waitCtx, id, "ui.act", action, nil)
@@ -140,6 +148,22 @@ func (s *Service) ActUI(ctx context.Context, id domain.PluginID, action pluginho
 		return true, nil
 	}
 	return false, uiError(err)
+}
+
+// countClick lets the plugin start one worker for the click it is handling.
+func (s *Service) countClick(id domain.PluginID) (end func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	inst := s.running[id]
+	if inst == nil {
+		return func() {}
+	}
+	inst.clicks++
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		inst.clicks = max(0, inst.clicks-1)
+	}
 }
 
 func uiError(err error) error {
@@ -153,6 +177,19 @@ func uiError(err error) error {
 		return apierr.Conflict("PLUGIN_FAILED", "The plugin did not answer in time", nil)
 	}
 	return err
+}
+
+// ScreenFile returns a file of the approved code that is running, so an edit
+// the user did not approve never reaches the app's window.
+func (s *Service) ScreenFile(id domain.PluginID, hash, name string) (data []byte, contentType string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if inst := s.running[id]; inst != nil && inst.folder.Hash == hash {
+		if data, contentType, ok := inst.folder.ScreenFile(name); ok {
+			return data, contentType, nil
+		}
+	}
+	return nil, "", apierr.NotFound("PLUGIN_FILE_NOT_FOUND", "This plugin has no such file")
 }
 
 // UIPage returns the HTML of a web part.

@@ -232,7 +232,8 @@ if (typeof window !== "undefined") {
 	document.elementFromPoint = (() => null) as typeof document.elementFromPoint;
 
 	window.ao = {
-		triage: { launch: async () => ({ ok: true }) },
+		pluginGuard: { hold: async () => null, release: async () => undefined, enter: () => undefined },
+	triage: { launch: async () => ({ ok: true }) },
 		awake: {
 			pushes: false,
 			onState: () => () => undefined,

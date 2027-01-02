@@ -65,7 +65,16 @@ var Places = []PlaceSpec{
 	})},
 	{Name: "chat.composer", Positions: []string{before, insideEnd}, Sample: sampleWorkerSpot},
 	{Name: "settings.page", Positions: []string{insideEnd, insideStart}, Sample: domain.PluginUIContext{Page: "general"}},
+	{Name: PlaceLook, Positions: []string{}},
+	{Name: "replace.board", Positions: []string{}},
+	{Name: "replace.chat.message", Positions: []string{}},
 }
+
+// PlaceLook is changing how the app looks with CSS.
+const PlaceLook = "look"
+
+// ScreenPlaces are used only from screen code, which runs in the app's window.
+var ScreenPlaces = []string{PlaceLook, "replace.board", "replace.chat.message"}
 
 // Place returns a place's spec.
 func Place(name string) (PlaceSpec, bool) {

@@ -44,6 +44,8 @@ type instance struct {
 	reason  string
 	process *pluginhost.Process
 	parts   []domain.PluginUIPart
+	// clicks are the user's clicks being handled that started no worker yet.
+	clicks int
 }
 
 // sync makes a plugin's process match its folder and what the user approved.

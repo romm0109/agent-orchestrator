@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { type Plugin, pluginsApi, pluginsQueryKey } from "../../hooks/usePlugins";
 import { useRemoteHostWorkspacesQuery, useWorkspaceQuery } from "../../hooks/useWorkspaceQuery";
 import { labelForHost } from "../../lib/host-clients";
+import { isMacPlatform } from "../../lib/platform";
 import { CLOUD_PROJECT_KIND, STANDALONE_PROJECT_KIND } from "../../types/workspace";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Badge } from "../ui/badge";
@@ -65,6 +66,7 @@ export function PluginTurnOnDialog({ plugin, hostId, onClose }: { plugin: Plugin
 				{editing ? null : (
 					<div className="flex flex-col gap-1.5">
 						{plugin.description ? <p>{plugin.description}</p> : null}
+						{plugin.screen ? <p className="text-warning">{t("settings.plugins.screenAccess", { keys: isMacPlatform() ? "⌘⌥⇧P" : "Ctrl+Alt+Shift+P" })}</p> : null}
 						<p className="text-settings-muted">{uses.length > 0 ? t("settings.plugins.usesIntro") : t("settings.plugins.usesNothing")}</p>
 						{uses.length > 0 ? (
 							<ul className="flex max-h-48 list-disc flex-col gap-1 overflow-y-auto pl-5">

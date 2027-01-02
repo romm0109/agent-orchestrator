@@ -73,6 +73,7 @@ import {
 	sessionsBoardLabels,
 } from "./SessionsBoardAdapters";
 import { PluginPlace } from "./plugins/PluginPlace";
+import { ReplaceableScreen, ShowPluginVersion } from "./plugins/PluginReplace";
 import { BoardViewTabs } from "./missions/BoardViewTabs";
 import { MissionsBoard } from "./missions/MissionsBoard";
 
@@ -86,7 +87,13 @@ type SessionsBoardProps = {
 	cloudScope?: boolean;
 };
 
-export function SessionsBoard({ projectId, hostId, cloudScope }: SessionsBoardProps) {
+export function SessionsBoard(props: SessionsBoardProps) {
+	const { t } = useTranslation();
+	const builtIn = <BuiltInBoard {...props} />;
+	return props.cloudScope ? builtIn : <ReplaceableScreen name="board" props={{ projectId: props.projectId, hostId: props.hostId }} title={t("shell.board")}>{builtIn}</ReplaceableScreen>;
+}
+
+function BuiltInBoard({ projectId, hostId, cloudScope }: SessionsBoardProps) {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
@@ -393,7 +400,7 @@ export function SessionsBoard({ projectId, hostId, cloudScope }: SessionsBoardPr
 						{hostName}
 					</PageTopbarTitle>
 				)}
-				actions={showWelcome ? undefined : actions}
+				actions={showWelcome ? undefined : <><ShowPluginVersion name="board" />{actions}</>}
 				plugins={showWelcome || workspace?.kind === CLOUD_PROJECT_KIND ? undefined : { page: "board", projectId, ...(hostId ? { hostId } : {}) }}
 			/>
 			{connected && remoteProjectQuery.isError ? <p role="alert" className="px-4 py-3 text-sm text-destructive">{t("shell.couldNotLoadProjects")}</p> : null}

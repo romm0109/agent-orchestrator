@@ -76,6 +76,13 @@ export interface NewWorker {
 	name?: string;
 	/** The coding agent, such as "claude-code". Left out, the project's own choice. */
 	agent?: string;
+	/** A model of that agent, and its effort. Left out, the project's own choice. */
+	model?: string;
+	effort?: string;
+	/** The name of its new branch. */
+	branch?: string;
+	/** The branch it starts from. Left out, the project's default. */
+	baseBranch?: string;
 }
 
 /**
@@ -113,7 +120,10 @@ export interface Steps {
 	/** Sends a message of up to 100,000 characters to this event's worker, or to another worker or orchestrator. Throws when it is closed. Needs "message". */
 	message(name: string, message: string, options?: { workerId?: string }): Promise<void>;
 
-	/** Starts a worker, in this event's project unless you name another. Returns before it is ready. Needs "startWorker". */
+	/**
+	 * Starts a worker, in this event's project unless you name another. Returns before it is ready. Needs "startWorker".
+	 * Throws while 3 workers this plugin started are still working. A click in one of its parts can always start one.
+	 */
 	startWorker(name: string, worker: NewWorker & { projectId?: string }): Promise<{ workerId: string }>;
 
 	/** Shows the user a notification that opens this event's worker, or another one. The title can have up to 200 characters, the body 2,000. Needs "notify". */
@@ -341,4 +351,84 @@ export interface MenuItem {
 	danger?: boolean;
 	disabled?: boolean;
 	onClick: () => unknown;
+}
+
+/**
+ * What the file named in "screen" gets. It is plain JavaScript that runs in the app's own window, not in the
+ * plugin's process: export default (ao) => { … }. It may return a function that runs when the plugin stops.
+ * Names that start with use are React hooks: call them only inside a component.
+ */
+export interface ScreenAo {
+	readonly plugin: { readonly id: string; readonly name: string };
+	/** The app's own React. Don't bring another. */
+	readonly React: any;
+	/** React.createElement: h("div", { className: "box" }, "Hello"). */
+	readonly h: (type: any, props?: object | null, ...children: any[]) => any;
+	/** The app's own controls. Button, Input and Textarea take what the HTML elements take; Button also variant: "primary" | "secondary" | "outline" | "ghost" | "quiet" | "destructive" and size: "sm", Badge variant: "neutral" | "error". Select takes { label, value, options: { value, label }[], onChange, placeholder }, Dialog { open, onClose, title }, Icon { name }, Markdown { text }. */
+	readonly ui: Record<"Button" | "Badge" | "Input" | "Textarea" | "Select" | "Dialog" | "Icon" | "Markdown", any>;
+
+	/** Draws your component instead of the app's own part. Needs "replace.board" or "replace.chat.message" in uses.ui. */
+	replace(name: "board", component: (props: { projectId?: string; hostId?: string }) => any): void;
+	/** original is the app's own message, ready to put inside yours. */
+	replace(name: "chat.message", component: (props: { message: ScreenMessage; workerId: string; projectId: string; hostId?: string; original: any }) => any): void;
+	/** CSS for the whole app. Calling it again replaces it. Needs "look" in uses.ui. */
+	style(css: string): void;
+
+	/** The other computers the user is connected to. */
+	useComputers(): { hostId: string; name: string }[];
+	useProjects(hostId?: string): { projectId: string; name: string; hostId?: string }[];
+	/** Changes by itself as the workers do. Leaves out orchestrators and archived workers. */
+	useWorkers(filter?: { projectId?: string; hostId?: string }): ScreenWorker[];
+	/** The installed agents. */
+	useAgents(hostId?: string): { agent: string; name: string }[];
+	useModels(agent: string, hostId?: string): { model: string; name: string; efforts: string[] }[];
+
+	/** Only after a click or key press in your part, one worker for each. Resolves before the worker is ready. Needs "startWorker" in uses.actions. */
+	startWorker(input: {
+		projectId: string;
+		hostId?: string;
+		prompt: string;
+		agent?: string;
+		model?: string;
+		effort?: string;
+		branch?: string;
+		baseBranch?: string;
+		place?: "worktree" | "docker";
+	}): Promise<{ workerId: string }>;
+	openWorker(worker: { workerId: string; projectId: string; hostId?: string }): void;
+}
+
+export interface ScreenMessage {
+	id: string;
+	role: "user" | "agent";
+	text: string;
+	createdAt: string;
+	/** True while the agent is still writing it. */
+	streaming: boolean;
+}
+
+export interface ScreenWorker {
+	workerId: string;
+	workerName: string;
+	projectId: string;
+	hostId?: string;
+	agent: string;
+	agentName: string;
+	status: string;
+	/** What it is doing now, in the words the app shows. Look at failed, queuePosition and starting first. */
+	step: string;
+	column: "building" | "validating" | "needs_review" | "ready";
+	starting: boolean;
+	/** Why it couldn't start. Set only then. */
+	failed?: string;
+	/** Its place in the line while the project's worker limit holds it back. */
+	queuePosition?: number;
+	/** One plain line of the newest text in its chat: its answer, or the message it is working on. */
+	lastText?: string;
+	branch?: string;
+	commits?: number;
+	prs: { url: string; number: number; state: string; ci: string }[];
+	createdAt?: string;
+	/** ISO time of its last change of any kind. */
+	updatedAt: string;
 }

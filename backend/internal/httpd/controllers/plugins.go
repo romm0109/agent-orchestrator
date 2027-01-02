@@ -224,7 +224,7 @@ func pluginView(p *pluginsvc.Plugin) PluginView {
 		ID: string(rec.ID), Name: m.Name, Description: m.Description, Version: m.Version, State: string(p.State), Reason: p.Reason,
 		Enabled: rec.Enabled, Uses: pluginUses(m.Uses), ApprovedUses: pluginUses(rec.ApprovedUses),
 		AllProjects: rec.AllProjects, ProjectIDs: append([]domain.ProjectID{}, rec.ProjectIDs...), ReloadOnSave: rec.ReloadOnSave,
-		Hash: p.Hash, Path: p.Path,
+		Screen: m.Screen != "", Hash: p.Hash, Path: p.Path,
 	}
 }
 

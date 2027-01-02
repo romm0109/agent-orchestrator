@@ -6727,6 +6727,8 @@ type PluginView struct {
 	AllProjects  bool               `json:"allProjects"`
 	ProjectIDs   []domain.ProjectID `json:"projectIds"`
 	ReloadOnSave bool               `json:"reloadOnSave"`
+	// Screen is true when the plugin has code for the app's own window.
+	Screen bool `json:"screen"`
 	// Hash identifies the plugin's current code. Turning it on approves this hash.
 	Hash string `json:"hash"`
 	Path string `json:"path"`
@@ -6782,6 +6784,22 @@ type PluginUIView struct {
 	AllProjects bool                  `json:"allProjects"`
 	ProjectIDs  []domain.ProjectID    `json:"projectIds"`
 	Parts       []domain.PluginUIPart `json:"parts"`
+	Screen      *PluginScreenView     `json:"screen,omitempty"`
+}
+
+// PluginScreenView is a plugin's code for the app's own window.
+type PluginScreenView struct {
+	File string `json:"file"`
+	// Hash names the approved code, and is part of each file's address.
+	Hash string   `json:"hash"`
+	Uses []string `json:"uses"`
+	// StartsWorkers is true when the user approved that.
+	StartsWorkers bool `json:"startsWorkers"`
+}
+
+// PluginScreenFileParam names the approved code a screen file is from.
+type PluginScreenFileParam struct {
+	Hash string `path:"hash" description:"Which approved code the file is from."`
 }
 
 // PluginUIsResponse lists what every running plugin adds to the desktop app.

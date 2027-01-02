@@ -1,0 +1,12 @@
+{
+  "id": "PLUGIN_ID",
+  "name": "PLUGIN_NAME",
+  "description": "Gives each chat message a colored side, a name and a time.",
+  "version": "1.0.0",
+  "api": 1,
+  "main": "index.ts",
+  "screen": "screen.js",
+  "uses": {
+    "ui": ["replace.chat.message", "look"]
+  }
+}
